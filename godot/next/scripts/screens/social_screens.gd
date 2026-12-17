@@ -1,0 +1,357 @@
+extends "res://scripts/screens/screen_base.gd"
+## Home dashboard, profiles, friends, messages and settings.
+
+
+func dashboard_context(section: String = "HOME") -> Dictionary:
+	var config = module_manager.get_config("community-dashboard")
+	return {"appearance":appearance, "social":social, "account":auth.account, "transport":remote_auth,
+		"ui_factory":module_manager.build_ui,
+		"compact":app.get_window().size.x<760,
+		"section":section, "brand":str(ProjectSettings.get_setting("ironclad/brand_name", config.get("brand", "IRONCLAD"))),
+		"game_label":config.get("game_label", "New World"),
+		"content_ready":func(_center): pass, "open_profile":show_player_profile,
+		"navigation":{"HOME":show_home, "PROFILE":show_profile, "FRIENDS":show_friends, "MESSAGES":show_messages,
+			"GAMES":app.show_game_selection, "SETTINGS":show_settings, "LOGOUT":app.sign_out,
+			"GROUPS":func(): show_social_section("GROUPS", "Groups and community features are in development."),
+			"EVENTS":func(): show_social_section("EVENTS", "Community events are in development."),
+			"COLLECTIONS":func(): show_social_section("COLLECTIONS", "Your game collection will appear here."),
+			"SEARCH":show_friends, "NOTIFICATIONS":func(): show_social_section("NOTIFICATIONS", "No new notifications.")}}
+
+
+func show_home():
+	screen = ScreenIds.Screen.HOME
+	social.set_presence("online")
+	var center = social_page("HOME")
+	var activity = module_manager.build_ui("social.activity", dashboard_context())
+	if activity != null:
+		center.add_child(activity)
+	else:
+		add_title("Welcome", 24, appearance.color_for("#f2f5f3"))
+		add_button("GAMES", app.show_game_selection)
+
+
+func social_page(title: String) -> VBoxContainer:
+	clear_ui()
+	var shell = module_manager.build_ui("social.shell", dashboard_context(title))
+	if shell != null:
+		ui.add_child(shell)
+		content = shell.center
+		return content
+	# Independently playable baseline when optional dashboard modules are absent.
+	var root = CenterContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(root)
+	content = VBoxContainer.new()
+	content.custom_minimum_size = Vector2(420, 300)
+	root.add_child(content)
+	add_title(title, 26, appearance.color_for("#f2f5f3"))
+	add_button("HOME", show_home)
+	add_button("GAMES", app.show_game_selection)
+	add_button("LOG OUT", app.sign_out)
+	return content
+
+
+func show_social_section(title: String, description: String):
+	var center = social_page(title)
+	content = center
+	add_title(title, 26, appearance.color_for("#ffe2a0"))
+	add_title(description, 15, appearance.color_for("#c6d5dc"))
+	add_spacer(12)
+	add_button("BACK TO COMMUNITY", show_home)
+
+
+func show_profile():
+	viewing_player = ""
+	var center = social_page("PROFILE")
+	content = center
+	content.add_theme_constant_override("separation", 12)
+	add_title("PROFILE", 28, appearance.color_for("#ffe2a0"))
+	add_title(str(auth.account.get("username", "Survivor-01")), 22, appearance.color_for("#f2f5f3"))
+	add_title("User ID  " + auth.format_user_id(auth.get_user_id()), 15, appearance.color_for("#75e5d5"))
+	add_caption("Display name (optional)")
+	var display_name = add_field("Display name", false, str(social.profile.get("display_name", "")))
+	add_caption("Status")
+	var status_edit = add_field("Status", false, str(social.profile.get("status", "Online")))
+	var media_editor = module_manager.build_ui("profile.media-editor", dashboard_context("PROFILE"))
+	if media_editor != null:
+		content.add_child(media_editor)
+	var avatar_picker = module_manager.build_ui("profile.avatar-picker", dashboard_context("PROFILE"))
+	if avatar_picker != null:
+		content.add_child(avatar_picker)
+	add_caption("About you")
+	var bio = TextEdit.new()
+	bio.placeholder_text = "Tell the community about yourself"
+	bio.text = str(social.profile.get("bio", ""))
+	bio.custom_minimum_size.y = 120
+	content.add_child(bio)
+	add_caption("Who can see your profile")
+	var privacy = OptionButton.new()
+	for choice in app.PRIVACY_CHOICES:
+		privacy.add_item(choice[1])
+	for index in app.PRIVACY_CHOICES.size():
+		if app.PRIVACY_CHOICES[index][0] == str(social.profile.get("privacy", "public")):
+			privacy.selected = index
+	content.add_child(privacy)
+	var message = Label.new()
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.add_theme_color_override("font_color", appearance.color_for("#ffcf88"))
+	content.add_child(message)
+	pending_profile_message = message
+	var save = Button.new()
+	save.text = "SAVE PROFILE"
+	save.pressed.connect(save_profile.bind(display_name, status_edit, bio, privacy, message))
+	content.add_child(save)
+	add_button("BACK TO COMMUNITY", show_home)
+
+
+func save_profile(display_name:LineEdit, status_edit:LineEdit, bio:TextEdit, privacy:OptionButton, message:Label):
+	if remote_auth.session_token == "":
+		message.text = "Sign in to save your profile."
+		return
+	message.text = "Saving…"
+	remote_auth.update_profile({
+		"display_name":display_name.text,
+		"status":status_edit.text,
+		"bio":bio.text,
+		"privacy":app.PRIVACY_CHOICES[privacy.selected][0],
+	})
+
+
+func show_player_profile(player_id: String):
+	if player_id == "You" or player_id == auth.account.get("username", ""):
+		show_profile()
+		return
+	viewing_player = player_id
+	if remote_auth.session_token != "":
+		remote_auth.load_public_profile(player_id)
+	render_player_profile(player_id)
+
+
+## Draws what is known about a player. Called again when the server's answer arrives.
+func render_player_profile(player_id: String):
+	var profile = social.get_profile(player_id)
+	var center = social_page("PLAYER PROFILE")
+	content = center
+	content.add_theme_constant_override("separation", 12)
+	var context = dashboard_context("PROFILE")
+	context["media_username"] = player_id
+	var pictures = module_manager.build_ui("profile.media-view", context)
+	if pictures != null:
+		content.add_child(pictures)
+	var shown_name = str(profile.get("display_name", "")) if str(profile.get("display_name", "")) != "" else str(profile.username)
+	add_title("PLAYER PROFILE", 26, appearance.color_for("#ffe2a0"))
+	add_title(shown_name, 23, appearance.color_for("#f2f5f3"))
+	add_title("@" + str(profile.username), 14, appearance.color_for("#c6d5dc"))
+	add_title("ID  " + str(profile.user_id), 16, appearance.color_for("#ffe2a0"))
+	add_title(social.presence_text(player_id), 15, appearance.color_for("#75e5d5"))
+	var about = "This profile is hidden by its owner." if profile.get("restricted", false) else str(profile.bio)
+	add_title(about, 14, appearance.color_for("#c6d5dc"))
+	var message = Label.new()
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.add_theme_color_override("font_color", appearance.color_for("#ffcf88"))
+	content.add_child(message)
+	var request = Button.new()
+	request.text = "SEND FRIEND REQUEST"
+	request.disabled = player_id in social.friends
+	request.pressed.connect(send_friend_request.bind(player_id, message))
+	content.add_child(request)
+	add_button("BACK TO COMMUNITY", show_home)
+
+
+func send_friend_request(player_id: String, message:Label):
+	var local_result = social.send_friend_request(player_id)
+	message.text = local_result.message
+	if local_result.ok and remote_auth.session_token != "":
+		remote_auth.send_friend_request(player_id)
+
+
+func show_friends():
+	var center = social_page("FRIENDS")
+	content = center
+	content.add_theme_constant_override("separation", 10)
+	add_title("FRIENDS", 28, appearance.color_for("#ffe2a0"))
+	var message = Label.new()
+	message.add_theme_color_override("font_color", appearance.color_for("#ffcf88"))
+	content.add_child(message)
+	var lookup_row = HBoxContainer.new()
+	content.add_child(lookup_row)
+	var lookup = LineEdit.new()
+	lookup.placeholder_text = "Find a player by 7-digit User ID"
+	lookup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lookup_row.add_child(lookup)
+	var find = Button.new()
+	find.text = "VIEW PROFILE"
+	lookup_row.add_child(find)
+	var add_by_id = Button.new()
+	add_by_id.text = "ADD"
+	lookup_row.add_child(add_by_id)
+	find.pressed.connect(func():
+		var result = auth.find_account_by_user_id(lookup.text)
+		if result.is_empty():
+			message.text = "No player was found for that User ID."
+		else:
+			show_player_profile(result.username)
+	)
+	add_by_id.pressed.connect(func():
+		var result = auth.find_account_by_user_id(lookup.text)
+		if result.is_empty():
+			message.text = "No player was found for that User ID."
+		else:
+			message.text = social.send_friend_request("%s (%s)" % [result.username, auth.format_user_id(result.user_id)]).message
+	)
+	var add_row = HBoxContainer.new()
+	content.add_child(add_row)
+	var name = LineEdit.new()
+	name.placeholder_text = "Player name"
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_row.add_child(name)
+	var add = Button.new()
+	add.text = "ADD FRIEND"
+	add.pressed.connect(func(): var result = social.add_friend(name.text); name.text = ""; message.text = result.message; show_friends())
+	add_row.add_child(add)
+	var requests_title = Label.new()
+	requests_title.text = "FRIEND REQUESTS"
+	requests_title.add_theme_font_size_override("font_size", 16)
+	requests_title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	content.add_child(requests_title)
+	for request in social.friend_requests:
+		var request_row = HBoxContainer.new()
+		var request_label = Label.new()
+		request_label.text = ("Incoming from " if request.direction == "incoming" else "Pending to ") + str(request.from if request.direction == "incoming" else request.target)
+		request_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		request_row.add_child(request_label)
+		if request.direction == "incoming":
+			var accept = Button.new()
+			accept.text = "ACCEPT"
+			accept.pressed.connect(func():
+				var local_result = social.accept_friend_request(request.id)
+				if remote_auth.session_token != "":
+					remote_auth.respond_friend_request(str(request.from), true)
+					show_friends()
+			); request_row.add_child(accept)
+			var decline = Button.new()
+			decline.text = "REFUSE"
+			decline.pressed.connect(func():
+				social.decline_friend_request(request.id)
+				if remote_auth.session_token != "":
+					remote_auth.respond_friend_request(str(request.from), false)
+					show_friends()
+			); request_row.add_child(decline)
+		else:
+			var pending = Label.new()
+			pending.text = "PENDING"
+			pending.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+			request_row.add_child(pending)
+		content.add_child(request_row)
+	for friend in social.friends:
+		var friend_presence = social.get_presence(str(friend))
+		var friend_profile = social.get_profile(str(friend))
+		var row = HBoxContainer.new()
+		var details = VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var label = Button.new()
+		label.text = "●  %s  •  %s" % [friend, social.presence_text(str(friend))]
+		label.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		label.add_theme_color_override("font_color", Color("#13d99b") if friend_presence.state != "offline" else Color("#788b93"))
+		label.add_theme_stylebox_override("normal", control_style(Color("#12344400"), Color("#12344400"), 4, 0))
+		label.pressed.connect(func(): show_player_profile(str(friend)))
+		details.add_child(label)
+		var friend_id = Button.new()
+		friend_id.text = "ID  " + str(friend_profile.user_id)
+		friend_id.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		friend_id.add_theme_font_size_override("font_size", 11)
+		friend_id.add_theme_color_override("font_color", appearance.color_for("#9eb6c0"))
+		friend_id.add_theme_stylebox_override("normal", control_style(Color("#12344400"), Color("#12344400"), 4, 0))
+		friend_id.pressed.connect(func(): show_player_profile(str(friend)))
+		details.add_child(friend_id)
+		row.add_child(details)
+		var chat = Button.new()
+		chat.text = "MESSAGE"
+		chat.pressed.connect(func(): show_messages_to(str(friend)))
+		row.add_child(chat)
+		content.add_child(row)
+	add_button("BACK TO COMMUNITY", show_home)
+
+
+func show_messages_to(friend: String):
+	show_messages(friend)
+
+
+func show_messages(selected_friend: String = ""):
+	var center = social_page("MESSAGES")
+	content = center
+	content.add_theme_constant_override("separation", 10)
+	add_title("MESSAGES", 28, appearance.color_for("#ffe2a0"))
+	var target = LineEdit.new()
+	target.placeholder_text = "Friend name"
+	target.text = selected_friend
+	content.add_child(target)
+	var body = TextEdit.new()
+	body.placeholder_text = "Write a message"
+	body.custom_minimum_size.y = 110
+	content.add_child(body)
+	var result = Label.new()
+	result.add_theme_color_override("font_color", appearance.color_for("#ffcf88"))
+	content.add_child(result)
+	var send = Button.new()
+	send.text = "SEND MESSAGE"
+	send.pressed.connect(func(): result.text = social.send_message(target.text, body.text).message; body.text = "")
+	content.add_child(send)
+	for item in social.messages:
+		add_social_card(content, "%s → %s  •  %s" % [item.from, item.to, item.age], item.body, "CHAT")
+	add_button("BACK TO COMMUNITY", show_home)
+
+
+func show_settings():
+	var center = social_page("SETTINGS")
+	content = center
+	content.add_theme_constant_override("separation", 14)
+	add_title("SETTINGS", 28, appearance.accent())
+	add_title("Appearance", 18, appearance.accent())
+	var picker = OptionButton.new()
+	for entry in appearance.THEMES:
+		picker.add_item(entry[1])
+		if entry[0] == appearance.selected:
+			picker.select(picker.item_count-1)
+	content.add_child(picker)
+	var feedback = Label.new()
+	content.add_child(feedback)
+	picker.item_selected.connect(func(index):
+		var result = appearance.select_theme(appearance.THEMES[index][0])
+		if result == OK:
+			show_settings()
+		else:
+			feedback.text = "Unable to save appearance."
+	)
+	add_button("ACCOUNT & SECURITY", app.show_security)
+	add_title("Client updates", 18, appearance.accent())
+	add_title("Header artwork", 18, appearance.color_for("#f2f5f3"))
+	var header_picker = OptionButton.new()
+	header_picker.add_item("Follow interface theme")
+	header_picker.set_item_metadata(0, "theme")
+	for entry in appearance.THEMES:
+		if entry[0] in ["system", "dark", "light"]:
+			continue
+		header_picker.add_item(entry[1])
+		header_picker.set_item_metadata(header_picker.item_count-1, entry[0])
+		if appearance.selected_header == entry[0]:
+			header_picker.select(header_picker.item_count-1)
+	header_picker.item_selected.connect(func(index): appearance.select_header(str(header_picker.get_item_metadata(index))); show_settings())
+	content.add_child(header_picker)
+	var activity_preferences = module_manager.build_ui("social.preferences", dashboard_context("SETTINGS"))
+	if activity_preferences != null:
+		content.add_child(activity_preferences)
+	var update_feedback = Label.new()
+	update_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	update_feedback.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	content.add_child(update_feedback)
+	update_service.status_changed.connect(func(message): update_feedback.text = message)
+	var check_updates = Button.new()
+	check_updates.text = "CHECK FOR CONTENT UPDATES"
+	check_updates.pressed.connect(update_service.check_for_updates)
+	content.add_child(check_updates)
+	var reload_client = Button.new()
+	reload_client.text = "RELOAD CLIENT"
+	reload_client.pressed.connect(func(): app.get_tree().reload_current_scene())
+	content.add_child(reload_client)
+	add_button("BACK TO COMMUNITY", show_home)

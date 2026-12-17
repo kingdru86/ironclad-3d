@@ -1,0 +1,263 @@
+extends "res://scripts/screens/screen_base.gd"
+## Game selection, server and character choice, the in-game HUD and touch controls.
+
+
+func show_game_selection():
+	screen = ScreenIds.Screen.GAME_SELECT
+	social.set_presence("online")
+	var center = app.social_page("GAMES")
+	content = center
+	content.add_theme_constant_override("separation", 10)
+	add_title("SELECT GAME", 28, appearance.color_for("#ffe2a0"))
+	add_title("Choose an Ironclad experience connected to your account.", 14, appearance.color_for("#c6d5dc"))
+	var ironclad_card = PanelContainer.new()
+	ironclad_card.custom_minimum_size = Vector2(0, 130)
+	ironclad_card.add_theme_stylebox_override("panel", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
+	content.add_child(ironclad_card)
+	var ironclad_box = VBoxContainer.new()
+	ironclad_box.add_theme_constant_override("separation", 6)
+	ironclad_card.add_child(ironclad_box)
+	var ironclad_title = Label.new()
+	ironclad_title.text = "IRONCLAD NEW WORLD"
+	ironclad_title.add_theme_font_size_override("font_size", 18)
+	ironclad_title.add_theme_color_override("font_color", appearance.color_for("#ffe19a"))
+	ironclad_box.add_child(ironclad_title)
+	var ironclad_desc = Label.new()
+	ironclad_desc.text = "Persistent third-person survival MMORPG"
+	ironclad_desc.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	ironclad_box.add_child(ironclad_desc)
+	var ironclad_actions = HBoxContainer.new()
+	ironclad_box.add_child(ironclad_actions)
+	var add_game = Button.new()
+	add_game.text = "REMOVE FROM SHELF" if social.has_game("ironclad-new-world") else "ADD TO MY GAMES"
+	add_game.pressed.connect(toggle_game_shelf)
+	ironclad_actions.add_child(add_game)
+	var play_game = Button.new()
+	play_game.text = "PLAY NOW"
+	play_game.disabled = not social.has_game("ironclad-new-world")
+	play_game.pressed.connect(show_server)
+	ironclad_actions.add_child(play_game)
+	var future = Button.new()
+	future.text = "FUTURE IRONCLAD EXPERIENCES\nAdditional games can register here as independent modules\nCOMING SOON"
+	future.custom_minimum_size = Vector2(0, 90)
+	future.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	future.disabled = true
+	future.add_theme_font_size_override("font_size", 14)
+	future.add_theme_stylebox_override("normal", control_style(appearance.color_for("#17232d"), appearance.color_for("#455763"), 8, 1))
+	content.add_child(future)
+	add_button("BACK TO COMMUNITY", app.show_home)
+
+
+func toggle_game_shelf():
+	if social.has_game("ironclad-new-world"):
+		social.remove_game("ironclad-new-world")
+	else:
+		social.add_game("ironclad-new-world")
+	show_game_selection()
+
+
+func show_server():
+	screen = ScreenIds.Screen.SERVER
+	clear_ui()
+	var root = CenterContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(root)
+	var panel = PanelContainer.new()
+	panel.custom_minimum_size = Vector2(620, 480)
+	panel.add_theme_stylebox_override("panel", panel_style(appearance.color_for("#0d2437ee"), appearance.color_for("#d9a957")))
+	root.add_child(panel)
+	content = VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	panel.add_child(content)
+	add_title("SELECT WORLD", 27, appearance.color_for("#ffe2a0"))
+	add_title("Choose a ruleset before selecting your survivor.", 14, appearance.color_for("#c6d5dc"))
+	for server in [{"id":"Eternal", "desc":"Permanent progression • Foundry City hub", "status":"ONLINE  •  12 players"}, {"id":"Seasonal", "desc":"Fresh seasonal economy and progression", "status":"ONLINE  •  4 players"}, {"id":"Blitz", "desc":"Accelerated PvP ruleset", "status":"MAINTENANCE"}, {"id":"Hardcore", "desc":"One life • Graveyard records", "status":"COMING SOON"}]:
+		var row = Button.new()
+		row.text = "%s\n%s\n%s" % [server.id, server.desc, server.status]
+		row.custom_minimum_size = Vector2(0, 70)
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.add_theme_font_size_override("font_size", 14)
+		row.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 7, 2))
+		row.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 7, 2))
+		row.disabled = server.status == "MAINTENANCE" or server.status == "COMING SOON"
+		row.pressed.connect(func(): selected_server = server.id; show_character())
+		content.add_child(row)
+	add_button("BACK TO GAME LIST", show_game_selection)
+
+
+func show_character():
+	screen = ScreenIds.Screen.CHARACTER
+	clear_ui()
+	var root = CenterContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(root)
+	var panel = PanelContainer.new()
+	panel.custom_minimum_size = Vector2(560, 520)
+	panel.add_theme_stylebox_override("panel", panel_style(appearance.color_for("#0d2437ee"), appearance.color_for("#d9a957")))
+	root.add_child(panel)
+	content = VBoxContainer.new()
+	content.add_theme_constant_override("separation", 12)
+	panel.add_child(content)
+	add_title("CHOOSE YOUR SURVIVOR", 25, appearance.color_for("#ffe2a0"))
+	add_title("%s world • Class identity and equipment will be visible in-world." % selected_server, 14, appearance.color_for("#c6d5dc"))
+	for class_id in ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin"]:
+		var button = Button.new()
+		button.text = class_id
+		button.custom_minimum_size.y = 44
+		button.pressed.connect(func(): selected_class = class_id; show_game())
+		content.add_child(button)
+	add_button("BACK TO WORLDS", show_server)
+
+
+func show_game():
+	screen = ScreenIds.Screen.GAME
+	social.set_presence("in_game", "Ironclad New World")
+	clear_ui()
+	player.teleport(player.respawn_position)
+	movement_enabled = true
+	camera_rig.reset_view()
+	# The full-screen HUD root must not swallow mouse input, or orbit/zoom never reach the camera.
+	var hud = Control.new()
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(hud)
+	var plate = PanelContainer.new()
+	plate.position = Vector2(20, 20)
+	plate.custom_minimum_size = Vector2(250, 86)
+	plate.add_theme_stylebox_override("panel", panel_style(Color("#0d2437e8"), appearance.color_for("#d9a957")))
+	hud.add_child(plate)
+	var label = Label.new()
+	label.text = "Survivor-01\nLEVEL 1  " + selected_class + "\nHP 100 / 100"
+	label.add_theme_font_size_override("font_size", 17)
+	plate.add_child(label)
+	var hp_orb = preload("res://scripts/orb.gd").new()
+	hp_orb.title = "HP"
+	hp_orb.tint = Color("#d84b55")
+	hp_orb.position = Vector2(112, 645)
+	hp_orb.z_index = 4
+	hud.add_child(hp_orb)
+	var mp_orb = preload("res://scripts/orb.gd").new()
+	mp_orb.title = "MP"
+	mp_orb.tint = Color("#4a90e2")
+	mp_orb.position = Vector2(180, 645)
+	mp_orb.z_index = 4
+	hud.add_child(mp_orb)
+	var help = Label.new()
+	help.text = "WASD Move  •  Shift Sprint  •  Space Jump\nRight-drag Orbit  •  Wheel Zoom"
+	help.position = Vector2(20, 152)
+	help.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	help.add_theme_color_override("font_outline_color", Color("#0d2437"))
+	help.add_theme_constant_override("outline_size", 5)
+	hud.add_child(help)
+	build_touch_controls(hud)
+	status = Label.new()
+	status.text = "Foundry City  •  Safe settlement  •  World: Eternal"
+	status.position = Vector2(20, 115)
+	status.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	hud.add_child(status)
+	add_hud_panel(hud, Vector2(1010, 20), Vector2(250, 150), "SHARKTOOTH ISLAND", "MINIMAP\nFoundry City\nSafe settlement\nN  •  3,500m world")
+	add_hud_panel(hud, Vector2(1010, 185), Vector2(250, 142), "PARTY", "Solo expedition\nInvite players from Social\nWorld chat: connected")
+	add_hud_panel(hud, Vector2(20, 500), Vector2(290, 100), "WORLD CHAT", "[World] Welcome to Foundry City\n[System] Wilderness routes are open\n[Tip] Gather resources to craft")
+	var action = PanelContainer.new()
+	action.position = Vector2(100, 645)
+	action.custom_minimum_size = Vector2(1080, 64)
+	var action_style = panel_style(Color("#0d2437f2"), appearance.color_for("#d9a957"))
+	action_style.set_content_margin_all(5)
+	action.add_theme_stylebox_override("panel", action_style)
+	hud.add_child(action)
+	var action_row = HBoxContainer.new()
+	action_row.add_theme_constant_override("separation", 5)
+	action_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	action.add_child(action_row)
+	var orb_space = Control.new()
+	orb_space.custom_minimum_size.x = 142
+	action_row.add_child(orb_space)
+	for index in range(1, 9):
+		var slot = Button.new()
+		slot.text = str(index)
+		slot.custom_minimum_size = Vector2(38, 46)
+		slot.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot.add_theme_font_size_override("font_size", 14)
+		slot.add_theme_color_override("font_color", Color("#f6e7bf"))
+		slot.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 6, 2))
+		slot.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 6, 2))
+		slot.add_theme_stylebox_override("pressed", control_style(Color("#102b3a"), appearance.color_for("#ffe19a"), 6, 2))
+		action_row.add_child(slot)
+	var skill = Button.new()
+	skill.text = "SKILL"
+	skill.custom_minimum_size = Vector2(58, 46)
+	skill.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	skill.add_theme_font_size_override("font_size", 10)
+	skill.add_theme_stylebox_override("normal", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 6, 2))
+	action_row.add_child(skill)
+	for title in ["BAG", "SKILLS", "SOCIAL", "SYSTEM"]:
+		var utility = Button.new()
+		utility.text = title
+		utility.custom_minimum_size = Vector2(52, 46)
+		utility.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		utility.add_theme_font_size_override("font_size", 9)
+		utility.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 6, 2))
+		utility.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 6, 2))
+		action_row.add_child(utility)
+
+
+func build_touch_controls(parent:Control):
+	# Compact hold-to-move pad for Android clients without a physical keyboard.
+	var pad = PanelContainer.new()
+	pad.position = Vector2(320, 516)
+	pad.custom_minimum_size = Vector2(150, 120)
+	pad.add_theme_stylebox_override("panel", control_style(Color("#0d2437d9"), appearance.color_for("#d9a957"), 10, 2))
+	parent.add_child(pad)
+	var grid = GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	pad.add_child(grid)
+	var blank_top = Control.new()
+	blank_top.custom_minimum_size = Vector2(42, 32)
+	grid.add_child(blank_top)
+	add_move_button(grid, "▲", Vector2.UP)
+	var blank_top_right = Control.new()
+	blank_top_right.custom_minimum_size = Vector2(42, 32)
+	grid.add_child(blank_top_right)
+	add_move_button(grid, "◀", Vector2.LEFT)
+	var center = Label.new()
+	center.text = "MOVE"
+	center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	center.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	center.custom_minimum_size = Vector2(42, 32)
+	center.add_theme_font_size_override("font_size", 9)
+	center.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	grid.add_child(center)
+	add_move_button(grid, "▶", Vector2.RIGHT)
+	var blank_bottom_left = Control.new()
+	blank_bottom_left.custom_minimum_size = Vector2(42, 32)
+	grid.add_child(blank_bottom_left)
+	add_move_button(grid, "▼", Vector2.DOWN)
+	var blank_bottom_right = Control.new()
+	blank_bottom_right.custom_minimum_size = Vector2(42, 32)
+	grid.add_child(blank_bottom_right)
+	add_jump_button(parent)
+
+
+func add_jump_button(parent:Control):
+	var button = Button.new()
+	button.text = "JUMP"
+	button.position = Vector2(480, 532)
+	button.custom_minimum_size = Vector2(64, 56)
+	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 10, 2))
+	button.pressed.connect(func(): player.request_jump())
+	parent.add_child(button)
+
+
+func add_move_button(parent:Container, caption: String, direction:Vector2):
+	var button = Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(42, 32)
+	button.add_theme_font_size_override("font_size", 15)
+	button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 6, 1))
+	button.add_theme_stylebox_override("pressed", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 6, 2))
+	button.button_down.connect(func(): touch_move = direction)
+	button.button_up.connect(func(): if touch_move == direction: touch_move = Vector2.ZERO)
+	parent.add_child(button)

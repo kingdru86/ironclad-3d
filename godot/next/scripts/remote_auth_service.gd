@@ -154,7 +154,9 @@ func _response(result:int, status:int, _headers:PackedStringArray, body:PackedBy
 	# A reply to a request made under an older token must not touch the current session.
 	if pending_authorized and pending_bearer != session_token:
 		return
-	var parsed = JSON.parse_string(body.get_string_from_utf8())
+	# A failed connection has no body; parsing "" would only log noise.
+	var text := body.get_string_from_utf8()
+	var parsed = JSON.parse_string(text) if not text.is_empty() else null
 	if status == 401:
 		_clear_session()
 	var failed := result != HTTPRequest.RESULT_SUCCESS or status < 200 or status >= 300 or not parsed is Dictionary
