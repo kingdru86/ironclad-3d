@@ -10,6 +10,7 @@ var path := ""
 var port := 8080
 var credentials := preload("auth_crypto.gd").new()
 const CryptoType := preload("auth_crypto.gd")
+const TlsPeerType := preload("tls_peer.gd")
 const SESSION_LIFETIME_SECONDS := 2592000
 const MAX_SESSIONS := 10
 const RECOVERY_CODE_COUNT := 8
@@ -27,6 +28,8 @@ var precomputed:Dictionary={}
 var use_worker:=true
 var register_limit_per_hour:=int(OS.get_environment("REGISTER_LIMIT_PER_HOUR")) if OS.has_environment("REGISTER_LIMIT_PER_HOUR") else 10
 var trust_proxy:=OS.get_environment("TRUST_PROXY")=="1"
+## Set when TLS_CERT and TLS_KEY name PEM files; clients then must speak HTTPS.
+var tls_options:TLSOptions
 var repository
 var storage_failed:=false
 var update_distribution
@@ -43,6 +46,7 @@ func start() -> bool:
 		var distribution_script=load("res://update_distribution.gd")
 		if distribution_script==null: return false
 		update_distribution=distribution_script.new(); update_distribution.directory=update_dir
+	if not _load_tls(): return false
 	port = int(OS.get_environment("HTTP_PORT")) if OS.has_environment("HTTP_PORT") else 8080
 	return listener.listen(port) == OK
 
@@ -50,9 +54,14 @@ func _process(_delta):
 	while listener.is_connection_available():
 		var incoming=listener.take_connection()
 		if clients.size()>=64: incoming.disconnect_from_host(); continue
-		clients.append({"socket":incoming, "buffer":PackedByteArray(), "started":Time.get_ticks_msec(), "ip":incoming.get_connected_host()})
+		var peer:Variant=incoming
+		if tls_options!=null:
+			var secured=TlsPeerType.new()
+			if not secured.accept(incoming,tls_options): incoming.disconnect_from_host(); continue
+			peer=secured
+		clients.append({"socket":peer, "buffer":PackedByteArray(), "started":Time.get_ticks_msec(), "ip":incoming.get_connected_host()})
 	for client in clients.duplicate():
-		var socket:StreamPeerTCP = client.socket
+		var socket = client.socket
 		if socket.get_status() == StreamPeerTCP.STATUS_NONE:
 			clients.erase(client); continue
 		if client.has("deferred"):
@@ -381,6 +390,22 @@ func _prune_rates(now:float) -> void:
 		keys.sort_custom(func(a,b): return float(rates[a].reset)<float(rates[b].reset))
 		for index in range(0,1000): rates.erase(keys[index])
 
+## Optional TLS. Misconfiguration stops the server instead of silently serving plain HTTP.
+func _load_tls() -> bool:
+	var cert_path:=OS.get_environment("TLS_CERT")
+	var key_path:=OS.get_environment("TLS_KEY")
+	if cert_path.is_empty() and key_path.is_empty(): return true
+	if cert_path.is_empty() or key_path.is_empty() or not FileAccess.file_exists(cert_path) or not FileAccess.file_exists(key_path):
+		push_error("TLS_CERT and TLS_KEY must both name existing PEM files.")
+		return false
+	var certificate:=X509Certificate.new()
+	var key:=CryptoKey.new()
+	if certificate.load(cert_path)!=OK or key.load(key_path)!=OK:
+		push_error("Could not read the TLS certificate or private key.")
+		return false
+	tls_options=TLSOptions.server(key,certificate)
+	return true
+
 func _refresh_accounts() -> bool:
 	if repository!=null:
 		var current:Dictionary=repository.load_accounts()
@@ -528,7 +553,7 @@ func _header(headers:PackedStringArray, name:String) -> String:
 		if line.to_lower().begins_with(name + ":"): return line.substr(line.find(":") + 1).strip_edges()
 	return ""
 
-func _reply(socket:StreamPeerTCP, code:int, body:Dictionary) -> bool:
+func _reply(socket, code:int, body:Dictionary) -> bool:
 	var text := JSON.stringify(body)
 	var response := "HTTP/1.1 %d OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nConnection: close\r\n\r\n%s" % [code, text.to_utf8_buffer().size(), text]
 	socket.put_data(response.to_utf8_buffer()); socket.disconnect_from_host(); return true

@@ -69,6 +69,8 @@ func _request(path:String,body:Dictionary,authorized:=false,method:=HTTPClient.M
 		return
 	request=HTTPRequest.new(); add_child(request); request.request_completed.connect(_response)
 	request.timeout=30.0
+	var tls_options=_tls_options()
+	if tls_options!=null: request.set_tls_options(tls_options)
 	pending_path=path
 	pending_bearer=bearer; pending_authorized=authorized
 	var headers=PackedStringArray(["Content-Type: application/json"])
@@ -78,6 +80,16 @@ func _request(path:String,body:Dictionary,authorized:=false,method:=HTTPClient.M
 		request.queue_free(); request=null
 		completed.emit({"ok":false,"path":path,"message":"Authentication server is unavailable."})
 		call_deferred("_next_request")
+
+## HTTPS normally uses the system trust store. A self-hosted server with its own
+## certificate authority can be trusted by placing that certificate (PEM) at
+## `ironclad/tls_ca_path` (default user://ironclad_server_ca.crt).
+func _tls_options() -> TLSOptions:
+	var ca_path:=str(ProjectSettings.get_setting("ironclad/tls_ca_path","user://ironclad_server_ca.crt"))
+	if not api_url.begins_with("https://") or not FileAccess.file_exists(ca_path): return null
+	var authority:=X509Certificate.new()
+	if authority.load(ca_path)!=OK: return null
+	return TLSOptions.client(authority)
 
 func request_json(path:String,body:Dictionary={},authorized:=true,method:=HTTPClient.METHOD_POST):
 	_request(path,body,authorized,method)
