@@ -76,9 +76,6 @@ func label(text:String,font_size:int,token:String="text") -> Label:
 func style(token:String) -> StyleBoxFlat:
 	var s=StyleBoxFlat.new(); s.bg_color=context.appearance.token(token); s.border_color=context.appearance.token("border"); s.set_border_width_all(1); s.set_corner_radius_all(12); s.set_content_margin_all(12); return s
 
-func _icon(kind:String) -> String:
-	return {"achievement":"♜","pvp":"⚔","rare_item":"◇","pet":"♧","guild":"♜","progression":"✦","announcement":"♧","post":"☏"}.get(kind,"✦")
-
 func _age(timestamp:int) -> String:
 	var seconds=maxi(0,int(Time.get_unix_time_from_system())-timestamp)
 	return "Just now" if seconds<60 else "%d minutes ago" % int(seconds/60) if seconds<3600 else "%d hours ago" % int(seconds/3600) if seconds<86400 else "%d days ago" % int(seconds/86400)

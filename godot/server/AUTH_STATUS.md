@@ -56,3 +56,16 @@ Remaining acceptance gates before Priority 1 is complete:
 - Validate optional-module independence and persistence write failures.
 
 Do not describe this priority as complete based on parsing or these tests alone.
+
+## Account security (priority 1)
+
+Endpoints: `register`, `login`, `recover`, `session`, `logout`, `logout_all`, `sessions`, `sessions/revoke`, `password`, `recovery/regenerate` under `/v1/auth/`.
+
+- Up to 10 device sessions per account; each is listed and revocable. Changing the password signs out other devices.
+- 8 single-use recovery codes are issued at registration (shown once, stored only as hashes). Regenerating needs the password.
+- Password hashing (PBKDF2, 600k) runs on worker threads, so the server keeps answering other requests while a login hashes.
+- Rate limits: login per IP, per user and per IP+user; registration per IP and global; recovery and password changes per IP/user.
+- Environment: `TLS_CERT` and `TLS_KEY` enable HTTPS; `TRUST_PROXY=1` trusts the last `X-Forwarded-For` hop; `REGISTER_LIMIT_PER_HOUR` sets the per-IP registration limit.
+- Wrong passwords on authenticated endpoints return 403 (401 means the session is invalid).
+
+Not done yet: scalable MySQL storage (it is still snapshot based), a native secure keystore or biometric plugin for device tokens, and Windows to Android testing. TLS must be turned on by the operator.

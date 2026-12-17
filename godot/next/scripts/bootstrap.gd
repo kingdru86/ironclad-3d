@@ -188,9 +188,9 @@ func show_login():
 	add_title("IRONCLAD ACCOUNT",25,appearance.color_for("#ffe2a0"))
 	add_title("Independent login • session protected",13,appearance.color_for("#75e5d5"))
 	var notice_text:=login_notice; login_notice=""
-	var server_url=LineEdit.new(); server_url.placeholder_text="Server URL (PC LAN address)"; server_url.text=remote_auth.api_url; server_url.custom_minimum_size.y=38; content.add_child(server_url)
-	var user=LineEdit.new(); user.placeholder_text="Username"; user.text=auth.get_remembered_username(); user.custom_minimum_size.y=42; content.add_child(user)
-	var passcode=LineEdit.new(); passcode.placeholder_text="Password"; passcode.secret=true; passcode.custom_minimum_size.y=42; content.add_child(passcode)
+	var server_url=add_field("Server URL (PC LAN address)",false,remote_auth.api_url,38)
+	var user=add_field("Username",false,auth.get_remembered_username(),42)
+	var passcode=add_field("Password",true,"",42)
 	var login_options=HBoxContainer.new(); login_options.add_theme_constant_override("separation",12); content.add_child(login_options)
 	var remember_username=CheckBox.new(); remember_username.text="Remember username"; remember_username.button_pressed=not auth.get_remembered_username().is_empty(); login_options.add_child(remember_username)
 	var remember_device=CheckBox.new(); remember_device.text="Remember this device"; remember_device.button_pressed=remote_auth.remember_device; login_options.add_child(remember_device)
@@ -209,9 +209,9 @@ func show_register():
 	var panel=PanelContainer.new(); panel.custom_minimum_size=Vector2(480,390); panel.add_theme_stylebox_override("panel",panel_style(appearance.color_for("#0d2437ee"),appearance.color_for("#d9a957"))); root.add_child(panel)
 	content=VBoxContainer.new(); content.add_theme_constant_override("separation",12); panel.add_child(content)
 	add_title("CREATE IRONCLAD ACCOUNT",23,appearance.color_for("#ffe2a0"))
-	var user=LineEdit.new(); user.placeholder_text="Username"; user.custom_minimum_size.y=42; content.add_child(user)
-	var passcode=LineEdit.new(); passcode.placeholder_text="Password (8+ characters)"; passcode.secret=true; passcode.custom_minimum_size.y=42; content.add_child(passcode)
-	var confirm=LineEdit.new(); confirm.placeholder_text="Confirm password"; confirm.secret=true; confirm.custom_minimum_size.y=42; content.add_child(confirm)
+	var user=add_field("Username",false,"",42)
+	var passcode=add_field("Password (8+ characters)",true,"",42)
+	var confirm=add_field("Confirm password",true,"",42)
 	var message=Label.new(); message.text="Username: 3-24 letters, numbers or underscores • Password: 8+ characters"; message.custom_minimum_size.y=34; message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_font_size_override("font_size",12); message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
 	var create=Button.new(); create.text="CREATE ACCOUNT"; create.custom_minimum_size.y=52; create.focus_mode=Control.FOCUS_ALL; create.pressed.connect(func(): attempt_register(user,passcode,confirm,message)); content.add_child(create)
 	add_button("BACK TO SIGN IN",show_login)
@@ -235,11 +235,11 @@ func show_reset_password():
 	content=VBoxContainer.new(); content.add_theme_constant_override("separation",12); panel.add_child(content)
 	add_title("RECOVER ACCOUNT",25,appearance.color_for("#ffe2a0"))
 	add_title("Use one of the recovery codes you saved when you registered. Each code works once.",14,appearance.color_for("#c6d5dc"))
-	var server_url=LineEdit.new(); server_url.placeholder_text="Server URL"; server_url.text=remote_auth.api_url; server_url.custom_minimum_size.y=38; content.add_child(server_url)
-	var user=LineEdit.new(); user.placeholder_text="Username"; user.text=auth.get_remembered_username(); user.custom_minimum_size.y=42; content.add_child(user)
-	var code=LineEdit.new(); code.placeholder_text="Recovery code (XXXX-XXXX-XXXX-XXXX)"; code.custom_minimum_size.y=42; content.add_child(code)
-	var fresh=LineEdit.new(); fresh.placeholder_text="New password (8+ characters)"; fresh.secret=true; fresh.custom_minimum_size.y=42; content.add_child(fresh)
-	var confirm=LineEdit.new(); confirm.placeholder_text="Confirm new password"; confirm.secret=true; confirm.custom_minimum_size.y=42; content.add_child(confirm)
+	var server_url=add_field("Server URL",false,remote_auth.api_url,38)
+	var user=add_field("Username",false,auth.get_remembered_username(),42)
+	var code=add_field("Recovery code (XXXX-XXXX-XXXX-XXXX)",false,"",42)
+	var fresh=add_field("New password (8+ characters)",true,"",42)
+	var confirm=add_field("Confirm new password",true,"",42)
 	var message=Label.new(); message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
 	var reset=Button.new(); reset.text="RESET PASSWORD"; reset.custom_minimum_size.y=44; reset.pressed.connect(func():
 		if fresh.text.length()<8: message.text="New password must be at least 8 characters."; return
@@ -325,7 +325,7 @@ func sign_out():
 func show_profile():
 	var center=social_page("PROFILE"); content=center; content.add_theme_constant_override("separation",12)
 	add_title("PROFILE",28,appearance.color_for("#ffe2a0")); add_title(str(auth.account.get("username","Survivor-01")),22,appearance.color_for("#f2f5f3")); add_title("User ID  "+auth.format_user_id(auth.get_user_id()),15,appearance.color_for("#ffe2a0"))
-	var status_edit=LineEdit.new(); status_edit.placeholder_text="Status"; status_edit.text=social.profile.get("status","Online"); status_edit.custom_minimum_size.y=42; content.add_child(status_edit)
+	var status_edit=add_field("Status",false,social.profile.get("status","Online"),42)
 	var avatar_picker=module_manager.build_ui("profile.avatar-picker",dashboard_context("PROFILE"))
 	if avatar_picker!=null: content.add_child(avatar_picker)
 	var bio=TextEdit.new(); bio.placeholder_text="Tell the community about yourself"; bio.text=social.profile.get("bio",""); bio.custom_minimum_size.y=120; content.add_child(bio)
@@ -551,6 +551,9 @@ func add_title(text:String, size:int, color:Color):
 
 func add_button(text:String, callback:Callable):
 	var button=Button.new(); button.text=text; button.custom_minimum_size.y=46; button.pressed.connect(callback); content.add_child(button)
+
+func add_field(placeholder:String, secret:=false, text:="", height:=42) -> LineEdit:
+	var field=LineEdit.new(); field.placeholder_text=placeholder; field.secret=secret; field.text=text; field.custom_minimum_size.y=height; content.add_child(field); return field
 
 func add_spacer(amount:int):
 	var spacer=Control.new(); spacer.custom_minimum_size.y=amount; content.add_child(spacer)
