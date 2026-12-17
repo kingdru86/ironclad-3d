@@ -43,7 +43,7 @@ jobs:
 
       - name: Build content pack and manifest
         run: |
-          godot --headless --path godot/next --editor --quit
+          sh tools/import_project.sh
           python tools/build_content.py --output work/update --version "$VERSION" --base-url "$BASE_URL"
 
       - name: Check for signing secrets
