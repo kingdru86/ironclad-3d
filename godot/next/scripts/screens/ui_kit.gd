@@ -33,6 +33,7 @@ var content: VBoxContainer:
 
 func clear_ui():
 	app.friends_page_open = false
+	app.chat_peer = ""
 	for child in ui.get_children():
 		ui.remove_child(child)
 		child.queue_free()

@@ -42,6 +42,24 @@ func verify() -> void:
 		screens[name].call()
 		await process_frame
 		check(app.ui.get_child_count() > 0, "%s screen draws something" % name)
+	# The server-backed chat: list view, then an open chat that redraws without rebuilding the page.
+	app.remote_auth.session_token = "test-token"
+	app.module_manager.enable("messenger")
+	app.social.conversations = [{"peer": {"username": "Mara"}, "last": {"body": "hi"}, "unread": 2}]
+	app.show_messages()
+	await process_frame
+	check(app.ui.get_child_count() > 0 and app.chat_peer == "", "chat list draws")
+	app.show_messages("Mara")
+	await process_frame
+	check(app.chat_peer == "Mara", "chat opens for the chosen friend")
+	var compose_count: int = app.content.get_child_count()
+	app.social.thread = {"peer": {"username": "Mara"}, "messages": [{"id": 1, "mine": false, "body": "hello", "deleted": false}, {"id": 2, "mine": true, "body": "", "deleted": true}]}
+	app.show_chat_again()
+	check(app.content.get_child_count() == compose_count, "a refresh keeps the compose box")
+	check(app.chat_list.get_child_count() >= 3, "messages are drawn")
+	app.show_home()
+	check(app.chat_peer == "", "leaving the chat clears it")
+	app.remote_auth.session_token = ""
 	app.show_game()
 	check(app.screen == app.Screen.GAME, "game screen sets the screen id")
 	app.show_login()

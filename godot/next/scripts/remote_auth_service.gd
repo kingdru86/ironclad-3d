@@ -101,6 +101,22 @@ func send_presence(state:String):
 func list_presence():
 	_request("/v1/presence/friends",{},true,HTTPClient.METHOD_GET)
 
+## Messenger (needs the server's messenger module). `peer` is a User ID or a name.
+func list_conversations():
+	_request("/v1/messages/conversations",{},true,HTTPClient.METHOD_GET)
+
+func open_thread(peer:String):
+	_request("/v1/messages/thread?user_id=%s" % peer.uri_encode(),{},true,HTTPClient.METHOD_GET)
+
+func send_chat_message(peer:String, body:String):
+	_request("/v1/messages/send",{"user_id":peer,"body":body},true)
+
+func delete_chat_message(peer:String, id:int):
+	_request("/v1/messages/delete",{"user_id":peer,"id":id},true)
+
+func report_chat_message(peer:String, id:int, reason:String):
+	_request("/v1/messages/report",{"user_id":peer,"id":id,"reason":reason},true)
+
 func list_characters():
 	_request("/v1/characters",{},true,HTTPClient.METHOD_GET)
 
