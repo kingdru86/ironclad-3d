@@ -43,7 +43,7 @@ func handle_register(body: Dictionary) -> Dictionary:
 		"bio": "", 
 		"privacy": "public", 
 		"friends": [], 
-		"requests": [], 
+		"requests": [], "blocked": [], 
 		"characters": [], 
 		"sessions": [], 
 		"recovery": [], 

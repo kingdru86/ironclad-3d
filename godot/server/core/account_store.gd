@@ -89,6 +89,7 @@ func normalize() -> bool:
 			accounts[name].friends = []
 		if not accounts[name].has("requests"):
 			accounts[name].requests = []
+		accounts[name].blocked = _clean_names(accounts[name].get("blocked", []), name)
 		ctx.profile_rules.normalize(accounts[name])
 	return true
 
@@ -161,3 +162,14 @@ func new_user_id() -> String:
 		if value not in used:
 			return value
 	return "000-0000"
+
+
+## A list of other account names with duplicates, non-strings and `owner` removed.
+func _clean_names(value, owner: String) -> Array:
+	var cleaned: Array = []
+	if typeof(value) != TYPE_ARRAY:
+		return cleaned
+	for name in value:
+		if typeof(name) == TYPE_STRING and name != owner and name not in cleaned:
+			cleaned.append(name)
+	return cleaned

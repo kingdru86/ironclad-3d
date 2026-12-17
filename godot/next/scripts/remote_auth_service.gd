@@ -81,6 +81,26 @@ func send_friend_request(user_id:String):
 func respond_friend_request(user_id:String, accept:bool):
 	_request("/v1/friends/respond",{"user_id":user_id,"accept":accept},true)
 
+## Friend actions. Each answers with the usual result; the app refreshes the lists afterwards.
+func cancel_friend_request(user_id:String):
+	_request("/v1/friends/cancel",{"user_id":user_id},true)
+
+func remove_friend(user_id:String):
+	_request("/v1/friends/remove",{"user_id":user_id},true)
+
+func block_user(user_id:String):
+	_request("/v1/friends/block",{"user_id":user_id},true)
+
+func unblock_user(user_id:String):
+	_request("/v1/friends/unblock",{"user_id":user_id},true)
+
+## Presence (needs the server's presence module).
+func send_presence(state:String):
+	_request("/v1/presence/heartbeat",{"state":state},true)
+
+func list_presence():
+	_request("/v1/presence/friends",{},true,HTTPClient.METHOD_GET)
+
 func list_characters():
 	_request("/v1/characters",{},true,HTTPClient.METHOD_GET)
 

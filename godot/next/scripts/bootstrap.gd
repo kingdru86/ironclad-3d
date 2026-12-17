@@ -7,6 +7,7 @@ const CharacterServiceType = preload("res://scripts/character_service.gd")
 const AuthServiceType = preload("res://scripts/auth_service.gd")
 const EventBusType = preload("res://scripts/event_bus.gd")
 const ModuleManagerType = preload("res://scripts/module_manager.gd")
+const PresenceProvider = preload("res://modules/presence/provider.gd")
 const UpdateServiceType = preload("res://scripts/update_service.gd")
 const RemoteAuthServiceType = preload("res://scripts/remote_auth_service.gd")
 const AccountSecurityViewType = preload("res://scripts/account_security_view.gd")
@@ -34,6 +35,8 @@ var status:Label
 var selected_class := "Warrior"
 var selected_server := "Eternal"
 var feed_visibility := "friends"
+var friends_page_open := false  ## the friends screen is showing and should refresh with new data
+var friends_notice := ""
 var touch_move := Vector2.ZERO
 var movement_enabled := false
 var registry := PluginRegistryType.new()
@@ -146,6 +149,16 @@ func _remote_auth_completed(result: Dictionary):
 	if path.begins_with("/v1/profile?"):
 		store_player_profile(result)
 		return
+	if path == "/v1/presence/heartbeat":
+		return
+	if path == "/v1/presence/friends":
+		# Not the friends list: only who is online, so it must not reach the code below.
+		if result.get("ok", false):
+			PresenceProvider.apply(result, social)
+		return
+	if path.begins_with("/v1/friends/") and path != "/v1/friends":
+		finish_friend_action(result)
+		return
 	if not result.get("ok", false):
 		return
 	if result.has("friends"):
@@ -162,8 +175,20 @@ func _remote_auth_completed(result: Dictionary):
 		social.friend_requests = []
 		for request in result.requests:
 			social.receive_friend_request(str(request.get("username", request)))
+	if result.has("outgoing"):
+		social.outgoing = result.outgoing
+	if result.has("blocked"):
+		social.blocked = result.blocked
 	if result.has("friends") and screen == Screen.HOME:
 		show_home()
+	elif result.has("friends") and friends_page_open:
+		show_friends()
+
+
+## A cancel, remove, block or unblock finished: say so, then reload the lists.
+func finish_friend_action(result: Dictionary):
+	friends_notice = "Done." if result.get("ok", false) else str(result.get("message", "That did not work."))
+	remote_auth.list_friends()
 
 
 func finish_profile_save(result: Dictionary):
@@ -261,7 +286,8 @@ func sign_out():
 	show_title()
 
 
-func _physics_process(_delta):
+func _physics_process(delta):
+	_tick_presence(delta)
 	var playing = screen == Screen.GAME and movement_enabled
 	camera_rig.enabled = playing
 	player.enabled = playing
@@ -269,6 +295,15 @@ func _physics_process(_delta):
 		return
 	player.camera_yaw = camera_rig.yaw
 	player.touch_move = touch_move
+
+
+## Friend presence runs only while its module is enabled and a session exists.
+func _tick_presence(delta: float):
+	if module_manager.get_state("presence") != "enabled":
+		return
+	var provider = module_manager.modules.get("presence", {}).get("provider")
+	if provider != null and provider.has_method("tick"):
+		provider.tick(delta, remote_auth)
 
 
 ## Screen API. The screens live in scripts/screens/; these keep the shell's public methods stable.

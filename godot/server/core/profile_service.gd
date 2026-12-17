@@ -14,7 +14,9 @@ func handle_get(username: String, query: String) -> Dictionary:
 	if target == "":
 		return _fail(404, "Player not found.")
 	if not can_view(target, username):
-		return _fail(403, profile_rules.hidden_reason(str(accounts[target].get("privacy", "public"))))
+		# A block gives the same answer as a private profile, so it is not revealed.
+		var reason_privacy := "private" if ctx.friends.has_blocked(target, username) else str(accounts[target].get("privacy", "public"))
+		return _fail(403, profile_rules.hidden_reason(reason_privacy))
 	var profile := view_for(accounts[target], username)
 	return {"code": 200, "body": {"ok": true, "profile": profile}}
 
@@ -39,6 +41,8 @@ func can_view(target: String, viewer: String) -> bool:
 	if not accounts.has(target) or not accounts.has(viewer):
 		return false
 	var moderator := permissions.allowed(accounts[viewer], "content.moderate")
+	if ctx.friends.has_blocked(target, viewer) and not moderator:
+		return false
 	return profile_rules.can_view(str(accounts[target].get("privacy", "public")), target == viewer, ctx.friends.are_friends(target, viewer), moderator)
 
 
@@ -61,7 +65,11 @@ func view_for(row: Dictionary, viewer: String) -> Dictionary:
 	view["display_name"] = str(row.get("display_name", ""))
 	view["status"] = str(row.get("status", ""))
 	view["bio"] = str(row.get("bio", ""))
-	view["online"] = ctx.sessions.has_active(row)
+	# A live session is never shown to ordinary players: presence is the optional
+	# presence module's job, and it honors invisible mode. Staff and the owner may see it.
+	var username := str(row.get("username", ""))
+	if viewer == username or permissions.allowed(accounts[viewer], "content.moderate"):
+		view["online"] = ctx.sessions.has_active(row)
 	return view
 
 
