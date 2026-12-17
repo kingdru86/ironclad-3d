@@ -38,3 +38,20 @@ func rate_allow(bucket: String, limit: int, window: int) -> bool:
 ## example "account.registered". Payloads carry public identifiers only.
 func announce(topic: String, payload: Dictionary) -> int:
 	return _ctx.modules.host.events.publish(topic, payload)
+
+
+## The account name for a 7-digit User ID or a name, or "" when nobody matches.
+func resolve_user(lookup: String) -> String:
+	return _ctx.store.resolve_user(lookup)
+
+
+## The stable public ID of an account name, or "" when the account does not exist.
+func user_id_of(username: String) -> String:
+	return str(_ctx.store.accounts.get(username, {}).get("user_id", ""))
+
+
+## The public card (name and ID) of an account, or an empty dictionary.
+func card_of(username: String) -> Dictionary:
+	if not _ctx.store.accounts.has(username):
+		return {}
+	return _ctx.profiles.card(_ctx.store.accounts[username])

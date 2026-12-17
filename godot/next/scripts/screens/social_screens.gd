@@ -246,6 +246,11 @@ func show_friends():
 			pending.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
 			request_row.add_child(pending)
 		content.add_child(request_row)
+	var friends_title = Label.new()
+	friends_title.text = "FRIENDS"
+	friends_title.add_theme_font_size_override("font_size", 16)
+	friends_title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	content.add_child(friends_title)
 	for friend in social.friends:
 		var friend_presence = social.get_presence(str(friend))
 		var friend_profile = social.get_profile(str(friend))
@@ -269,7 +274,8 @@ func show_friends():
 		details.add_child(friend_id)
 		row.add_child(details)
 		var chat = Button.new()
-		chat.text = "MESSAGE"
+		chat.text = "CHAT"
+		chat.add_theme_font_size_override("font_size", 13)
 		chat.pressed.connect(func(): show_messages_to(str(friend)))
 		row.add_child(chat)
 		var friend_key = str(friend_profile.get("user_id", friend))
@@ -289,6 +295,7 @@ func show_friends():
 func friend_action_button(text: String, action: Callable) -> Button:
 	var button = Button.new()
 	button.text = text
+	button.add_theme_font_size_override("font_size", 13)
 	button.pressed.connect(func():
 		if remote_auth.session_token != "":
 			action.call()
@@ -320,7 +327,120 @@ func show_messages_to(friend: String):
 	show_messages(friend)
 
 
+## True when messages go through the server: signed in and the messenger module is on.
+func messenger_active() -> bool:
+	return remote_auth.session_token != "" and module_manager.get_state("messenger") == "enabled"
+
+
+## The server-backed Messages screen: the conversation list, then one open chat.
+func show_chat(peer: String = ""):
+	var center = social_page("MESSAGES")
+	content = center
+	content.add_theme_constant_override("separation", 10)
+	add_title("MESSAGES", 28, appearance.color_for("#ffe2a0"))
+	app.chat_peer = peer
+	app.chat_list = VBoxContainer.new()
+	app.chat_list.add_theme_constant_override("separation", 6)
+	content.add_child(app.chat_list)
+	if peer == "":
+		remote_auth.list_conversations()
+		fill_conversations()
+		add_button("BACK TO COMMUNITY", show_home)
+		return
+	social.thread = {}
+	remote_auth.open_thread(peer)
+	var compose = TextEdit.new()
+	compose.placeholder_text = "Write a message"
+	compose.custom_minimum_size.y = 80
+	content.add_child(compose)
+	var send = Button.new()
+	send.text = "SEND"
+	send.pressed.connect(func():
+		var text: String = compose.text.strip_edges()
+		if text != "":
+			remote_auth.send_chat_message(peer, text)
+			compose.text = ""
+	)
+	content.add_child(send)
+	add_button("ALL CONVERSATIONS", func(): show_chat(""))
+	fill_chat()
+
+
+## Draws the open chat into app.chat_list. Safe to call again whenever data arrives.
+func fill_chat():
+	var list: VBoxContainer = app.chat_list
+	for child in list.get_children():
+		list.remove_child(child)
+		child.queue_free()
+	var heading = Label.new()
+	heading.text = "Chat with %s" % str(social.thread.get("peer", {}).get("username", app.chat_peer))
+	heading.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	list.add_child(heading)
+	if app.chat_notice != "":
+		var notice = Label.new()
+		notice.text = app.chat_notice
+		notice.add_theme_color_override("font_color", appearance.color_for("#ffcf88"))
+		list.add_child(notice)
+		app.chat_notice = ""
+	var messages: Array = social.thread.get("messages", [])
+	if messages.is_empty():
+		var empty = Label.new()
+		empty.text = "No messages yet. Say hello."
+		list.add_child(empty)
+	for message in messages:
+		list.add_child(_chat_row(message))
+
+
+func _chat_row(message: Dictionary) -> Control:
+	var row = HBoxContainer.new()
+	var label = Label.new()
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var deleted: bool = message.get("deleted", false)
+	label.text = "(message deleted)" if deleted else str(message.get("body", ""))
+	if message.get("mine", false):
+		label.text = "You: " + label.text
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	row.add_child(label)
+	var peer: String = app.chat_peer
+	var id: int = int(message.get("id", 0))
+	if not deleted and message.get("mine", false):
+		row.add_child(friend_action_button("DELETE", func(): remote_auth.delete_chat_message(peer, id)))
+	elif not deleted:
+		row.add_child(friend_action_button("REPORT", func(): remote_auth.report_chat_message(peer, id, "Reported from chat")))
+	return row
+
+
+func refresh_conversations():
+	for child in app.chat_list.get_children():
+		app.chat_list.remove_child(child)
+		child.queue_free()
+	fill_conversations()
+
+
+## The list of conversations with unread counts. Opens a chat when one is tapped.
+func fill_conversations():
+	var list: VBoxContainer = app.chat_list
+	if social.conversations.is_empty():
+		var empty = Label.new()
+		empty.text = "No conversations yet. Open a friend and tap CHAT."
+		list.add_child(empty)
+	for row in social.conversations:
+		var peer: String = str(row.get("peer", {}).get("username", ""))
+		var unread: int = int(row.get("unread", 0))
+		var button = Button.new()
+		button.text = "%s%s  —  %s" % [peer, "  (%d new)" % unread if unread > 0 else "", str(row.get("last", {}).get("body", ""))]
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.clip_text = true
+		button.pressed.connect(func(): show_chat(peer))
+		list.add_child(button)
+
+
 func show_messages(selected_friend: String = ""):
+	if messenger_active():
+		show_chat(selected_friend)
+		return
 	var center = social_page("MESSAGES")
 	content = center
 	content.add_theme_constant_override("separation", 10)

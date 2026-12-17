@@ -8,6 +8,7 @@ const AuthServiceType = preload("res://scripts/auth_service.gd")
 const EventBusType = preload("res://scripts/event_bus.gd")
 const ModuleManagerType = preload("res://scripts/module_manager.gd")
 const PresenceProvider = preload("res://modules/presence/provider.gd")
+const MessengerProvider = preload("res://modules/messenger/provider.gd")
 const UpdateServiceType = preload("res://scripts/update_service.gd")
 const RemoteAuthServiceType = preload("res://scripts/remote_auth_service.gd")
 const AccountSecurityViewType = preload("res://scripts/account_security_view.gd")
@@ -37,6 +38,9 @@ var selected_server := "Eternal"
 var feed_visibility := "friends"
 var friends_page_open := false  ## the friends screen is showing and should refresh with new data
 var friends_notice := ""
+var chat_peer := ""  ## the player whose chat is showing ("" when none)
+var chat_notice := ""
+var chat_list: VBoxContainer  ## where the open chat's messages are drawn
 var touch_move := Vector2.ZERO
 var movement_enabled := false
 var registry := PluginRegistryType.new()
@@ -156,6 +160,9 @@ func _remote_auth_completed(result: Dictionary):
 		if result.get("ok", false):
 			PresenceProvider.apply(result, social)
 		return
+	if path.begins_with("/v1/messages/"):
+		finish_message_call(path, result)
+		return
 	if path.begins_with("/v1/friends/") and path != "/v1/friends":
 		finish_friend_action(result)
 		return
@@ -183,6 +190,36 @@ func _remote_auth_completed(result: Dictionary):
 		show_home()
 	elif result.has("friends") and friends_page_open:
 		show_friends()
+
+
+## A messenger reply: keep the conversation list and the open chat up to date.
+func finish_message_call(path: String, result: Dictionary):
+	if not result.get("ok", false):
+		if path in ["/v1/messages/send", "/v1/messages/delete", "/v1/messages/report"]:
+			chat_notice = str(result.get("message", "That did not work."))
+			show_chat_again()
+		return
+	if path == "/v1/messages/conversations":
+		social.conversations = result.get("conversations", [])
+		if chat_peer == "" and is_instance_valid(chat_list):
+			social_screens.refresh_conversations()
+		return
+	if path.begins_with("/v1/messages/thread"):
+		social.thread = result
+		show_chat_again()
+		return
+	# send, delete or report succeeded: reload the open chat.
+	if path == "/v1/messages/report":
+		chat_notice = "Reported. A moderator will look at it."
+	if chat_peer != "":
+		remote_auth.open_thread(chat_peer)
+		remote_auth.list_conversations()
+
+
+## Refills only the message list, so text being typed is never lost.
+func show_chat_again():
+	if chat_peer != "" and is_instance_valid(chat_list):
+		social_screens.fill_chat()
 
 
 ## A cancel, remove, block or unblock finished: say so, then reload the lists.
@@ -299,6 +336,10 @@ func _physics_process(delta):
 
 ## Friend presence runs only while its module is enabled and a session exists.
 func _tick_presence(delta: float):
+	if module_manager.get_state("messenger") == "enabled":
+		var messenger = module_manager.modules.get("messenger", {}).get("provider")
+		if messenger != null and messenger.has_method("tick"):
+			messenger.tick(delta, remote_auth, chat_peer)
 	if module_manager.get_state("presence") != "enabled":
 		return
 	var provider = module_manager.modules.get("presence", {}).get("provider")

@@ -44,7 +44,12 @@ class Adapter:
 
 	func module_start(context: Dictionary) -> Variant:
 		if provider.has_method("module_start"):
-			return provider.call("module_start", context)
+			# Lifecycle modules may keep documents too: they find the store in context["documents"].
+			var documents := DocumentStore.new()
+			var with_documents: Dictionary = context.duplicate()
+			if documents.configure(context["id"], data_dir, repository):
+				with_documents["documents"] = documents
+			return provider.call("module_start", with_documents)
 		if not provider.has_method("initialize"):
 			return true  # stateless module: it only answers requests
 		var store := DocumentStore.new()
