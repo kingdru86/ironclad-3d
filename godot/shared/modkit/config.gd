@@ -13,6 +13,9 @@ static func resolve(manifest: Dictionary, overrides: Dictionary) -> Dictionary:
 	var schema: Dictionary = manifest["config"]["schema"]
 	var merged: Dictionary = defaults.duplicate(true)
 	var errors: Array = []
+	if defaults.is_empty() and schema.is_empty():
+		# Older manifests declare no settings; accept the operator's file as written.
+		return {"ok": true, "config": overrides.duplicate(true), "errors": errors}
 	for key in overrides:
 		if not defaults.has(key) and not schema.has(key):
 			errors.append("unknown setting '%s'" % key)

@@ -62,6 +62,11 @@ class Adapter:
 		return provider.call("handle", method, endpoint, body, context)
 
 
+## Starts with an empty host so lookups are safe before start() (tests, tools).
+func _init() -> void:
+	host = Host.new("server", CORE_API)
+
+
 func start(data_directory: String, database: Variant = null) -> void:
 	data_dir = data_directory
 	repository = database
@@ -122,6 +127,8 @@ func set_enabled(id: String, enabled: bool) -> bool:
 
 
 func _load_provider(manifest: Dictionary) -> Object:
+	if manifest["entrypoint"].is_empty():
+		return null
 	var script: Variant = load(manifest["entrypoint"])
 	if script == null or not script is GDScript:
 		return null

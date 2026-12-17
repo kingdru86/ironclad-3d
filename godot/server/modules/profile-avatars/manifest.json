@@ -1,1 +1,17 @@
-{"id":"profile-avatars","version":"1.0.0","core_api":1,"entrypoint":"server.gd","route_prefix":"/v1/avatars/","migration_namespace":"profile_avatars","dependencies":[]}
+{
+  "manifest_version": 2,
+  "id": "profile-avatars",
+  "name": "Profile Avatars",
+  "version": "1.0.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {},
+  "entrypoint": "res://modules/profile-avatars/server.gd",
+  "routes": {
+    "prefix": "/v1/avatars/",
+    "max_request_bytes": 60000
+  },
+  "migration_namespace": "profile_avatars"
+}

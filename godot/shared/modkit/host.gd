@@ -36,6 +36,8 @@ var loader: Callable
 var data_root: String = ""
 ## Operator configuration overrides: {module_id: {setting: value}}.
 var config_overrides: Dictionary = {}
+## Optional Callable(id: String, state: String, reason: String), called after every state change.
+var on_state_change: Callable
 
 var _records: Dictionary = {}
 var _remote: Variant = null
@@ -162,8 +164,7 @@ func disable(id: String) -> bool:
 	if not _records.has(id) or not state_store.set_enabled(id, false):
 		return false
 	_stop(id)
-	_records[id]["state"] = "disabled"
-	_records[id]["reason"] = "disabled by operator"
+	_mark(id, "disabled", "disabled by operator")
 	reconcile()
 	return true
 
@@ -263,9 +264,7 @@ func _try_start(id: String) -> void:
 
 
 func _load_provider(manifest: Dictionary) -> Object:
-	if manifest["entrypoint"].is_empty() or not loader.is_valid():
-		return null
-	return loader.call(manifest)
+	return loader.call(manifest) if loader.is_valid() else null
 
 
 func _migrate(id: String, provider: Object) -> String:
@@ -307,8 +306,11 @@ func _stop(id: String) -> void:
 
 
 func _mark(id: String, state: String, reason: String) -> void:
+	var changed: bool = _records[id]["state"] != state
 	_records[id]["state"] = state
 	_records[id]["reason"] = reason
+	if changed and on_state_change.is_valid():
+		on_state_change.call(id, state, reason)
 
 
 func _context(id: String) -> Dictionary:

@@ -50,6 +50,10 @@ func revoke_session(session_id:String):
 func sign_out_other_devices():
 	_request("/v1/auth/logout_all",{"keep_current":true},true)
 
+## Asks the server which optional modules it runs (no sign-in needed).
+func load_server_modules():
+	_request("/v1/modules",{},false,HTTPClient.METHOD_GET)
+
 func restore_session():
 	if session_token.is_empty(): return
 	_request("/v1/auth/session",{},true)

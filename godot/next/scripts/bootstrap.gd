@@ -52,6 +52,7 @@ func _ready():
 	update_service=UpdateServiceType.new()
 	add_child(update_service)
 	remote_auth=RemoteAuthServiceType.new(); add_child(remote_auth); remote_auth.completed.connect(_remote_auth_completed)
+	remote_auth.load_server_modules()
 	remote_auth.restore_session()
 	update_service.mandatory_update.connect(_show_required_update)
 	register_core_modules()
@@ -80,6 +81,11 @@ func _remote_auth_completed(result:Dictionary):
 	var path=str(result.get("path",""))
 	var succeeded=bool(result.get("ok",false))
 	match path:
+		"/v1/modules":
+			# Client modules that need a server module the server lacks are switched off.
+			if succeeded: module_manager.apply_server_report(result)
+			else: module_manager.clear_server_report()
+			return
 		"/v1/auth/register":
 			if pending_auth_mode!="register": return
 			show_auth_message(result,"Account creation failed.")
