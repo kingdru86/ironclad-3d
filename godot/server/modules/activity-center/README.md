@@ -23,3 +23,14 @@ incremental/asynchronous storage and rate limits for production load.
 
 Automated tests: `tests/activity_module_test.gd`, `tools/test_community_http.py`
 and the real MySQL integration runner. See the client module README for limitations.
+
+## P6 additions
+
+POST `/v1/activity/edit` (author only), `/v1/activity/delete` (author or moderator),
+`/v1/activity/comment` with optional `parent` (replies, one level deep),
+`/v1/activity/comment/delete` (comment author, post author or moderator),
+`/v1/activity/report`, GET `/v1/activity/reports` and POST `/v1/activity/reports/resolve`
+(moderators, `content.moderate`). Per-player limits: 10 posts, 30 edits, 30 comments,
+120 reactions, 10 reports and 60 deletions per hour. Blocked players neither see nor reply
+to each other. Comments saved before replies existed receive ids when the feed loads.
+Tests: `tools/test_posts_http.py`.

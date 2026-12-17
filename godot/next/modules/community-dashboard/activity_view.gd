@@ -40,25 +40,91 @@ func _render_feed():
 	if model.entries.is_empty():
 		feed.add_child(label("Your activity starts here",18)); feed.add_child(label("Posts and shared game milestones appear chronologically. No recommendations or invented achievements.",13,"muted")); return
 	for entry in model.entries:
-		var card=PanelContainer.new(); card.name="ActivityCard"; card.add_theme_stylebox_override("panel",style("card")); feed.add_child(card)
-		var box=VBoxContainer.new(); box.add_theme_constant_override("separation",8); card.add_child(box)
-		var top=HBoxContainer.new(); box.add_child(top)
-		var icon=TextureRect.new(); var icon_name={"achievement":"trophy","pvp":"swords","rare_item":"collections","pet":"friends","guild":"friends","progression":"trophy","announcement":"notifications","post":"messages"}.get(str(entry.get("kind","post")),"trophy"); icon.texture=load("res://modules/community-dashboard/assets/"+icon_name+".svg"); icon.modulate=context.appearance.token("highlight"); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.custom_minimum_size=Vector2(28,30); top.add_child(icon)
-		var identity=VBoxContainer.new(); identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL; top.add_child(identity)
-		identity.add_child(label(str(entry.get("author","")),16)); identity.add_child(label(_age(int(entry.get("created_at",0))),12,"muted"))
+		feed.add_child(_render_entry(entry))
+
+
+## One post: header with its actions, the words (or the editor), screenshot, reactions and comments.
+func _render_entry(entry:Dictionary) -> PanelContainer:
+	var id:=str(entry.get("id",""))
+	var mine:bool=str(entry.get("author",""))==model.viewer
+	var card=PanelContainer.new(); card.name="ActivityCard"; card.add_theme_stylebox_override("panel",style("card"))
+	var box=VBoxContainer.new(); box.add_theme_constant_override("separation",8); card.add_child(box)
+	var top=HBoxContainer.new(); box.add_child(top)
+	top.add_child(_kind_icon(str(entry.get("kind","post"))))
+	var identity=VBoxContainer.new(); identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL; top.add_child(identity)
+	identity.add_child(label(str(entry.get("author","")),16))
+	var age:=_age(int(entry.get("created_at",0)))
+	if entry.has("edited_at"): age+="  •  edited"
+	identity.add_child(label(age,12,"muted"))
+	if entry.get("kind","post")=="post":
+		if mine:
+			top.add_child(small_button("EDIT",func(): model.start_editing(id)))
+			top.add_child(small_button("DELETE",func(): model.delete_post(id)))
+		else:
+			top.add_child(small_button("REPORT",func(): model.report(id)))
+	if model.editing_id==id:
+		box.add_child(_editor(id,str(entry.get("body",""))))
+	else:
 		box.add_child(label(str(entry.get("body","")),15))
-		if not str(entry.get("title","")).is_empty(): box.add_child(label(str(entry.title),16,"highlight"))
-		if entry.get("has_image",false):
-			var id=str(entry.id)
-			if model.images.has(id):
-				var photo=TextureRect.new(); photo.texture=model.images[id]; photo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; photo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; photo.custom_minimum_size.y=170; box.add_child(photo)
-			else:
-				var load_photo=Button.new(); load_photo.text="▧ View screenshot"; load_photo.pressed.connect(func(): model.load_image(id)); box.add_child(load_photo)
-		var controls=HBoxContainer.new(); box.add_child(controls)
-		var reaction=Button.new(); reaction.text="♡ "+str(entry.get("reactions",[]).size()); reaction.tooltip_text="Toggle reaction"; reaction.pressed.connect(func(): model.react(str(entry.id))); controls.add_child(reaction)
-		var comment=LineEdit.new(); comment.placeholder_text="Write a comment…"; comment.size_flags_horizontal=Control.SIZE_EXPAND_FILL; controls.add_child(comment)
-		var send=Button.new(); send.text="↵"; send.tooltip_text="Post comment"; send.pressed.connect(func(): model.comment(str(entry.id),comment.text)); controls.add_child(send)
-		for reply in entry.get("comments",[]): box.add_child(label(str(reply.author)+": "+str(reply.body),12,"muted"))
+	if not str(entry.get("title","")).is_empty(): box.add_child(label(str(entry.title),16,"highlight"))
+	if entry.get("has_image",false): box.add_child(_screenshot(id))
+	var controls=HBoxContainer.new(); box.add_child(controls)
+	var reaction=Button.new(); reaction.text="♡ "+str(entry.get("reactions",[]).size()); reaction.tooltip_text="Toggle reaction"; reaction.pressed.connect(func(): model.react(id)); controls.add_child(reaction)
+	var comment=LineEdit.new(); comment.size_flags_horizontal=Control.SIZE_EXPAND_FILL; controls.add_child(comment)
+	comment.text=str(model.comment_drafts.get(id,"")); comment.text_changed.connect(func(value:String): model.comment_drafts[id]=value)
+	var replying:bool=model.reply_post==id
+	comment.placeholder_text="Reply to %s…" % model.reply_name if replying else "Write a comment…"
+	var send=Button.new(); send.text="↵"; send.tooltip_text="Post comment"; send.pressed.connect(func(): model.comment(id,comment.text,model.reply_to if replying else "")); controls.add_child(send)
+	if replying: controls.add_child(small_button("CANCEL",func(): model.stop_replying(); model.changed.emit()))
+	for item in entry.get("comments",[]): box.add_child(_render_comment(id,item,mine))
+	return card
+
+
+## A comment or reply. Replies are indented under their comment's author line.
+func _render_comment(post_id:String,item:Dictionary,post_is_mine:bool) -> HBoxContainer:
+	var row=HBoxContainer.new()
+	if str(item.get("parent",""))!="":
+		var indent=Control.new(); indent.custom_minimum_size.x=22; row.add_child(indent)
+	var deleted:bool=item.get("deleted",false)
+	var words:="(comment deleted)" if deleted else str(item.author)+": "+str(item.body)
+	var text=label(words,12,"muted"); text.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(text)
+	if deleted: return row
+	var comment_id:=str(item.get("id",""))
+	row.add_child(small_button("REPLY",func(): model.start_replying(post_id,comment_id,str(item.author))))
+	if str(item.author)==model.viewer or post_is_mine:
+		row.add_child(small_button("DELETE",func(): model.delete_comment(post_id,comment_id)))
+	if str(item.author)!=model.viewer:
+		row.add_child(small_button("REPORT",func(): model.report(post_id,comment_id)))
+	return row
+
+
+func _editor(id:String,current:String) -> VBoxContainer:
+	var editor=VBoxContainer.new()
+	var field=TextEdit.new(); field.text=model.edit_draft if model.edit_draft!="" else current; field.text_changed.connect(func(): model.edit_draft=field.text); field.custom_minimum_size.y=74; field.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY; editor.add_child(field)
+	var actions=HBoxContainer.new(); editor.add_child(actions)
+	actions.add_child(small_button("SAVE",func(): model.edit(id,field.text)))
+	actions.add_child(small_button("CANCEL",func(): model.start_editing("")))
+	return editor
+
+
+func _screenshot(id:String) -> Control:
+	if model.images.has(id):
+		var photo=TextureRect.new(); photo.texture=model.images[id]; photo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; photo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; photo.custom_minimum_size.y=170
+		return photo
+	var load_photo=Button.new(); load_photo.text="▧ View screenshot"; load_photo.pressed.connect(func(): model.load_image(id))
+	return load_photo
+
+
+func _kind_icon(kind:String) -> TextureRect:
+	var names:={"achievement":"trophy","pvp":"swords","rare_item":"collections","pet":"friends","guild":"friends","progression":"trophy","announcement":"notifications","post":"messages"}
+	var icon=TextureRect.new(); icon.texture=load("res://modules/community-dashboard/assets/"+names.get(kind,"trophy")+".svg"); icon.modulate=context.appearance.token("highlight"); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.custom_minimum_size=Vector2(28,30)
+	return icon
+
+
+func small_button(text:String,action:Callable) -> Button:
+	var button=Button.new(); button.text=text; button.add_theme_font_size_override("font_size",11); button.pressed.connect(action)
+	return button
+
 
 func _choose_image():
 	var picker=FileDialog.new(); picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE; picker.access=FileDialog.ACCESS_FILESYSTEM; picker.use_native_dialog=true; picker.filters=PackedStringArray(["*.png ; PNG screenshots"]); add_child(picker)

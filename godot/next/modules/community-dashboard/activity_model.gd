@@ -10,6 +10,12 @@ var sharing:="friends"
 var automatic_sharing:=false
 var online:=false
 var post_revision:=0
+var editing_id:=""  ## the post being edited, or ""
+var reply_post:=""  ## the post a reply is being written under, or ""
+var reply_to:=""  ## the comment being replied to
+var reply_name:=""  ## who that comment's author is
+var edit_draft:=""  ## text typed into the post editor, kept across redraws
+var comment_drafts:={}  ## post id -> comment text typed but not yet sent
 
 func configure(context:Dictionary):
 	if viewer!=str(context.account.get("username","")):
@@ -40,8 +46,39 @@ func post(body:String,image_data:String=""):
 func react(id:String):
 	if transport!=null: transport.request_json("/v1/activity/react",{"id":id})
 
-func comment(id:String,body:String):
-	if transport!=null: transport.request_json("/v1/activity/comment",{"id":id,"body":body})
+func comment(id:String,body:String,parent:String=""):
+	if transport==null: return
+	var data:={"id":id,"body":body}
+	comment_drafts.erase(id)
+	if parent!="": data["parent"]=parent
+	transport.request_json("/v1/activity/comment",data)
+	stop_replying()
+
+## Post actions. Each reply refreshes the feed, so the screen always shows the server's truth.
+func edit(id:String,body:String):
+	if transport!=null: transport.request_json("/v1/activity/edit",{"id":id,"body":body})
+
+func delete_post(id:String):
+	if transport!=null: transport.request_json("/v1/activity/delete",{"id":id})
+
+func delete_comment(id:String,comment_id:String):
+	if transport!=null: transport.request_json("/v1/activity/comment/delete",{"id":id,"comment_id":comment_id})
+
+func report(id:String,comment_id:String=""):
+	if transport==null: return
+	var data:={"id":id,"reason":"Reported from the feed"}
+	if comment_id!="": data["comment_id"]=comment_id
+	transport.request_json("/v1/activity/report",data)
+	message="Reported. A moderator will look at it."; changed.emit()
+
+func start_editing(id:String):
+	editing_id=id; edit_draft=""; changed.emit()
+
+func start_replying(post_id:String,comment_id:String,name:String):
+	reply_post=post_id; reply_to=comment_id; reply_name=name; changed.emit()
+
+func stop_replying():
+	reply_post=""; reply_to=""; reply_name=""
 
 func load_image(id:String):
 	if transport!=null: transport.request_json("/v1/activity/image?id="+id,{},true,HTTPClient.METHOD_GET)
@@ -52,11 +89,17 @@ func preferences(visibility:String,automatic:bool):
 func _response(result:Dictionary):
 	if not str(result.get("path","")).begins_with("/v1/activity/"): return
 	if not result.get("ok",false): message=str(result.get("message","Activity service unavailable.")); changed.emit(); return
+	var message_changed:bool=message!="" or not online
 	online=true; message=""
+	if str(result.path)=="/v1/activity/edit" or str(result.path)=="/v1/activity/delete": editing_id=""; edit_draft=""
 	if str(result.path)=="/v1/activity/posts": post_revision+=1
-	if result.has("activities"): entries=result.activities
 	if result.has("preferences"):
 		sharing=str(result.preferences.get("visibility","friends")); automatic_sharing=bool(result.preferences.get("automatic",false))
+	if result.has("activities"):
+		# The feed is polled; when nothing changed, do not redraw it under the player's fingers.
+		var unchanged:bool=entries==result.activities
+		entries=result.activities
+		if unchanged and not message_changed: return
 	if result.has("image"):
 		var image=Image.new()
 		if image.load_png_from_buffer(Marshalls.base64_to_raw(result.image.data))==OK: images[str(result.image.id)]=ImageTexture.create_from_image(image)
