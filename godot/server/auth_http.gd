@@ -28,6 +28,7 @@ const AuthServiceType := preload("res://core/auth_service.gd")
 const AdminServiceType := preload("res://core/admin_service.gd")
 const HttpRouterType := preload("res://core/http_router.gd")
 const HttpServerType := preload("res://core/http_server.gd")
+const ModuleApiType := preload("res://core/module_api.gd")
 const Fields := preload("res://core/request_fields.gd")
 
 const DEFAULT_HTTP_PORT := 8080
@@ -63,6 +64,7 @@ func start() -> bool:
 		return false
 	if not ctx.admin.bootstrap_administrators():
 		return false
+	ctx.modules.core_services = {"core.api": ModuleApiType.new(ctx)}
 	ctx.modules.start(ctx.store.path, ctx.store.repository)
 	if not _start_update_distribution():
 		return false

@@ -35,19 +35,19 @@ func handle_register(body: Dictionary) -> Dictionary:
 	if accounts.has(account_name):
 		return _fail(409, "Username is already registered.")
 	accounts[account_name] = {
-		"username": account_name,
-		"user_id": ctx.store.new_user_id(),
-		"password": ctx.passwords.hash_password(password),
-		"display_name": "",
-		"status": "",
-		"bio": "",
-		"privacy": "public",
-		"friends": [],
-		"requests": [],
-		"characters": [],
-		"sessions": [],
-		"recovery": [],
-		"user_level": 10,
+		"username": account_name, 
+		"user_id": ctx.store.new_user_id(), 
+		"password": ctx.passwords.hash_password(password), 
+		"display_name": "", 
+		"status": "", 
+		"bio": "", 
+		"privacy": "public", 
+		"friends": [], 
+		"requests": [], 
+		"characters": [], 
+		"sessions": [], 
+		"recovery": [], 
+		"user_level": 10, 
 	}
 	var codes := _new_recovery_codes(account_name)
 	var reply := login(account_name, _clean_device(str(body.get("device", ""))))
@@ -55,6 +55,7 @@ func handle_register(body: Dictionary) -> Dictionary:
 		accounts.erase(account_name)
 		return reply
 	reply.body["recovery_codes"] = codes
+	_announce("account.registered", {"username": account_name, "user_id": str(accounts[account_name].user_id)})
 	return reply
 
 
@@ -122,12 +123,12 @@ func handle_session_list(username: String, session_id: String) -> Dictionary:
 		if int(item.expires) <= now:
 			continue
 		rows.append({
-			"id": str(item.id),
-			"device": str(item.device),
-			"created": int(item.created),
-			"last_seen": int(item.last_seen),
-			"expires": int(item.expires),
-			"current": str(item.id) == session_id,
+			"id": str(item.id), 
+			"device": str(item.device), 
+			"created": int(item.created), 
+			"last_seen": int(item.last_seen), 
+			"expires": int(item.expires), 
+			"current": str(item.id) == session_id, 
 		})
 	return {"code": 200, "body": {"ok": true, "sessions": rows}}
 
@@ -180,8 +181,13 @@ func login(name: String, device := "") -> Dictionary:
 	var token: String = ctx.sessions.create(name, device)
 	if not ctx.store.save():
 		accounts[name] = previous
-		return {"code":503, "body":{"ok":false, "error":"Session storage unavailable."}}
-	return {"code":200, "body":{"ok":true, "token":token, "account":ctx.profiles.private_account(accounts[name])}}
+		return _fail(503, "Session storage unavailable.")
+	_announce("account.signed_in", {"username": name, "user_id": str(accounts[name].user_id)})
+	return {"code": 200, "body": {
+		"ok": true, 
+		"token": token, 
+		"account": ctx.profiles.private_account(accounts[name]), 
+	}}
 
 
 func _new_recovery_codes(name: String) -> Array:

@@ -41,6 +41,7 @@ func _request(username: String, account: Dictionary, body: Dictionary) -> Dictio
 	if not already_asked and username not in account.friends:
 		accounts[target].requests.append(username)
 		_save()
+		_announce("friends.requested", {"from": username, "to": target})
 	return {"code": 200, "body": {"ok": true}}
 
 
@@ -56,4 +57,6 @@ func _respond(username: String, account: Dictionary, body: Dictionary) -> Dictio
 		if username not in accounts[requester].friends:
 			accounts[requester].friends.append(username)
 	_save()
+	if accept:
+		_announce("friends.accepted", {"user": username, "friend": requester})
 	return {"code": 200, "body": {"ok": true, "accepted": accept}}

@@ -30,9 +30,10 @@ func _initialize() -> void:
 	test_fields()
 	test_rate_limiter()
 	test_characters_and_friends()
+	test_events_and_module_api()
 	service.free()
 	if failures == 0:
-		print("PASS: request fields, rate limiter, characters and friends")
+		print("PASS: request fields, rate limiter, characters, friends, events and module API")
 	quit(0 if failures == 0 else 1)
 
 
@@ -93,3 +94,18 @@ func test_characters_and_friends() -> void:
 	check(call_as(bob, "POST", "/v1/friends/respond", {"user_id": alice_id, "accept": true}).body.accepted == true, "request accepted")
 	check(service.ctx.friends.are_friends("alice", "bob") and service.ctx.friends.are_friends("bob", "alice"), "friendship is mutual")
 	check(call_as(bob, "POST", "/v1/friends/respond", {"user_id": alice_id, "accept": true}).code == 404, "answered requests cannot be answered twice")
+
+
+func test_events_and_module_api() -> void:
+	var heard: Array = []
+	service.ctx.modules.host.events.subscribe("test", "*", func(topic: String, payload: Dictionary) -> void: heard.append([topic, payload]))
+	var carol := register("carol")
+	var topics: Array = heard.map(func(entry: Array) -> String: return entry[0])
+	check(topics.has("account.registered") and topics.has("account.signed_in"), "registration announces itself")
+	check(not JSON.stringify(heard).contains("password") and not JSON.stringify(heard).contains(carol), "events never carry secrets or tokens")
+	call_as(carol, "POST", "/v1/profile", {"display_name": "Carol"})
+	check(heard.any(func(entry: Array) -> bool: return entry[0] == "profile.updated"), "profile update announces itself")
+	var api = load("res://core/module_api.gd").new(service.ctx)
+	check(api.account_exists("carol") and not api.account_exists("nobody"), "module API sees accounts exist")
+	check(api.can_view_profile("carol", "carol") and not api.can_view_profile("carol", "nobody"), "module API applies the visibility rule")
+	check(api.rate_allow("probe", 1, 60) and not api.rate_allow("probe", 1, 60), "module API shares the limiter")

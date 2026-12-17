@@ -50,6 +50,11 @@ func _save() -> bool:
 	return ctx.store.save()
 
 
+## Tells optional modules that something happened. Payloads hold public identifiers only.
+func _announce(topic: String, payload: Dictionary) -> void:
+	ctx.modules.host.events.publish(topic, payload)
+
+
 func _int_field(body: Dictionary, key: String, default_value := 0) -> int:
 	return Fields.int_field(body, key, default_value)
 

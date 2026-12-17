@@ -27,7 +27,10 @@ func handle_update(username: String, body: Dictionary) -> Dictionary:
 	var before := account.duplicate(true)
 	for key in checked.fields:
 		account[key] = checked.fields[key]
-	return _saved_or_rollback(username, before, {"ok": true, "profile": private_account(account)})
+	var reply := _saved_or_rollback(username, before, {"ok": true, "profile": private_account(account)})
+	if reply.code == 200:
+		_announce("profile.updated", {"username": username, "user_id": str(account.user_id)})
+	return reply
 
 
 ## Whether `viewer` may see the full profile of `target` (both account names).

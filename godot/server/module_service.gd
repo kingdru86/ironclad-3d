@@ -74,6 +74,8 @@ func start(data_directory: String, database: Variant = null) -> void:
 	host.data_root = data_dir.path_join("modules")
 	host.loader = _load_provider
 	host.config_overrides = _read_json_file(OS.get_environment("MODULE_CONFIG"), {})
+	for name in core_services:
+		host.services.register("core", name, core_services[name])
 	_register_catalog()
 	host.enable_all()
 	for row in host.report():
