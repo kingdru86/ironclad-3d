@@ -24,7 +24,7 @@ func _initialize():
 	var restored=load("res://auth_http.gd").new()
 	restored.path=service.path; restored._load()
 	check(restored._user_for_token(token)=="alice","session survives repository reload")
-	restored.accounts.alice.token_expires=0
+	restored.accounts.alice.sessions[0].expires=0
 	check(restored._user_for_token(token)=="","expired token rejected")
 	restored._load()
 	check(restored.accounts.alice.password.begins_with("pbkdf2-sha256$"),"password persisted with slow KDF")

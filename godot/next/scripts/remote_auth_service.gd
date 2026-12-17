@@ -12,17 +12,43 @@ var pending_path := ""
 var queued_requests:Array[Dictionary]=[]
 var pending_bearer:=""
 var pending_authorized:=false
+## When false the session token is kept in memory only and is gone after the app closes.
+var remember_device:=true
 
-func _init():
-	var cfg=ConfigFile.new()
-	if cfg.load(SESSION_PREFS)==OK:
-		session_token=str(cfg.get_value("session","token","")); api_url=str(cfg.get_value("session","api_url",api_url))
+func _init() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SESSION_PREFS) == OK:
+		session_token = str(cfg.get_value("session", "token", ""))
+		api_url = str(cfg.get_value("session", "api_url", api_url))
 
 func request_register(username:String,password:String):
-	_request("/v1/auth/register",{"username":username,"password":password})
+	_request("/v1/auth/register",{"username":username,"password":password,"device":device_name()})
 
 func request_login(username:String,password:String):
-	_request("/v1/auth/login",{"username":username,"password":password})
+	_request("/v1/auth/login",{"username":username,"password":password,"device":device_name()})
+
+## Shown in the account's device list so you can tell your phone from your PC.
+func device_name() -> String:
+	var model:=OS.get_model_name()
+	return "%s (%s)" % [model,OS.get_name()] if model!="" and model!="GenericDevice" else OS.get_name()
+
+func request_recover(username:String,recovery_code:String,new_password:String):
+	_request("/v1/auth/recover",{"username":username,"recovery_code":recovery_code,"new_password":new_password})
+
+func change_password(current_password:String,new_password:String):
+	_request("/v1/auth/password",{"current_password":current_password,"new_password":new_password},true)
+
+func regenerate_recovery_codes(password:String):
+	_request("/v1/auth/recovery/regenerate",{"password":password},true)
+
+func list_sessions():
+	_request("/v1/auth/sessions",{},true,HTTPClient.METHOD_GET)
+
+func revoke_session(session_id:String):
+	_request("/v1/auth/sessions/revoke",{"session_id":session_id},true)
+
+func sign_out_other_devices():
+	_request("/v1/auth/logout_all",{"keep_current":true},true)
 
 func restore_session():
 	if session_token.is_empty(): return
@@ -38,8 +64,9 @@ func load_profile():
 func load_public_profile(user_id:String):
 	_request("/v1/profile?user_id="+user_id.uri_encode(),{},true,HTTPClient.METHOD_GET)
 
-func save_profile(status:String,bio:String,privacy:String="public"):
-	_request("/v1/profile",{"status":status,"bio":bio,"privacy":privacy},true)
+## `fields` may hold display_name, status, bio and privacy ("public", "friends", "private").
+func update_profile(fields:Dictionary):
+	_request("/v1/profile",fields,true)
 
 func list_friends():
 	_request("/v1/friends",{},true,HTTPClient.METHOD_GET)
@@ -62,52 +89,110 @@ func list_admin_accounts():
 func set_account_level(user_id:String, user_level:int):
 	_request("/v1/admin/account/level",{"user_id":user_id,"user_level":user_level},true)
 
-func _request(path:String,body:Dictionary,authorized:=false,method:=HTTPClient.METHOD_POST,bearer_override:Variant=null):
-	var bearer=session_token if bearer_override==null else str(bearer_override)
-	if request!=null and is_instance_valid(request):
-		queued_requests.append({"path":path,"body":body,"authorized":authorized,"method":method,"bearer":bearer})
+func _request(path:String, body:Dictionary, authorized:=false, method:=HTTPClient.METHOD_POST, bearer_override:Variant=null) -> void:
+	var bearer := session_token if bearer_override == null else str(bearer_override)
+	if request != null and is_instance_valid(request):
+		queued_requests.append({"path": path, "body": body, "authorized": authorized, "method": method, "bearer": bearer})
 		return
-	request=HTTPRequest.new(); add_child(request); request.request_completed.connect(_response)
-	request.timeout=30.0
-	pending_path=path
-	pending_bearer=bearer; pending_authorized=authorized
-	var headers=PackedStringArray(["Content-Type: application/json"])
-	if authorized: headers.append("Authorization: Bearer "+bearer)
-	var result=request.request(api_url+path,headers,method,JSON.stringify(body) if method!=HTTPClient.METHOD_GET else "")
-	if result!=OK:
-		request.queue_free(); request=null
-		completed.emit({"ok":false,"path":path,"message":"Authentication server is unavailable."})
+	request = HTTPRequest.new()
+	add_child(request)
+	request.request_completed.connect(_response)
+	request.timeout = 30.0
+	var tls_options := _tls_options()
+	if tls_options != null:
+		request.set_tls_options(tls_options)
+	pending_path = path
+	pending_bearer = bearer
+	pending_authorized = authorized
+	var headers := PackedStringArray(["Content-Type: application/json"])
+	if authorized:
+		headers.append("Authorization: Bearer " + bearer)
+	var payload := JSON.stringify(body) if method != HTTPClient.METHOD_GET else ""
+	if request.request(api_url + path, headers, method, payload) != OK:
+		request.queue_free()
+		request = null
+		completed.emit({"ok": false, "path": path, "message": "Authentication server is unavailable."})
 		call_deferred("_next_request")
+
+## True when passwords and session tokens would cross the network unencrypted to a
+## server that is not on this device or a private network. Used to warn the player.
+func is_insecure_transport() -> bool:
+	if not api_url.begins_with("http://"):
+		return false
+	var host := api_url.trim_prefix("http://").get_slice("/", 0).get_slice(":", 0).to_lower()
+	if host in ["localhost", "127.0.0.1", "::1"] or host.ends_with(".local"):
+		return false
+	if host.begins_with("10.") or host.begins_with("192.168."):
+		return false
+	if host.begins_with("172."):
+		var second := int(host.get_slice(".", 1))
+		return second < 16 or second > 31
+	return true
+
+## HTTPS normally uses the system trust store. A self-hosted server with its own
+## certificate authority can be trusted by placing that certificate (PEM) at
+## `ironclad/tls_ca_path` (default user://ironclad_server_ca.crt).
+func _tls_options() -> TLSOptions:
+	var ca_path:=str(ProjectSettings.get_setting("ironclad/tls_ca_path","user://ironclad_server_ca.crt"))
+	if not api_url.begins_with("https://") or not FileAccess.file_exists(ca_path): return null
+	var authority:=X509Certificate.new()
+	if authority.load(ca_path)!=OK: return null
+	return TLSOptions.client(authority)
 
 func request_json(path:String,body:Dictionary={},authorized:=true,method:=HTTPClient.METHOD_POST):
 	_request(path,body,authorized,method)
 
-func _response(result:int,status:int,_headers:PackedStringArray,body:PackedByteArray):
-	if request!=null: request.queue_free(); request=null
+func _response(result:int, status:int, _headers:PackedStringArray, body:PackedByteArray) -> void:
+	if request != null:
+		request.queue_free()
+		request = null
 	call_deferred("_next_request")
-	if pending_authorized and pending_bearer!=session_token: return
-	var parsed=JSON.parse_string(body.get_string_from_utf8())
-	if status==401:
-		session_token=""; account={}; _save_session()
-	if result!=HTTPRequest.RESULT_SUCCESS or status<200 or status>=300 or not parsed is Dictionary:
-		var message=str(parsed.get("error","Authentication server request failed (%s)." % status)) if parsed is Dictionary else "Authentication server request failed (%s)." % status
-		completed.emit({"ok":false,"path":pending_path,"status":status,"message":message}); return
-	if pending_path=="/v1/auth/session" and not bool(parsed.get("ok",false)):
-		session_token=""; account={}; _save_session()
-	if parsed.get("token","")!="": session_token=str(parsed.token); account=parsed.get("account",{}); _save_session()
-	elif parsed.has("account") and pending_path=="/v1/auth/session": account=parsed.account
-	if pending_path=="/v1/auth/logout": session_token=""; account={}; _save_session()
-	var result_payload:Dictionary={"ok":bool(parsed.get("ok",false)),"message":"Server authentication complete." if parsed.get("ok",false) else str(parsed.get("error","Authentication failed.")),"account":account,"path":pending_path}
-	for key in ["profile","friends","requests","characters","accepted","accounts"]:
-		if parsed.has(key): result_payload[key]=parsed[key]
+	# A reply to a request made under an older token must not touch the current session.
+	if pending_authorized and pending_bearer != session_token:
+		return
+	var parsed = JSON.parse_string(body.get_string_from_utf8())
+	if status == 401:
+		_clear_session()
+	var failed := result != HTTPRequest.RESULT_SUCCESS or status < 200 or status >= 300 or not parsed is Dictionary
+	if failed:
+		var fallback := "Authentication server request failed (%s)." % status
+		var message := str(parsed.get("error", fallback)) if parsed is Dictionary else fallback
+		completed.emit({"ok": false, "path": pending_path, "status": status, "message": message})
+		return
+	var succeeded := bool(parsed.get("ok", false))
+	if pending_path == "/v1/auth/session" and not succeeded:
+		_clear_session()
+	if parsed.get("token", "") != "":
+		session_token = str(parsed.token)
+		account = parsed.get("account", {})
+		_save_session()
+	elif parsed.has("account") and pending_path == "/v1/auth/session":
+		account = parsed.account
+	if pending_path == "/v1/auth/logout":
+		_clear_session()
+	var payload := {
+		"ok": succeeded,
+		"message": "Server authentication complete." if succeeded else str(parsed.get("error", "Authentication failed.")),
+		"account": account,
+		"path": pending_path,
+	}
 	for key in parsed:
-		if not result_payload.has(key): result_payload[key]=parsed[key]
-	completed.emit(result_payload)
+		if not payload.has(key):
+			payload[key] = parsed[key]
+	completed.emit(payload)
+
+func _clear_session() -> void:
+	session_token = ""
+	account = {}
+	_save_session()
 
 func _next_request():
 	if request!=null or queued_requests.is_empty(): return
 	var next:Dictionary=queued_requests.pop_front()
 	_request(next.path,next.body,next.authorized,next.method,next.bearer)
 
-func _save_session():
-	var cfg=ConfigFile.new(); cfg.set_value("session","token",session_token); cfg.set_value("session","api_url",api_url); cfg.save(SESSION_PREFS)
+func _save_session() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("session", "token", session_token if remember_device else "")
+	cfg.set_value("session", "api_url", api_url)
+	cfg.save(SESSION_PREFS)

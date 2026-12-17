@@ -56,3 +56,52 @@ Remaining acceptance gates before Priority 1 is complete:
 - Validate optional-module independence and persistence write failures.
 
 Do not describe this priority as complete based on parsing or these tests alone.
+
+## Account security (priority 1)
+
+Endpoints: `register`, `login`, `recover`, `session`, `logout`, `logout_all`, `sessions`, `sessions/revoke`, `password`, `recovery/regenerate` under `/v1/auth/`.
+
+- Up to 10 device sessions per account; each is listed and revocable. Changing the password signs out other devices.
+- 8 single-use recovery codes are issued at registration (shown once, stored only as hashes). Regenerating needs the password.
+- Password hashing (PBKDF2, 600k) runs on worker threads, so the server keeps answering other requests while a login hashes.
+- Rate limits: login per IP, per user and per IP+user; registration per IP and global; recovery and password changes per IP/user.
+- Environment: `TLS_CERT` and `TLS_KEY` enable HTTPS; `TRUST_PROXY=1` trusts the last `X-Forwarded-For` hop; `REGISTER_LIMIT_PER_HOUR` sets the per-IP registration limit.
+- Wrong passwords on authenticated endpoints return 403 (401 means the session is invalid).
+
+Not done yet: scalable MySQL storage (it is still snapshot based), a native secure keystore or biometric plugin for device tokens, and Windows to Android testing. TLS must be turned on by the operator.
+
+## Server permissions (priority 2)
+
+Levels: 40 Administrator, 30 Moderator, 20 Staff, 10 Player. 15, 25 and 35 are reserved and cannot be assigned. The server decides everything from the level and permission data it stores; nothing a client sends (body fields, headers) is ever read as a level or permission.
+
+A permission is allowed when it is known, the account has no `deny` for it, and the account either has a `grant` for it or its level meets the minimum. Defaults (`godot/server/permissions.gd`):
+
+| Permission | Minimum level |
+| --- | --- |
+| `accounts.read` | 20 |
+| `audit.read`, `reports.review`, `content.moderate` | 30 |
+| `accounts.set_level`, `permissions.manage`, `server.manage` | 40 |
+
+`accounts.set_level` and `permissions.manage` are locked to administrators: they cannot be granted, denied or reconfigured, so the system cannot lock itself out or be talked into escalating.
+
+Endpoints: `GET /v1/permissions` (your own level and permissions; administrators also get the catalogue), `GET /v1/admin/accounts`, `GET /v1/admin/audit?limit=N`, `POST /v1/admin/account/level`, `POST /v1/admin/account/permissions` (`grant`, `deny` or `clear` one permission on another account; never your own).
+
+Audit log: `audit.jsonl` in the data directory, one JSON line per administrative action (who, what, target, before/after, address), rotated at 5 MB with one previous file kept. Refused attempts are logged too, at most 5 an hour per account. A change that cannot be audited is not applied. It never contains passwords or tokens.
+
+Environment:
+- `BOOTSTRAP_ADMIN=alice,bob` promotes those existing accounts to administrator when the server starts. Register in the app first, then restart. It is not done at registration, because on a public server anyone could claim the name first.
+- `PERMISSIONS_FILE=/path/policy.json` with `{"audit.read": 20}` changes the minimum level of unlocked permissions. An invalid file stops the server.
+
+Tests: `godot/server/tests/permissions_test.gd` and `tools/test_permissions_http.py`.
+
+## Profiles, privacy and pictures (priority 3)
+
+Editable fields (`POST /v1/profile`, partial updates): `display_name` (32), `status` (80), `bio` (500, line breaks allowed) and `privacy`. Control characters are removed, wrong types and over-long text get a 400 with the reason, and a client can never set a level or permission through this route. Existing accounts are trimmed to these limits when the server loads them.
+
+Privacy is `public`, `friends` (mutual friends only) or `private` (only you). The owner and anyone holding `content.moderate` can always see a profile. One server rule, `_can_view_profile`, is used for direct lookups, friend and request lists, the staff account list and is handed to modules, so nothing leaks around it. A hidden profile shows only a card (`username`, `user_id`, `rank`, `restricted: true`). Numeric levels are only in your own account and staff views.
+
+Pictures are an optional module, `modules/profile-media` (client twin `godot/next/modules/profile-media`). Uploads must be PNG or JPEG, are refused before decoding if over 4096 or under 32 pixels, are cropped and resized (portrait 256x256 PNG, cover 1200x400 JPEG), and are stored re-encoded, which drops camera metadata such as location. 12 uploads an hour and 120 reads a minute per account. Reading follows the profile privacy rule; the `profile-avatars` portrait lookup does too.
+
+Tests: `godot/server/tests/auth_sessions_test.gd`, `tools/test_profile_http.py` (needs Pillow) and the client probe `godot/next/tests/profile_flow_probe.gd`.
+
+Not verified: the native file picker on Android (the code uses Godot's native dialog; I could not run it on a phone).

@@ -9,6 +9,7 @@ const EventBusType = preload("res://scripts/event_bus.gd")
 const ModuleManagerType = preload("res://scripts/module_manager.gd")
 const UpdateServiceType = preload("res://scripts/update_service.gd")
 const RemoteAuthServiceType = preload("res://scripts/remote_auth_service.gd")
+const AccountSecurityViewType = preload("res://scripts/account_security_view.gd")
 const PlayerControllerType = preload("res://scripts/player_controller.gd")
 const ThirdPersonCameraType = preload("res://scripts/third_person_camera.gd")
 const WorldConfigType = preload("res://scripts/world_config.gd")
@@ -40,8 +41,10 @@ var update_service
 var remote_auth
 var pending_auth_message:Label
 var pending_auth_mode := ""
-var pending_auth_username := ""
-var pending_auth_password := ""
+var login_notice := ""
+var pending_profile_message:Label
+var viewing_player := ""
+const PRIVACY_CHOICES := [["public","Public"],["friends","Friends only"],["private","Only me"]]
 
 func _ready():
 	event_bus=EventBusType.new()
@@ -75,19 +78,46 @@ func _check_updates_on_start():
 func _remote_auth_completed(result:Dictionary):
 	update_service.server_url=remote_auth.api_url
 	var path=str(result.get("path",""))
-	if path=="/v1/auth/register" and pending_auth_mode=="register":
-		if pending_auth_message!=null: pending_auth_message.text=str(result.get("message","Account creation failed."))
-		if not result.get("ok",false): return
-		pending_auth_mode="login"; remote_auth.request_login(pending_auth_username,pending_auth_password)
-		if pending_auth_message!=null: pending_auth_message.text="Account created. Signing in…"
+	var succeeded=bool(result.get("ok",false))
+	match path:
+		"/v1/auth/register":
+			if pending_auth_mode!="register": return
+			show_auth_message(result,"Account creation failed.")
+			if not succeeded: return
+			auth.account=remote_auth.account
+			auth.session_token=remote_auth.session_token
+			pending_auth_message=null
+			pending_auth_mode=""
+			show_recovery_codes(result.get("recovery_codes",[]))
+			return
+		"/v1/auth/recover":
+			if not succeeded:
+				show_auth_message(result,"Recovery failed.")
+				return
+			login_notice="Password changed. Sign in with your new password. You have %d recovery codes left." % int(result.get("recovery_codes_remaining",0))
+			pending_auth_message=null
+			show_login()
+			return
+		"/v1/auth/login", "/v1/auth/session":
+			show_auth_message(result,"Authentication failed.")
+			if not succeeded: return
+			auth.account=remote_auth.account
+			auth.session_token=remote_auth.session_token
+			pending_auth_message=null
+			show_home()
+			remote_auth.load_profile()
+			remote_auth.list_friends()
+			remote_auth.list_characters()
+			return
+	# Other account calls (password, devices, recovery codes) are handled by the security screen.
+	if path.begins_with("/v1/auth/"): return
+	if path=="/v1/profile":
+		finish_profile_save(result)
 		return
-	if path=="/v1/auth/login" or path=="/v1/auth/session":
-		if pending_auth_message!=null: pending_auth_message.text=str(result.get("message","Authentication failed."))
-		if not result.get("ok",false): return
-		auth.account=remote_auth.account; auth.session_token=remote_auth.session_token; pending_auth_message=null
-		show_home(); remote_auth.load_profile(); remote_auth.list_friends(); remote_auth.list_characters(); return
+	if path.begins_with("/v1/profile?"):
+		store_player_profile(result)
+		return
 	if not result.get("ok",false): return
-	if result.has("profile"): social.profile=result.profile
 	if result.has("friends"):
 		social.friends=[]; social.profiles.clear()
 		for friend in result.friends:
@@ -97,6 +127,31 @@ func _remote_auth_completed(result:Dictionary):
 		social.friend_requests=[]
 		for request in result.requests: social.receive_friend_request(str(request.get("username",request)))
 	if result.has("friends") and screen==Screen.HOME: show_home()
+
+func finish_profile_save(result:Dictionary):
+	if result.get("ok",false) and result.has("profile"):
+		social.profile=result.profile
+	if is_instance_valid(pending_profile_message):
+		pending_profile_message.text="Profile saved." if result.get("ok",false) else str(result.get("message","Could not save your profile."))
+
+## Someone else's profile, as the server lets this player see it.
+func store_player_profile(result:Dictionary):
+	if not result.get("ok",false):
+		if int(result.get("status",0))==403 and viewing_player!="":
+			social.profiles[viewing_player]={"username":viewing_player,"user_id":"","bio":str(result.get("message","")),"restricted":true}
+			render_player_profile(viewing_player)
+		return
+	if not result.has("profile"):
+		return
+	var profile:Dictionary=result.profile
+	var name=str(profile.get("username",""))
+	social.profiles[name]=profile
+	if screen==Screen.HOME and viewing_player==name:
+		render_player_profile(name)
+
+func show_auth_message(result:Dictionary, fallback:String):
+	if pending_auth_message!=null:
+		pending_auth_message.text=str(result.get("message",fallback))
 
 func _show_required_update(version:String, _apk_url:String):
 	clear_ui()
@@ -177,16 +232,21 @@ func show_login():
 	content=VBoxContainer.new(); content.add_theme_constant_override("separation",12); panel.add_child(content)
 	add_title("IRONCLAD ACCOUNT",25,appearance.color_for("#ffe2a0"))
 	add_title("Independent login • session protected",13,appearance.color_for("#75e5d5"))
-	var server_url=LineEdit.new(); server_url.placeholder_text="Server URL (PC LAN address)"; server_url.text=remote_auth.api_url; server_url.custom_minimum_size.y=38; content.add_child(server_url)
-	var user=LineEdit.new(); user.placeholder_text="Username"; user.text=auth.get_remembered_username(); user.custom_minimum_size.y=42; content.add_child(user)
-	var passcode=LineEdit.new(); passcode.placeholder_text="Password"; passcode.secret=true; passcode.custom_minimum_size.y=42; content.add_child(passcode)
+	var notice_text:=login_notice; login_notice=""
+	var server_url=add_field("Server URL (PC LAN address)",false,remote_auth.api_url,38)
+	var user=add_field("Username",false,auth.get_remembered_username(),42)
+	var passcode=add_field("Password",true,"",42)
 	var login_options=HBoxContainer.new(); login_options.add_theme_constant_override("separation",12); content.add_child(login_options)
 	var remember_username=CheckBox.new(); remember_username.text="Remember username"; remember_username.button_pressed=not auth.get_remembered_username().is_empty(); login_options.add_child(remember_username)
-	var remember_device=CheckBox.new(); remember_device.text="Remember this device"; remember_device.button_pressed=auth.can_quick_login(); login_options.add_child(remember_device)
-	var message=Label.new(); message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
-	var sign_in=Button.new(); sign_in.text="SIGN IN"; sign_in.custom_minimum_size.y=44; sign_in.pressed.connect(func(): remote_auth.api_url=server_url.text.strip_edges().rstrip("/"); pending_auth_mode="login"; pending_auth_message=message; pending_auth_username=user.text; pending_auth_password=passcode.text; message.text="Connecting to account server…"; remote_auth.request_login(user.text,passcode.text)); content.add_child(sign_in)
-	var quick_unlock=Button.new(); quick_unlock.text="USE BIOMETRIC / DEVICE UNLOCK"; quick_unlock.custom_minimum_size.y=42; quick_unlock.disabled=not auth.can_quick_login() and not auth.biometric_available(); quick_unlock.pressed.connect(func(): var result=auth.biometric_login() if auth.biometric_available() else auth.quick_login(); message.text=result.message; if result.ok: show_home()); content.add_child(quick_unlock)
-	var unlock_hint=Label.new(); unlock_hint.text="Passwords are never stored. Device unlock uses a protected session token."; unlock_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; unlock_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; unlock_hint.add_theme_font_size_override("font_size",11); unlock_hint.add_theme_color_override("font_color",appearance.color_for("#9eb6c0")); content.add_child(unlock_hint)
+	var remember_device=CheckBox.new(); remember_device.text="Remember this device"; remember_device.button_pressed=remote_auth.remember_device; login_options.add_child(remember_device)
+	var message=Label.new(); message.text=notice_text; message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
+	var sign_in=Button.new()
+	sign_in.text="SIGN IN"
+	sign_in.custom_minimum_size.y=44
+	sign_in.pressed.connect(attempt_login.bind(server_url,user,passcode,remember_username,remember_device,message))
+	content.add_child(sign_in)
+	var quick_unlock=Button.new(); quick_unlock.text="USE BIOMETRIC / DEVICE UNLOCK"; quick_unlock.custom_minimum_size.y=42; quick_unlock.disabled=remote_auth.session_token.is_empty(); quick_unlock.pressed.connect(func(): device_unlock(message)); content.add_child(quick_unlock)
+	var unlock_hint=Label.new(); unlock_hint.text="Passwords are never stored. Device unlock resumes your saved server session; native biometrics need a plugin that is not in this build."; unlock_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; unlock_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; unlock_hint.add_theme_font_size_override("font_size",11); unlock_hint.add_theme_color_override("font_color",appearance.color_for("#9eb6c0")); content.add_child(unlock_hint)
 	var links=HBoxContainer.new(); links.alignment=BoxContainer.ALIGNMENT_CENTER; links.add_theme_constant_override("separation",8); content.add_child(links)
 	var register_button=Button.new(); register_button.text="REGISTER"; register_button.pressed.connect(show_register); links.add_child(register_button)
 	var forgot_button=Button.new(); forgot_button.text="FORGOT PASSWORD"; forgot_button.pressed.connect(show_reset_password); links.add_child(forgot_button)
@@ -198,10 +258,10 @@ func show_register():
 	var panel=PanelContainer.new(); panel.custom_minimum_size=Vector2(480,390); panel.add_theme_stylebox_override("panel",panel_style(appearance.color_for("#0d2437ee"),appearance.color_for("#d9a957"))); root.add_child(panel)
 	content=VBoxContainer.new(); content.add_theme_constant_override("separation",12); panel.add_child(content)
 	add_title("CREATE IRONCLAD ACCOUNT",23,appearance.color_for("#ffe2a0"))
-	var user=LineEdit.new(); user.placeholder_text="Username"; user.custom_minimum_size.y=42; content.add_child(user)
-	var passcode=LineEdit.new(); passcode.placeholder_text="Password (6+ characters)"; passcode.secret=true; passcode.custom_minimum_size.y=42; content.add_child(passcode)
-	var confirm=LineEdit.new(); confirm.placeholder_text="Confirm password"; confirm.secret=true; confirm.custom_minimum_size.y=42; content.add_child(confirm)
-	var message=Label.new(); message.text="Username: 3+ characters • Password: 6+ characters"; message.custom_minimum_size.y=34; message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_font_size_override("font_size",12); message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
+	var user=add_field("Username",false,"",42)
+	var passcode=add_field("Password (8+ characters)",true,"",42)
+	var confirm=add_field("Confirm password",true,"",42)
+	var message=Label.new(); message.text="Username: 3-24 letters, numbers or underscores • Password: 8+ characters"; message.custom_minimum_size.y=34; message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_font_size_override("font_size",12); message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
 	var create=Button.new(); create.text="CREATE ACCOUNT"; create.custom_minimum_size.y=52; create.focus_mode=Control.FOCUS_ALL; create.pressed.connect(func(): attempt_register(user,passcode,confirm,message)); content.add_child(create)
 	add_button("BACK TO SIGN IN",show_login)
 
@@ -209,26 +269,133 @@ func attempt_register(user:LineEdit, passcode:LineEdit, confirm:LineEdit, messag
 	if user.text.strip_edges().length()<3:
 		message.text="Username must be at least 3 characters."
 		return
-	if passcode.text.length()<6:
-		message.text="Password must be at least 6 characters."
+	if passcode.text.length()<8:
+		message.text="Password must be at least 8 characters."
 		return
 	if passcode.text!=confirm.text:
 		message.text="Passwords do not match."
 		return
-	pending_auth_mode="register"; pending_auth_message=message; pending_auth_username=user.text; pending_auth_password=passcode.text; message.text="Creating account on server…"; remote_auth.request_register(user.text,passcode.text)
+	pending_auth_mode="register"
+	pending_auth_message=message
+	message.text="Creating account on server…"
+	remote_auth.request_register(user.text,passcode.text)
+
+func attempt_login(server_url:LineEdit, user:LineEdit, passcode:LineEdit, remember_username:CheckBox, remember_device:CheckBox, message:Label):
+	remote_auth.api_url=server_url.text.strip_edges().rstrip("/")
+	remote_auth.remember_device=remember_device.button_pressed
+	auth.remember(user.text if remember_username.button_pressed else "",remember_device.button_pressed)
+	pending_auth_mode="login"
+	pending_auth_message=message
+	message.text="Connecting to account server…"
+	if remote_auth.is_insecure_transport():
+		message.text="Warning: this server uses plain HTTP over the internet, so your password can be intercepted. Ask the host to enable HTTPS.\n"+message.text
+	remote_auth.request_login(user.text,passcode.text)
+
+## Centered account card used by the recovery screens. Sets `content` to its column.
+func begin_card(card_size:Vector2):
+	clear_ui()
+	var root=CenterContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(root)
+	var panel=PanelContainer.new()
+	panel.custom_minimum_size=card_size
+	panel.add_theme_stylebox_override("panel",panel_style(appearance.color_for("#0d2437ee"),appearance.color_for("#d9a957")))
+	root.add_child(panel)
+	content=VBoxContainer.new()
+	content.add_theme_constant_override("separation",12)
+	panel.add_child(content)
+
+func add_message_label() -> Label:
+	var label=Label.new()
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_color_override("font_color",appearance.color_for("#ffcf88"))
+	content.add_child(label)
+	return label
 
 func show_reset_password():
-	clear_ui()
-	var root=CenterContainer.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.add_child(root)
-	var panel=PanelContainer.new(); panel.custom_minimum_size=Vector2(480,330); panel.add_theme_stylebox_override("panel",panel_style(appearance.color_for("#0d2437ee"),appearance.color_for("#d9a957"))); root.add_child(panel)
-	content=VBoxContainer.new(); content.add_theme_constant_override("separation",12); panel.add_child(content)
-	add_title("RESET PASSWORD",25,appearance.color_for("#ffe2a0"))
-	add_title("Enter your Ironclad username.",14,appearance.color_for("#c6d5dc"))
-	var user=LineEdit.new(); user.placeholder_text="Username"; user.custom_minimum_size.y=42; content.add_child(user)
-	var message=Label.new(); message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
-	var reset=Button.new(); reset.text="REQUEST RESET LINK"; reset.custom_minimum_size.y=44; reset.pressed.connect(func(): message.text=auth.request_password_reset(user.text).message); content.add_child(reset)
+	begin_card(Vector2(480,500))
+	add_title("RECOVER ACCOUNT",25,appearance.color_for("#ffe2a0"))
+	add_title("Use one of the recovery codes you saved when you registered. Each code works once.",14,appearance.color_for("#c6d5dc"))
+	var server_url=add_field("Server URL",false,remote_auth.api_url,38)
+	var user=add_field("Username",false,auth.get_remembered_username())
+	var code=add_field("Recovery code (XXXX-XXXX-XXXX-XXXX)")
+	var fresh=add_field("New password (8+ characters)",true)
+	var confirm=add_field("Confirm new password",true)
+	var message=add_message_label()
+	var reset=Button.new()
+	reset.text="RESET PASSWORD"
+	reset.custom_minimum_size.y=44
+	reset.pressed.connect(attempt_recovery.bind(server_url,user,code,fresh,confirm,message))
+	content.add_child(reset)
 	add_button("BACK TO SIGN IN",show_login)
 
+func attempt_recovery(server_url:LineEdit, user:LineEdit, code:LineEdit, fresh:LineEdit, confirm:LineEdit, message:Label):
+	if fresh.text.length()<8:
+		message.text="New password must be at least 8 characters."
+		return
+	if fresh.text!=confirm.text:
+		message.text="Passwords do not match."
+		return
+	remote_auth.api_url=server_url.text.strip_edges().rstrip("/")
+	pending_auth_message=message
+	message.text="Checking recovery code…"
+	remote_auth.request_recover(user.text,code.text,fresh.text)
+
+func show_recovery_codes(codes:Array):
+	screen=Screen.HOME
+	begin_card(Vector2(480,460))
+	add_title("SAVE YOUR RECOVERY CODES",23,appearance.color_for("#ffe2a0"))
+	add_title("These are the only way back into your account if you forget your password. They are shown once. Each works one time.",14,appearance.color_for("#c6d5dc"))
+	var list=Label.new()
+	list.text="\n".join(codes)
+	list.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	list.add_theme_font_size_override("font_size",19)
+	list.add_theme_color_override("font_color",Color("#f2f5f3"))
+	content.add_child(list)
+	add_button("COPY ALL CODES",func(): DisplayServer.clipboard_set("\n".join(codes)))
+	var saved=CheckBox.new()
+	saved.text="I have saved these codes somewhere safe"
+	content.add_child(saved)
+	var continue_button=Button.new()
+	continue_button.text="CONTINUE"
+	continue_button.custom_minimum_size.y=46
+	continue_button.disabled=true
+	content.add_child(continue_button)
+	saved.toggled.connect(func(checked): continue_button.disabled=not checked)
+	continue_button.pressed.connect(finish_registration)
+
+func finish_registration():
+	show_home()
+	remote_auth.load_profile()
+	remote_auth.list_friends()
+	remote_auth.list_characters()
+
+func show_security():
+	var center=social_page("SECURITY")
+	content=center
+	content.add_theme_constant_override("separation",10)
+	var view=AccountSecurityViewType.new()
+	view.transport=remote_auth
+	view.accent=appearance.accent()
+	view.muted=appearance.color_for("#c6d5dc")
+	view.warning=appearance.color_for("#ffcf88")
+	content.add_child(view)
+	add_button("BACK TO SETTINGS",show_settings)
+
+## Resumes the saved SERVER session. A local file alone never signs anyone in.
+func device_unlock(message:Label):
+	if remote_auth.session_token.is_empty():
+		message.text="No saved session on this device. Sign in with your password."
+		return
+	if auth.biometric_available():
+		var verified=auth.biometric_login()
+		if not verified.ok and verified.message.contains("not completed"):
+			message.text=verified.message
+			return
+	pending_auth_message=message
+	message.text="Resuming your saved session…"
+	remote_auth.restore_session()
 
 func dashboard_context(section:String="HOME") -> Dictionary:
 	var config=module_manager.get_config("community-dashboard")
@@ -275,31 +442,99 @@ func sign_out():
 	show_title()
 
 func show_profile():
-	var center=social_page("PROFILE"); content=center; content.add_theme_constant_override("separation",12)
-	add_title("PROFILE",28,appearance.color_for("#ffe2a0")); add_title(str(auth.account.get("username","Survivor-01")),22,appearance.color_for("#f2f5f3")); add_title("User ID  "+auth.format_user_id(auth.get_user_id()),15,appearance.color_for("#ffe2a0"))
-	var status_edit=LineEdit.new(); status_edit.placeholder_text="Status"; status_edit.text=social.profile.get("status","Online"); status_edit.custom_minimum_size.y=42; content.add_child(status_edit)
+	viewing_player=""
+	var center=social_page("PROFILE")
+	content=center
+	content.add_theme_constant_override("separation",12)
+	add_title("PROFILE",28,appearance.color_for("#ffe2a0"))
+	add_title(str(auth.account.get("username","Survivor-01")),22,appearance.color_for("#f2f5f3"))
+	add_title("User ID  "+auth.format_user_id(auth.get_user_id()),15,appearance.color_for("#75e5d5"))
+	add_caption("Display name (optional)")
+	var display_name=add_field("Display name",false,str(social.profile.get("display_name","")))
+	add_caption("Status")
+	var status_edit=add_field("Status",false,str(social.profile.get("status","Online")))
+	var media_editor=module_manager.build_ui("profile.media-editor",dashboard_context("PROFILE"))
+	if media_editor!=null: content.add_child(media_editor)
 	var avatar_picker=module_manager.build_ui("profile.avatar-picker",dashboard_context("PROFILE"))
 	if avatar_picker!=null: content.add_child(avatar_picker)
-	var bio=TextEdit.new(); bio.placeholder_text="Tell the community about yourself"; bio.text=social.profile.get("bio",""); bio.custom_minimum_size.y=120; content.add_child(bio)
-	var privacy=OptionButton.new(); privacy.add_item("Friends only"); privacy.add_item("Public"); privacy.selected=1 if social.profile.get("privacy","public")=="public" else 0; content.add_child(privacy)
-	var message=Label.new(); message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
-	var save=Button.new(); save.text="SAVE PROFILE"; save.pressed.connect(func():
-		var result=social.update_profile(status_edit.text,bio.text); message.text=result.message
-		if result.ok and remote_auth.session_token!="": remote_auth.save_profile(status_edit.text,bio.text,"public" if privacy.selected==1 else "friends")
-	); content.add_child(save); add_button("BACK TO COMMUNITY",show_home)
+	add_caption("About you")
+	var bio=TextEdit.new()
+	bio.placeholder_text="Tell the community about yourself"
+	bio.text=str(social.profile.get("bio",""))
+	bio.custom_minimum_size.y=120
+	content.add_child(bio)
+	add_caption("Who can see your profile")
+	var privacy=OptionButton.new()
+	for choice in PRIVACY_CHOICES: privacy.add_item(choice[1])
+	for index in PRIVACY_CHOICES.size():
+		if PRIVACY_CHOICES[index][0]==str(social.profile.get("privacy","public")): privacy.selected=index
+	content.add_child(privacy)
+	var message=Label.new()
+	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	message.add_theme_color_override("font_color",appearance.color_for("#ffcf88"))
+	content.add_child(message)
+	pending_profile_message=message
+	var save=Button.new()
+	save.text="SAVE PROFILE"
+	save.pressed.connect(save_profile.bind(display_name,status_edit,bio,privacy,message))
+	content.add_child(save)
+	add_button("BACK TO COMMUNITY",show_home)
+
+func save_profile(display_name:LineEdit, status_edit:LineEdit, bio:TextEdit, privacy:OptionButton, message:Label):
+	if remote_auth.session_token=="":
+		message.text="Sign in to save your profile."
+		return
+	message.text="Saving…"
+	remote_auth.update_profile({
+		"display_name":display_name.text,
+		"status":status_edit.text,
+		"bio":bio.text,
+		"privacy":PRIVACY_CHOICES[privacy.selected][0],
+	})
 
 func show_player_profile(player_id:String):
 	if player_id=="You" or player_id==auth.account.get("username",""):
-		show_profile(); return
-	var profile=social.get_profile(player_id); var presence=social.get_presence(player_id)
-	var center=social_page("PLAYER PROFILE"); content=center; content.add_theme_constant_override("separation",12)
-	add_title("PLAYER PROFILE",26,appearance.color_for("#ffe2a0")); add_title(str(profile.username),23,appearance.color_for("#f2f5f3")); add_title("ID  "+str(profile.user_id),16,appearance.color_for("#ffe2a0")); add_title(social.presence_text(player_id),15,appearance.color_for("#75e5d5")); add_title(str(profile.bio),14,appearance.color_for("#c6d5dc"))
-	var message=Label.new(); message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
-	var request=Button.new(); request.text="SEND FRIEND REQUEST"; request.disabled=player_id in social.friends; request.pressed.connect(func():
-		var local_result=social.send_friend_request(player_id); message.text=local_result.message
-		if local_result.ok and remote_auth.session_token!="": remote_auth.send_friend_request(player_id)
-	); content.add_child(request)
+		show_profile()
+		return
+	viewing_player=player_id
+	if remote_auth.session_token!="":
+		remote_auth.load_public_profile(player_id)
+	render_player_profile(player_id)
+
+## Draws what is known about a player. Called again when the server's answer arrives.
+func render_player_profile(player_id:String):
+	var profile=social.get_profile(player_id)
+	var center=social_page("PLAYER PROFILE")
+	content=center
+	content.add_theme_constant_override("separation",12)
+	var context=dashboard_context("PROFILE")
+	context["media_username"]=player_id
+	var pictures=module_manager.build_ui("profile.media-view",context)
+	if pictures!=null: content.add_child(pictures)
+	var shown_name=str(profile.get("display_name","")) if str(profile.get("display_name",""))!="" else str(profile.username)
+	add_title("PLAYER PROFILE",26,appearance.color_for("#ffe2a0"))
+	add_title(shown_name,23,appearance.color_for("#f2f5f3"))
+	add_title("@"+str(profile.username),14,appearance.color_for("#c6d5dc"))
+	add_title("ID  "+str(profile.user_id),16,appearance.color_for("#ffe2a0"))
+	add_title(social.presence_text(player_id),15,appearance.color_for("#75e5d5"))
+	var about="This profile is hidden by its owner." if profile.get("restricted",false) else str(profile.bio)
+	add_title(about,14,appearance.color_for("#c6d5dc"))
+	var message=Label.new()
+	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	message.add_theme_color_override("font_color",appearance.color_for("#ffcf88"))
+	content.add_child(message)
+	var request=Button.new()
+	request.text="SEND FRIEND REQUEST"
+	request.disabled=player_id in social.friends
+	request.pressed.connect(send_friend_request.bind(player_id,message))
+	content.add_child(request)
 	add_button("BACK TO COMMUNITY",show_home)
+
+func send_friend_request(player_id:String, message:Label):
+	var local_result=social.send_friend_request(player_id)
+	message.text=local_result.message
+	if local_result.ok and remote_auth.session_token!="":
+		remote_auth.send_friend_request(player_id)
 
 func show_friends():
 	var center=social_page("FRIENDS"); content=center; content.add_theme_constant_override("separation",10); add_title("FRIENDS",28,appearance.color_for("#ffe2a0"))
@@ -361,6 +596,7 @@ func show_settings():
 		else:
 			feedback.text="Unable to save appearance."
 	)
+	add_button("ACCOUNT & SECURITY",show_security)
 	add_title("Client updates",18,appearance.accent())
 	add_title("Header artwork",18,appearance.color_for("#f2f5f3"))
 	var header_picker=OptionButton.new(); header_picker.add_item("Follow interface theme"); header_picker.set_item_metadata(0,"theme")
@@ -502,6 +738,16 @@ func add_title(text:String, size:int, color:Color):
 
 func add_button(text:String, callback:Callable):
 	var button=Button.new(); button.text=text; button.custom_minimum_size.y=46; button.pressed.connect(callback); content.add_child(button)
+
+func add_field(placeholder:String, secret:=false, text:="", height:=42) -> LineEdit:
+	var field=LineEdit.new(); field.placeholder_text=placeholder; field.secret=secret; field.text=text; field.custom_minimum_size.y=height; content.add_child(field); return field
+
+func add_caption(text:String):
+	var label=Label.new()
+	label.text=text
+	label.add_theme_font_size_override("font_size",13)
+	label.add_theme_color_override("font_color",appearance.color_for("#c6d5dc"))
+	content.add_child(label)
 
 func add_spacer(amount:int):
 	var spacer=Control.new(); spacer.custom_minimum_size.y=amount; content.add_child(spacer)

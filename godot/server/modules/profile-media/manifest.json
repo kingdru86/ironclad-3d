@@ -1,0 +1,1 @@
+{"id":"profile-media","version":"1.0.0","core_api":1,"entrypoint":"server.gd","route_prefix":"/v1/media/","migration_namespace":"profile_media","max_request_bytes":1000000,"dependencies":[]}
