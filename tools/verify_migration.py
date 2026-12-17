@@ -41,6 +41,8 @@ run(['godot','--headless','--path','godot/server','--script','tests/auth_test.gd
 directory=tempfile.mkdtemp(prefix='auth-sessions-',dir=WORK)
 run(['godot','--headless','--path','godot/server','--script','tests/auth_sessions_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory,AUTH_STORAGE='json'))
 run(['godot','--headless','--path','godot/server','--script','tests/permissions_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory,AUTH_STORAGE='json'))
+for project in ['godot/server','godot/next']:
+    run(['godot','--headless','--path',project,'--script','modkit/tests/modkit_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory))
 directory=tempfile.mkdtemp(prefix='activity-',dir=WORK)
 run(['godot','--headless','--path','godot/server','--script','tests/activity_module_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory,AUTH_STORAGE='json'))
 run(['godot','--headless','--path','godot/build/server','--script',str(ROOT/'godot/tests/unit.gd')])
