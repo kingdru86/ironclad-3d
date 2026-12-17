@@ -103,6 +103,7 @@ func _forward_to_module(module_id: String, method: String, endpoint: String, que
 		"user_level": permissions.level_of(account),
 		"permissions": permissions.effective(account),
 		"can_view": ctx.profiles.can_view.bind(username),
+		"is_blocked": ctx.friends.is_blocked_between.bind(username),
 		"rate": func(bucket: String, limit: int, window: int, consume := true) -> bool:
 			return _rate("module:%s:%s" % [module_id, bucket], limit, window, consume),
 	}

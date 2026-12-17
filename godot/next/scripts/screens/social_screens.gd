@@ -167,11 +167,14 @@ func send_friend_request(player_id: String, message:Label):
 
 func show_friends():
 	var center = social_page("FRIENDS")
+	app.friends_page_open = true
 	content = center
 	content.add_theme_constant_override("separation", 10)
 	add_title("FRIENDS", 28, appearance.color_for("#ffe2a0"))
 	var message = Label.new()
 	message.add_theme_color_override("font_color", appearance.color_for("#ffcf88"))
+	message.text = app.friends_notice
+	app.friends_notice = ""
 	content.add_child(message)
 	var lookup_row = HBoxContainer.new()
 	content.add_child(lookup_row)
@@ -269,8 +272,48 @@ func show_friends():
 		chat.text = "MESSAGE"
 		chat.pressed.connect(func(): show_messages_to(str(friend)))
 		row.add_child(chat)
+		var friend_key = str(friend_profile.get("user_id", friend))
+		row.add_child(friend_action_button("REMOVE", func(): remote_auth.remove_friend(friend_key)))
+		row.add_child(friend_action_button("BLOCK", func(): remote_auth.block_user(friend_key)))
 		content.add_child(row)
-	add_button("BACK TO COMMUNITY", show_home)
+	_add_friend_card_section("SENT REQUESTS", social.outgoing, "CANCEL", func(key): remote_auth.cancel_friend_request(key))
+	_add_friend_card_section("BLOCKED PLAYERS", social.blocked, "UNBLOCK", func(key): remote_auth.unblock_user(key))
+	add_button("BACK TO COMMUNITY", func():
+		app.friends_page_open = false
+		show_home()
+	)
+
+
+## A button that runs a friend action for the signed-in server account, and does
+## nothing offline. The reply refreshes the lists (see bootstrap.finish_friend_action).
+func friend_action_button(text: String, action: Callable) -> Button:
+	var button = Button.new()
+	button.text = text
+	button.pressed.connect(func():
+		if remote_auth.session_token != "":
+			action.call()
+	)
+	return button
+
+
+## A titled list of player cards, each with one action button. Shows nothing when empty.
+func _add_friend_card_section(title: String, cards: Array, action_text: String, action: Callable) -> void:
+	if cards.is_empty():
+		return
+	var heading = Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 16)
+	heading.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	content.add_child(heading)
+	for card in cards:
+		var row = HBoxContainer.new()
+		var label = Label.new()
+		label.text = "%s  (ID %s)" % [card.get("username", ""), card.get("user_id", "")]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var key = str(card.get("user_id", card.get("username", "")))
+		row.add_child(friend_action_button(action_text, func(): action.call(key)))
+		content.add_child(row)
 
 
 func show_messages_to(friend: String):

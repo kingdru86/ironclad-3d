@@ -19,6 +19,11 @@ func are_friends(first: String, second: String) -> bool:
 	return _ctx.friends.are_friends(first, second)
 
 
+## True when either account has blocked the other. Modules must honor this.
+func is_blocked(first: String, second: String) -> bool:
+	return _ctx.friends.is_blocked_between(first, second)
+
+
 ## True when the account exists. Use before storing anything keyed by a username.
 func account_exists(username: String) -> bool:
 	return _ctx.store.accounts.has(username)

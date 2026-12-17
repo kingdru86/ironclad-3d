@@ -79,6 +79,7 @@ func record_activity(author:String,kind:String,text:String,title:String="",visib
 	return true
 
 func _can_view(item:Dictionary,context:Dictionary) -> bool:
+	if context.has("is_blocked") and item.author!=context.viewer and context.is_blocked.call(item.author): return false
 	return item.visibility=="public" or item.author==context.viewer or item.author in context.friends
 
 func _find(id:String) -> Dictionary:

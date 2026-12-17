@@ -117,3 +117,18 @@ Hardening found during this phase: empty passwords no longer reach the hash rout
 (unauthenticated CPU and log-flood), credential fields must be real strings, modules
 cannot claim core routes or share core rate buckets, module replies are validated,
 invalid session tokens are rate limited, characters have limits.
+
+## P4 – friends and presence
+
+Core (always on, because privacy must hold with every module off):
+- `POST /v1/friends/cancel|remove|block|unblock`; `GET /v1/friends` also returns `outgoing` and `blocked`.
+- A block ends the friendship and pending requests both ways. The blocked player gets the same
+  "Player not found." as for an unknown ID and the same 403 as for a private profile, so a block
+  cannot be detected. Moderators can still view profiles. Optional modules ask `core.api.is_blocked`.
+- Limits: 30 requests per hour per player, 50 pending per target, 500 friends, 200 blocks.
+- Profile views no longer carry `online` for ordinary players (it ignored invisible mode).
+- `outgoing` is derived by scanning accounts (O(accounts)); see STORAGE-STRATEGY.md for the index to add with the SQL store.
+
+Optional module `presence` (`/v1/presence/heartbeat`, `/v1/presence/friends`): in memory only, 120 s TTL,
+states online/away/invisible, friends only, never across a block. Removing it loses nothing but the dots.
+Tests: `tools/test_friends_http.py`.
