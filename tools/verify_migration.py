@@ -22,7 +22,7 @@ def run(args,env=None):
 
 run(['sh','godot/build.sh','server'])
 run(['sh','godot/build.sh','client'])
-run(['godot','--headless','--path','godot/next','--editor','--quit'])
+run(['sh','tools/import_project.sh'])
 for project in [ROOT/'godot/next',ROOT/'godot/build/server']:
     missing=[]
     for path in project.rglob('*'):
