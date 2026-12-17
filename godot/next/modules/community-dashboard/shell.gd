@@ -77,18 +77,23 @@ func _ready():
 	social_box.add_child(button("Browse games","GAMES",false))
 	var footer=label("Community • "+appearance.definition().label+"   /   "+appearance.header_definition().label,11,"muted"); page.add_child(footer)
 	get_viewport().size_changed.connect(_resize)
+	appearance.changed.connect(_resize)
 	_resize()
 	context.content_ready.call(center)
 
 func _resize():
 	var pixels=Vector2(get_window().size)
 	var visible=get_viewport_rect().size
-	var factor=visible.x/maxf(pixels.x,1)
+	var ui=appearance.effective_ui_scale(pixels)
+	var factor=visible.x/maxf(pixels.x,1)*ui
 	scale=Vector2(factor,factor); size=visible/factor
 	var small=size.x<760
 	left.custom_minimum_size.x=clampf(size.x*0.22,108,222)
 	right.custom_minimum_size.x=clampf(size.x*0.22,112,224)
-	header.custom_minimum_size.y=(size.x-24)/3.0
+	# Header keeps the supplied 3:1 artwork uncropped but never takes over the window.
+	var header_height=minf((size.x-24)/3.0,maxf(size.y*0.26,96.0))
+	header.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	header.custom_minimum_size=Vector2(header_height*3.0,header_height)
 	# Identical three-column structure at every size; only token sizes change.
 	var theme=Theme.new(); theme.default_font=Regular; theme.default_font_size=14 if small else 16
 	theme.set_color("font_color","Label",appearance.token("text"))

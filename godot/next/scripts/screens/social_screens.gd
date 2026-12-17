@@ -501,6 +501,15 @@ func show_settings():
 			header_picker.select(header_picker.item_count-1)
 	header_picker.item_selected.connect(func(index): appearance.select_header(str(header_picker.get_item_metadata(index))); show_settings())
 	content.add_child(header_picker)
+	add_title("Interface scale", 18, appearance.color_for("#f2f5f3"))
+	var scale_picker = OptionButton.new()
+	for value in appearance.UI_SCALES:
+		scale_picker.add_item("Auto" if value == 0.0 else "%d%%" % int(round(value * 100.0)))
+		scale_picker.set_item_metadata(scale_picker.item_count-1, value)
+		if is_equal_approx(appearance.ui_scale, value):
+			scale_picker.select(scale_picker.item_count-1)
+	scale_picker.item_selected.connect(func(index): appearance.select_ui_scale(float(scale_picker.get_item_metadata(index))))
+	content.add_child(scale_picker)
 	var activity_preferences = module_manager.build_ui("social.preferences", dashboard_context("SETTINGS"))
 	if activity_preferences != null:
 		content.add_child(activity_preferences)

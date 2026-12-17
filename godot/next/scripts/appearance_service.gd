@@ -6,6 +6,9 @@ var THEMES:Array=[]
 var definitions:Dictionary={}
 var selected:="system"
 var selected_header:="theme"
+## 0.0 = Auto (from screen size and OS scaling); otherwise a fixed multiplier.
+const UI_SCALES:Array=[0.0,1.0,1.25,1.5,1.75,2.0,2.5]
+var ui_scale:=0.0
 
 func _init():
 	var catalog="res://modules/zodiac-themes/catalog.json"
@@ -28,6 +31,8 @@ func _init():
 		if definitions.has(saved): selected=saved
 		var header=str(cfg.get_value("appearance","header","theme"))
 		if header=="theme" or definitions.has(header): selected_header=header
+		var saved_scale=float(cfg.get_value("appearance","ui_scale",0.0))
+		if UI_SCALES.has(saved_scale): ui_scale=saved_scale
 
 func select_theme(id:String) -> Error:
 	if not definitions.has(id): return ERR_INVALID_PARAMETER
@@ -45,9 +50,24 @@ func select_header(id:String) -> Error:
 	else: changed.emit()
 	return error
 
+func select_ui_scale(value:float) -> Error:
+	if not UI_SCALES.has(value): return ERR_INVALID_PARAMETER
+	var before=ui_scale; ui_scale=value
+	var error=_save()
+	if error!=OK: ui_scale=before
+	else: changed.emit()
+	return error
+
+## Multiplier applied to the whole interface. Auto follows the shorter screen side
+## (so phones in portrait and ultrawide monitors both stay readable) and OS scaling.
+func effective_ui_scale(pixels:Vector2) -> float:
+	if ui_scale>0.0: return ui_scale
+	var auto_scale=maxf(DisplayServer.screen_get_scale(),minf(pixels.x,pixels.y)/800.0)
+	return clampf(snappedf(auto_scale,0.25),1.0,3.0)
+
 func _save() -> Error:
 	var cfg=ConfigFile.new(); cfg.load(PREFS)
-	cfg.set_value("appearance","theme",selected); cfg.set_value("appearance","header",selected_header)
+	cfg.set_value("appearance","theme",selected); cfg.set_value("appearance","header",selected_header); cfg.set_value("appearance","ui_scale",ui_scale)
 	return cfg.save(PREFS)
 
 func resolved() -> String:
