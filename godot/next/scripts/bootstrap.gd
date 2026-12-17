@@ -445,7 +445,7 @@ func show_game():
 	var label=Label.new(); label.text="Survivor-01\nLEVEL 1  "+selected_class+"\nHP 100 / 100"; label.add_theme_font_size_override("font_size",17); plate.add_child(label)
 	var hp_orb=preload("res://scripts/orb.gd").new(); hp_orb.title="HP"; hp_orb.tint=Color("#d84b55"); hp_orb.position=Vector2(112,645); hp_orb.z_index=4; hud.add_child(hp_orb)
 	var mp_orb=preload("res://scripts/orb.gd").new(); mp_orb.title="MP"; mp_orb.tint=Color("#4a90e2"); mp_orb.position=Vector2(180,645); mp_orb.z_index=4; hud.add_child(mp_orb)
-	var help=Label.new(); help.text="WASD Move  •  Shift Sprint  •  Space Jump\nRight-drag Orbit  •  Wheel Zoom"; help.position=Vector2(20,140); help.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); hud.add_child(help)
+	var help=Label.new(); help.text="WASD Move  •  Shift Sprint  •  Space Jump\nRight-drag Orbit  •  Wheel Zoom"; help.position=Vector2(20,152); help.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); help.add_theme_color_override("font_outline_color",Color("#0d2437")); help.add_theme_constant_override("outline_size",5); hud.add_child(help)
 	build_touch_controls(hud)
 	status=Label.new(); status.text="Foundry City  •  Safe settlement  •  World: Eternal"; status.position=Vector2(20,115); status.add_theme_color_override("font_color",appearance.color_for("#c6d5dc")); hud.add_child(status)
 	add_hud_panel(hud,Vector2(1010,20),Vector2(250,150),"SHARKTOOTH ISLAND","MINIMAP\nFoundry City\nSafe settlement\nN  •  3,500m world")
@@ -469,7 +469,7 @@ func add_hud_panel(parent:Control, position:Vector2, size:Vector2, title:String,
 func build_touch_controls(parent:Control):
 	# Compact hold-to-move pad for Android clients without a physical keyboard.
 	var pad=PanelContainer.new()
-	pad.position=Vector2(320,560)
+	pad.position=Vector2(320,516)
 	pad.custom_minimum_size=Vector2(150,120)
 	pad.add_theme_stylebox_override("panel",control_style(Color("#0d2437d9"),appearance.color_for("#d9a957"),10,2))
 	parent.add_child(pad)
@@ -486,7 +486,7 @@ func build_touch_controls(parent:Control):
 	add_jump_button(parent)
 
 func add_jump_button(parent:Control):
-	var button=Button.new(); button.text="JUMP"; button.position=Vector2(480,576); button.custom_minimum_size=Vector2(64,56); button.add_theme_font_size_override("font_size",11)
+	var button=Button.new(); button.text="JUMP"; button.position=Vector2(480,532); button.custom_minimum_size=Vector2(64,56); button.add_theme_font_size_override("font_size",11)
 	button.add_theme_stylebox_override("normal",control_style(Color("#17374a"),Color("#c99342"),10,2))
 	button.pressed.connect(func(): player.request_jump())
 	parent.add_child(button)
