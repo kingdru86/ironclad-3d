@@ -13,5 +13,12 @@ cp -R shared "$out/"
 if [ "$1" = server ] && [ "${NO_PLUGINS:-0}" = 0 ]; then
     cp -R plugins "$out/"
 fi
-godot --headless --path "$out" --editor --quit
+# A first import can crash a worker thread inside Godot on clean machines; each
+# attempt keeps its progress, so retry a few times before giving up.
+imported=0
+for attempt in 1 2 3 4; do
+    if godot --headless --path "$out" --editor --quit; then imported=1; break; fi
+    echo "Godot import attempt $attempt did not finish; retrying" >&2
+done
+[ "$imported" = 1 ]
 godot --headless --path "$out" --check-only --script "$entry"
