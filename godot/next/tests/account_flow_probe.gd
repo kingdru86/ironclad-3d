@@ -22,14 +22,23 @@ func check(condition: bool, message: String) -> void:
 		printerr("FAIL: ", message)
 
 
-## Waits for the reply to one specific endpoint; earlier replies are skipped.
-func wait_for(service: RemoteAuthService, path: String) -> Dictionary:
-	while true:
-		var result: Dictionary = await service.completed
-		if str(result.get("path", "")) == path:
-			return result
-	return {}
-
+## Waits for the reply to one specific endpoint; earlier replies are skipped. Gives up
+## after `seconds` and records a failure instead of hanging the test run.
+func wait_for(service: RemoteAuthService, prefix: String, seconds := 30.0) -> Dictionary:
+	var state := {"done": false, "result": {}}
+	var handler := func(result: Dictionary) -> void:
+		if not state.done and str(result.get("path", "")).begins_with(prefix):
+			state.done = true
+			state.result = result
+	service.completed.connect(handler)
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not state.done and Time.get_ticks_msec() < deadline:
+		await process_frame
+	service.completed.disconnect(handler)
+	if not state.done:
+		check(false, "timed out waiting for a reply to " + prefix)
+		quit(1)
+	return state.result
 
 func new_service(url: String) -> RemoteAuthService:
 	var service: RemoteAuthService = RemoteAuthServiceType.new()

@@ -42,6 +42,9 @@ var remote_auth
 var pending_auth_message:Label
 var pending_auth_mode := ""
 var login_notice := ""
+var pending_profile_message:Label
+var viewing_player := ""
+const PRIVACY_CHOICES := [["public","Public"],["friends","Friends only"],["private","Only me"]]
 
 func _ready():
 	event_bus=EventBusType.new()
@@ -108,8 +111,13 @@ func _remote_auth_completed(result:Dictionary):
 			return
 	# Other account calls (password, devices, recovery codes) are handled by the security screen.
 	if path.begins_with("/v1/auth/"): return
+	if path=="/v1/profile":
+		finish_profile_save(result)
+		return
+	if path.begins_with("/v1/profile?"):
+		store_player_profile(result)
+		return
 	if not result.get("ok",false): return
-	if result.has("profile"): social.profile=result.profile
 	if result.has("friends"):
 		social.friends=[]; social.profiles.clear()
 		for friend in result.friends:
@@ -119,6 +127,27 @@ func _remote_auth_completed(result:Dictionary):
 		social.friend_requests=[]
 		for request in result.requests: social.receive_friend_request(str(request.get("username",request)))
 	if result.has("friends") and screen==Screen.HOME: show_home()
+
+func finish_profile_save(result:Dictionary):
+	if result.get("ok",false) and result.has("profile"):
+		social.profile=result.profile
+	if is_instance_valid(pending_profile_message):
+		pending_profile_message.text="Profile saved." if result.get("ok",false) else str(result.get("message","Could not save your profile."))
+
+## Someone else's profile, as the server lets this player see it.
+func store_player_profile(result:Dictionary):
+	if not result.get("ok",false):
+		if int(result.get("status",0))==403 and viewing_player!="":
+			social.profiles[viewing_player]={"username":viewing_player,"user_id":"","bio":str(result.get("message","")),"restricted":true}
+			render_player_profile(viewing_player)
+		return
+	if not result.has("profile"):
+		return
+	var profile:Dictionary=result.profile
+	var name=str(profile.get("username",""))
+	social.profiles[name]=profile
+	if screen==Screen.HOME and viewing_player==name:
+		render_player_profile(name)
 
 func show_auth_message(result:Dictionary, fallback:String):
 	if pending_auth_message!=null:
@@ -413,31 +442,99 @@ func sign_out():
 	show_title()
 
 func show_profile():
-	var center=social_page("PROFILE"); content=center; content.add_theme_constant_override("separation",12)
-	add_title("PROFILE",28,appearance.color_for("#ffe2a0")); add_title(str(auth.account.get("username","Survivor-01")),22,appearance.color_for("#f2f5f3")); add_title("User ID  "+auth.format_user_id(auth.get_user_id()),15,appearance.color_for("#ffe2a0"))
-	var status_edit=add_field("Status",false,social.profile.get("status","Online"),42)
+	viewing_player=""
+	var center=social_page("PROFILE")
+	content=center
+	content.add_theme_constant_override("separation",12)
+	add_title("PROFILE",28,appearance.color_for("#ffe2a0"))
+	add_title(str(auth.account.get("username","Survivor-01")),22,appearance.color_for("#f2f5f3"))
+	add_title("User ID  "+auth.format_user_id(auth.get_user_id()),15,appearance.color_for("#75e5d5"))
+	add_caption("Display name (optional)")
+	var display_name=add_field("Display name",false,str(social.profile.get("display_name","")))
+	add_caption("Status")
+	var status_edit=add_field("Status",false,str(social.profile.get("status","Online")))
+	var media_editor=module_manager.build_ui("profile.media-editor",dashboard_context("PROFILE"))
+	if media_editor!=null: content.add_child(media_editor)
 	var avatar_picker=module_manager.build_ui("profile.avatar-picker",dashboard_context("PROFILE"))
 	if avatar_picker!=null: content.add_child(avatar_picker)
-	var bio=TextEdit.new(); bio.placeholder_text="Tell the community about yourself"; bio.text=social.profile.get("bio",""); bio.custom_minimum_size.y=120; content.add_child(bio)
-	var privacy=OptionButton.new(); privacy.add_item("Friends only"); privacy.add_item("Public"); privacy.selected=1 if social.profile.get("privacy","public")=="public" else 0; content.add_child(privacy)
-	var message=Label.new(); message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
-	var save=Button.new(); save.text="SAVE PROFILE"; save.pressed.connect(func():
-		var result=social.update_profile(status_edit.text,bio.text); message.text=result.message
-		if result.ok and remote_auth.session_token!="": remote_auth.save_profile(status_edit.text,bio.text,"public" if privacy.selected==1 else "friends")
-	); content.add_child(save); add_button("BACK TO COMMUNITY",show_home)
+	add_caption("About you")
+	var bio=TextEdit.new()
+	bio.placeholder_text="Tell the community about yourself"
+	bio.text=str(social.profile.get("bio",""))
+	bio.custom_minimum_size.y=120
+	content.add_child(bio)
+	add_caption("Who can see your profile")
+	var privacy=OptionButton.new()
+	for choice in PRIVACY_CHOICES: privacy.add_item(choice[1])
+	for index in PRIVACY_CHOICES.size():
+		if PRIVACY_CHOICES[index][0]==str(social.profile.get("privacy","public")): privacy.selected=index
+	content.add_child(privacy)
+	var message=Label.new()
+	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	message.add_theme_color_override("font_color",appearance.color_for("#ffcf88"))
+	content.add_child(message)
+	pending_profile_message=message
+	var save=Button.new()
+	save.text="SAVE PROFILE"
+	save.pressed.connect(save_profile.bind(display_name,status_edit,bio,privacy,message))
+	content.add_child(save)
+	add_button("BACK TO COMMUNITY",show_home)
+
+func save_profile(display_name:LineEdit, status_edit:LineEdit, bio:TextEdit, privacy:OptionButton, message:Label):
+	if remote_auth.session_token=="":
+		message.text="Sign in to save your profile."
+		return
+	message.text="Saving…"
+	remote_auth.update_profile({
+		"display_name":display_name.text,
+		"status":status_edit.text,
+		"bio":bio.text,
+		"privacy":PRIVACY_CHOICES[privacy.selected][0],
+	})
 
 func show_player_profile(player_id:String):
 	if player_id=="You" or player_id==auth.account.get("username",""):
-		show_profile(); return
-	var profile=social.get_profile(player_id); var presence=social.get_presence(player_id)
-	var center=social_page("PLAYER PROFILE"); content=center; content.add_theme_constant_override("separation",12)
-	add_title("PLAYER PROFILE",26,appearance.color_for("#ffe2a0")); add_title(str(profile.username),23,appearance.color_for("#f2f5f3")); add_title("ID  "+str(profile.user_id),16,appearance.color_for("#ffe2a0")); add_title(social.presence_text(player_id),15,appearance.color_for("#75e5d5")); add_title(str(profile.bio),14,appearance.color_for("#c6d5dc"))
-	var message=Label.new(); message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
-	var request=Button.new(); request.text="SEND FRIEND REQUEST"; request.disabled=player_id in social.friends; request.pressed.connect(func():
-		var local_result=social.send_friend_request(player_id); message.text=local_result.message
-		if local_result.ok and remote_auth.session_token!="": remote_auth.send_friend_request(player_id)
-	); content.add_child(request)
+		show_profile()
+		return
+	viewing_player=player_id
+	if remote_auth.session_token!="":
+		remote_auth.load_public_profile(player_id)
+	render_player_profile(player_id)
+
+## Draws what is known about a player. Called again when the server's answer arrives.
+func render_player_profile(player_id:String):
+	var profile=social.get_profile(player_id)
+	var center=social_page("PLAYER PROFILE")
+	content=center
+	content.add_theme_constant_override("separation",12)
+	var context=dashboard_context("PROFILE")
+	context["media_username"]=player_id
+	var pictures=module_manager.build_ui("profile.media-view",context)
+	if pictures!=null: content.add_child(pictures)
+	var shown_name=str(profile.get("display_name","")) if str(profile.get("display_name",""))!="" else str(profile.username)
+	add_title("PLAYER PROFILE",26,appearance.color_for("#ffe2a0"))
+	add_title(shown_name,23,appearance.color_for("#f2f5f3"))
+	add_title("@"+str(profile.username),14,appearance.color_for("#c6d5dc"))
+	add_title("ID  "+str(profile.user_id),16,appearance.color_for("#ffe2a0"))
+	add_title(social.presence_text(player_id),15,appearance.color_for("#75e5d5"))
+	var about="This profile is hidden by its owner." if profile.get("restricted",false) else str(profile.bio)
+	add_title(about,14,appearance.color_for("#c6d5dc"))
+	var message=Label.new()
+	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	message.add_theme_color_override("font_color",appearance.color_for("#ffcf88"))
+	content.add_child(message)
+	var request=Button.new()
+	request.text="SEND FRIEND REQUEST"
+	request.disabled=player_id in social.friends
+	request.pressed.connect(send_friend_request.bind(player_id,message))
+	content.add_child(request)
 	add_button("BACK TO COMMUNITY",show_home)
+
+func send_friend_request(player_id:String, message:Label):
+	var local_result=social.send_friend_request(player_id)
+	message.text=local_result.message
+	if local_result.ok and remote_auth.session_token!="":
+		remote_auth.send_friend_request(player_id)
 
 func show_friends():
 	var center=social_page("FRIENDS"); content=center; content.add_theme_constant_override("separation",10); add_title("FRIENDS",28,appearance.color_for("#ffe2a0"))
@@ -644,6 +741,13 @@ func add_button(text:String, callback:Callable):
 
 func add_field(placeholder:String, secret:=false, text:="", height:=42) -> LineEdit:
 	var field=LineEdit.new(); field.placeholder_text=placeholder; field.secret=secret; field.text=text; field.custom_minimum_size.y=height; content.add_child(field); return field
+
+func add_caption(text:String):
+	var label=Label.new()
+	label.text=text
+	label.add_theme_font_size_override("font_size",13)
+	label.add_theme_color_override("font_color",appearance.color_for("#c6d5dc"))
+	content.add_child(label)
 
 func add_spacer(amount:int):
 	var spacer=Control.new(); spacer.custom_minimum_size.y=amount; content.add_child(spacer)

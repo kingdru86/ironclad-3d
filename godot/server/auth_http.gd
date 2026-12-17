@@ -13,6 +13,7 @@ const CryptoType := preload("auth_crypto.gd")
 const TlsPeerType := preload("tls_peer.gd")
 const PermissionsType := preload("permissions.gd")
 const AuditLogType := preload("audit_log.gd")
+const ProfileRulesType := preload("profile_rules.gd")
 const SESSION_LIFETIME_SECONDS := 2592000
 const MAX_SESSIONS := 10
 const RECOVERY_CODE_COUNT := 8
@@ -38,6 +39,7 @@ var trust_proxy:=OS.get_environment("TRUST_PROXY")=="1"
 var tls_options:TLSOptions
 var permissions := PermissionsType.new()
 var audit := AuditLogType.new()
+var profile_rules := ProfileRulesType.new()
 var repository
 var storage_failed:=false
 var update_distribution
@@ -276,6 +278,8 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 				"friends": account.get("friends", []),
 				"user_level": permissions.level_of(account),
 				"permissions": permissions.effective(account),
+				"can_view": _can_view_profile.bind(username),
+				"rate": _rate,
 			}
 			return extension.provider.handle(method, forwarded_endpoint, body, viewer)
 	if endpoint == "/v1/auth/logout":
@@ -292,22 +296,12 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 		return _handle_my_permissions(account)
 	if endpoint.begins_with("/v1/admin/"):
 		return _handle_admin(method, endpoint, query, username, body)
-	if endpoint.begins_with("/v1/profile"):
-		if method == "GET" and query != "":
-			var lookup := query.get_slice("=", 1) if query.contains("=") else query
-			var target := _resolve_user(lookup.uri_decode())
-			if target == "": return {"code":404,"body":{"ok":false,"error":"Player not found."}}
-			var target_account:Dictionary=accounts[target]
-			if target != username and str(target_account.get("privacy","public")) == "friends" and not _are_friends(username,target):
-				return {"code":403,"body":{"ok":false,"error":"This profile is visible to friends only."}}
-			return {"code":200,"body":{"ok":true,"profile":_public_account(target_account)}}
-		if method == "POST":
-			account.status=str(body.get("status",account.status)); account.bio=str(body.get("bio",account.bio))
-			var visibility:=str(body.get("privacy",account.get("privacy","public")))
-			if visibility not in ["friends","public"]: return {"code":400,"body":{"ok":false,"error":"Privacy must be friends or public."}}
-			account.privacy=visibility; _save()
-		return {"code":200,"body":{"ok":true,"profile":_public_account(account)}}
-	if endpoint == "/v1/friends": return {"code":200,"body":{"ok":true,"friends":_friend_profiles(account.friends),"requests":_friend_profiles(account.requests)}}
+	if endpoint == "/v1/profile" and method == "GET":
+		return _handle_profile_get(username, query)
+	if endpoint == "/v1/profile" and method == "POST":
+		return _handle_profile_update(username, body)
+	if endpoint == "/v1/friends":
+		return {"code": 200, "body": {"ok": true, "friends": _friend_profiles(account.friends, username), "requests": _friend_profiles(account.requests, username)}}
 	if endpoint == "/v1/friends/request" and method == "POST":
 		var target := _resolve_user(str(body.get("user_id", "")))
 		if not accounts.has(target) or target == username: return {"code":404,"body":{"ok":false,"error":"Player not found."}}
@@ -370,6 +364,7 @@ func _handle_register(body:Dictionary) -> Dictionary:
 		"username": account_name,
 		"user_id": _new_user_id(),
 		"password": _hash_password(password),
+		"display_name": "",
 		"status": "",
 		"bio": "",
 		"privacy": "public",
@@ -497,6 +492,40 @@ func _handle_regenerate(username:String, body:Dictionary) -> Dictionary:
 	var fresh_codes := _new_recovery_codes(username)
 	return _saved_or_rollback(username, before, {"ok": true, "recovery_codes": fresh_codes})
 
+## GET /v1/profile            your own profile
+## GET /v1/profile?user_id=X  someone else's, if their privacy setting allows it
+func _handle_profile_get(username:String, query:String) -> Dictionary:
+	var lookup := _query_param(query, "user_id")
+	if lookup == "" and query.contains("=") == false:
+		lookup = query.uri_decode()
+	if lookup == "":
+		return {"code": 200, "body": {"ok": true, "profile": _private_account(accounts[username])}}
+	var target := _resolve_user(lookup)
+	if target == "":
+		return _fail(404, "Player not found.")
+	if not _can_view_profile(target, username):
+		return _fail(403, profile_rules.hidden_reason(str(accounts[target].get("privacy", "public"))))
+	var profile := _profile_view(accounts[target], username)
+	return {"code": 200, "body": {"ok": true, "profile": profile}}
+
+func _handle_profile_update(username:String, body:Dictionary) -> Dictionary:
+	var checked := profile_rules.validate_update(body)
+	if not checked.ok:
+		return _fail(400, str(checked.error))
+	var account:Dictionary = accounts[username]
+	var before := account.duplicate(true)
+	for key in checked.fields:
+		account[key] = checked.fields[key]
+	return _saved_or_rollback(username, before, {"ok": true, "profile": _private_account(account)})
+
+## Whether `viewer` may see the full profile of `target` (both account names).
+## Also handed to modules, so media and other profile data follow the same rule.
+func _can_view_profile(target:String, viewer:String) -> bool:
+	if not accounts.has(target) or not accounts.has(viewer):
+		return false
+	var moderator := permissions.allowed(accounts[viewer], "content.moderate")
+	return profile_rules.can_view(str(accounts[target].get("privacy", "public")), target == viewer, _are_friends(target, viewer), moderator)
+
 ## Permission and level management. Every route checks a named permission against
 ## server-held data; changes are applied, saved and audited together or not at all.
 func _handle_admin(method:String, endpoint:String, query:String, username:String, body:Dictionary) -> Dictionary:
@@ -537,13 +566,9 @@ func _admin_list_accounts(username:String) -> Dictionary:
 	var denied := _require_permission(username, "accounts.read", "/v1/admin/accounts")
 	if not denied.is_empty():
 		return denied
-	var can_see_overrides := permissions.allowed(accounts[username], "permissions.manage")
 	var rows:Array = []
 	for row in accounts.values():
-		var entry := _public_account(row)
-		if can_see_overrides:
-			entry["permission_overrides"] = permissions.overrides_of(row)
-		rows.append(entry)
+		rows.append(_staff_account(row, username))
 	return {"code": 200, "body": {"ok": true, "accounts": rows}}
 
 func _admin_audit(username:String, query:String) -> Dictionary:
@@ -569,7 +594,7 @@ func _admin_set_level(username:String, body:Dictionary) -> Dictionary:
 	var before:Dictionary = accounts[target].duplicate(true)
 	accounts[target].user_level = new_level
 	var detail := {"from": old_level, "to": new_level}
-	return _commit_audited(username, "account.set_level", target, before, detail, {"ok": true, "account": _public_account(accounts[target])})
+	return _commit_audited(username, "account.set_level", target, before, detail, {"ok": true, "account": _staff_account(accounts[target], username)})
 
 func _admin_set_permission(username:String, body:Dictionary) -> Dictionary:
 	var denied := _require_permission(username, "permissions.manage", "/v1/admin/account/permissions")
@@ -587,7 +612,7 @@ func _admin_set_permission(username:String, body:Dictionary) -> Dictionary:
 	var before:Dictionary = accounts[target].duplicate(true)
 	permissions.apply_override(accounts[target], permission, effect)
 	var detail := {"permission": permission, "effect": effect}
-	var reply := {"ok": true, "account": _public_account(accounts[target]), "permission_overrides": permissions.overrides_of(accounts[target])}
+	var reply := {"ok": true, "account": _staff_account(accounts[target], username), "permission_overrides": permissions.overrides_of(accounts[target])}
 	return _commit_audited(username, "account.permission", target, before, detail, reply)
 
 ## Saves an account change and records it. If either step fails the change is undone,
@@ -901,29 +926,52 @@ func _resolve_user(value:String) -> String:
 		if name == needle or str(accounts[name].get("user_id", "")).to_lower() == needle: return name
 	return ""
 
-func _public_account(row:Dictionary) -> Dictionary:
-	var level := permissions.level_of(row)
+## The part of a profile anyone signed in may see, whatever its privacy setting.
+func _card(row:Dictionary) -> Dictionary:
 	return {
 		"username": str(row.get("username", "")),
 		"user_id": str(row.get("user_id", "")),
-		"status": str(row.get("status", "")),
-		"bio": str(row.get("bio", "")),
-		"privacy": str(row.get("privacy", "public")),
-		"user_level": level,
-		"rank": _rank_for_level(level),
-		"online": _has_active_session(row),
+		"rank": _rank_for_level(permissions.level_of(row)),
 	}
+
+## A profile as `viewer` is allowed to see it: the full profile, or just the card
+## marked `restricted` when the owner's privacy setting hides it.
+func _profile_view(row:Dictionary, viewer:String) -> Dictionary:
+	var view := _card(row)
+	if not _can_view_profile(str(row.get("username", "")), viewer):
+		view["restricted"] = true
+		return view
+	view["display_name"] = str(row.get("display_name", ""))
+	view["status"] = str(row.get("status", ""))
+	view["bio"] = str(row.get("bio", ""))
+	view["online"] = _has_active_session(row)
+	return view
 
 func _has_active_session(row:Dictionary) -> bool:
 	for item in row.get("sessions",[]):
 		if int(item.get("expires",0))>Time.get_unix_time_from_system(): return true
 	return false
 
+## Everything about your own account, including private settings.
 func _private_account(row:Dictionary) -> Dictionary:
-	var value:=_public_account(row)
-	value["recovery_codes_remaining"]=row.get("recovery",[]).size()
-	value["session_count"]=row.get("sessions",[]).size()
-	value["permissions"]=permissions.effective(row)
+	var value := _card(row)
+	value["display_name"] = str(row.get("display_name", ""))
+	value["status"] = str(row.get("status", ""))
+	value["bio"] = str(row.get("bio", ""))
+	value["privacy"] = str(row.get("privacy", "public"))
+	value["online"] = _has_active_session(row)
+	value["user_level"] = permissions.level_of(row)
+	value["permissions"] = permissions.effective(row)
+	value["recovery_codes_remaining"] = row.get("recovery", []).size()
+	value["session_count"] = row.get("sessions", []).size()
+	return value
+
+## What staff dashboards show: the profile view plus level information.
+func _staff_account(row:Dictionary, viewer:String) -> Dictionary:
+	var value := _profile_view(row, viewer)
+	value["user_level"] = permissions.level_of(row)
+	if permissions.allowed(accounts[viewer], "permissions.manage"):
+		value["permission_overrides"] = permissions.overrides_of(row)
 	return value
 
 func _are_friends(first:String, second:String) -> bool:
@@ -935,10 +983,11 @@ func _rank_for_level(level:int) -> String:
 	if level >= 20: return "Staff"
 	return "Player"
 
-func _friend_profiles(names:Array) -> Array:
+func _friend_profiles(names:Array, viewer:String) -> Array:
 	var result:Array = []
 	for name in names:
-		if accounts.has(name): result.append(_public_account(accounts[name]))
+		if accounts.has(name):
+			result.append(_profile_view(accounts[name], viewer))
 	return result
 
 func _header(headers:PackedStringArray, name:String) -> String:
@@ -1014,7 +1063,7 @@ func _normalize_accounts() -> bool:
 		if not accounts[name].has("user_id"): accounts[name].user_id=_new_user_id()
 		if not accounts[name].has("friends"): accounts[name].friends=[]
 		if not accounts[name].has("requests"): accounts[name].requests=[]
-		if not accounts[name].has("privacy"): accounts[name].privacy="public"
+		profile_rules.normalize(accounts[name])
 	return true
 
 ## Converts the single-token format of older accounts into one entry in `sessions`.

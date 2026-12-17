@@ -74,7 +74,7 @@ func run():
 	var wipe := call_api("POST", "/v1/auth/logout_all", {"keep_current": true}, fresh)
 	check(wipe.code == 200 and service.accounts.bob.sessions.size() == 1 and service._user_for_token(fresh) == "bob", "logout_all can keep the current device")
 	check(call_api("POST", "/v1/auth/logout_all", {}, fresh).code == 200 and service._user_for_token(fresh) == "", "logout_all can sign out everything")
-	check(not service._public_account(service.accounts.bob).online, "no sessions means offline")
+	check(not service._has_active_session(service.accounts.bob), "no sessions means offline")
 
 	# ---- password change
 	var session: String = service._login("bob", "Phone").body.token

@@ -93,3 +93,15 @@ Environment:
 - `PERMISSIONS_FILE=/path/policy.json` with `{"audit.read": 20}` changes the minimum level of unlocked permissions. An invalid file stops the server.
 
 Tests: `godot/server/tests/permissions_test.gd` and `tools/test_permissions_http.py`.
+
+## Profiles, privacy and pictures (priority 3)
+
+Editable fields (`POST /v1/profile`, partial updates): `display_name` (32), `status` (80), `bio` (500, line breaks allowed) and `privacy`. Control characters are removed, wrong types and over-long text get a 400 with the reason, and a client can never set a level or permission through this route. Existing accounts are trimmed to these limits when the server loads them.
+
+Privacy is `public`, `friends` (mutual friends only) or `private` (only you). The owner and anyone holding `content.moderate` can always see a profile. One server rule, `_can_view_profile`, is used for direct lookups, friend and request lists, the staff account list and is handed to modules, so nothing leaks around it. A hidden profile shows only a card (`username`, `user_id`, `rank`, `restricted: true`). Numeric levels are only in your own account and staff views.
+
+Pictures are an optional module, `modules/profile-media` (client twin `godot/next/modules/profile-media`). Uploads must be PNG or JPEG, are refused before decoding if over 4096 or under 32 pixels, are cropped and resized (portrait 256x256 PNG, cover 1200x400 JPEG), and are stored re-encoded, which drops camera metadata such as location. 12 uploads an hour and 120 reads a minute per account. Reading follows the profile privacy rule; the `profile-avatars` portrait lookup does too.
+
+Tests: `godot/server/tests/auth_sessions_test.gd`, `tools/test_profile_http.py` (needs Pillow) and the client probe `godot/next/tests/profile_flow_probe.gd`.
+
+Not verified: the native file picker on Android (the code uses Godot's native dialog; I could not run it on a phone).

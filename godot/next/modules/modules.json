@@ -5,5 +5,6 @@
   "res://modules/admin/manifest.json",
   "res://modules/zodiac-themes/manifest.json",
   "res://modules/profile-avatars/manifest.json",
+  "res://modules/profile-media/manifest.json",
   "res://modules/community-dashboard/manifest.json"
 ]
