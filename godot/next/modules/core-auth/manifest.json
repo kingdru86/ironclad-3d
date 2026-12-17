@@ -1,0 +1,1 @@
+{"id":"core-auth","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":[],"capabilities":["auth_provider","session","remembered_username","device_unlock","biometric_auth_bridge"],"client_entrypoint":"res://scripts/auth_service.gd","server_entrypoint":"","migration_namespace":"core_auth"}

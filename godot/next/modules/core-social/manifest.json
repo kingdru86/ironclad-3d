@@ -1,0 +1,1 @@
+{"id":"core-social","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":[],"capabilities":["social_provider","friends","chat"],"client_entrypoint":"res://scripts/social_service.gd","server_entrypoint":"","migration_namespace":"core_social"}

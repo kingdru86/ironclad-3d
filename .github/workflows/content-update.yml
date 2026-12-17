@@ -1,0 +1,29 @@
+name: Build private development update
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  content:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          export-templates: false
+      - run: godot --headless --path godot/next --editor --quit
+      - run: python tools/build_content.py --output work/update --version "0.2.${{ github.run_number }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ironclad-content-${{ github.sha }}
+          path: work/update/
+          retention-days: 7
+      - name: Retain current and previous content builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/retain_artifacts.py ironclad-content-

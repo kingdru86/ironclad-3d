@@ -1,0 +1,10 @@
+{
+  "id": "core-auth-storage-mysql",
+  "version": "0.1.0",
+  "core_api": "1",
+  "entrypoint": "repository.gd",
+  "contract": ["load_accounts", "save_accounts"],
+  "requires": ["mysql-client", "mysql-server>=8.0"],
+  "migrations": ["migrations/001_accounts.sql"],
+  "configuration": ["AUTH_STORAGE=mysql", "MYSQL_DEFAULTS_FILE", "MYSQL_CLIENT"]
+}

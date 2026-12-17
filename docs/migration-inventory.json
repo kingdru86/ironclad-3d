@@ -1,0 +1,561 @@
+{
+  "source_commit": "24052e21791e462b950aa1c3310571be01e6cf10",
+  "source_branch": "development/godot-core",
+  "source_uncommitted_status": "",
+  "missing_source_files": [],
+  "unchanged_files": [
+    {
+      "path": "godot/next/AGENTS.md",
+      "source_sha256": "02e9eff0fd9966f1420a76a87bd20af2878bbc3eda0aa3d78502ae1e3d1bee41",
+      "migrated_sha256": "02e9eff0fd9966f1420a76a87bd20af2878bbc3eda0aa3d78502ae1e3d1bee41"
+    },
+    {
+      "path": "godot/next/APPEARANCE_DESIGN.md",
+      "source_sha256": "fb28ff406a3ff6b732746d194ae29625a207a7d8a14454b15da4ef8c9de66d28",
+      "migrated_sha256": "fb28ff406a3ff6b732746d194ae29625a207a7d8a14454b15da4ef8c9de66d28"
+    },
+    {
+      "path": "godot/next/MODULES.md",
+      "source_sha256": "07629495db39f26ebc888a1646d584c27344e31a63dc6e17b39e8052384745df",
+      "migrated_sha256": "07629495db39f26ebc888a1646d584c27344e31a63dc6e17b39e8052384745df"
+    },
+    {
+      "path": "godot/next/WORLD-SCALE.md",
+      "source_sha256": "79d24c4f59a872809a96dad0d0d8ad39d8f1df89694033725e2b77988b535f2d",
+      "migrated_sha256": "79d24c4f59a872809a96dad0d0d8ad39d8f1df89694033725e2b77988b535f2d"
+    },
+    {
+      "path": "godot/next/assets/headers/README.txt",
+      "source_sha256": "4fffdb1afe36f1a1ce3cbb61089b420f7557109ba45c6ee1f739e8bd35a41ed1",
+      "migrated_sha256": "4fffdb1afe36f1a1ce3cbb61089b420f7557109ba45c6ee1f739e8bd35a41ed1"
+    },
+    {
+      "path": "godot/next/assets/headers/aquarius.webp",
+      "source_sha256": "fdae36b1dac386d7e384f32d35265f14aba0b492150dc728f1a918747fd27ccf",
+      "migrated_sha256": "fdae36b1dac386d7e384f32d35265f14aba0b492150dc728f1a918747fd27ccf"
+    },
+    {
+      "path": "godot/next/assets/headers/aquarius.webp.import",
+      "source_sha256": "166ddaf3396388e93054c8ef95596d3f15585b75a40350af0cff42a241bf5fc2",
+      "migrated_sha256": "166ddaf3396388e93054c8ef95596d3f15585b75a40350af0cff42a241bf5fc2"
+    },
+    {
+      "path": "godot/next/assets/headers/aries.webp",
+      "source_sha256": "291b77d562c410c256cca23fb07ff0de9c586c3699865ba00abf6de8b3c0864a",
+      "migrated_sha256": "291b77d562c410c256cca23fb07ff0de9c586c3699865ba00abf6de8b3c0864a"
+    },
+    {
+      "path": "godot/next/assets/headers/aries.webp.import",
+      "source_sha256": "a2b4a30f9040a83cb4addbd09126d8d826bcc5bbd45087fd6f061a2147825dc3",
+      "migrated_sha256": "a2b4a30f9040a83cb4addbd09126d8d826bcc5bbd45087fd6f061a2147825dc3"
+    },
+    {
+      "path": "godot/next/assets/headers/cancer.webp",
+      "source_sha256": "20cbb5d8767f421f50b0dc32208526a1fafea40868008622025d78bac091bc18",
+      "migrated_sha256": "20cbb5d8767f421f50b0dc32208526a1fafea40868008622025d78bac091bc18"
+    },
+    {
+      "path": "godot/next/assets/headers/cancer.webp.import",
+      "source_sha256": "5730032916d78259762030149fda71ed4ce760b890fba1309dda37798847ae3e",
+      "migrated_sha256": "5730032916d78259762030149fda71ed4ce760b890fba1309dda37798847ae3e"
+    },
+    {
+      "path": "godot/next/assets/headers/capricorn.webp",
+      "source_sha256": "21f958974c90d0e7327fd86b5d95ff2628ee2ca87c44ac7af44924e1fbedfb57",
+      "migrated_sha256": "21f958974c90d0e7327fd86b5d95ff2628ee2ca87c44ac7af44924e1fbedfb57"
+    },
+    {
+      "path": "godot/next/assets/headers/capricorn.webp.import",
+      "source_sha256": "f550604c54798395f9ad3314d41b3db74f30a8e61da7f82f9dd05420ead4ae87",
+      "migrated_sha256": "f550604c54798395f9ad3314d41b3db74f30a8e61da7f82f9dd05420ead4ae87"
+    },
+    {
+      "path": "godot/next/assets/headers/gemini.webp",
+      "source_sha256": "e3239cea789f87eced4ef517814a64791652a266d8e6825357a1893c2119af2a",
+      "migrated_sha256": "e3239cea789f87eced4ef517814a64791652a266d8e6825357a1893c2119af2a"
+    },
+    {
+      "path": "godot/next/assets/headers/gemini.webp.import",
+      "source_sha256": "91ae0628f30858e73a446649d49ea9530a62aadcd99ac97ad7b1069a9b28f02b",
+      "migrated_sha256": "91ae0628f30858e73a446649d49ea9530a62aadcd99ac97ad7b1069a9b28f02b"
+    },
+    {
+      "path": "godot/next/assets/headers/leo.webp",
+      "source_sha256": "014eecc3f41a27e308fc7081c2c396e26403a2920b764f7b0332de662d577b9e",
+      "migrated_sha256": "014eecc3f41a27e308fc7081c2c396e26403a2920b764f7b0332de662d577b9e"
+    },
+    {
+      "path": "godot/next/assets/headers/leo.webp.import",
+      "source_sha256": "d300f4e5e2045ffe9e5f144d56de84202442c3df5a6d267e065a50b6658cc3bc",
+      "migrated_sha256": "d300f4e5e2045ffe9e5f144d56de84202442c3df5a6d267e065a50b6658cc3bc"
+    },
+    {
+      "path": "godot/next/assets/headers/libra.webp",
+      "source_sha256": "30618e422a80638db1b9880e18a175850c291c38948498deb0ac1c95b666b9d8",
+      "migrated_sha256": "30618e422a80638db1b9880e18a175850c291c38948498deb0ac1c95b666b9d8"
+    },
+    {
+      "path": "godot/next/assets/headers/libra.webp.import",
+      "source_sha256": "21b6eaf1d4c2a9df98c53207e1057719238ca8914e5d624e5d95a0ca2cfa5f19",
+      "migrated_sha256": "21b6eaf1d4c2a9df98c53207e1057719238ca8914e5d624e5d95a0ca2cfa5f19"
+    },
+    {
+      "path": "godot/next/assets/headers/pisces.webp",
+      "source_sha256": "80ba58b909c3b2bfcc507df0a13b2938d0e1bcd638b14c07f6e256a0d474158f",
+      "migrated_sha256": "80ba58b909c3b2bfcc507df0a13b2938d0e1bcd638b14c07f6e256a0d474158f"
+    },
+    {
+      "path": "godot/next/assets/headers/pisces.webp.import",
+      "source_sha256": "03916b56b1ef2c2169ab4368a23f9e18f7f84e9992da1c8e9f54b8e9dd8399ab",
+      "migrated_sha256": "03916b56b1ef2c2169ab4368a23f9e18f7f84e9992da1c8e9f54b8e9dd8399ab"
+    },
+    {
+      "path": "godot/next/assets/headers/sagittarius.webp",
+      "source_sha256": "d1251d9093e9ae2737f1ba50238ed6c3e926616d0a268d5c1c339fb55bc111a1",
+      "migrated_sha256": "d1251d9093e9ae2737f1ba50238ed6c3e926616d0a268d5c1c339fb55bc111a1"
+    },
+    {
+      "path": "godot/next/assets/headers/sagittarius.webp.import",
+      "source_sha256": "7b4398ec8266b2948c856292bb66bf5e29639e52a836f09a3e2509a2e76a8759",
+      "migrated_sha256": "7b4398ec8266b2948c856292bb66bf5e29639e52a836f09a3e2509a2e76a8759"
+    },
+    {
+      "path": "godot/next/assets/headers/scorpio.webp",
+      "source_sha256": "29b06fa0c98ca9cee18ffd962902cd8a66c4a348591c39a4d936b91caadb8e83",
+      "migrated_sha256": "29b06fa0c98ca9cee18ffd962902cd8a66c4a348591c39a4d936b91caadb8e83"
+    },
+    {
+      "path": "godot/next/assets/headers/scorpio.webp.import",
+      "source_sha256": "b987b612114fabe6caae6df4247d3ec25b85034f7c4756a097ef8c18db6cbd4c",
+      "migrated_sha256": "b987b612114fabe6caae6df4247d3ec25b85034f7c4756a097ef8c18db6cbd4c"
+    },
+    {
+      "path": "godot/next/assets/headers/taurus.webp",
+      "source_sha256": "69918fc94a04cb437f119a7e6265bdca46534049a3a8db823548c5f5aaf790a7",
+      "migrated_sha256": "69918fc94a04cb437f119a7e6265bdca46534049a3a8db823548c5f5aaf790a7"
+    },
+    {
+      "path": "godot/next/assets/headers/taurus.webp.import",
+      "source_sha256": "365f857fa6222cead7ecdcc1ca27ea89644ee23b2e19e1681e513c5cc5ca81ca",
+      "migrated_sha256": "365f857fa6222cead7ecdcc1ca27ea89644ee23b2e19e1681e513c5cc5ca81ca"
+    },
+    {
+      "path": "godot/next/assets/headers/virgo.webp",
+      "source_sha256": "5205bf4169f2c472d6845c64e12d1a4fede94698b1b60630ee093bc358acfa13",
+      "migrated_sha256": "5205bf4169f2c472d6845c64e12d1a4fede94698b1b60630ee093bc358acfa13"
+    },
+    {
+      "path": "godot/next/assets/headers/virgo.webp.import",
+      "source_sha256": "91b17200871773373a8d22fc89c30c60ce2918438f7c86ade60e0e888fff7ac7",
+      "migrated_sha256": "91b17200871773373a8d22fc89c30c60ce2918438f7c86ade60e0e888fff7ac7"
+    },
+    {
+      "path": "godot/next/modules/admin/README.md",
+      "source_sha256": "9f0c944baae47f2b34fe92dd5d5ec6cac9d34f1c86772005ded3ba72cf94af45",
+      "migrated_sha256": "9f0c944baae47f2b34fe92dd5d5ec6cac9d34f1c86772005ded3ba72cf94af45"
+    },
+    {
+      "path": "godot/next/modules/admin/config.json",
+      "source_sha256": "91c3ba68eb70245ab9cd89914cbce751ee5c844ae1ca260c8bca1ecf7b4379c6",
+      "migrated_sha256": "91c3ba68eb70245ab9cd89914cbce751ee5c844ae1ca260c8bca1ecf7b4379c6"
+    },
+    {
+      "path": "godot/next/modules/admin/manifest.json",
+      "source_sha256": "8459adf20400632c8c30ac5eb9e2ee0f7ed0d5d43844950480ae6e5b97683e85",
+      "migrated_sha256": "8459adf20400632c8c30ac5eb9e2ee0f7ed0d5d43844950480ae6e5b97683e85"
+    },
+    {
+      "path": "godot/next/modules/admin/migrations/0001_admin_audit.sql",
+      "source_sha256": "6de3996bb51b96547eb8f5a987097ad2b829d5a5db4f9caf89cd7dd0555ec12d",
+      "migrated_sha256": "6de3996bb51b96547eb8f5a987097ad2b829d5a5db4f9caf89cd7dd0555ec12d"
+    },
+    {
+      "path": "godot/next/modules/core-auth/manifest.json",
+      "source_sha256": "4337ff0c588f2e2db5632caf5994b8b39684b276a2d12d0ade7c99a30960bbf7",
+      "migrated_sha256": "4337ff0c588f2e2db5632caf5994b8b39684b276a2d12d0ade7c99a30960bbf7"
+    },
+    {
+      "path": "godot/next/modules/core-social/manifest.json",
+      "source_sha256": "dc26c1319a40fbbd9610e67fac812ec2cd870ba0635a7457dfd5922dff7644c6",
+      "migrated_sha256": "dc26c1319a40fbbd9610e67fac812ec2cd870ba0635a7457dfd5922dff7644c6"
+    },
+    {
+      "path": "godot/next/modules/core-world/manifest.json",
+      "source_sha256": "c1a761605ef7ed4c28b3cdfde1b43503d98fc8cd11a29e51714cf5b7c295b344",
+      "migrated_sha256": "c1a761605ef7ed4c28b3cdfde1b43503d98fc8cd11a29e51714cf5b7c295b344"
+    },
+    {
+      "path": "godot/next/modules/modules.json",
+      "source_sha256": "06993b15a563296ac2325ce023988a4c35d94cf971004f531599159ded894dce",
+      "migrated_sha256": "06993b15a563296ac2325ce023988a4c35d94cf971004f531599159ded894dce"
+    },
+    {
+      "path": "godot/next/scenes/main.tscn",
+      "source_sha256": "eb0e4f3fc920233c0d389e574d3c13f87bfc4a786cac90277204b2a6cbe4c7a1",
+      "migrated_sha256": "eb0e4f3fc920233c0d389e574d3c13f87bfc4a786cac90277204b2a6cbe4c7a1"
+    },
+    {
+      "path": "godot/next/scripts/admin_service.gd",
+      "source_sha256": "82ed4c82bafbd6e7f4be8302ce60496307daef32eb3ac47f422bf6b19c78fce6",
+      "migrated_sha256": "82ed4c82bafbd6e7f4be8302ce60496307daef32eb3ac47f422bf6b19c78fce6"
+    },
+    {
+      "path": "godot/next/scripts/admin_service.gd.uid",
+      "source_sha256": "887cfcd2280cb0504fc730556d277da88678a398f4f61559c6c0f2a029207f69",
+      "migrated_sha256": "887cfcd2280cb0504fc730556d277da88678a398f4f61559c6c0f2a029207f69"
+    },
+    {
+      "path": "godot/next/scripts/appearance_service.gd",
+      "source_sha256": "3135c10b543892c36ed2706ae134482ffa568bf5533e791d1a120ef15a5ab0de",
+      "migrated_sha256": "3135c10b543892c36ed2706ae134482ffa568bf5533e791d1a120ef15a5ab0de"
+    },
+    {
+      "path": "godot/next/scripts/appearance_service.gd.uid",
+      "source_sha256": "780a6857347380df83546d3fc0d223efa2e30c266ea993d1be74caeb0868af04",
+      "migrated_sha256": "780a6857347380df83546d3fc0d223efa2e30c266ea993d1be74caeb0868af04"
+    },
+    {
+      "path": "godot/next/scripts/auth_service.gd",
+      "source_sha256": "19168e8094d94b5216e84e958eed8fb6390d3186757c700d5fb74550c4beb885",
+      "migrated_sha256": "19168e8094d94b5216e84e958eed8fb6390d3186757c700d5fb74550c4beb885"
+    },
+    {
+      "path": "godot/next/scripts/auth_service.gd.uid",
+      "source_sha256": "ee8908822b2694b785433542d62e69771fdd00ec422eace98bffc054c44641cf",
+      "migrated_sha256": "ee8908822b2694b785433542d62e69771fdd00ec422eace98bffc054c44641cf"
+    },
+    {
+      "path": "godot/next/scripts/bootstrap.gd.uid",
+      "source_sha256": "a8a416ff6f9345c029393bd8ae74a67768dc4aea9e903517f3ce4bda07c38664",
+      "migrated_sha256": "a8a416ff6f9345c029393bd8ae74a67768dc4aea9e903517f3ce4bda07c38664"
+    },
+    {
+      "path": "godot/next/scripts/capture.gd",
+      "source_sha256": "16311bd13f023e0d4b89cf80c880329d0845ee3843e9b869f6a458f709755517",
+      "migrated_sha256": "16311bd13f023e0d4b89cf80c880329d0845ee3843e9b869f6a458f709755517"
+    },
+    {
+      "path": "godot/next/scripts/capture.gd.uid",
+      "source_sha256": "d29c78472267e01145b16174968848e0f72c5157eec6ff1eb74c5528d508ffcc",
+      "migrated_sha256": "d29c78472267e01145b16174968848e0f72c5157eec6ff1eb74c5528d508ffcc"
+    },
+    {
+      "path": "godot/next/scripts/character_service.gd",
+      "source_sha256": "98624ac70e3368d462451d2fab62879ecef449afa4071ab868f835417c46763b",
+      "migrated_sha256": "98624ac70e3368d462451d2fab62879ecef449afa4071ab868f835417c46763b"
+    },
+    {
+      "path": "godot/next/scripts/character_service.gd.uid",
+      "source_sha256": "f4ec93466d13d1db29a105d787468627a3314920589c3dff20b50920458e0628",
+      "migrated_sha256": "f4ec93466d13d1db29a105d787468627a3314920589c3dff20b50920458e0628"
+    },
+    {
+      "path": "godot/next/scripts/event_bus.gd.uid",
+      "source_sha256": "5886cf5098773bafb9376fa3560cbd4adaf79e650b2eed9fe6c49b490a6add13",
+      "migrated_sha256": "5886cf5098773bafb9376fa3560cbd4adaf79e650b2eed9fe6c49b490a6add13"
+    },
+    {
+      "path": "godot/next/scripts/module_manager.gd",
+      "source_sha256": "80440618b913c07dbfb63b4884b3dfb9bef7f08c66b25816d62309133fbc3c6d",
+      "migrated_sha256": "80440618b913c07dbfb63b4884b3dfb9bef7f08c66b25816d62309133fbc3c6d"
+    },
+    {
+      "path": "godot/next/scripts/module_manager.gd.uid",
+      "source_sha256": "2f46de0d97ff9f8376cfcf58c6265f280d1f2a08b706b78d83f941946f7e1975",
+      "migrated_sha256": "2f46de0d97ff9f8376cfcf58c6265f280d1f2a08b706b78d83f941946f7e1975"
+    },
+    {
+      "path": "godot/next/scripts/orb.gd",
+      "source_sha256": "a67826e4b2cd836a158c591191761889efacd365210763f6f46101fa74a7f04d",
+      "migrated_sha256": "a67826e4b2cd836a158c591191761889efacd365210763f6f46101fa74a7f04d"
+    },
+    {
+      "path": "godot/next/scripts/orb.gd.uid",
+      "source_sha256": "ba26a4829a6099261959a21c6425a0d5fd9fd8aa66eb5ae281d26db1cc40dfcc",
+      "migrated_sha256": "ba26a4829a6099261959a21c6425a0d5fd9fd8aa66eb5ae281d26db1cc40dfcc"
+    },
+    {
+      "path": "godot/next/scripts/plugin_registry.gd",
+      "source_sha256": "f8385747f961c407e94e6b2357fac3455fd3263868ea2f38cdf0e7e2a9ebf63c",
+      "migrated_sha256": "f8385747f961c407e94e6b2357fac3455fd3263868ea2f38cdf0e7e2a9ebf63c"
+    },
+    {
+      "path": "godot/next/scripts/plugin_registry.gd.uid",
+      "source_sha256": "050b3cb9b7d79ed5f9dab95e2bd0f99325161e8c80754a1dc7034d52ccb22dd4",
+      "migrated_sha256": "050b3cb9b7d79ed5f9dab95e2bd0f99325161e8c80754a1dc7034d52ccb22dd4"
+    },
+    {
+      "path": "godot/next/scripts/remote_auth_service.gd",
+      "source_sha256": "79cdcdc72e1b83d7578bea92792fcb7d78769c200a9fcf8290bee147634a8c5f",
+      "migrated_sha256": "79cdcdc72e1b83d7578bea92792fcb7d78769c200a9fcf8290bee147634a8c5f"
+    },
+    {
+      "path": "godot/next/scripts/remote_auth_service.gd.uid",
+      "source_sha256": "96ace76a59037bf35857f5ee43f30feb59bf50457ed2f2d0bc918dbe73dbfb8b",
+      "migrated_sha256": "96ace76a59037bf35857f5ee43f30feb59bf50457ed2f2d0bc918dbe73dbfb8b"
+    },
+    {
+      "path": "godot/next/scripts/sector_index.gd",
+      "source_sha256": "4ce1b2406a079c588ccaad626f5d0f779f9fc9dd2ad761c18fe0523d395e3e9e",
+      "migrated_sha256": "4ce1b2406a079c588ccaad626f5d0f779f9fc9dd2ad761c18fe0523d395e3e9e"
+    },
+    {
+      "path": "godot/next/scripts/sector_index.gd.uid",
+      "source_sha256": "98d1ffab34e4d7215340875a29f3dc627cd6678ccd001b73c05aac03262dc425",
+      "migrated_sha256": "98d1ffab34e4d7215340875a29f3dc627cd6678ccd001b73c05aac03262dc425"
+    },
+    {
+      "path": "godot/next/scripts/server_session.gd",
+      "source_sha256": "c97ada091265de519a04c19fde287a77ab8e3c699d4724c54d60ffe49f01a755",
+      "migrated_sha256": "c97ada091265de519a04c19fde287a77ab8e3c699d4724c54d60ffe49f01a755"
+    },
+    {
+      "path": "godot/next/scripts/server_session.gd.uid",
+      "source_sha256": "06cff0516f37facc944498f71417ea772707ce6d4f786e10dd2406e47c3d804e",
+      "migrated_sha256": "06cff0516f37facc944498f71417ea772707ce6d4f786e10dd2406e47c3d804e"
+    },
+    {
+      "path": "godot/next/scripts/social_service.gd",
+      "source_sha256": "b1b66bbe60b1cb4b24a9a0a821ef01ee5b8d493c9cfc06ce8190bd5bd39e6c0c",
+      "migrated_sha256": "b1b66bbe60b1cb4b24a9a0a821ef01ee5b8d493c9cfc06ce8190bd5bd39e6c0c"
+    },
+    {
+      "path": "godot/next/scripts/social_service.gd.uid",
+      "source_sha256": "bdfe0187340cdb6c2afe1a681db09778538a2c04cb5e65cf5d9967739202ac90",
+      "migrated_sha256": "bdfe0187340cdb6c2afe1a681db09778538a2c04cb5e65cf5d9967739202ac90"
+    },
+    {
+      "path": "godot/next/scripts/update_service.gd.uid",
+      "source_sha256": "32b3fa2bd06535f11a808304f512e2cbd8a453f9945ea5569e9c0ce0384254bd",
+      "migrated_sha256": "32b3fa2bd06535f11a808304f512e2cbd8a453f9945ea5569e9c0ce0384254bd"
+    },
+    {
+      "path": "godot/next/scripts/world_config.gd",
+      "source_sha256": "21261d74233b35d47b7c98242896abd797373c99b87b9960acdfba91ee42a1c0",
+      "migrated_sha256": "21261d74233b35d47b7c98242896abd797373c99b87b9960acdfba91ee42a1c0"
+    },
+    {
+      "path": "godot/next/scripts/world_config.gd.uid",
+      "source_sha256": "83a7cb649c4fed55542384b2022b74c58329693902d634e8a9db937cd82e3f45",
+      "migrated_sha256": "83a7cb649c4fed55542384b2022b74c58329693902d634e8a9db937cd82e3f45"
+    },
+    {
+      "path": "godot/next/tests/admin_service_test.gd",
+      "source_sha256": "4cf74425c65472b922a1c092db2fb11dbeac59f85f82b804b70ddc2fcdce5d4b",
+      "migrated_sha256": "4cf74425c65472b922a1c092db2fb11dbeac59f85f82b804b70ddc2fcdce5d4b"
+    },
+    {
+      "path": "godot/next/tests/admin_service_test.gd.uid",
+      "source_sha256": "bdef5c516cad9613ebe9a2cb056191e481a1ab75491e379cd89d29059ac4d882",
+      "migrated_sha256": "bdef5c516cad9613ebe9a2cb056191e481a1ab75491e379cd89d29059ac4d882"
+    },
+    {
+      "path": "godot/next/tests/appearance_service_test.gd",
+      "source_sha256": "88f1a6923c3e4f9479e579fc165805d2ae13d3aa571dd6740a1ae69713fc3c38",
+      "migrated_sha256": "88f1a6923c3e4f9479e579fc165805d2ae13d3aa571dd6740a1ae69713fc3c38"
+    },
+    {
+      "path": "godot/next/tests/appearance_service_test.gd.uid",
+      "source_sha256": "0a8196cbb5b55d22e26388a82f94fe133b83fe89d39028b267529e61214ab315",
+      "migrated_sha256": "0a8196cbb5b55d22e26388a82f94fe133b83fe89d39028b267529e61214ab315"
+    },
+    {
+      "path": "godot/next/tests/auth_service_test.gd",
+      "source_sha256": "5bd02249f7049bf582df44c2feefb38d459e78bcfc9afc05516a0d8f3ba742d0",
+      "migrated_sha256": "5bd02249f7049bf582df44c2feefb38d459e78bcfc9afc05516a0d8f3ba742d0"
+    },
+    {
+      "path": "godot/next/tests/auth_service_test.gd.uid",
+      "source_sha256": "b9ca8008af8412e37e06325e6c8f7a3478fb6f4b6ef85fed0dd1475bee646ebd",
+      "migrated_sha256": "b9ca8008af8412e37e06325e6c8f7a3478fb6f4b6ef85fed0dd1475bee646ebd"
+    },
+    {
+      "path": "godot/next/tests/module_manager_test.gd",
+      "source_sha256": "e04e0a862b9707b7958f3a28b7bc9ce72fded27b028b8096b296370effab4673",
+      "migrated_sha256": "e04e0a862b9707b7958f3a28b7bc9ce72fded27b028b8096b296370effab4673"
+    },
+    {
+      "path": "godot/next/tests/module_manager_test.gd.uid",
+      "source_sha256": "fea1874316250c66d061fc194c0e617b51de6df6b7ebef4570430fc2b1820106",
+      "migrated_sha256": "fea1874316250c66d061fc194c0e617b51de6df6b7ebef4570430fc2b1820106"
+    },
+    {
+      "path": "godot/next/tests/social_feed_test.gd",
+      "source_sha256": "f890a6af624a80267f93571e41b478322db904f87b7ef4944a997a34a7dd9204",
+      "migrated_sha256": "f890a6af624a80267f93571e41b478322db904f87b7ef4944a997a34a7dd9204"
+    },
+    {
+      "path": "godot/next/tests/social_feed_test.gd.uid",
+      "source_sha256": "23a8aaeb4754bcc2c278463b0178f3bc2960b113e170ba560deed9a4a05d6417",
+      "migrated_sha256": "23a8aaeb4754bcc2c278463b0178f3bc2960b113e170ba560deed9a4a05d6417"
+    },
+    {
+      "path": "godot/next/tests/social_layout_test.gd",
+      "source_sha256": "c9d76f585cc86b97d3bb120bd1d2d6cd545a3ba78b9c50e83df58f0137144306",
+      "migrated_sha256": "c9d76f585cc86b97d3bb120bd1d2d6cd545a3ba78b9c50e83df58f0137144306"
+    },
+    {
+      "path": "godot/next/tests/social_layout_test.gd.uid",
+      "source_sha256": "66a3d29c542752c3637db5011334819113178e72b8c64c1a30993d783a5f8bf5",
+      "migrated_sha256": "66a3d29c542752c3637db5011334819113178e72b8c64c1a30993d783a5f8bf5"
+    },
+    {
+      "path": "godot/next/tests/update_service_test.gd",
+      "source_sha256": "808521672a57ac59bffdbaa78eeeb1c307a81a49b803df2397c4582bc7add0e5",
+      "migrated_sha256": "808521672a57ac59bffdbaa78eeeb1c307a81a49b803df2397c4582bc7add0e5"
+    },
+    {
+      "path": "godot/next/tests/update_service_test.gd.uid",
+      "source_sha256": "488d0ba5641af5814dd8893236a830cb3481a36e9764f60019667b33c13e7ae4",
+      "migrated_sha256": "488d0ba5641af5814dd8893236a830cb3481a36e9764f60019667b33c13e7ae4"
+    },
+    {
+      "path": "godot/server/AUTH_STATUS.md",
+      "source_sha256": "fa0692636106728f632878b1784f0b6ec3ecee0a60bdef90240ebff6825e8890",
+      "migrated_sha256": "fa0692636106728f632878b1784f0b6ec3ecee0a60bdef90240ebff6825e8890"
+    },
+    {
+      "path": "godot/server/auth_crypto.gd",
+      "source_sha256": "971ca900521de2a61b7f7a6365e52d2a71683dcc3e6087c4d7324bd65eb17fa8",
+      "migrated_sha256": "971ca900521de2a61b7f7a6365e52d2a71683dcc3e6087c4d7324bd65eb17fa8"
+    },
+    {
+      "path": "godot/server/auth_http.gd.uid",
+      "source_sha256": "4b40fa9719168d2424a7c229849337b84ae5008d9c2c156e2186221362b3f383",
+      "migrated_sha256": "4b40fa9719168d2424a7c229849337b84ae5008d9c2c156e2186221362b3f383"
+    },
+    {
+      "path": "godot/server/main.gd",
+      "source_sha256": "aa60a10a09f3915d76dd6ccb6f05dbe4faf5d4aa17540eb70993818b1938aa0f",
+      "migrated_sha256": "aa60a10a09f3915d76dd6ccb6f05dbe4faf5d4aa17540eb70993818b1938aa0f"
+    },
+    {
+      "path": "godot/server/main.gd.uid",
+      "source_sha256": "7787e749debf07842e716ddcf9f745f2a4391243916d6a0289e055f7063a3546",
+      "migrated_sha256": "7787e749debf07842e716ddcf9f745f2a4391243916d6a0289e055f7063a3546"
+    },
+    {
+      "path": "godot/server/main.tscn",
+      "source_sha256": "42535863070dd30a3a2b52dadf6918d38ec780683e634a239222d1b9b26d2fb7",
+      "migrated_sha256": "42535863070dd30a3a2b52dadf6918d38ec780683e634a239222d1b9b26d2fb7"
+    },
+    {
+      "path": "godot/server/modules.gd",
+      "source_sha256": "0418472d0575dafcddafa7d6a5a1e0c3478c52c9b843022508efc47e7b021931",
+      "migrated_sha256": "0418472d0575dafcddafa7d6a5a1e0c3478c52c9b843022508efc47e7b021931"
+    },
+    {
+      "path": "godot/server/modules.gd.uid",
+      "source_sha256": "5a22bfd27043f7544b4123938e8c69350b40112e6d2d8a99a1fecfdb3bbed36e",
+      "migrated_sha256": "5a22bfd27043f7544b4123938e8c69350b40112e6d2d8a99a1fecfdb3bbed36e"
+    },
+    {
+      "path": "godot/server/project.godot",
+      "source_sha256": "610ed24db91ad3dae2cc1c47e409f529172be2e83f3ba59a39cb5aa6828d3b0d",
+      "migrated_sha256": "610ed24db91ad3dae2cc1c47e409f529172be2e83f3ba59a39cb5aa6828d3b0d"
+    },
+    {
+      "path": "godot/server/storage/mysql/README.md",
+      "source_sha256": "10d3dd21c5892ccb2a60ac9f99f104f5915699b7fb57f4eba934e2b036f835c7",
+      "migrated_sha256": "10d3dd21c5892ccb2a60ac9f99f104f5915699b7fb57f4eba934e2b036f835c7"
+    },
+    {
+      "path": "godot/server/storage/mysql/manifest.json",
+      "source_sha256": "177f0f303e91e9c476b208f1c27ef91699ea0d6716ed79e152a3e466ed1782ec",
+      "migrated_sha256": "177f0f303e91e9c476b208f1c27ef91699ea0d6716ed79e152a3e466ed1782ec"
+    },
+    {
+      "path": "godot/server/storage/mysql/migrations/001_accounts.sql",
+      "source_sha256": "10c49a7441d8c7051c92c73eda63e24c25d6de816711f456bb0bda7e53c527ec",
+      "migrated_sha256": "10c49a7441d8c7051c92c73eda63e24c25d6de816711f456bb0bda7e53c527ec"
+    },
+    {
+      "path": "godot/server/storage/mysql/repository.gd",
+      "source_sha256": "b285d79873504fd7a08641c40693f7efb4fb4d741dcd18f41eb1f1e2e6f22778",
+      "migrated_sha256": "b285d79873504fd7a08641c40693f7efb4fb4d741dcd18f41eb1f1e2e6f22778"
+    },
+    {
+      "path": "godot/server/store.gd",
+      "source_sha256": "63384bbae9c2d429a78f96da205725352023ae5dcb6a9b92c04bd039578fb69d",
+      "migrated_sha256": "63384bbae9c2d429a78f96da205725352023ae5dcb6a9b92c04bd039578fb69d"
+    },
+    {
+      "path": "godot/server/store.gd.uid",
+      "source_sha256": "31b659900d010dd0de3d966ddd6f97021a21cda4f4a4b31394d483e8f5ee8e10",
+      "migrated_sha256": "31b659900d010dd0de3d966ddd6f97021a21cda4f4a4b31394d483e8f5ee8e10"
+    },
+    {
+      "path": "godot/server/tests/auth_test.gd",
+      "source_sha256": "dc600dbf9a15b9fc8e41aa8da3895cc97d70ab3238f0a72421bda0d48e164496",
+      "migrated_sha256": "dc600dbf9a15b9fc8e41aa8da3895cc97d70ab3238f0a72421bda0d48e164496"
+    },
+    {
+      "path": "godot/server/tests/mysql_import_test.gd",
+      "source_sha256": "c3219df26d92c46ede781f66ffb384f03c881ccd045f1ecba21845694f7026bd",
+      "migrated_sha256": "c3219df26d92c46ede781f66ffb384f03c881ccd045f1ecba21845694f7026bd"
+    },
+    {
+      "path": "godot/server/tests/mysql_repository_test.gd",
+      "source_sha256": "5bc6d3aac19f6221f74eaf160fdfac87a6471757d2389acfd8665648a5d294ce",
+      "migrated_sha256": "5bc6d3aac19f6221f74eaf160fdfac87a6471757d2389acfd8665648a5d294ce"
+    },
+    {
+      "path": "godot/server/tests/run_mysql_integration.py",
+      "source_sha256": "9e135171d7dc99685ee56173a5b67d55db15b1be9025e9545f5eea7b60d07d97",
+      "migrated_sha256": "9e135171d7dc99685ee56173a5b67d55db15b1be9025e9545f5eea7b60d07d97"
+    },
+    {
+      "path": "godot/server/tests/storage_optional_test.gd",
+      "source_sha256": "cd1ab035ef048cd6754be0f83b39186e5bbd3479113915de54678db4730328e2",
+      "migrated_sha256": "cd1ab035ef048cd6754be0f83b39186e5bbd3479113915de54678db4730328e2"
+    },
+    {
+      "path": "godot/shared/link.gd",
+      "source_sha256": "26db80dd751791d443e10b9bda91aa861fdd8eaed041ef95d9e87e579a0486c8",
+      "migrated_sha256": "26db80dd751791d443e10b9bda91aa861fdd8eaed041ef95d9e87e579a0486c8"
+    },
+    {
+      "path": "godot/shared/world.gd",
+      "source_sha256": "e6b0608b102a1dfc944667e570004ca02b180bdc3942ca613dce27e02dbce862",
+      "migrated_sha256": "e6b0608b102a1dfc944667e570004ca02b180bdc3942ca613dce27e02dbce862"
+    },
+    {
+      "path": "godot/plugins/ledger.gd",
+      "source_sha256": "f17080db86e6deeb0c567a0e8cec9c1cee3abe286e800692fcb436ae2bf07a4f",
+      "migrated_sha256": "f17080db86e6deeb0c567a0e8cec9c1cee3abe286e800692fcb436ae2bf07a4f"
+    }
+  ],
+  "intentionally_modified_files": [
+    {
+      "path": "godot/next/export_presets.cfg",
+      "source_sha256": "6028a01060cf97f1a468fbbd1182c5a640f0035e251f5fd089fda43409abfba9",
+      "migrated_sha256": "e228cc0fc962c1cc0237648ed6d64b8f2fab4b0c4ca6e766da6250856181dec0"
+    },
+    {
+      "path": "godot/next/project.godot",
+      "source_sha256": "c5623f52bc409d1ff814b3fdc057809d761f2984f6c7c6ff809ab3e27ee2cbec",
+      "migrated_sha256": "bb2d2be0f030ed03962c7783fb1cbb0bb6c6855f9a2befd8c1ce5d47467f224f"
+    },
+    {
+      "path": "godot/next/scripts/bootstrap.gd",
+      "source_sha256": "7e5ebab60e78c159cec3ed50e99637596c8964cb1fde3de72606ca74e264b6c3",
+      "migrated_sha256": "5ea3ab05672be23b86e6c0d83f83c03de884321b56c574e77c7b3f3144541a3e"
+    },
+    {
+      "path": "godot/next/scripts/event_bus.gd",
+      "source_sha256": "d027604c845d5865ba8c99f5c24330cf38f5771ef2ce64d10e337331c40d754b",
+      "migrated_sha256": "186ff242cbf083bb88e206c8a191eaf9721cfdee82b8402313a2975dedcd13de"
+    },
+    {
+      "path": "godot/next/scripts/update_service.gd",
+      "source_sha256": "d3c9cdd504f5ff344332f9172fdccfa0c7abac0206f176ee25de7c17dca3847b",
+      "migrated_sha256": "c15da90c64a194b79280e04d96370cac6bfc4f5fa860bcd73c83ee68176b6385"
+    },
+    {
+      "path": "godot/server/auth_http.gd",
+      "source_sha256": "7d5719438168c824094397ea98b2be6dae4d90cadaa382d59f6677ac7e7b389c",
+      "migrated_sha256": "b76fbda95346b38fba6553007f57d44ad0ed84a0cdeaacecdcc52cfa01b389f7"
+    }
+  ],
+  "zodiac_headers_byte_identical": 12
+}

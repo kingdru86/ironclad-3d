@@ -1,0 +1,42 @@
+# Opt in with: docker compose -f compose.yaml -f compose.mysql.yaml up --build
+services:
+  arena:
+    environment:
+      AUTH_STORAGE: mysql
+      MYSQL_DEFAULTS_FILE: /run/secrets/mysql-client.cnf
+      AUTH_IMPORT_JSON: "${AUTH_IMPORT_JSON:-0}"
+    secrets:
+      - source: mysql_client
+        target: mysql-client.cnf
+    depends_on:
+      mysql:
+        condition: service_healthy
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ironclad
+      MYSQL_USER: ironclad
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+    secrets:
+      - mysql_password
+      - mysql_root_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./server/storage/mysql/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    # Deliberately no public database port: only the server connects.
+secrets:
+  mysql_client:
+    file: "${MYSQL_CLIENT_CONFIG_FILE:?Set MYSQL_CLIENT_CONFIG_FILE}"
+  mysql_password:
+    file: "${MYSQL_PASSWORD_FILE:?Set MYSQL_PASSWORD_FILE}"
+  mysql_root_password:
+    file: "${MYSQL_ROOT_PASSWORD_FILE:?Set MYSQL_ROOT_PASSWORD_FILE}"
+volumes:
+  mysql_data:

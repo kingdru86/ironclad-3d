@@ -1,0 +1,1 @@
+Extract into repository root. Preserve artwork and nameplates. These are crops from the approved corrected collection, not full-resolution masters. Map each lowercase zodiac ID to res://assets/headers/<id>.webp. Use aspect-preserving display without cropping nameplates. Test all twelve themes. Do not redesign the Community Hub.

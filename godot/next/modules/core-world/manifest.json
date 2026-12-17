@@ -1,0 +1,1 @@
+{"id":"core-world","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":[],"capabilities":["world_generator","navigation","sector_streaming"],"client_entrypoint":"res://scripts/world_config.gd","server_entrypoint":"","migration_namespace":"core_world"}

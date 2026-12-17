@@ -1,0 +1,1 @@
+{"transport":"websocket","bind_address":"127.0.0.1","port":7410,"require_tls":true,"session_minutes":30,"roles":["owner","administrator","moderator","support"]}

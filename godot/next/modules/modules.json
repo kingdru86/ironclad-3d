@@ -1,0 +1,6 @@
+[
+  "res://modules/core-auth/manifest.json",
+  "res://modules/core-social/manifest.json",
+  "res://modules/core-world/manifest.json",
+  "res://modules/admin/manifest.json"
+]

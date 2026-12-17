@@ -1,0 +1,103 @@
+class_name RemoteAuthService
+extends Node
+
+signal completed(result:Dictionary)
+
+var api_url := str(ProjectSettings.get_setting("ironclad/api_url","http://127.0.0.1:8080"))
+const SESSION_PREFS := "user://ironclad_remote_session.cfg"
+var account:Dictionary={}
+var session_token := ""
+var request:HTTPRequest
+var pending_path := ""
+var queued_requests:Array[Dictionary]=[]
+
+func _init():
+	var cfg=ConfigFile.new()
+	if cfg.load(SESSION_PREFS)==OK:
+		session_token=str(cfg.get_value("session","token","")); api_url=str(cfg.get_value("session","api_url",api_url))
+
+func request_register(username:String,password:String):
+	_request("/v1/auth/register",{"username":username,"password":password})
+
+func request_login(username:String,password:String):
+	_request("/v1/auth/login",{"username":username,"password":password})
+
+func restore_session():
+	if session_token.is_empty(): return
+	_request("/v1/auth/session",{},true)
+
+func logout():
+	if session_token.is_empty(): return
+	_request("/v1/auth/logout",{},true)
+
+func load_profile():
+	_request("/v1/profile",{},true,HTTPClient.METHOD_GET)
+
+func load_public_profile(user_id:String):
+	_request("/v1/profile?user_id="+user_id.uri_encode(),{},true,HTTPClient.METHOD_GET)
+
+func save_profile(status:String,bio:String,privacy:String="public"):
+	_request("/v1/profile",{"status":status,"bio":bio,"privacy":privacy},true)
+
+func list_friends():
+	_request("/v1/friends",{},true,HTTPClient.METHOD_GET)
+
+func send_friend_request(user_id:String):
+	_request("/v1/friends/request",{"user_id":user_id},true)
+
+func respond_friend_request(user_id:String, accept:bool):
+	_request("/v1/friends/respond",{"user_id":user_id,"accept":accept},true)
+
+func list_characters():
+	_request("/v1/characters",{},true,HTTPClient.METHOD_GET)
+
+func create_character(name:String,character_class:String,payload:Dictionary={}):
+	_request("/v1/characters",{"name":name,"class":character_class,"payload":payload},true)
+
+func list_admin_accounts():
+	_request("/v1/admin/accounts",{},true,HTTPClient.METHOD_GET)
+
+func set_account_level(user_id:String, user_level:int):
+	_request("/v1/admin/account/level",{"user_id":user_id,"user_level":user_level},true)
+
+func _request(path:String,body:Dictionary,authorized:=false,method:=HTTPClient.METHOD_POST):
+	if request!=null and is_instance_valid(request):
+		queued_requests.append({"path":path,"body":body,"authorized":authorized,"method":method})
+		return
+	request=HTTPRequest.new(); add_child(request); request.request_completed.connect(_response)
+	request.timeout=30.0
+	pending_path=path
+	var headers=PackedStringArray(["Content-Type: application/json"])
+	if authorized: headers.append("Authorization: Bearer "+session_token)
+	var result=request.request(api_url+path,headers,method,JSON.stringify(body) if method!=HTTPClient.METHOD_GET else "")
+	if result!=OK:
+		request.queue_free(); request=null
+		completed.emit({"ok":false,"path":path,"message":"Authentication server is unavailable."})
+		call_deferred("_next_request")
+
+func _response(result:int,status:int,_headers:PackedStringArray,body:PackedByteArray):
+	if request!=null: request.queue_free(); request=null
+	call_deferred("_next_request")
+	var parsed=JSON.parse_string(body.get_string_from_utf8())
+	if status==401:
+		session_token=""; account={}; _save_session()
+	if result!=HTTPRequest.RESULT_SUCCESS or status<200 or status>=300 or not parsed is Dictionary:
+		var message=str(parsed.get("error","Authentication server request failed (%s)." % status)) if parsed is Dictionary else "Authentication server request failed (%s)." % status
+		completed.emit({"ok":false,"path":pending_path,"status":status,"message":message}); return
+	if pending_path=="/v1/auth/session" and not bool(parsed.get("ok",false)):
+		session_token=""; account={}; _save_session()
+	if parsed.get("token","")!="": session_token=str(parsed.token); account=parsed.get("account",{}); _save_session()
+	elif parsed.has("account") and pending_path=="/v1/auth/session": account=parsed.account
+	if pending_path=="/v1/auth/logout": session_token=""; account={}; _save_session()
+	var result_payload:Dictionary={"ok":bool(parsed.get("ok",false)),"message":"Server authentication complete." if parsed.get("ok",false) else str(parsed.get("error","Authentication failed.")),"account":account,"path":pending_path}
+	for key in ["profile","friends","requests","characters","accepted","accounts"]:
+		if parsed.has(key): result_payload[key]=parsed[key]
+	completed.emit(result_payload)
+
+func _next_request():
+	if request!=null or queued_requests.is_empty(): return
+	var next:Dictionary=queued_requests.pop_front()
+	_request(next.path,next.body,next.authorized,next.method)
+
+func _save_session():
+	var cfg=ConfigFile.new(); cfg.set_value("session","token",session_token); cfg.set_value("session","api_url",api_url); cfg.save(SESSION_PREFS)

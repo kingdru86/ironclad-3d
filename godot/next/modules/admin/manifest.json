@@ -1,0 +1,1 @@
+{"id":"admin","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":[],"capabilities":["admin_api","permissions","audit"],"client_entrypoint":"","server_entrypoint":"res://scripts/admin_service.gd","migration_namespace":"admin"}

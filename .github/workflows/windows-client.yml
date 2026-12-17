@@ -1,0 +1,32 @@
+name: Build Windows client
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  windows-client:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          export-templates: true
+      - name: Export Windows client
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force work/builds
+          godot --headless --path godot/next --editor --quit
+          godot --headless --path godot/next --export-release Windows "$pwd/work/builds/Ironclad-New-World.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ironclad-windows-client-${{ github.sha }}
+          path: work/builds/Ironclad-New-World.exe
+          retention-days: 7
+      - name: Retain current and previous Windows builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/retain_artifacts.py ironclad-windows-client-

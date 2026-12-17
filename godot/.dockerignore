@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!server/
+!shared/
+!plugins/
+!build/godot

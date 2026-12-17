@@ -1,0 +1,21 @@
+name: Verify Ironclad 3D
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          export-templates: false
+      - run: python tools/verify_migration.py
+      - run: python tools/test_update_distribution.py
+      - run: docker compose -f godot/compose.yaml config -q
