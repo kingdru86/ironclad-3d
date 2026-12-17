@@ -1,0 +1,23 @@
+{
+	"manifest_version": 2,
+	"id": "__MODULE_ID__",
+	"name": "__MODULE_NAME__",
+	"version": "1.0.0",
+	"core_api": {"min": 1, "max": 1},
+	"requires": {},
+	"optional": {},
+	"conflicts": [],
+	"provides": [],
+	"uses": [],
+	"client_entrypoint": "res://modules/__MODULE_ID__/provider.gd",
+	"server_entrypoint": "res://modules/__MODULE_ID__/server.gd",
+	"routes": {"prefix": "/v1/__MODULE_ID__/", "max_request_bytes": 60000},
+	"remote": {},
+	"config": {
+		"defaults": {"greeting": "Hello"},
+		"schema": {"greeting": "string"}
+	},
+	"migrations": ["001_init"],
+	"migration_namespace": "__MODULE_KEY__",
+	"capabilities": []
+}

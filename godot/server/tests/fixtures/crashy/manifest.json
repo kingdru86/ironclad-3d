@@ -1,0 +1,8 @@
+{
+	"manifest_version": 2,
+	"id": "crashy",
+	"name": "Misbehaving test module",
+	"version": "1.0.0",
+	"entrypoint": "res://tests/fixtures/crashy/server.gd",
+	"routes": {"prefix": "/v1/crashy/", "max_request_bytes": 60000}
+}

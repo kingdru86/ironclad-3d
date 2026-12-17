@@ -12,6 +12,9 @@ func hash_password(password:String) -> String:
 	return "pbkdf2-sha256$%d$%s$%s" % [ITERATIONS, salt.hex_encode(), _derive(password, salt, ITERATIONS).hex_encode()]
 
 func verify(password:String, encoded:String) -> bool:
+	# HMAC refuses an empty key and logs an error on every one of the 600,000 rounds.
+	# Stored passwords are 8-128 characters, so anything outside that can never match.
+	if password.is_empty() or password.length() > 128: return false
 	if not encoded.begins_with("pbkdf2-sha256$"): return false
 	var parts := encoded.split("$")
 	if parts.size()!=4 or not parts[1].is_valid_int(): return false
@@ -21,6 +24,7 @@ func verify(password:String, encoded:String) -> bool:
 
 func _derive(password:String, salt:PackedByteArray, iterations:int) -> PackedByteArray:
 	var key := password.to_utf8_buffer()
+	if key.is_empty(): return PackedByteArray()
 	var block := salt.duplicate()
 	block.append_array(PackedByteArray([0,0,0,1]))
 	var value := crypto.hmac_digest(HashingContext.HASH_SHA256,key,block)

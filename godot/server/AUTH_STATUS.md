@@ -105,3 +105,15 @@ Pictures are an optional module, `modules/profile-media` (client twin `godot/nex
 Tests: `godot/server/tests/auth_sessions_test.gd`, `tools/test_profile_http.py` (needs Pillow) and the client probe `godot/next/tests/profile_flow_probe.gd`.
 
 Not verified: the native file picker on Android (the code uses Godot's native dialog; I could not run it on a phone).
+
+## Server structure and modules (architecture phase)
+`auth_http.gd` is now a composition root; the work is done by services in `core/`
+(see docs/MODULE-ARCHITECTURE.md). Optional modules are hosted by `module_service.gd`:
+a failing, incompatible or removed module is reported and skipped and never stops the
+server. `GET /v1/modules` lists them; `GET/POST /v1/admin/modules` (permission
+`server.manage`) shows reasons and switches modules, audited and persisted in
+`modules_state.json`. `MODULE_CONFIG` supplies per-module settings.
+Hardening found during this phase: empty passwords no longer reach the hash routine
+(unauthenticated CPU and log-flood), credential fields must be real strings, modules
+cannot claim core routes or share core rate buckets, module replies are validated,
+invalid session tokens are rate limited, characters have limits.

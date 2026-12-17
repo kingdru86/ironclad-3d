@@ -8,8 +8,10 @@ entry=main.gd
 if [ "$1" = client ]; then source=next; entry=scripts/bootstrap.gd; fi
 rm -rf "$out"
 mkdir -p "$out"
-cp -R "$source"/* "$out/"
+# modkit is a symlink to shared/modkit in both projects; copy its real files.
+cp -RL "$source"/* "$out/"
 cp -R shared "$out/"
+rm -rf "$out/shared/modkit"
 if [ "$1" = server ] && [ "${NO_PLUGINS:-0}" = 0 ]; then
     cp -R plugins "$out/"
 fi

@@ -58,6 +58,18 @@ try:
     assert len(registered['recovery_codes'])==8
     phone=registered['token']
     print(f'PASS: registration issued 8 recovery codes ({register_seconds:.1f}s of hashing)')
+    # An empty password used to make the hash routine fail on every one of its 600,000
+    # rounds, flooding the log and holding a CPU core for each attempt.
+    for endpoint,body,token in [
+        ('/v1/auth/login',{'username':'alice','password':''},None),
+        ('/v1/auth/password',{'current_password':'','new_password':'Another-password-1'},phone),
+        ('/v1/auth/recovery/regenerate',{'password':''},phone),
+    ]:
+        (code,result),seconds=timed(request,endpoint,body,token)
+        assert code in (401,403) and seconds<2,(endpoint,code,result,seconds)
+    log=(directory/'server.log').read_text()
+    assert 'Key must not be empty' not in log and len(log)<200000,'empty passwords must not reach the hash routine'
+    print('PASS: empty passwords are refused instantly without flooding the log')
 
     # --- other players are not blocked while a password is being verified
     outcome={}
