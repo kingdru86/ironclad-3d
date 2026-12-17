@@ -4,10 +4,11 @@ extends "res://core/service_base.gd"
 const SESSION_LIFETIME_SECONDS := 2592000
 const MAX_SESSIONS := 10
 
-func create(account_name:String, device:String) -> String:
+
+func create(account_name: String, device: String) -> String:
 	var token: String = ctx.passwords.credentials.token()
 	var now := int(Time.get_unix_time_from_system())
-	var sessions:Array = []
+	var sessions: Array = []
 	for item in accounts[account_name].get("sessions", []):
 		if int(item.expires) > now:
 			sessions.append(item)
@@ -26,31 +27,41 @@ func create(account_name:String, device:String) -> String:
 		accounts[account_name].erase(legacy_key)
 	return token
 
-func find(token:String) -> Dictionary:
-	if token.length()!=64 or not token.is_valid_hex_number(): return {}
-	var digest:=token.sha256_text()
-	var now:=Time.get_unix_time_from_system()
+
+func find(token: String) -> Dictionary:
+	if token.length() != 64 or not token.is_valid_hex_number():
+		return {}
+	var digest := token.sha256_text()
+	var now := Time.get_unix_time_from_system()
 	for name in accounts:
-		for item in accounts[name].get("sessions",[]):
-			if str(item.get("token_hash",""))==digest and int(item.get("expires",0))>now: return {"user":name,"session":item}
+		for item in accounts[name].get("sessions", []):
+			if str(item.get("token_hash", "")) == digest and int(item.get("expires", 0)) > now:
+				return {"user":name, "session":item}
 	return {}
 
-func user_for_token(token:String) -> String:
-	return str(find(token).get("user",""))
 
-func except_ids(row:Dictionary, ids:Array) -> Array:
-	var result:Array=[]
-	for item in row.get("sessions",[]):
-		if str(item.id) not in ids: result.append(item)
+func user_for_token(token: String) -> String:
+	return str(find(token).get("user", ""))
+
+
+func except_ids(row: Dictionary, ids: Array) -> Array:
+	var result: Array = []
+	for item in row.get("sessions", []):
+		if str(item.id) not in ids:
+			result.append(item)
 	return result
 
-func only_ids(row:Dictionary, ids:Array) -> Array:
-	var result:Array=[]
-	for item in row.get("sessions",[]):
-		if str(item.id) in ids: result.append(item)
+
+func only_ids(row: Dictionary, ids: Array) -> Array:
+	var result: Array = []
+	for item in row.get("sessions", []):
+		if str(item.id) in ids:
+			result.append(item)
 	return result
 
-func has_active(row:Dictionary) -> bool:
-	for item in row.get("sessions",[]):
-		if int(item.get("expires",0))>Time.get_unix_time_from_system(): return true
+
+func has_active(row: Dictionary) -> bool:
+	for item in row.get("sessions", []):
+		if int(item.get("expires", 0)) > Time.get_unix_time_from_system():
+			return true
 	return false

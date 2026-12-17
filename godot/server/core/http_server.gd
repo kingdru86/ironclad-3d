@@ -39,7 +39,7 @@ func _accept_connections() -> void:
 		if clients.size() >= MAX_CLIENTS:
 			incoming.disconnect_from_host()
 			continue
-		var peer:Variant = incoming
+		var peer: Variant = incoming
 		if tls_options != null:
 			var secured := TlsPeerType.new()
 			if not secured.accept(incoming, tls_options):
@@ -53,11 +53,13 @@ func _accept_connections() -> void:
 			"ip": incoming.get_connected_host(),
 		})
 
-func _age_ms(client:Dictionary) -> int:
+
+func _age_ms(client: Dictionary) -> int:
 	return Time.get_ticks_msec() - int(client.started)
 
+
 ## Advances one connection. Returns true when it is finished and can be dropped.
-func _service_client(client:Dictionary) -> bool:
+func _service_client(client: Dictionary) -> bool:
 	var socket = client.socket
 	if socket.get_status() == StreamPeerTCP.STATUS_NONE:
 		return true
@@ -88,13 +90,15 @@ func _service_client(client:Dictionary) -> bool:
 		return true
 	return false
 
+
 ## Largest request (headers plus body) accepted for the endpoint being requested.
-func _request_limit(client:Dictionary) -> int:
-	var first_line:PackedStringArray = client.buffer.get_string_from_utf8().get_slice("\r\n", 0).split(" ")
+func _request_limit(client: Dictionary) -> int:
+	var first_line: PackedStringArray = client.buffer.get_string_from_utf8().get_slice("\r\n", 0).split(" ")
 	return ctx.modules.body_limit_for(str(first_line[1]) if first_line.size() > 1 else "") + 4096
 
+
 ## Declared body length, or {"error": message} for unsupported or invalid headers.
-func _read_content_length(lines:PackedStringArray, endpoint:String) -> Dictionary:
+func _read_content_length(lines: PackedStringArray, endpoint: String) -> Dictionary:
 	var length := 0
 	var seen := false
 	for line in lines:
@@ -109,10 +113,11 @@ func _read_content_length(lines:PackedStringArray, endpoint:String) -> Dictionar
 			length = int(value)
 	return {"length": length}
 
+
 ## Parses one request once its body has fully arrived. Returns true when a reply was
 ## sent; false when more data is needed or the work was handed to worker threads.
-func _handle(client:Dictionary) -> bool:
-	var raw:String = client.buffer.get_string_from_utf8()
+func _handle(client: Dictionary) -> bool:
+	var raw: String = client.buffer.get_string_from_utf8()
 	var split := raw.find("\r\n\r\n")
 	if split < 0:
 		return false
@@ -144,18 +149,19 @@ func _handle(client:Dictionary) -> bool:
 	var result: Dictionary = ctx.router.route(method, endpoint, lines, json)
 	return _reply(client.socket, int(result.code), result.body)
 
+
 ## Starts the password work on worker threads and parks the request until it is done.
 ## Returns true only if the server was too busy and replied with 503 instead.
-func _defer(client:Dictionary, method:String, endpoint:String, lines:PackedStringArray, json:Dictionary, plan:Array) -> bool:
+func _defer(client: Dictionary, method: String, endpoint: String, lines: PackedStringArray, json: Dictionary, plan: Array) -> bool:
 	var waiting := 0
 	for other in clients:
 		if other.has("deferred"):
 			waiting += 1
 	if waiting >= MAX_DEFERRED_CLIENTS:
 		return _reply(client.socket, 503, {"ok": false, "error": "Server is busy. Try again shortly."})
-	var results:Array = []
+	var results: Array = []
 	results.resize(plan.size())
-	var ids:Array = []
+	var ids: Array = []
 	for index in plan.size():
 		ids.append(WorkerThreadPool.add_task(ctx.passwords.run_job.bind(plan[index], results, index)))
 	client.deferred = {
@@ -165,26 +171,33 @@ func _defer(client:Dictionary, method:String, endpoint:String, lines:PackedStrin
 	client.started = Time.get_ticks_msec()
 	return false
 
-func _finish_deferred(client:Dictionary) -> bool:
-	var work:Dictionary=client.deferred
+
+func _finish_deferred(client: Dictionary) -> bool:
+	var work: Dictionary = client.deferred
 	for id in work.ids:
-		if not WorkerThreadPool.is_task_completed(id): return false
-	for id in work.ids: WorkerThreadPool.wait_for_task_completion(id)
-	ctx.passwords.precomputed={}
-	for index in work.jobs.size(): ctx.passwords.precomputed[work.jobs[index].key]=work.results[index]
-	ctx.request_ip=str(work.ip)
-	var result: Dictionary = ctx.router.route(work.method,work.endpoint,work.lines,work.json)
-	ctx.passwords.precomputed={}
-	return _reply(client.socket,int(result.code),result.body)
+		if not WorkerThreadPool.is_task_completed(id):
+			return false
+	for id in work.ids:
+		WorkerThreadPool.wait_for_task_completion(id)
+	ctx.passwords.precomputed = {}
+	for index in work.jobs.size():
+		ctx.passwords.precomputed[work.jobs[index].key] = work.results[index]
+	ctx.request_ip = str(work.ip)
+	var result: Dictionary = ctx.router.route(work.method, work.endpoint, work.lines, work.json)
+	ctx.passwords.precomputed = {}
+	return _reply(client.socket, int(result.code), result.body)
 
-func _client_ip(client:Dictionary, headers:PackedStringArray) -> String:
-	var address:=str(client.get("ip","unknown"))
+
+func _client_ip(client: Dictionary, headers: PackedStringArray) -> String:
+	var address := str(client.get("ip", "unknown"))
 	if trust_proxy:
-		var forwarded:=Fields.header(headers,"x-forwarded-for")
-		if forwarded!="": address=forwarded.split(",")[-1].strip_edges()
-	return address.substr(0,64)
+		var forwarded := Fields.header(headers, "x-forwarded-for")
+		if forwarded != "":
+			address = forwarded.split(",")[-1].strip_edges()
+	return address.substr(0, 64)
 
-func _reply(socket, code:int, body:Dictionary) -> bool:
+
+func _reply(socket, code: int, body: Dictionary) -> bool:
 	var payload := "" if code == 204 else JSON.stringify(body)
 	var head := "HTTP/1.1 %d %s\r\n" % [code, STATUS_TEXT.get(code, "Status")]
 	head += "Content-Type: application/json\r\n"
@@ -199,18 +212,20 @@ func _reply(socket, code:int, body:Dictionary) -> bool:
 	socket.disconnect_from_host()
 	return true
 
+
 ## Optional TLS. Misconfiguration stops the server instead of silently serving plain HTTP.
 func load_tls() -> bool:
-	var cert_path:=OS.get_environment("TLS_CERT")
-	var key_path:=OS.get_environment("TLS_KEY")
-	if cert_path.is_empty() and key_path.is_empty(): return true
+	var cert_path := OS.get_environment("TLS_CERT")
+	var key_path := OS.get_environment("TLS_KEY")
+	if cert_path.is_empty() and key_path.is_empty():
+		return true
 	if cert_path.is_empty() or key_path.is_empty() or not FileAccess.file_exists(cert_path) or not FileAccess.file_exists(key_path):
 		push_error("TLS_CERT and TLS_KEY must both name existing PEM files.")
 		return false
-	var certificate:=X509Certificate.new()
-	var key:=CryptoKey.new()
-	if certificate.load(cert_path)!=OK or key.load(key_path)!=OK:
+	var certificate := X509Certificate.new()
+	var key := CryptoKey.new()
+	if certificate.load(cert_path) != OK or key.load(key_path) != OK:
 		push_error("Could not read the TLS certificate or private key.")
 		return false
-	tls_options=TLSOptions.server(key,certificate)
+	tls_options = TLSOptions.server(key, certificate)
 	return true

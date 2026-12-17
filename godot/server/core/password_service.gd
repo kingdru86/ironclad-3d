@@ -10,35 +10,48 @@ var credentials := CryptoType.new()
 ## Results of password work already done on worker threads for the current request.
 var precomputed: Dictionary = {}
 
-func problem_with(password:String, name:String) -> String:
-	if password.length()<8 or password.length()>128: return "Use a password of 8 to 128 characters."
-	if password.to_lower()==name or password.to_lower() in WEAK_PASSWORDS: return "That password is too easy to guess."
+
+func problem_with(password: String, name: String) -> String:
+	if password.length() < 8 or password.length() > 128:
+		return "Use a password of 8 to 128 characters."
+	if password.to_lower() == name or password.to_lower() in WEAK_PASSWORDS:
+		return "That password is too easy to guess."
 	return ""
 
-func _hash_key(password:String) -> String:
-	return "hash:"+password.sha256_text()
 
-func verify_key(password:String, encoded:String) -> String:
-	return "verify:"+encoded.sha256_text()+":"+password.sha256_text()
+func _hash_key(password: String) -> String:
+	return "hash:" + password.sha256_text()
 
-func hash_job(password:String) -> Dictionary:
+
+func verify_key(password: String, encoded: String) -> String:
+	return "verify:" + encoded.sha256_text() + ":" + password.sha256_text()
+
+
+func hash_job(password: String) -> Dictionary:
 	return {"kind": "hash", "password": password, "key": _hash_key(password)}
 
-func verify_job(password:String, encoded:String) -> Dictionary:
+
+func verify_job(password: String, encoded: String) -> Dictionary:
 	return {"kind": "verify", "password": password, "encoded": encoded, "key": verify_key(password, encoded)}
 
-func hash_password(password:String) -> String:
-	var key:=_hash_key(password)
+
+func hash_password(password: String) -> String:
+	var key := _hash_key(password)
 	if precomputed.has(key):
-		var done:=str(precomputed[key]); precomputed.erase(key); return done
+		var done := str(precomputed[key])
+		precomputed.erase(key)
+		return done
 	return credentials.hash_password(password)
 
-func verify_password(password:String, encoded:String) -> bool:
+
+func verify_password(password: String, encoded: String) -> bool:
 	if encoded.begins_with("pbkdf2-sha256$"):
-		var key:=verify_key(password,encoded)
+		var key := verify_key(password, encoded)
 		if precomputed.has(key):
-			var done:=bool(precomputed[key]); precomputed.erase(key); return done
-		return credentials.verify(password,encoded)
+			var done := bool(precomputed[key])
+			precomputed.erase(key)
+			return done
+		return credentials.verify(password, encoded)
 	if encoded.contains(":"):
 		var salt := encoded.get_slice(":", 0)
 		return encoded == salt + ":" + (salt + password).sha256_text()
@@ -46,8 +59,11 @@ func verify_password(password:String, encoded:String) -> bool:
 	# is upgraded to a salted hash immediately.
 	return encoded == password.sha256_text()
 
+
 ## Runs on a worker thread. Uses its own crypto object and writes only its own slot.
-func run_job(job:Dictionary, results:Array, slot:int) -> void:
-	var worker_crypto:=CryptoType.new()
-	if str(job.kind)=="hash": results[slot]=worker_crypto.hash_password(str(job.password))
-	else: results[slot]=worker_crypto.verify(str(job.password),str(job.encoded))
+func run_job(job: Dictionary, results: Array, slot: int) -> void:
+	var worker_crypto := CryptoType.new()
+	if str(job.kind) == "hash":
+		results[slot] = worker_crypto.hash_password(str(job.password))
+	else:
+		results[slot] = worker_crypto.verify(str(job.password), str(job.encoded))
