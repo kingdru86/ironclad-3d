@@ -43,7 +43,8 @@ var profile_rules := ProfileRulesType.new()
 var repository
 var storage_failed:=false
 var update_distribution
-var http_extensions:Array=[]
+const ModuleServiceType := preload("res://module_service.gd")
+var modules := ModuleServiceType.new()
 
 func start() -> bool:
 	randomize()
@@ -53,7 +54,7 @@ func start() -> bool:
 	if not _load_permission_policy(): return false
 	if not _load(): return false
 	if not _bootstrap_administrators(): return false
-	if not load_http_extensions(): return false
+	modules.start(path, repository)
 	var update_dir:=OS.get_environment("UPDATE_DIR")
 	if not update_dir.is_empty():
 		var distribution_script=load("res://update_distribution.gd")
@@ -264,24 +265,26 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 			"/v1/auth/register": return _handle_register(body)
 			"/v1/auth/login": return _handle_login(body)
 			"/v1/auth/recover": return _handle_recover(body)
+	if method == "GET" and endpoint == "/v1/modules":
+		return {"code": 200, "body": modules.public_report()}
 	if username == "":
 		return _fail(401, "Session required.")
 	var account:Dictionary = accounts[username]
 	var session_id := str(current_session.session.id)
 	if endpoint == "/v1/auth/session":
 		return {"code": 200, "body": {"ok": true, "session_id": session_id, "account": _private_account(account)}}
-	for extension in http_extensions:
-		if endpoint.begins_with(extension.prefix):
-			var forwarded_endpoint:String = endpoint + ("?" + query if not query.is_empty() else "")
-			var viewer := {
-				"viewer": username,
-				"friends": account.get("friends", []),
-				"user_level": permissions.level_of(account),
-				"permissions": permissions.effective(account),
-				"can_view": _can_view_profile.bind(username),
-				"rate": _rate,
-			}
-			return extension.provider.handle(method, forwarded_endpoint, body, viewer)
+	var module_id := modules.module_for(endpoint)
+	if not module_id.is_empty():
+		var forwarded_endpoint:String = endpoint + ("?" + query if not query.is_empty() else "")
+		var viewer := {
+			"viewer": username,
+			"friends": account.get("friends", []),
+			"user_level": permissions.level_of(account),
+			"permissions": permissions.effective(account),
+			"can_view": _can_view_profile.bind(username),
+			"rate": _rate,
+		}
+		return modules.handle(module_id, method, forwarded_endpoint, body, viewer)
 	if endpoint == "/v1/auth/logout":
 		return _handle_logout(username, session_id)
 	if method == "GET" and endpoint == "/v1/auth/sessions":
@@ -538,6 +541,10 @@ func _handle_admin(method:String, endpoint:String, query:String, username:String
 			return _admin_set_level(username, body)
 		["POST", "/v1/admin/account/permissions"]:
 			return _admin_set_permission(username, body)
+		["GET", "/v1/admin/modules"]:
+			return _admin_modules(username)
+		["POST", "/v1/admin/modules"]:
+			return _admin_set_module(username, body)
 	return _fail(404, "Not found.")
 
 ## Returns an error response when the account lacks the permission, else {}.
@@ -561,6 +568,28 @@ func _handle_my_permissions(account:Dictionary) -> Dictionary:
 		body["assignable_levels"] = PermissionsType.ASSIGNABLE_LEVELS
 		body["locked"] = PermissionsType.LOCKED_TO_ADMINISTRATOR
 	return {"code": 200, "body": body}
+
+func _admin_modules(username:String) -> Dictionary:
+	var denied := _require_permission(username, "server.manage", "/v1/admin/modules")
+	if not denied.is_empty():
+		return denied
+	return {"code": 200, "body": modules.admin_report()}
+
+## Switches an optional module on or off. The choice is saved and survives restarts;
+## the module's data is never touched.
+func _admin_set_module(username:String, body:Dictionary) -> Dictionary:
+	var denied := _require_permission(username, "server.manage", "/v1/admin/modules")
+	if not denied.is_empty():
+		return denied
+	var id := str(body.get("id", ""))
+	if not body.get("enabled") is bool or not modules.host.has_module(id):
+		return _fail(400, "Provide a module id and enabled true or false.")
+	var wanted:bool = body["enabled"]
+	if not modules.set_enabled(id, wanted) and wanted:
+		return _fail(409, "Module could not start: " + modules.host.reason_of(id))
+	if not audit.record(username, "module.enable" if wanted else "module.disable", id, {}, request_ip):
+		return _fail(503, "Audit log unavailable.")
+	return {"code": 200, "body": modules.admin_report()}
 
 func _admin_list_accounts(username:String) -> Dictionary:
 	var denied := _require_permission(username, "accounts.read", "/v1/admin/accounts")
@@ -1096,31 +1125,5 @@ func _persist() -> bool:
 	file.close()
 	return success and DirAccess.rename_absolute(path.path_join("accounts.json.tmp"),path.path_join("accounts.json"))==OK
 
-func load_http_extensions() -> bool:
-	var catalog=OS.get_environment("HTTP_MODULE_CATALOG") if OS.has_environment("HTTP_MODULE_CATALOG") else "res://modules/catalog.json"
-	if catalog.is_empty(): return true
-	if not FileAccess.file_exists(catalog): return not OS.has_environment("HTTP_MODULE_CATALOG")
-	var manifests=JSON.parse_string(FileAccess.get_file_as_string(catalog))
-	if not manifests is Array: return false
-	for source in manifests:
-		if not FileAccess.file_exists(str(source)): return false
-		var manifest=JSON.parse_string(FileAccess.get_file_as_string(source))
-		if not manifest is Dictionary or manifest.get("core_api",0)!=1: return false
-		var entry=str(manifest.get("entrypoint",""))
-		if not entry.is_valid_filename(): return false
-		var script=load(str(source).get_base_dir().path_join(entry))
-		if script==null: return false
-		var provider=script.new()
-		if not provider.has_method("handle") or not provider.has_method("initialize"): return false
-		var store=preload("module_document_store.gd").new()
-		if not store.configure(str(manifest.id),path,repository): return false
-		if not provider.initialize(path,store): return false
-		var prefix=str(manifest.get("route_prefix",""))
-		if not prefix.begins_with("/v1/") or not prefix.ends_with("/"): return false
-		http_extensions.append({"prefix":prefix,"provider":provider,"limit":clampi(int(manifest.get("max_request_bytes",60000)),60000,1000000)})
-	return true
-
 func body_limit_for(endpoint:String) -> int:
-	for extension in http_extensions:
-		if endpoint.begins_with(extension.prefix): return int(extension.limit)
-	return 60000
+	return modules.body_limit_for(endpoint)
