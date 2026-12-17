@@ -35,6 +35,9 @@ func dispatch(method: String, endpoint: String, headers: PackedStringArray, body
 	var current_session: Dictionary = ctx.sessions.find(_bearer_token(headers))
 	var username := str(current_session.get("user", ""))
 	if username == "":
+		# Unknown tokens cost a scan of every account, so guessing them is rate limited.
+		if _bearer_token(headers) != "" and not _rate("bad-token-ip:" + request_ip, 120, 60):
+			return _fail(429, "Too many invalid sessions. Try again shortly.")
 		return _fail(401, "Session required.")
 	return _signed_in_route(method, endpoint, query, username, str(current_session.session.id), body)
 
@@ -90,15 +93,17 @@ func _auth_route(method: String, endpoint: String, username: String, session_id:
 
 
 ## The context a module receives with each request: who is asking and the
-## core rules it may use, never the raw account store.
+## core rules it may use, never the raw account store. Everything is a copy or a
+## wrapper, so a module cannot change core state or touch core rate limits.
 func _forward_to_module(module_id: String, method: String, endpoint: String, query: String, username: String, account: Dictionary, body: Dictionary) -> Dictionary:
 	var forwarded := endpoint + ("?" + query if not query.is_empty() else "")
 	var viewer := {
 		"viewer": username,
-		"friends": account.get("friends", []),
+		"friends": account.get("friends", []).duplicate(),
 		"user_level": permissions.level_of(account),
 		"permissions": permissions.effective(account),
 		"can_view": ctx.profiles.can_view.bind(username),
-		"rate": ctx.rates.allow,
+		"rate": func(bucket: String, limit: int, window: int, consume := true) -> bool:
+			return _rate("module:%s:%s" % [module_id, bucket], limit, window, consume),
 	}
 	return ctx.modules.handle(module_id, method, forwarded, body, viewer)

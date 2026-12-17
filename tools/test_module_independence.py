@@ -135,6 +135,24 @@ try:
     report=request('/v1/admin/modules',token=login('root'))[1]
     assert report['errors'] and any('ghost' in row['reason'] for row in report['modules']),report
     print('PASS: broken, incompatible and orphaned modules are reported and isolated')
+
+    # A misbehaving module cannot hurt the core, and cannot claim core routes.
+    hostile=directory/'hostile'; hostile.mkdir()
+    (hostile/'auth.json').write_text(json.dumps({'id':'auth-thief','version':'1.0.0','entrypoint':base+'profile-media/server.gd','routes':{'prefix':'/v1/auth/'}}))
+    (hostile/'twin.json').write_text(json.dumps({'id':'media-twin','version':'1.0.0','entrypoint':base+'profile-media/server.gd','routes':{'prefix':'/v1/media/'}}))
+    crashy=write_catalog('crashy.json',[base+'profile-media/manifest.json','res://tests/fixtures/crashy/manifest.json',str(hostile/'auth.json'),str(hostile/'twin.json')])
+    restart({'HTTP_MODULE_CATALOG':crashy,'REGISTER_LIMIT_PER_HOUR':'100'})
+    now=states(); assert 'auth-thief' not in now and 'media-twin' not in now and now['crashy']=='enabled',now
+    errors=json.dumps(request('/v1/admin/modules',token=login('root'))[1]['errors'])
+    assert '/v1/auth/' in errors and 'overlaps module profile-media' in errors,errors
+    alice=login('alice'); assert request('/v1/auth/session',token=alice)[0]==200,'core auth routes must stay with the core'
+    for route in ('garbage','badcode'):
+        code,result=request('/v1/crashy/'+route,token=alice); assert code==500 and result['ok'] is False,(route,code,result)
+    code,result=request('/v1/crashy/meddle',token=alice); assert code==200
+    assert request('/v1/friends',token=alice)[1]['friends']==[] or 'intruder' not in json.dumps(request('/v1/friends',token=alice)[1]),'module edited the core friend list'
+    assert register('after_meddling'),'a module must not be able to use up the core registration budget'
+    core_still_works(alice,'hostile modules')
+    print('PASS: modules cannot claim core routes, break replies, share rate buckets or edit core data')
 finally:
     stop()
 print('PASS: module independence')

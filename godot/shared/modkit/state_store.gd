@@ -30,10 +30,6 @@ func applied_migrations(id: String) -> Array:
 	return _modules.get(id, {}).get("migrations", []).duplicate()
 
 
-func known_ids() -> Array:
-	return _modules.keys()
-
-
 func set_enabled(id: String, enabled: bool) -> bool:
 	return _update(id, "enabled", enabled)
 

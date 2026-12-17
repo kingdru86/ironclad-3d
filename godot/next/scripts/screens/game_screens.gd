@@ -71,7 +71,13 @@ func show_server():
 	panel.add_child(content)
 	add_title("SELECT WORLD", 27, appearance.color_for("#ffe2a0"))
 	add_title("Choose a ruleset before selecting your survivor.", 14, appearance.color_for("#c6d5dc"))
-	for server in [{"id":"Eternal", "desc":"Permanent progression • Foundry City hub", "status":"ONLINE  •  12 players"}, {"id":"Seasonal", "desc":"Fresh seasonal economy and progression", "status":"ONLINE  •  4 players"}, {"id":"Blitz", "desc":"Accelerated PvP ruleset", "status":"MAINTENANCE"}, {"id":"Hardcore", "desc":"One life • Graveyard records", "status":"COMING SOON"}]:
+	var servers := [
+		{"id": "Eternal", "desc": "Permanent progression • Foundry City hub", "status": "ONLINE  •  12 players"},
+		{"id": "Seasonal", "desc": "Fresh seasonal economy and progression", "status": "ONLINE  •  4 players"},
+		{"id": "Blitz", "desc": "Accelerated PvP ruleset", "status": "MAINTENANCE"},
+		{"id": "Hardcore", "desc": "One life • Graveyard records", "status": "COMING SOON"},
+	]
+	for server in servers:
 		var row = Button.new()
 		row.text = "%s\n%s\n%s" % [server.id, server.desc, server.status]
 		row.custom_minimum_size = Vector2(0, 70)
@@ -157,7 +163,8 @@ func show_game():
 	hud.add_child(status)
 	add_hud_panel(hud, Vector2(1010, 20), Vector2(250, 150), "SHARKTOOTH ISLAND", "MINIMAP\nFoundry City\nSafe settlement\nN  •  3,500m world")
 	add_hud_panel(hud, Vector2(1010, 185), Vector2(250, 142), "PARTY", "Solo expedition\nInvite players from Social\nWorld chat: connected")
-	add_hud_panel(hud, Vector2(20, 500), Vector2(290, 100), "WORLD CHAT", "[World] Welcome to Foundry City\n[System] Wilderness routes are open\n[Tip] Gather resources to craft")
+	var chat_lines := "[World] Welcome to Foundry City\n[System] Wilderness routes are open\n[Tip] Gather resources to craft"
+	add_hud_panel(hud, Vector2(20, 500), Vector2(290, 100), "WORLD CHAT", chat_lines)
 	var action = PanelContainer.new()
 	action.position = Vector2(100, 645)
 	action.custom_minimum_size = Vector2(1080, 64)

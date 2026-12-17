@@ -8,7 +8,18 @@ const MAX_DEFERRED_CLIENTS := 8
 const MAX_CLIENTS := 64
 const REQUEST_TIMEOUT_MS := 10000
 const DEFERRED_TIMEOUT_MS := 60000
-const STATUS_TEXT := {200: "OK", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 409: "Conflict", 413: "Payload Too Large", 429: "Too Many Requests", 503: "Service Unavailable"}
+const STATUS_TEXT := {
+	200: "OK",
+	204: "No Content",
+	400: "Bad Request",
+	401: "Unauthorized",
+	403: "Forbidden",
+	404: "Not Found",
+	409: "Conflict",
+	413: "Payload Too Large",
+	429: "Too Many Requests",
+	503: "Service Unavailable",
+}
 
 var listener := TCPServer.new()
 var clients: Array[Dictionary] = []

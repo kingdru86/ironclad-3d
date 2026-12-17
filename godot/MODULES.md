@@ -26,3 +26,10 @@ func record(topic, data):
 ```
 
 The event fires once when the destination is reached. Passing through an entrance, reconnecting there and standing still do not trigger it. Treat it as an arrival notification only. Future purchases or other state changes require a separate validated request.
+
+## Optional feature modules (client and server)
+
+Game plugins above are one mechanism; optional social and account features use the
+module kernel described in [docs/MODULE-ARCHITECTURE.md](../docs/MODULE-ARCHITECTURE.md):
+manifest v2, versions and dependencies, lifecycle, services, events, settings,
+migrations and `tools/modules.py`. Start a new one with `python3 tools/new_module.py my-module`.

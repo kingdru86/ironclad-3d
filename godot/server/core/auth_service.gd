@@ -26,7 +26,7 @@ func handle_register(body: Dictionary) -> Dictionary:
 			or not _rate("register-all", 500, 3600):
 		return _fail(429, "Too many registrations. Try again later.")
 	var account_name := _username_from(body)
-	var password := str(body.get("password", ""))
+	var password := _string_field(body, "password")
 	if not _valid_username(account_name):
 		return _fail(400, "Use a valid username (3-24 letters, numbers or underscores) and an 8+ character password.")
 	var problem: String = ctx.passwords.problem_with(password, account_name)
@@ -50,7 +50,7 @@ func handle_register(body: Dictionary) -> Dictionary:
 		"user_level": 10, 
 	}
 	var codes := _new_recovery_codes(account_name)
-	var reply := login(account_name, _clean_device(str(body.get("device", ""))))
+	var reply := login(account_name, _clean_device(_string_field(body, "device")))
 	if reply.code != 200:
 		accounts.erase(account_name)
 		return reply
@@ -63,7 +63,7 @@ func handle_login(body: Dictionary) -> Dictionary:
 	var account_name := _username_from(body)
 	if not _login_allowed(account_name):
 		return _fail(429, "Too many login attempts. Try again in one minute.")
-	var supplied := str(body.get("password", ""))
+	var supplied := _string_field(body, "password")
 	var known := accounts.has(account_name)
 	# Unknown names are checked against a dummy hash so timing does not reveal them.
 	var stored := str(accounts[account_name].get("password", "")) if known else PasswordServiceType.DUMMY_HASH
@@ -74,18 +74,18 @@ func handle_login(body: Dictionary) -> Dictionary:
 	if not stored.begins_with("pbkdf2-sha256$"):
 		accounts[account_name].password = ctx.passwords.hash_password(supplied)
 		ctx.store.save()
-	return login(account_name, _clean_device(str(body.get("device", ""))))
+	return login(account_name, _clean_device(_string_field(body, "device")))
 
 
 func handle_recover(body: Dictionary) -> Dictionary:
 	var account_name := _username_from(body)
 	if not _recovery_allowed(account_name):
 		return _fail(429, "Too many recovery attempts. Try again later.")
-	var fresh := str(body.get("new_password", ""))
+	var fresh := _string_field(body, "new_password")
 	var problem: String = ctx.passwords.problem_with(fresh, account_name)
 	if problem != "":
 		return _fail(400, problem)
-	var index := _recovery_index(account_name, str(body.get("recovery_code", "")))
+	var index := _recovery_index(account_name, _string_field(body, "recovery_code"))
 	if index < 0:
 		return _fail(401, "Invalid username or recovery code.")
 	var before: Dictionary = accounts[account_name].duplicate(true)
@@ -148,8 +148,8 @@ func handle_password(username: String, session_id: String, body: Dictionary) -> 
 	if not _rate("pw-user:" + username, 10, 3600):
 		return _fail(429, "Too many password attempts. Try again later.")
 	var account: Dictionary = accounts[username]
-	var current := str(body.get("current_password", ""))
-	var fresh := str(body.get("new_password", ""))
+	var current := _string_field(body, "current_password")
+	var fresh := _string_field(body, "new_password")
 	if not ctx.passwords.verify_password(current, str(account.get("password", ""))):
 		return _fail(403, "Current password is incorrect.")
 	var problem: String = ctx.passwords.problem_with(fresh, username)
@@ -169,7 +169,7 @@ func handle_regenerate(username: String, body: Dictionary) -> Dictionary:
 	if not _rate("pw-user:" + username, 10, 3600):
 		return _fail(429, "Too many password attempts. Try again later.")
 	var account: Dictionary = accounts[username]
-	if not ctx.passwords.verify_password(str(body.get("password", "")), str(account.get("password", ""))):
+	if not ctx.passwords.verify_password(_string_field(body, "password"), str(account.get("password", ""))):
 		return _fail(403, "Password is incorrect.")
 	var before := account.duplicate(true)
 	var fresh_codes := _new_recovery_codes(username)
@@ -235,7 +235,7 @@ func heavy_plan(method: String, endpoint: String, headers: PackedStringArray, bo
 
 func _plan_register(body: Dictionary, jobs: Array) -> void:
 	var account_name := _username_from(body)
-	var password := str(body.get("password", ""))
+	var password := _string_field(body, "password")
 	var worthwhile: bool = _rate("register-ip:" + request_ip, ctx.register_limit_per_hour, 3600, false) \
 		and _valid_username(account_name) \
 		and not accounts.has(account_name) \
@@ -250,15 +250,15 @@ func _plan_login(body: Dictionary, jobs: Array) -> void:
 		return
 	var stored := str(accounts[account_name].get("password", "")) if accounts.has(account_name) else PasswordServiceType.DUMMY_HASH
 	if stored.begins_with("pbkdf2-sha256$"):
-		jobs.append(ctx.passwords.verify_job(str(body.get("password", "")), stored))
+		jobs.append(ctx.passwords.verify_job(_string_field(body, "password"), stored))
 
 
 func _plan_recover(body: Dictionary, jobs: Array) -> void:
 	var account_name := _username_from(body)
-	var fresh := str(body.get("new_password", ""))
+	var fresh := _string_field(body, "new_password")
 	var worthwhile: bool = _recovery_allowed(account_name, false) \
 		and ctx.passwords.problem_with(fresh, account_name) == "" \
-		and _recovery_index(account_name, str(body.get("recovery_code", ""))) >= 0
+		and _recovery_index(account_name, _string_field(body, "recovery_code")) >= 0
 	if worthwhile:
 		jobs.append(ctx.passwords.hash_job(fresh))
 
@@ -268,8 +268,8 @@ func _plan_password(headers: PackedStringArray, body: Dictionary, jobs: Array) -
 	if username == "" or not _rate("pw-user:" + username, 10, 3600, false):
 		return
 	var stored := str(accounts[username].get("password", ""))
-	var current := str(body.get("current_password", ""))
-	var fresh := str(body.get("new_password", ""))
+	var current := _string_field(body, "current_password")
+	var fresh := _string_field(body, "new_password")
 	if stored.begins_with("pbkdf2-sha256$"):
 		jobs.append(ctx.passwords.verify_job(current, stored))
 	if ctx.passwords.problem_with(fresh, username) == "" and fresh != current:
@@ -282,4 +282,4 @@ func _plan_regenerate(headers: PackedStringArray, body: Dictionary, jobs: Array)
 		return
 	var stored := str(accounts[username].get("password", ""))
 	if stored.begins_with("pbkdf2-sha256$"):
-		jobs.append(ctx.passwords.verify_job(str(body.get("password", "")), stored))
+		jobs.append(ctx.passwords.verify_job(_string_field(body, "password"), stored))

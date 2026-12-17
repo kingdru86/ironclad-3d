@@ -4,6 +4,10 @@ extends "res://core/service_base.gd"
 const SESSION_LIFETIME_SECONDS := 2592000
 const MAX_SESSIONS := 10
 
+## token digest -> account name. A shortcut only: every hit is re-checked against the
+## account, so a stale entry (revoked session, rolled-back save) can never grant access.
+var _index: Dictionary = {}
+
 
 func create(account_name: String, device: String) -> String:
 	var token: String = ctx.passwords.credentials.token()
@@ -23,6 +27,7 @@ func create(account_name: String, device: String) -> String:
 	while sessions.size() > MAX_SESSIONS:
 		sessions.pop_front()
 	accounts[account_name].sessions = sessions
+	_index[token.sha256_text()] = account_name
 	for legacy_key in ["token_hash", "token_expires", "token"]:
 		accounts[account_name].erase(legacy_key)
 	return token
@@ -33,10 +38,24 @@ func find(token: String) -> Dictionary:
 		return {}
 	var digest := token.sha256_text()
 	var now := Time.get_unix_time_from_system()
+	var remembered: String = _index.get(digest, "")
+	if remembered != "" and accounts.has(remembered):
+		var hit := _match(remembered, digest, now)
+		if not hit.is_empty():
+			return hit
+		_index.erase(digest)
 	for name in accounts:
-		for item in accounts[name].get("sessions", []):
-			if str(item.get("token_hash", "")) == digest and int(item.get("expires", 0)) > now:
-				return {"user":name, "session":item}
+		var found := _match(name, digest, now)
+		if not found.is_empty():
+			_index[digest] = name
+			return found
+	return {}
+
+
+func _match(name: String, digest: String, now: float) -> Dictionary:
+	for item in accounts[name].get("sessions", []):
+		if str(item.get("token_hash", "")) == digest and int(item.get("expires", 0)) > now:
+			return {"user": name, "session": item}
 	return {}
 
 

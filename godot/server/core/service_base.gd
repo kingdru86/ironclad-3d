@@ -67,6 +67,10 @@ func _query_param(query: String, key: String) -> String:
 	return Fields.query_param(query, key)
 
 
+func _string_field(body: Dictionary, key: String) -> String:
+	return Fields.string_field(body, key)
+
+
 func _username_from(body: Dictionary) -> String:
 	return Fields.username_from(body)
 

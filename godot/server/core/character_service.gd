@@ -16,8 +16,8 @@ func handle(method: String, username: String, body: Dictionary) -> Dictionary:
 		if problem != "":
 			return _fail(400, problem)
 		account.characters.append({
-			"name": _clean(str(body.get("name", "")), MAX_NAME_LENGTH),
-			"class": _clean(str(body.get("class", "Warrior")), MAX_CLASS_LENGTH),
+			"name": _clean(_string_field(body, "name"), MAX_NAME_LENGTH),
+			"class": _clean(_class_of(body), MAX_CLASS_LENGTH),
 			"payload": body.get("payload", {}),
 		})
 		_save()
@@ -27,14 +27,19 @@ func handle(method: String, username: String, body: Dictionary) -> Dictionary:
 func _validate(account: Dictionary, body: Dictionary) -> String:
 	if account.characters.size() >= MAX_CHARACTERS:
 		return "You can have up to %d characters." % MAX_CHARACTERS
-	if _clean(str(body.get("name", "")), MAX_NAME_LENGTH).is_empty():
+	if _clean(_string_field(body, "name"), MAX_NAME_LENGTH).is_empty():
 		return "Give your character a name of up to %d characters." % MAX_NAME_LENGTH
-	if _clean(str(body.get("class", "Warrior")), MAX_CLASS_LENGTH).is_empty():
+	if _clean(_class_of(body), MAX_CLASS_LENGTH).is_empty():
 		return "Choose a class."
 	var payload: Variant = body.get("payload", {})
 	if not payload is Dictionary or JSON.stringify(payload).length() > MAX_PAYLOAD_BYTES:
 		return "Character data must be an object under %d bytes." % MAX_PAYLOAD_BYTES
 	return ""
+
+
+## The requested class: "Warrior" when absent, "" (invalid) when not text.
+func _class_of(body: Dictionary) -> String:
+	return _string_field(body, "class") if body.has("class") else "Warrior"
 
 
 ## Printable text only, trimmed and capped.

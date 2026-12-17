@@ -15,6 +15,10 @@ const DocumentStore := preload("res://module_document_store.gd")
 const CORE_API := 1
 const DEFAULT_CATALOG := "res://modules/catalog.json"
 const DEFAULT_REQUEST_BYTES := 60000
+## URL prefixes owned by the core. A module may not claim them or anything inside them.
+const RESERVED_PREFIXES := [
+	"/v1/auth/", "/v1/admin/", "/v1/profile", "/v1/friends", "/v1/characters", "/v1/permissions", "/v1/modules",
+]
 
 var host: Host
 var data_dir: String = ""
@@ -42,7 +46,7 @@ class Adapter:
 		if provider.has_method("module_start"):
 			return provider.call("module_start", context)
 		if not provider.has_method("initialize"):
-			return "provider has neither module_start nor initialize"
+			return true  # stateless module: it only answers requests
 		var store := DocumentStore.new()
 		if not store.configure(context["id"], data_dir, repository):
 			return "document storage could not be prepared"
@@ -58,8 +62,16 @@ class Adapter:
 	func has_handler() -> bool:
 		return provider.has_method("handle")
 
+	## A module that crashes or answers with a malformed reply produces a clean 500
+	## instead of taking the connection down.
 	func handle(method: String, endpoint: String, body: Dictionary, context: Dictionary) -> Dictionary:
-		return provider.call("handle", method, endpoint, body, context)
+		var reply: Variant = provider.call("handle", method, endpoint, body, context)
+		if typeof(reply) != TYPE_DICTIONARY or typeof(reply.get("code", null)) != TYPE_INT or typeof(reply.get("body", null)) != TYPE_DICTIONARY:
+			return {"code": 500, "body": {"ok": false, "error": "This feature failed. Try again later."}}
+		var code: int = reply["code"]
+		if code < 200 or code > 599:
+			return {"code": 500, "body": {"ok": false, "error": "This feature failed. Try again later."}}
+		return reply
 
 
 ## Starts with an empty host so lookups are safe before start() (tests, tools).
@@ -157,6 +169,26 @@ func _register_catalog() -> void:
 		var result: Dictionary = host.register(_resolve_relative_entrypoint(raw, base), base)
 		if not result["ok"]:
 			load_errors.append("%s: %s" % [source, "; ".join(result["errors"])])
+			continue
+		var conflict: String = _route_conflict(result["id"])
+		if not conflict.is_empty():
+			host.unregister(result["id"])
+			load_errors.append("%s: %s" % [source, conflict])
+
+
+## Why `id` may not serve its route prefix ("" when it may): core-owned or already taken.
+func _route_conflict(id: String) -> String:
+	var prefix: String = host.manifest_of(id).get("routes", {}).get("prefix", "")
+	if prefix.is_empty():
+		return ""
+	for reserved in RESERVED_PREFIXES:
+		if prefix.begins_with(reserved) or reserved.begins_with(prefix):
+			return "route prefix %s overlaps the core route %s" % [prefix, reserved]
+	for other in host.ids():
+		var taken: String = host.manifest_of(other).get("routes", {}).get("prefix", "")
+		if other != id and not taken.is_empty() and (taken.begins_with(prefix) or prefix.begins_with(taken)):
+			return "route prefix %s overlaps module %s" % [prefix, other]
+	return ""
 
 
 ## Older manifests wrote `"entrypoint": "server.gd"`; make that a res:// path.

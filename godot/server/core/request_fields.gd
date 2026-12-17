@@ -26,6 +26,13 @@ static func bool_field(body: Dictionary, key: String, default_value := false) ->
 	return value if value is bool else default_value
 
 
+## A string field, or "" when it is missing or not a string. str() would turn a list or
+## number into text and accept it (for example as a password), so credentials never use it.
+static func string_field(body: Dictionary, key: String) -> String:
+	var value = body.get(key, "")
+	return value if value is String else ""
+
+
 ## Value of one query-string parameter, URL-decoded ("" when absent).
 static func query_param(query: String, key: String) -> String:
 	for pair in query.split("&", false):
@@ -49,7 +56,7 @@ static func bearer_token(headers: PackedStringArray) -> String:
 
 ## Usernames are lowercased and capped so an attacker cannot build huge rate-limit keys.
 static func username_from(body: Dictionary) -> String:
-	return str(body.get("username", "")).strip_edges().to_lower().substr(0, 64)
+	return string_field(body, "username").strip_edges().to_lower().substr(0, 64)
 
 
 static func valid_username(account_name: String) -> bool:

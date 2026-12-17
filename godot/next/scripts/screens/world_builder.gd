@@ -119,7 +119,13 @@ func build_world():
 			cube(Vector3(x, 1.1, z), Vector3(0.09, 2.2, 0.09), Color("#c5d7d1"))
 	for z in [7.0, 11.0]:
 		cube(Vector3(10, 2.2, z), Vector3(4.2, 0.08, 0.08), Color("#d8e8df"))
-	for data in [[Vector3(-7, 1, -5), Vector3(5, 2, 5), Color("#4c6670")], [Vector3(7, 1, 0), Vector3(5, 2, 5), Color("#6c5648")], [Vector3(-4, 1, 8), Vector3(5, 2, 5), Color("#556b54")], [Vector3(7, 0.8, 8), Vector3(4, 1.6, 4), Color("#6d6f72")]]:
+	var blocks := [
+		[Vector3(-7, 1, -5), Vector3(5, 2, 5), Color("#4c6670")],
+		[Vector3(7, 1, 0), Vector3(5, 2, 5), Color("#6c5648")],
+		[Vector3(-4, 1, 8), Vector3(5, 2, 5), Color("#556b54")],
+		[Vector3(7, 0.8, 8), Vector3(4, 1.6, 4), Color("#6d6f72")],
+	]
+	for data in blocks:
 		cube(data[0], data[1], data[2])
 	# Greenhouse and farm plots are part of the first playable town slice.
 	cube(Vector3(-8, 0.06, 8), Vector3(6, 0.1, 5), Color("#6e513a"))
