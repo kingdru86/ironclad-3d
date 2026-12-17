@@ -102,7 +102,7 @@ func _menu(title: String, items: Array) -> PopupMenu:
 	var button := MenuButton.new()
 	button.text = title
 	button.flat = true
-	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_font_size_override("font_size", style.px(12))
 	button.add_theme_color_override("font_color", style.text_color())
 	var popup := button.get_popup()
 	for item in items:
@@ -117,15 +117,15 @@ func _profile_header() -> PanelContainer:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", style.card_style(8))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", style.px(8))
 	card.add_child(row)
 	var badge := PanelContainer.new()
 	var circle := StyleBoxFlat.new()
 	circle.bg_color = style.appearance.accent()
-	circle.set_corner_radius_all(24)
+	circle.set_corner_radius_all(style.px(22))
 	badge.add_theme_stylebox_override("panel", circle)
-	badge.custom_minimum_size = Vector2(48, 48)
-	var initial: Label = style.label(_my_name().left(1).to_upper(), 22)
+	badge.custom_minimum_size = Vector2(style.px(44), style.px(44))
+	var initial: Label = style.label(_my_name().left(1).to_upper(), 20)
 	initial.add_theme_color_override("font_color", style.appearance.token("on_accent"))
 	initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -135,7 +135,7 @@ func _profile_header() -> PanelContainer:
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
-	name_label = style.label(_my_name(), 16)
+	name_label = style.label(_my_name(), 15)
 	text.add_child(name_label)
 	status_choice = OptionButton.new()
 	for state in ["Online", "Away", "Invisible"]:
@@ -147,7 +147,7 @@ func _profile_header() -> PanelContainer:
 
 func _tabs() -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
+	row.add_theme_constant_override("separation", style.px(2))
 	friends_tab = Button.new()
 	friends_tab.text = "Messenger"
 	friends_tab.pressed.connect(func(): _select_tab(SHOW_FRIENDS))
@@ -157,6 +157,7 @@ func _tabs() -> HBoxContainer:
 	for tab in [friends_tab, rooms_tab]:
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.add_theme_color_override("font_color", style.text_color())
+		tab.add_theme_font_size_override("font_size", style.px(12))
 		row.add_child(tab)
 	return row
 
@@ -164,7 +165,7 @@ func _tabs() -> HBoxContainer:
 func _toolbar() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", style.px(10))
 	row.add_child(_tool("＋", "Add", func(): app.show_friends()))
 	row.add_child(_tool("✉", "IM", _open_selected_friend))
 	row.add_child(_tool("☰", "Chat", func(): _select_tab(SHOW_ROOMS)))
@@ -177,8 +178,8 @@ func _tool(icon: String, caption: String, action: Callable) -> VBoxContainer:
 	var button := Button.new()
 	button.text = icon
 	button.flat = true
-	button.custom_minimum_size = Vector2(44, 36)
-	button.add_theme_font_size_override("font_size", 22)
+	button.custom_minimum_size = Vector2(style.px(40), style.px(32))
+	button.add_theme_font_size_override("font_size", style.px(20))
 	button.add_theme_color_override("font_color", style.highlight_color())
 	button.pressed.connect(action)
 	column.add_child(button)

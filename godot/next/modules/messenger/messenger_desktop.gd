@@ -31,23 +31,23 @@ var _opened := 0
 func setup(owner_app) -> void:
 	app = owner_app
 	layer = 90
-	style = MessengerStyle.new(app.appearance)
+	style = MessengerStyle.new(app.appearance, _screen_zoom())
 	launcher = Button.new()
 	launcher.text = "✉  MESSENGER"
-	launcher.add_theme_font_size_override("font_size", 13)
+	launcher.add_theme_font_size_override("font_size", style.px(12))
 	launcher.add_theme_color_override("font_color", app.appearance.token("on_accent"))
 	var box := StyleBoxFlat.new()
 	box.bg_color = app.appearance.accent()
-	box.set_corner_radius_all(18)
-	box.set_content_margin_all(8)
+	box.set_corner_radius_all(style.px(16))
+	box.set_content_margin_all(style.px(7))
 	launcher.add_theme_stylebox_override("normal", box)
 	launcher.add_theme_stylebox_override("hover", box)
 	launcher.add_theme_stylebox_override("pressed", box)
 	launcher.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	launcher.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	launcher.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	launcher.offset_right = -12
-	launcher.offset_bottom = -12
+	launcher.offset_right = -style.px(10)
+	launcher.offset_bottom = -style.px(10)
 	launcher.pressed.connect(toggle_buddy_list)
 	launcher.visible = false
 	add_child(launcher)
@@ -62,7 +62,7 @@ func toggle_buddy_list() -> void:
 	if buddy == null or not is_instance_valid(buddy):
 		buddy = BuddyWindow.new()
 		app.add_child(buddy)
-		buddy.setup(style, "IRONCLAD MESSENGER", _fit(Vector2i(430, 800)), Vector2i(20, 110))
+		buddy.setup(style, "IRONCLAD MESSENGER", _fit(Vector2i(320, 600)), Vector2i(style.px(10), style.px(60)))
 		buddy.build(self, app)
 		refresh_all()
 		buddy.show()
@@ -98,7 +98,7 @@ func open_chat(friend: String) -> void:
 		return
 	var window = ChatWindow.new()
 	app.add_child(window)
-	window.setup(style, "", _fit(Vector2i(540, 600)), _next_position())
+	window.setup(style, "", _fit(Vector2i(340, 440)), _next_position())
 	window.build(friend)
 	window.send_message = func(peer, text): app.remote_auth.send_chat_message(peer, text)
 	window.report_message = func(peer, id): app.remote_auth.report_chat_message(peer, id, "Reported from the messenger")
@@ -119,7 +119,7 @@ func open_room(id: String) -> void:
 			room_name = str(room.get("name", id))
 	var window = RoomWindow.new()
 	app.add_child(window)
-	window.setup(style, "", _fit(Vector2i(680, 640)), _next_position())
+	window.setup(style, "", _fit(Vector2i(460, 460)), _next_position())
 	window.build(id, room_name, str(app.remote_auth.account.get("username", "")))
 	window.friends = app.social.friends
 	window.say = func(room_id, text): app.remote_auth.say_in_room(room_id, text)
@@ -141,14 +141,21 @@ func buddy_notice(text: String) -> void:
 
 
 ## Windows are sized in the same units as the rest of the app and never larger than the screen.
-func _fit(wanted: Vector2i) -> Vector2i:
+func _fit(wanted_pixels: Vector2i) -> Vector2i:
 	var area := Vector2i(app.get_viewport().get_visible_rect().size)
-	return Vector2i(mini(wanted.x, area.x - 20), mini(wanted.y, area.y - 140))
+	var wanted := Vector2i(style.px(wanted_pixels.x), style.px(wanted_pixels.y))
+	return Vector2i(mini(wanted.x, area.x - style.px(16)), mini(wanted.y, area.y - style.px(110)))
+
+
+## Screen pixels to app units: the app's virtual space is shrunk onto small screens.
+func _screen_zoom() -> float:
+	var virtual_width: float = app.get_viewport().get_visible_rect().size.x
+	return virtual_width / maxf(1.0, float(app.get_viewport().get_window().size.x))
 
 
 func _next_position() -> Vector2i:
 	_opened += 1
-	return Vector2i(60 + (_opened % 6) * 36, 150 + (_opened % 6) * 36)
+	return Vector2i(style.px(30 + (_opened % 6) * 18), style.px(90 + (_opened % 6) * 18))
 
 
 func _process(delta: float) -> void:

@@ -40,7 +40,7 @@ func build(id: String, display_name: String, own_name: String) -> void:
 	log.add_theme_color_override("default_color", style.text_color())
 	split.add_child(log)
 	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = 120
+	side.custom_minimum_size.x = style.px(110)
 	split.add_child(side)
 	side.add_child(style.label("IN THE ROOM", 11, true))
 	members = ItemList.new()

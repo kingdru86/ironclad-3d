@@ -33,9 +33,9 @@ func setup(messenger_style, title: String, window_size: Vector2i, start_position
 	var padding := MarginContainer.new()
 	padding.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right", "bottom", "top"]:
-		padding.add_theme_constant_override("margin_" + side, 6)
+		padding.add_theme_constant_override("margin_" + side, style.px(5))
 	column.add_child(padding)
-	body.add_theme_constant_override("separation", 6)
+	body.add_theme_constant_override("separation", style.px(5))
 	padding.add_child(body)
 	close_requested.connect(close)
 
@@ -70,7 +70,8 @@ func _bar_button(text: String, action: Callable) -> Button:
 	var item := Button.new()
 	item.text = text
 	item.flat = true
-	item.custom_minimum_size = Vector2(28, 24)
+	item.custom_minimum_size = Vector2(style.px(26), style.px(22))
+	item.add_theme_font_size_override("font_size", style.px(12))
 	item.add_theme_color_override("font_color", Color.WHITE)
 	item.pressed.connect(action)
 	return item
@@ -82,7 +83,7 @@ func _drag(event: InputEvent) -> void:
 		grab_focus()
 	elif event is InputEventMouseMotion and _dragging:
 		var limit: Vector2i = Vector2i(get_parent().get_viewport().get_visible_rect().size)
-		position = (position + Vector2i(event.relative)).clamp(Vector2i(-size.x + 60, 0), limit - Vector2i(60, 30))
+		position = (position + Vector2i(event.relative)).clamp(Vector2i(-size.x + style.px(50), 0), limit - Vector2i(style.px(50), style.px(30)))
 
 
 func _toggle_maximize() -> void:
