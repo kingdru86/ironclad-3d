@@ -9,6 +9,9 @@ const EventBusType = preload("res://scripts/event_bus.gd")
 const ModuleManagerType = preload("res://scripts/module_manager.gd")
 const UpdateServiceType = preload("res://scripts/update_service.gd")
 const RemoteAuthServiceType = preload("res://scripts/remote_auth_service.gd")
+const PlayerControllerType = preload("res://scripts/player_controller.gd")
+const ThirdPersonCameraType = preload("res://scripts/third_person_camera.gd")
+const WorldConfigType = preload("res://scripts/world_config.gd")
 const CLIENT_VERSION := "0.1.0"
 
 enum Screen { TITLE, LOGIN, HOME, GAME_SELECT, SERVER, CHARACTER, GAME }
@@ -17,8 +20,8 @@ var appearance = preload("res://scripts/appearance_service.gd").new()
 var screen := Screen.TITLE
 var ui := CanvasLayer.new()
 var content:VBoxContainer
-var player := CharacterBody3D.new()
-var camera := Camera3D.new()
+var player := PlayerControllerType.new()
+var camera_rig := ThirdPersonCameraType.new()
 var world_root := Node3D.new()
 var status:Label
 var selected_class := "Warrior"
@@ -52,9 +55,12 @@ func _ready():
 	register_manifests()
 	add_child(world_root)
 	build_world()
-	add_child(camera)
-	camera.current = true
-	camera.fov = 55.0
+	player.use_input_actions = true
+	player.bounds = Rect2(-15.0,-15.0,30.0,30.0)
+	player.respawn_position = Vector3(0,0.1,4)
+	camera_rig.target = player
+	add_child(camera_rig)
+	camera_rig.reset_view()
 	add_child(ui)
 	show_title()
 	call_deferred("_check_updates_on_start")
@@ -101,7 +107,7 @@ func _show_required_update(version:String, _apk_url:String):
 
 func register_core_modules():
 	registry.register_plugin("core-ui", "0.1.0", ["ui_theme", "screen_flow"], self)
-	registry.register_plugin("core-world", "0.1.0", ["world_generator", "navigation"], self)
+	registry.register_plugin("core-world", "0.2.0", ["world_generator", "navigation", "player_controller", "third_person_camera"], self)
 	registry.register_plugin("core-social", "0.1.0", ["social_provider"], self)
 	registry.register_plugin("core-server", "0.1.0", ["server_session"], self)
 	registry.register_plugin("core-characters", "0.1.0", ["character_service"], characters)
@@ -430,17 +436,16 @@ func show_game():
 	screen=Screen.GAME
 	social.set_presence("in_game","Ironclad New World")
 	clear_ui()
-	player.position=Vector3(0,0,4)
-	player.velocity=Vector3.ZERO
+	player.teleport(player.respawn_position)
 	movement_enabled=true
-	camera.position=player.position+Vector3(0,2.8,5.2)
-	camera.look_at(player.position+Vector3.UP*0.78)
-	var hud=Control.new(); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.add_child(hud)
+	camera_rig.reset_view()
+	# The full-screen HUD root must not swallow mouse input, or orbit/zoom never reach the camera.
+	var hud=Control.new(); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.mouse_filter=Control.MOUSE_FILTER_IGNORE; ui.add_child(hud)
 	var plate=PanelContainer.new(); plate.position=Vector2(20,20); plate.custom_minimum_size=Vector2(250,86); plate.add_theme_stylebox_override("panel",panel_style(Color("#0d2437e8"),appearance.color_for("#d9a957"))); hud.add_child(plate)
 	var label=Label.new(); label.text="Survivor-01\nLEVEL 1  "+selected_class+"\nHP 100 / 100"; label.add_theme_font_size_override("font_size",17); plate.add_child(label)
 	var hp_orb=preload("res://scripts/orb.gd").new(); hp_orb.title="HP"; hp_orb.tint=Color("#d84b55"); hp_orb.position=Vector2(112,645); hp_orb.z_index=4; hud.add_child(hp_orb)
 	var mp_orb=preload("res://scripts/orb.gd").new(); mp_orb.title="MP"; mp_orb.tint=Color("#4a90e2"); mp_orb.position=Vector2(180,645); mp_orb.z_index=4; hud.add_child(mp_orb)
-	var help=Label.new(); help.text="WASD / touch pad Move   •   E Interact"; help.position=Vector2(253,608); help.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); hud.add_child(help)
+	var help=Label.new(); help.text="WASD Move  •  Shift Sprint  •  Space Jump\nRight-drag Orbit  •  Wheel Zoom"; help.position=Vector2(20,152); help.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); help.add_theme_color_override("font_outline_color",Color("#0d2437")); help.add_theme_constant_override("outline_size",5); hud.add_child(help)
 	build_touch_controls(hud)
 	status=Label.new(); status.text="Foundry City  •  Safe settlement  •  World: Eternal"; status.position=Vector2(20,115); status.add_theme_color_override("font_color",appearance.color_for("#c6d5dc")); hud.add_child(status)
 	add_hud_panel(hud,Vector2(1010,20),Vector2(250,150),"SHARKTOOTH ISLAND","MINIMAP\nFoundry City\nSafe settlement\nN  •  3,500m world")
@@ -464,7 +469,7 @@ func add_hud_panel(parent:Control, position:Vector2, size:Vector2, title:String,
 func build_touch_controls(parent:Control):
 	# Compact hold-to-move pad for Android clients without a physical keyboard.
 	var pad=PanelContainer.new()
-	pad.position=Vector2(320,560)
+	pad.position=Vector2(320,516)
 	pad.custom_minimum_size=Vector2(150,120)
 	pad.add_theme_stylebox_override("panel",control_style(Color("#0d2437d9"),appearance.color_for("#d9a957"),10,2))
 	parent.add_child(pad)
@@ -478,6 +483,13 @@ func build_touch_controls(parent:Control):
 	var blank_bottom_left=Control.new(); blank_bottom_left.custom_minimum_size=Vector2(42,32); grid.add_child(blank_bottom_left)
 	add_move_button(grid,"▼",Vector2.DOWN)
 	var blank_bottom_right=Control.new(); blank_bottom_right.custom_minimum_size=Vector2(42,32); grid.add_child(blank_bottom_right)
+	add_jump_button(parent)
+
+func add_jump_button(parent:Control):
+	var button=Button.new(); button.text="JUMP"; button.position=Vector2(480,532); button.custom_minimum_size=Vector2(64,56); button.add_theme_font_size_override("font_size",11)
+	button.add_theme_stylebox_override("normal",control_style(Color("#17374a"),Color("#c99342"),10,2))
+	button.pressed.connect(func(): player.request_jump())
+	parent.add_child(button)
 
 func add_move_button(parent:Container, caption:String, direction:Vector2):
 	var button=Button.new(); button.text=caption; button.custom_minimum_size=Vector2(42,32); button.add_theme_font_size_override("font_size",15); button.add_theme_stylebox_override("normal",control_style(Color("#17374a"),Color("#c99342"),6,1)); button.add_theme_stylebox_override("pressed",control_style(appearance.color_for("#28576b"),appearance.color_for("#ffe19a"),6,2))
@@ -499,6 +511,13 @@ func mat(color:Color, emission:=false):
 	if emission: material.emission_enabled=true; material.emission=color; material.emission_energy_multiplier=0.4
 	return material
 
+func solid_cube(pos:Vector3, size:Vector3, color:Color):
+	# Visible box that also blocks the player and the camera arm (world physics layer).
+	cube(pos,size,color)
+	var body=StaticBody3D.new(); body.position=pos; body.collision_layer=WorldConfigType.PHYSICS_LAYER_WORLD; body.collision_mask=0
+	var shape=BoxShape3D.new(); shape.size=size
+	var collider=CollisionShape3D.new(); collider.shape=shape; body.add_child(collider); world_root.add_child(body)
+
 func cube(pos:Vector3, size:Vector3, color:Color):
 	var mesh=BoxMesh.new(); mesh.size=size
 	var instance=MeshInstance3D.new(); instance.mesh=mesh; instance.position=pos; instance.material_override=mat(color); world_root.add_child(instance)
@@ -512,7 +531,7 @@ func sphere(pos:Vector3, radius:float, color:Color):
 	var instance=MeshInstance3D.new(); instance.mesh=mesh; instance.position=pos; instance.material_override=mat(color); world_root.add_child(instance)
 
 func building(pos:Vector3, size:Vector3, wall:Color, roof:Color, windows:=true):
-	cube(pos+Vector3.UP*size.y*0.5,size,wall)
+	solid_cube(pos+Vector3.UP*size.y*0.5,size,wall)
 	cube(pos+Vector3.UP*(size.y+0.12),Vector3(size.x+0.22,0.18,size.z+0.22),roof)
 	# Standard human door: 0.9m wide by 2.1m high. The building shell
 	# remains tall enough for an 8–10ft interior ceiling.
@@ -533,7 +552,7 @@ func street_lamp(pos:Vector3):
 	cube(pos+Vector3.UP*2.03,Vector3(0.32,0.08,0.32),Color("#f6c96b"))
 
 func build_world():
-	cube(Vector3(0,-0.2,0),Vector3(34,0.4,34),Color("#59745d"))
+	solid_cube(Vector3(0,-0.2,0),Vector3(34,0.4,34),Color("#59745d"))
 	for x in range(-14,15,4):
 		cube(Vector3(x,0.015,0),Vector3(0.1,0.03,32),Color("#c9b483"))
 	for z in range(-14,15,4):
@@ -567,24 +586,13 @@ func build_world():
 	build_player()
 
 func build_player():
-	# The player stays below the height of the smallest town building.
-	var body=MeshInstance3D.new(); var capsule=CapsuleMesh.new(); capsule.radius=0.24; capsule.height=1.0; capsule.radial_segments=10; body.mesh=capsule; body.position=Vector3(0,0.62,0); body.material_override=mat(Color("#4e79a1")); player.add_child(body)
-	var head=MeshInstance3D.new(); var sphere=SphereMesh.new(); sphere.radius=0.22; sphere.height=0.44; sphere.radial_segments=10; head.mesh=sphere; head.position=Vector3(0,1.28,0); head.material_override=mat(Color("#d59a73")); player.add_child(head)
-	var pack=MeshInstance3D.new(); var pack_mesh=BoxMesh.new(); pack_mesh.size=Vector3(0.36,0.46,0.16); pack.mesh=pack_mesh; pack.position=Vector3(0,0.78,0.18); pack.material_override=mat(Color("#8b633d")); player.add_child(pack)
-	var weapon=MeshInstance3D.new(); var weapon_mesh=BoxMesh.new(); weapon_mesh.size=Vector3(0.07,0.95,0.07); weapon.mesh=weapon_mesh; weapon.position=Vector3(0.32,0.78,0.1); weapon.rotation.z=-0.25; weapon.material_override=mat(Color("#d4dde1"),true); player.add_child(weapon)
+	# Collision, model and movement live in the core PlayerController contract.
 	add_child(player)
 
-func _physics_process(delta):
-	if screen!=Screen.GAME or not movement_enabled: return
-	var input=Input.get_vector("move_left","move_right","move_forward","move_back")
-	if touch_move.length_squared()>0.0:
-		input=touch_move
-	var direction=Vector3(input.x,0,input.y)
-	player.velocity=direction.normalized()*4.0 if direction.length_squared()>0.0 else Vector3.ZERO
-	player.move_and_slide()
-	player.position.x=clamp(player.position.x,-15.0,15.0)
-	player.position.z=clamp(player.position.z,-15.0,15.0)
-	if direction.length_squared()>0.0:
-		player.look_at(player.position+direction,Vector3.UP)
-	camera.position=camera.position.lerp(player.position+Vector3(0,2.8,5.2),1.0-exp(-8.0*delta))
-	camera.look_at(player.position+Vector3.UP*0.78)
+func _physics_process(_delta):
+	var playing = screen==Screen.GAME and movement_enabled
+	camera_rig.enabled=playing
+	player.enabled=playing
+	if not playing: return
+	player.camera_yaw=camera_rig.yaw
+	player.touch_move=touch_move

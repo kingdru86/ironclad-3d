@@ -1,0 +1,106 @@
+name: Android release and content update
+# On every push to development: run the regression suite, build the content
+# pack and (when signing secrets exist) a signed Android APK, then publish them
+# with a manifest to the rolling `dev-latest` GitHub release. The previous
+# build is kept as `dev-previous`. Installed clients read
+# ironclad/update_manifest_url (project.godot) and pull content updates
+# themselves; a new APK is only needed when the engine or export settings change.
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+env:
+  RELEASE_TAG: dev-latest
+  PREVIOUS_TAG: dev-previous
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          export-templates: true
+
+      - name: Regression suite
+        run: python tools/verify_migration.py
+
+      - name: Set version
+        run: |
+          echo "VERSION=0.2.${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "BASE_URL=https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}" >> "$GITHUB_ENV"
+
+      - name: Build content pack and manifest
+        run: |
+          sh tools/import_project.sh
+          python tools/build_content.py --output work/update --version "$VERSION" --base-url "$BASE_URL"
+
+      - name: Check for signing secrets
+        id: signing
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; publishing the content pack only, no APK."
+          fi
+
+      - name: Configure Android SDK for Godot
+        if: steps.signing.outputs.present == 'true'
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;34.0.0" "platforms;android-34" || true
+          mkdir -p "$HOME/.config/godot"
+          for name in editor_settings-4.tres editor_settings-4.7.tres; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$SDK" "$JAVA_HOME" > "$HOME/.config/godot/$name"
+          done
+
+      - name: Export signed APK
+        if: steps.signing.outputs.present == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ironclad.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/ironclad.keystore"
+          # Android only installs an update with a higher version code.
+          sed -i "s|^version/code=.*|version/code=${{ github.run_number }}|; s|^version/name=.*|version/name=\"$VERSION\"|" godot/next/export_presets.cfg
+          godot --headless --path godot/next --export-release Android "$PWD/work/update/Ironclad-New-World.apk"
+          test -s work/update/Ironclad-New-World.apk
+          APKSIGNER=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs work/update/Ironclad-New-World.apk
+          rm -f "$RUNNER_TEMP/ironclad.keystore"
+
+      - name: Publish release (keep current and one previous)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/previous
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release download "$RELEASE_TAG" --dir work/previous || true
+            gh release delete "$PREVIOUS_TAG" --cleanup-tag --yes || true
+            if [ -n "$(ls -A work/previous)" ]; then
+              gh release create "$PREVIOUS_TAG" --prerelease --target "$GITHUB_SHA" \
+                --title "Previous development build" \
+                --notes "Rollback copy of the build before the current one." work/previous/*
+            fi
+            gh release delete "$RELEASE_TAG" --cleanup-tag --yes
+          fi
+          gh release create "$RELEASE_TAG" --prerelease --target "$GITHUB_SHA" \
+            --title "Development build $VERSION" \
+            --notes "Automated build of commit $GITHUB_SHA. Content version $VERSION. update.json is the manifest installed clients read." \
+            work/update/*

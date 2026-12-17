@@ -16,6 +16,17 @@ const SETTLEMENT_MAX_SPACING_M := 500.0
 const STARTER_BUFFER_MIN_M := 800.0
 const STARTER_BUFFER_MAX_M := 1000.0
 
+# Physics layers shared by every world, player and camera script. Layer 1 is
+# static world geometry; layer 2 is the player. Add new layers here, not locally.
+const PHYSICS_LAYER_WORLD := 1
+const PHYSICS_LAYER_PLAYER := 2
+
+# Default third-person movement tuning, in metres and seconds.
+const PLAYER_WALK_SPEED_MPS := 4.0
+const PLAYER_SPRINT_SPEED_MPS := 7.0
+const PLAYER_JUMP_SPEED_MPS := 5.5
+const PLAYER_GRAVITY_SCALE := 1.5
+
 const SETTLEMENTS := {
 	"safe_city": {"count":1,"footprint":Vector2(400,400),"buildings":Vector2i(45,55),"claimable":false},
 	"frontier_city": {"count":2,"footprint":Vector2(250,250),"buildings":Vector2i(20,25),"claimable":true},

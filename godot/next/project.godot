@@ -5,6 +5,11 @@ config/name="Ironclad: New World"
 config/icon="res://icon.svg"
 run/main_scene="res://scenes/main.tscn"
 
+[ironclad]
+
+# Public release manifest published by .github/workflows/android-release.yml.
+update_manifest_url="https://github.com/kingdru86/ironclad-3d/releases/download/dev-latest/update.json"
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720

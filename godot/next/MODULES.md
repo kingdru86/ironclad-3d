@@ -50,3 +50,25 @@ Run `godot --headless --path . --script tests/module_manager_test.gd` to
 exercise the contract.
 
 Keep proprietary assets and premium logic outside the free core repository.
+
+## Player controller and camera contract (core-world 0.2.0)
+
+`scripts/player_controller.gd` (`PlayerController`) is the core movement
+contract: a `CharacterBody3D` with a 1.8 m / 0.38 m capsule taken from
+`WorldConfig`, camera-relative walk and sprint, buffered jump with coyote time,
+gravity, optional world bounds and fall recovery. Modules drive it through
+`enabled`, `move_input`, `touch_move`, `sprint_input`, `camera_yaw`,
+`request_jump()` and `teleport()`, and observe `jumped` / `landed`. It holds no
+combat, UI or network logic; an authoritative transport reads `position`,
+`velocity` and `facing_yaw` and may set `use_input_actions = false` to feed it
+remote or replayed input.
+
+`scripts/third_person_camera.gd` (`ThirdPersonCamera`) is an orbit rig with a
+`SpringArm3D` that shortens against geometry on the world physics layer. Right
+mouse drag orbits, the wheel or a pinch zooms, and a one-finger touch drag orbits.
+
+Physics layers are defined once in `WorldConfig`: layer 1 is static world
+geometry, layer 2 is the player. World builders must put anything solid on
+`PHYSICS_LAYER_WORLD` (see `solid_cube()` in `bootstrap.gd`). The `jump` and
+`sprint` input actions are registered at runtime if the project does not define
+them. Test: `tests/player_controller_test.gd`.

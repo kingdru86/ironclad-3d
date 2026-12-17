@@ -39,3 +39,29 @@ controlled restart boundary, preserving the previous directory for rollback.
 The APK installer still requires Android's consent. Windows binary installation
 and platform-specific native updater behavior remain unfinished; resource packs
 use the existing client reload behavior.
+
+## Automatic GitHub release updates (development)
+
+`.github/workflows/android-release.yml` runs on every push to `development`. After
+the regression suite passes it builds `content.pck` and `update.json`, and, when
+signing secrets exist, a signed `Ironclad-New-World.apk`. Everything is published
+to the rolling `dev-latest` GitHub release; the build before it is kept as
+`dev-previous`. The client reads `ironclad/update_manifest_url` in
+`godot/next/project.godot`, which points at
+`https://github.com/kingdru86/ironclad-3d/releases/download/dev-latest/update.json`.
+This works only while the repository is public; for a private repository use the
+server-hosted flow above instead.
+
+- Content changes (scripts, scenes, data) reach an installed client on its next
+  launch with no reinstall. A new APK is needed only when the engine version,
+  permissions or export settings change; the client then offers it and Android asks
+  for install consent.
+- The APK must always be signed with the same key. Repository secrets
+  `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`
+  hold it. Without them the workflow publishes the content pack only. Never commit
+  the keystore; `.gitignore` already excludes `*.keystore`.
+- Each APK gets `version/code` = the workflow run number so Android accepts it as an
+  update. Content versions are `0.2.<run number>`.
+- SHA-256 in the manifest checks integrity, not publisher identity; the existing
+  development hash-bypass behaviour is unchanged and remains an open security item.
+- The first end-to-end run has not been verified on a physical phone.
