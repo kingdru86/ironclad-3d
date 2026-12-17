@@ -1,0 +1,47 @@
+extends "res://core/service_base.gd"
+## The account's character list. Gameplay data lives in `payload`, which this
+## service stores but does not interpret.
+
+const MAX_CHARACTERS := 10
+const MAX_NAME_LENGTH := 24
+const MAX_CLASS_LENGTH := 32
+const MAX_PAYLOAD_BYTES := 4096
+
+
+## GET /v1/characters lists; POST /v1/characters adds one.
+func handle(method: String, username: String, body: Dictionary) -> Dictionary:
+	var account: Dictionary = accounts[username]
+	if method == "POST":
+		var problem := _validate(account, body)
+		if problem != "":
+			return _fail(400, problem)
+		account.characters.append({
+			"name": _clean(str(body.get("name", "")), MAX_NAME_LENGTH),
+			"class": _clean(str(body.get("class", "Warrior")), MAX_CLASS_LENGTH),
+			"payload": body.get("payload", {}),
+		})
+		_save()
+	return {"code": 200, "body": {"ok": true, "characters": account.characters}}
+
+
+func _validate(account: Dictionary, body: Dictionary) -> String:
+	if account.characters.size() >= MAX_CHARACTERS:
+		return "You can have up to %d characters." % MAX_CHARACTERS
+	if _clean(str(body.get("name", "")), MAX_NAME_LENGTH).is_empty():
+		return "Give your character a name of up to %d characters." % MAX_NAME_LENGTH
+	if _clean(str(body.get("class", "Warrior")), MAX_CLASS_LENGTH).is_empty():
+		return "Choose a class."
+	var payload: Variant = body.get("payload", {})
+	if not payload is Dictionary or JSON.stringify(payload).length() > MAX_PAYLOAD_BYTES:
+		return "Character data must be an object under %d bytes." % MAX_PAYLOAD_BYTES
+	return ""
+
+
+## Printable text only, trimmed and capped.
+func _clean(value: String, limit: int) -> String:
+	var cleaned := ""
+	for character in value.strip_edges().substr(0, limit):
+		var code: int = character.unicode_at(0)
+		if code >= 32 and code != 127:
+			cleaned += character
+	return cleaned
