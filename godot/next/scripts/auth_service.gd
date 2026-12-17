@@ -12,12 +12,17 @@ var account: Dictionary = {}
 var session_token := ""
 var remembered_username := ""
 var device_unlock_enabled := false
+## The on-device account store below keeps unsalted hashes and predictable tokens.
+## It exists only as a development/test fixture and can never sign anyone in
+## unless a test explicitly enables it; real sign-in is server-side (RemoteAuthService).
+var local_accounts_enabled := false
 
 func _init():
 	_load_preferences()
 	restore_session()
 
 func register(username:String, password:String) -> Dictionary:
+	if not local_accounts_enabled: return {"ok":false,"message":"Local accounts are disabled. Create your account on the server."}
 	username=username.strip_edges()
 	if username.length() < 3 or password.length() < 6:
 		return {"ok":false,"message":"Use a username of 3+ characters and password of 6+ characters."}
@@ -30,6 +35,7 @@ func register(username:String, password:String) -> Dictionary:
 	return login(username,password)
 
 func login(username:String, password:String, remember_username:bool=false, remember_device:bool=false) -> Dictionary:
+	if not local_accounts_enabled: return {"ok":false,"message":"Local sign-in is disabled. Sign in with the server."}
 	var accounts=_read_accounts()
 	var key=username.strip_edges().to_lower()
 	if not accounts.has(key) or accounts[key].get("password_hash","") != password.sha256_text():
@@ -67,9 +73,11 @@ func get_remembered_username() -> String:
 	return remembered_username
 
 func can_quick_login() -> bool:
+	if not local_accounts_enabled: return false
 	return device_unlock_enabled and FileAccess.file_exists(SESSION_PATH)
 
 func quick_login() -> Dictionary:
+	if not local_accounts_enabled: return {"ok":false,"message":"Device unlock requires a server session."}
 	if not can_quick_login():
 		return {"ok":false,"message":"Enable Remember this device after signing in first."}
 	if restore_session():
@@ -93,11 +101,15 @@ func biometric_login() -> Dictionary:
 		return quick_login()
 	return {"ok":false,"message":"Biometric verification was not completed."}
 
-func request_password_reset(username:String) -> Dictionary:
-	var accounts=_read_json(STORE_PATH)
-	if not accounts.has(username.strip_edges().to_lower()):
-		return {"ok":false,"message":"No Ironclad account was found for that username."}
-	return {"ok":true,"message":"Reset request created. A server email provider will deliver the secure reset link."}
+func request_password_reset(_username:String) -> Dictionary:
+	# There is no email service. Recovery uses the one-time codes issued at registration.
+	return {"ok":false,"message":"Use a recovery code from when you registered (Forgot password > recovery code)."}
+
+## Remembers only the username (never a password or token) for the sign-in form.
+func remember(username:String, device:bool) -> void:
+	remembered_username=username.strip_edges()
+	device_unlock_enabled=device
+	_save_preferences()
 
 func logout():
 	account={}; session_token=""
@@ -105,6 +117,7 @@ func logout():
 	auth_changed.emit(account)
 
 func restore_session() -> bool:
+	if not local_accounts_enabled: return false
 	var saved=_read_json(SESSION_PATH)
 	if saved.is_empty() or int(saved.get("expires_at",0)) < Time.get_unix_time_from_system():
 		return false

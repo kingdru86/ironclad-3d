@@ -220,7 +220,7 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 		if not _rate("pw-user:"+username,10,3600): return {"code":429,"body":{"ok":false,"error":"Too many password attempts. Try again later."}}
 		var current_password:=str(body.get("current_password",""))
 		var fresh:=str(body.get("new_password",""))
-		if not _verify_password(current_password,str(account.get("password",""))): return {"code":401,"body":{"ok":false,"error":"Current password is incorrect."}}
+		if not _verify_password(current_password,str(account.get("password",""))): return {"code":403,"body":{"ok":false,"error":"Current password is incorrect."}}
 		var problem:=_password_problem(fresh,username)
 		if fresh==current_password: problem="Choose a different password."
 		if problem!="": return {"code":400,"body":{"ok":false,"error":problem}}
@@ -232,7 +232,7 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 		return _saved_or_rollback(username,before,{"ok":true,"revoked_other_sessions":revoked})
 	if endpoint == "/v1/auth/recovery/regenerate" and method == "POST":
 		if not _rate("pw-user:"+username,10,3600): return {"code":429,"body":{"ok":false,"error":"Too many password attempts. Try again later."}}
-		if not _verify_password(str(body.get("password","")),str(account.get("password",""))): return {"code":401,"body":{"ok":false,"error":"Password is incorrect."}}
+		if not _verify_password(str(body.get("password","")),str(account.get("password",""))): return {"code":403,"body":{"ok":false,"error":"Password is incorrect."}}
 		var before=account.duplicate(true)
 		var fresh_codes:=_new_recovery_codes(username)
 		return _saved_or_rollback(username,before,{"ok":true,"recovery_codes":fresh_codes})

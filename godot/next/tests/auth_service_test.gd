@@ -4,6 +4,9 @@ const AuthServiceType=preload("res://scripts/auth_service.gd")
 
 func _initialize():
 	var auth=AuthServiceType.new()
+	var disabled=auth.register("blocked_user","correct-horse")
+	assert(not disabled.ok and not auth.quick_login().ok and not auth.can_quick_login() and not auth.restore_session())
+	auth.local_accounts_enabled=true
 	var username="test_%s" % str(Time.get_unix_time_from_system())
 	var created=auth.register(username,"correct-horse")
 	assert(created.ok)

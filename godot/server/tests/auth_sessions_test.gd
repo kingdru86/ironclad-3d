@@ -79,7 +79,7 @@ func run():
 	# ---- password change
 	var session: String = service._login("bob", "Phone").body.token
 	var other: String = service._login("bob", "PC").body.token
-	check(call_api("POST", "/v1/auth/password", {"current_password": "wrong-password", "new_password": "second-password-2"}, session).code == 401, "wrong current password rejected")
+	check(call_api("POST", "/v1/auth/password", {"current_password": "wrong-password", "new_password": "second-password-2"}, session).code == 403, "wrong current password rejected (403 so clients keep the session)")
 	check(call_api("POST", "/v1/auth/password", {"current_password": "first-password-1", "new_password": "short"}, session).code == 400, "weak new password rejected")
 	check(call_api("POST", "/v1/auth/password", {"current_password": "first-password-1", "new_password": "first-password-1"}, session).code == 400, "unchanged password rejected")
 	check(call_api("POST", "/v1/auth/password", {"current_password": "first-password-1", "new_password": "second-password-2"}).code == 401, "password change needs a session")
@@ -101,7 +101,7 @@ func run():
 	check(call_api("POST", "/v1/auth/recover", {"username": "bob", "recovery_code": str(codes[0]), "new_password": "fourth-password-4"}, "", "10.0.1.3").code == 401, "a recovery code works only once")
 	check(call_api("POST", "/v1/auth/login", {"username": "bob", "password": "third-password-3"}, "", "10.0.1.4").code == 200, "login works with the recovered password")
 	var login_token: String = service._login("bob", "Phone").body.token
-	check(call_api("POST", "/v1/auth/recovery/regenerate", {"password": "wrong"}, login_token).code == 401, "regenerating codes needs the password")
+	check(call_api("POST", "/v1/auth/recovery/regenerate", {"password": "wrong"}, login_token).code == 403, "regenerating codes needs the password")
 	var regenerated := call_api("POST", "/v1/auth/recovery/regenerate", {"password": "third-password-3"}, login_token)
 	check(regenerated.code == 200 and regenerated.body.recovery_codes.size() == 8, "recovery codes can be regenerated")
 	check(call_api("POST", "/v1/auth/recover", {"username": "bob", "recovery_code": str(codes[1]), "new_password": "fifth-password-5"}, "", "10.0.1.5").code == 401, "old codes die when regenerated")

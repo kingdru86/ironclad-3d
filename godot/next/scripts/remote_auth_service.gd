@@ -12,6 +12,8 @@ var pending_path := ""
 var queued_requests:Array[Dictionary]=[]
 var pending_bearer:=""
 var pending_authorized:=false
+## When false the session token is kept in memory only and is gone after the app closes.
+var remember_device:=true
 
 func _init():
 	var cfg=ConfigFile.new()
@@ -19,10 +21,33 @@ func _init():
 		session_token=str(cfg.get_value("session","token","")); api_url=str(cfg.get_value("session","api_url",api_url))
 
 func request_register(username:String,password:String):
-	_request("/v1/auth/register",{"username":username,"password":password})
+	_request("/v1/auth/register",{"username":username,"password":password,"device":device_name()})
 
 func request_login(username:String,password:String):
-	_request("/v1/auth/login",{"username":username,"password":password})
+	_request("/v1/auth/login",{"username":username,"password":password,"device":device_name()})
+
+## Shown in the account's device list so you can tell your phone from your PC.
+func device_name() -> String:
+	var model:=OS.get_model_name()
+	return "%s (%s)" % [model,OS.get_name()] if model!="" and model!="GenericDevice" else OS.get_name()
+
+func request_recover(username:String,recovery_code:String,new_password:String):
+	_request("/v1/auth/recover",{"username":username,"recovery_code":recovery_code,"new_password":new_password})
+
+func change_password(current_password:String,new_password:String):
+	_request("/v1/auth/password",{"current_password":current_password,"new_password":new_password},true)
+
+func regenerate_recovery_codes(password:String):
+	_request("/v1/auth/recovery/regenerate",{"password":password},true)
+
+func list_sessions():
+	_request("/v1/auth/sessions",{},true,HTTPClient.METHOD_GET)
+
+func revoke_session(session_id:String):
+	_request("/v1/auth/sessions/revoke",{"session_id":session_id},true)
+
+func sign_out_other_devices():
+	_request("/v1/auth/logout_all",{"keep_current":true},true)
 
 func restore_session():
 	if session_token.is_empty(): return
@@ -122,4 +147,4 @@ func _next_request():
 	_request(next.path,next.body,next.authorized,next.method,next.bearer)
 
 func _save_session():
-	var cfg=ConfigFile.new(); cfg.set_value("session","token",session_token); cfg.set_value("session","api_url",api_url); cfg.save(SESSION_PREFS)
+	var cfg=ConfigFile.new(); cfg.set_value("session","token",session_token if remember_device else ""); cfg.set_value("session","api_url",api_url); cfg.save(SESSION_PREFS)
