@@ -1,0 +1,256 @@
+extends CanvasLayer
+## The pop-out messenger: a small launcher, the buddy list and one window per
+## conversation or chat room. It floats above every screen, including the 3D world.
+##
+## It talks to the server only through the app's remote service, and only while the
+## messenger module is on and a player is signed in. Everything else is a window.
+
+const BuddyWindow = preload("res://modules/messenger/buddy_window.gd")
+const ChatWindow = preload("res://modules/messenger/chat_window.gd")
+const RoomWindow = preload("res://modules/messenger/room_window.gd")
+const MessengerStyle = preload("res://modules/messenger/messenger_style.gd")
+
+const LIST_SECONDS := 20.0
+const CHAT_SECONDS := 3.0
+const ROOM_SECONDS := 2.0
+const MAX_QUEUE := 6
+
+var app
+var style
+var rooms: Array = []
+var launcher: Button
+var buddy
+var chats := {}  ## friend name -> chat window
+var room_windows := {}  ## room id -> room window
+var _list_timer := LIST_SECONDS
+var _visible_check := 0.0
+var _known_unread := {}
+var _opened := 0
+
+
+func setup(owner_app) -> void:
+	app = owner_app
+	layer = 90
+	style = MessengerStyle.new(app.appearance)
+	launcher = Button.new()
+	launcher.text = "✉  MESSENGER"
+	launcher.add_theme_font_size_override("font_size", 13)
+	launcher.add_theme_color_override("font_color", app.appearance.token("on_accent"))
+	var box := StyleBoxFlat.new()
+	box.bg_color = app.appearance.accent()
+	box.set_corner_radius_all(18)
+	box.set_content_margin_all(8)
+	launcher.add_theme_stylebox_override("normal", box)
+	launcher.add_theme_stylebox_override("hover", box)
+	launcher.add_theme_stylebox_override("pressed", box)
+	launcher.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	launcher.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	launcher.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	launcher.offset_right = -12
+	launcher.offset_bottom = -12
+	launcher.pressed.connect(toggle_buddy_list)
+	launcher.visible = false
+	add_child(launcher)
+	app.remote_auth.completed.connect(_on_reply)
+
+
+func active() -> bool:
+	return app.messenger_active()
+
+
+func toggle_buddy_list() -> void:
+	if buddy == null or not is_instance_valid(buddy):
+		buddy = BuddyWindow.new()
+		app.add_child(buddy)
+		buddy.setup(style, "IRONCLAD MESSENGER", _fit(Vector2i(430, 800)), Vector2i(20, 110))
+		buddy.build(self, app)
+		refresh_all()
+		buddy.show()
+	elif buddy.visible:
+		buddy.hide()
+	else:
+		buddy.show()
+		buddy.grab_focus()
+		refresh_all()
+
+
+func set_status(state: String) -> void:
+	var provider = app.module_manager.modules.get("presence", {}).get("provider")
+	if provider != null and provider.has_method("set_state"):
+		provider.set_state(state)
+
+
+func refresh_all() -> void:
+	app.remote_auth.list_friends()
+	app.remote_auth.list_conversations()
+	if buddy != null and is_instance_valid(buddy):
+		buddy.refresh()
+
+
+func refresh_rooms() -> void:
+	app.remote_auth.list_rooms()
+
+
+func open_chat(friend: String) -> void:
+	if chats.has(friend) and is_instance_valid(chats[friend]):
+		chats[friend].show()
+		chats[friend].grab_focus()
+		return
+	var window = ChatWindow.new()
+	app.add_child(window)
+	window.setup(style, "", _fit(Vector2i(540, 600)), _next_position())
+	window.build(friend)
+	window.send_message = func(peer, text): app.remote_auth.send_chat_message(peer, text)
+	window.report_message = func(peer, id): app.remote_auth.report_chat_message(peer, id, "Reported from the messenger")
+	window.closed.connect(func(_w): chats.erase(friend))
+	chats[friend] = window
+	window.show()
+	app.remote_auth.open_thread(friend)
+
+
+func open_room(id: String) -> void:
+	if room_windows.has(id) and is_instance_valid(room_windows[id]):
+		room_windows[id].show()
+		room_windows[id].grab_focus()
+		return
+	var room_name := id
+	for room in rooms:
+		if room.get("id", "") == id:
+			room_name = str(room.get("name", id))
+	var window = RoomWindow.new()
+	app.add_child(window)
+	window.setup(style, "", _fit(Vector2i(680, 640)), _next_position())
+	window.build(id, room_name, str(app.remote_auth.account.get("username", "")))
+	window.friends = app.social.friends
+	window.say = func(room_id, text): app.remote_auth.say_in_room(room_id, text)
+	window.leave = func(room_id): app.remote_auth.leave_room(room_id)
+	window.open_chat = open_chat
+	window.befriend = func(name): app.remote_auth.send_friend_request(name); buddy_notice("Friend request sent to %s." % name)
+	window.set_topic = func(room_id, topic): app.remote_auth.set_room_topic(room_id, topic)
+	window.kick = func(room_id, name): app.remote_auth.kick_from_room(room_id, name)
+	window.closed.connect(func(_w): room_windows.erase(id); app.remote_auth.leave_room(id))
+	room_windows[id] = window
+	window.show()
+	app.remote_auth.join_room(id)
+	app.remote_auth.poll_room(id, 0)
+
+
+func buddy_notice(text: String) -> void:
+	if buddy != null and is_instance_valid(buddy):
+		buddy.notify(text)
+
+
+## Windows are sized in the same units as the rest of the app and never larger than the screen.
+func _fit(wanted: Vector2i) -> Vector2i:
+	var area := Vector2i(app.get_viewport().get_visible_rect().size)
+	return Vector2i(mini(wanted.x, area.x - 20), mini(wanted.y, area.y - 140))
+
+
+func _next_position() -> Vector2i:
+	_opened += 1
+	return Vector2i(60 + (_opened % 6) * 36, 150 + (_opened % 6) * 36)
+
+
+func _process(delta: float) -> void:
+	_visible_check += delta
+	if _visible_check >= 0.5:
+		_visible_check = 0.0
+		launcher.visible = active()
+		if not active():
+			_close_everything()
+			return
+	if not active() or app.remote_auth.queued_requests.size() >= MAX_QUEUE:
+		return
+	_list_timer += delta
+	if _list_timer >= LIST_SECONDS:
+		_list_timer = 0.0
+		refresh_all()
+	for friend in chats:
+		var window = chats[friend]
+		window.poll_in -= delta
+		if window.poll_in <= 0.0 and window.visible:
+			window.poll_in = CHAT_SECONDS
+			app.remote_auth.open_thread(friend)
+	for id in room_windows:
+		var window = room_windows[id]
+		window.poll_in -= delta
+		if window.poll_in <= 0.0 and window.visible:
+			window.poll_in = ROOM_SECONDS
+			app.remote_auth.poll_room(id, window.after)
+
+
+func _close_everything() -> void:
+	for window in chats.values() + room_windows.values():
+		if is_instance_valid(window):
+			window.queue_free()
+	chats.clear()
+	room_windows.clear()
+	if buddy != null and is_instance_valid(buddy):
+		buddy.queue_free()
+		buddy = null
+
+
+## Every reply from the server passes through here; only messenger paths matter.
+func _on_reply(result: Dictionary) -> void:
+	var path := str(result.get("path", ""))
+	if path.begins_with("/v1/messages/thread"):
+		_on_thread(result)
+	elif path == "/v1/messages/conversations" and result.get("ok", false):
+		_on_conversations(result)
+	elif path == "/v1/messages/send" and not result.get("ok", false):
+		_notice_all_chats(str(result.get("message", "That message was not sent.")))
+	elif path == "/v1/rooms/list" and result.get("ok", false):
+		rooms = result.get("rooms", [])
+		if buddy != null and is_instance_valid(buddy):
+			buddy.refresh()
+	elif path.begins_with("/v1/rooms/messages"):
+		_on_room_messages(path, result)
+	elif path in ["/v1/rooms/create", "/v1/rooms/kick", "/v1/rooms/topic", "/v1/rooms/say"]:
+		_on_room_action(path, result)
+	elif path == "/v1/friends" or path == "/v1/presence/friends":
+		if buddy != null and is_instance_valid(buddy):
+			buddy.refresh()
+
+
+func _on_thread(result: Dictionary) -> void:
+	var peer := str(result.get("peer", {}).get("username", ""))
+	if result.get("ok", false) and chats.has(peer):
+		chats[peer].show_thread(result.get("messages", []))
+		chats[peer].show_notice("")
+
+
+func _on_conversations(result: Dictionary) -> void:
+	for row in result.get("conversations", []):
+		var peer := str(row.get("peer", {}).get("username", ""))
+		var unread := int(row.get("unread", 0))
+		if unread > int(_known_unread.get(peer, 0)) and buddy != null and is_instance_valid(buddy) and buddy.pop_up_messages and not chats.has(peer):
+			open_chat(peer)
+		_known_unread[peer] = unread
+	if buddy != null and is_instance_valid(buddy):
+		buddy.refresh()
+	var total: int = result.get("unread", 0)
+	launcher.text = "✉  MESSENGER" + ("  (%d)" % total if total > 0 else "")
+
+
+func _on_room_messages(path: String, result: Dictionary) -> void:
+	var id := path.get_slice("id=", 1).get_slice("&", 0).uri_decode()
+	if not room_windows.has(id):
+		return
+	if result.get("ok", false):
+		room_windows[id].friends = app.social.friends
+		room_windows[id].show_messages(result)
+	else:
+		room_windows[id].show_messages({"messages": [{"system": true, "body": str(result.get("message", "You are not in this room."))}]})
+
+
+func _on_room_action(path: String, result: Dictionary) -> void:
+	if not result.get("ok", false):
+		buddy_notice(str(result.get("message", "That did not work.")))
+	if path == "/v1/rooms/create" and result.get("ok", false):
+		refresh_rooms()
+		open_room(str(result.get("room", {}).get("id", "")))
+
+
+func _notice_all_chats(text: String) -> void:
+	for window in chats.values():
+		window.show_notice(text)

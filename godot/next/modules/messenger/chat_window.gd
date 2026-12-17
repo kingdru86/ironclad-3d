@@ -1,0 +1,98 @@
+extends "res://modules/messenger/messenger_window.gd"
+## A private conversation with one friend, in its own window.
+
+var peer := ""
+var log: RichTextLabel
+var input: LineEdit
+var notice: Label
+var _messages: Array = []
+var _signature := ""
+var poll_in := 0.0
+var send_message: Callable
+var report_message: Callable
+
+
+func build(friend: String) -> void:
+	peer = friend
+	set_heading("%s — Instant Message" % peer)
+	log = RichTextLabel.new()
+	log.bbcode_enabled = false
+	log.scroll_following = true
+	log.selection_enabled = true
+	log.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	log.add_theme_stylebox_override("normal", style.card_style())
+	log.add_theme_color_override("default_color", style.text_color())
+	body.add_child(log)
+	notice = style.label("", 12, true)
+	body.add_child(notice)
+	var row := HBoxContainer.new()
+	body.add_child(row)
+	input = LineEdit.new()
+	input.placeholder_text = "Type a message"
+	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	input.max_length = 1000
+	input.text_submitted.connect(func(_text): _send())
+	row.add_child(input)
+	row.add_child(style.button("SEND", _send))
+	var tools := HBoxContainer.new()
+	body.add_child(tools)
+	tools.add_child(style.button("REPORT LAST", _report_last))
+	input.grab_focus.call_deferred()
+
+
+## Called with the server's reply for this conversation.
+func show_thread(messages: Array) -> void:
+	var signature := "%d:%s" % [messages.size(), str(messages.back().get("id", 0)) + str(messages.back().get("deleted", false)) if not messages.is_empty() else ""]
+	_messages = messages
+	if signature == _signature:
+		return
+	_signature = signature
+	log.clear()
+	if messages.is_empty():
+		log.push_color(style.muted_color())
+		log.add_text("No messages yet. Say hello!")
+		log.pop()
+	for message in messages:
+		_add_line(message)
+
+
+func show_notice(text: String) -> void:
+	notice.text = text
+
+
+func _add_line(message: Dictionary) -> void:
+	var mine: bool = message.get("mine", false)
+	var stamp := Time.get_datetime_dict_from_unix_time(int(message.get("at", 0)))
+	log.push_color(style.muted_color())
+	log.add_text("[%02d:%02d] " % [stamp.hour, stamp.minute])
+	log.pop()
+	log.push_color(style.highlight_color() if mine else style.text_color())
+	log.push_bold()
+	log.add_text("You: " if mine else peer + ": ")
+	log.pop()
+	log.pop()
+	if message.get("deleted", false):
+		log.push_color(style.muted_color())
+		log.add_text("(message deleted)\n")
+		log.pop()
+	else:
+		log.add_text(str(message.get("body", "")) + "\n")
+
+
+func _send() -> void:
+	var text := input.text.strip_edges()
+	if text == "":
+		return
+	input.clear()
+	send_message.call(peer, text)
+	poll_in = 0.3
+
+
+func _report_last() -> void:
+	for index in range(_messages.size() - 1, -1, -1):
+		var message: Dictionary = _messages[index]
+		if not message.get("mine", false) and not message.get("deleted", false):
+			report_message.call(peer, int(message.get("id", 0)))
+			show_notice("Reported. A moderator will look at it.")
+			return
+	show_notice("There is no message from %s to report." % peer)

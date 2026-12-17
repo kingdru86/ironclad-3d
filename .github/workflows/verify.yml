@@ -29,6 +29,7 @@ jobs:
       - run: python tools/test_password_edge_cases.py
       - run: python tools/test_friends_http.py
       - run: python tools/test_messenger_http.py
+      - run: python tools/test_chatrooms_http.py
       - run: python tools/test_posts_http.py
       - run: python tools/test_modules_cli.py
       - run: python tools/modules.py validate

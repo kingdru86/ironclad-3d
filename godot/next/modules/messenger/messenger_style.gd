@@ -1,0 +1,117 @@
+extends RefCounted
+## Colors, frames and small widgets for the messenger windows, all taken from the
+## player's chosen theme so the messenger always matches the rest of the game.
+
+var appearance
+
+
+func _init(appearance_service) -> void:
+	appearance = appearance_service
+
+
+func frame_style() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = appearance.token("panel")
+	box.border_color = appearance.accent()
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(10)
+	return box
+
+
+func title_style() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = appearance.accent().darkened(0.35)
+	box.set_corner_radius_all(8)
+	box.corner_radius_bottom_left = 0
+	box.corner_radius_bottom_right = 0
+	box.content_margin_left = 10
+	box.content_margin_right = 6
+	box.content_margin_top = 5
+	box.content_margin_bottom = 5
+	return box
+
+
+func card_style(radius := 6) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = appearance.token("card")
+	box.border_color = appearance.token("border")
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(radius)
+	box.set_content_margin_all(6)
+	return box
+
+
+func tab_style(selected: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = appearance.token("card") if selected else appearance.token("panel")
+	box.border_color = appearance.accent() if selected else appearance.token("border")
+	box.set_border_width_all(1)
+	box.corner_radius_top_left = 6
+	box.corner_radius_top_right = 6
+	box.set_content_margin_all(6)
+	return box
+
+
+func text_color() -> Color:
+	return appearance.token("text")
+
+
+func muted_color() -> Color:
+	return appearance.token("muted")
+
+
+func highlight_color() -> Color:
+	return appearance.token("highlight")
+
+
+func status_color(state: String) -> Color:
+	match state:
+		"online": return Color("#4fd18b")
+		"away": return Color("#f0b84a")
+		"unread": return appearance.accent()
+	return Color("#7d8a93")
+
+
+## A small filled circle in the status color. Offline is an outline only.
+func status_dot(state: String) -> ImageTexture:
+	var size := 14
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var center := Vector2(size / 2.0 - 0.5, size / 2.0 - 0.5)
+	var color := status_color(state)
+	for x in size:
+		for y in size:
+			var distance := Vector2(x, y).distance_to(center)
+			if distance <= 5.5 and (state != "offline" or distance >= 3.5):
+				image.set_pixel(x, y, color)
+	return ImageTexture.create_from_image(image)
+
+
+func button(text: String, action: Callable) -> Button:
+	var item := Button.new()
+	item.text = text
+	item.add_theme_font_size_override("font_size", 12)
+	item.add_theme_color_override("font_color", text_color())
+	item.add_theme_stylebox_override("normal", card_style())
+	item.pressed.connect(action)
+	return item
+
+
+func label(text: String, size := 13, muted := false) -> Label:
+	var item := Label.new()
+	item.text = text
+	item.add_theme_font_size_override("font_size", size)
+	item.add_theme_color_override("font_color", muted_color() if muted else text_color())
+	return item
+
+
+func style_list(list: ItemList) -> void:
+	list.add_theme_stylebox_override("panel", card_style())
+	list.add_theme_color_override("font_color", text_color())
+	list.add_theme_color_override("font_selected_color", appearance.token("on_accent"))
+	list.add_theme_color_override("guide_color", Color.TRANSPARENT)
+	var selected := StyleBoxFlat.new()
+	selected.bg_color = appearance.accent()
+	selected.set_corner_radius_all(4)
+	list.add_theme_stylebox_override("selected", selected)
+	list.add_theme_stylebox_override("selected_focus", selected)
+	list.add_theme_font_size_override("font_size", 14)

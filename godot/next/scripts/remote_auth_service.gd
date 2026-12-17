@@ -117,6 +117,34 @@ func delete_chat_message(peer:String, id:int):
 func report_chat_message(peer:String, id:int, reason:String):
 	_request("/v1/messages/report",{"user_id":peer,"id":id,"reason":reason},true)
 
+## Chat rooms (needs the server's chatrooms module).
+func list_rooms():
+	_request("/v1/rooms/list",{},true,HTTPClient.METHOD_GET)
+
+func create_room(name:String):
+	_request("/v1/rooms/create",{"name":name},true)
+
+func join_room(id:String):
+	_request("/v1/rooms/join",{"id":id},true)
+
+func leave_room(id:String):
+	_request("/v1/rooms/leave",{"id":id},true)
+
+func poll_room(id:String, after:int):
+	_request("/v1/rooms/messages?id=%s&after=%d" % [id.uri_encode(),after],{},true,HTTPClient.METHOD_GET)
+
+func say_in_room(id:String, body:String):
+	_request("/v1/rooms/say",{"id":id,"body":body},true)
+
+func set_room_topic(id:String, topic:String):
+	_request("/v1/rooms/topic",{"id":id,"topic":topic},true)
+
+func kick_from_room(id:String, user:String):
+	_request("/v1/rooms/kick",{"id":id,"user_id":user},true)
+
+func close_room(id:String):
+	_request("/v1/rooms/close",{"id":id},true)
+
 func list_characters():
 	_request("/v1/characters",{},true,HTTPClient.METHOD_GET)
 
