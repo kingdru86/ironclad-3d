@@ -122,6 +122,16 @@ try:
         codes.append(code)
     assert codes[:5]==[401]*5 and 429 in codes[5:],codes
     print('PASS: repeated failures throttled (spoofed X-Forwarded-For ignored by default):',codes)
+    # --- response hygiene: tokens must never be cached, status line must be truthful
+    probe=urllib.request.Request(f'http://127.0.0.1:{port}/v1/auth/session',headers={'Authorization':'Bearer '+'0'*64})
+    try: urllib.request.urlopen(probe,timeout=10); raise AssertionError('expected 401')
+    except urllib.error.HTTPError as exc:
+        assert exc.code==401 and exc.reason=='Unauthorized',(exc.code,exc.reason)
+        assert exc.headers['Cache-Control']=='no-store' and exc.headers['X-Content-Type-Options']=='nosniff',dict(exc.headers)
+    preflight=urllib.request.Request(f'http://127.0.0.1:{port}/v1/auth/login',method='OPTIONS')
+    with urllib.request.urlopen(preflight,timeout=10) as response:
+        assert response.status==204 and response.read()==b'',response.status
+    print('PASS: no-store and nosniff headers, truthful status lines, empty 204 preflight')
     print('PASS: authentication HTTP integration')
 finally:
     stop()

@@ -41,8 +41,6 @@ var update_service
 var remote_auth
 var pending_auth_message:Label
 var pending_auth_mode := ""
-var pending_auth_username := ""
-var pending_auth_password := ""
 var login_notice := ""
 
 func _ready():
@@ -77,25 +75,39 @@ func _check_updates_on_start():
 func _remote_auth_completed(result:Dictionary):
 	update_service.server_url=remote_auth.api_url
 	var path=str(result.get("path",""))
-	if path=="/v1/auth/register" and pending_auth_mode=="register":
-		if pending_auth_message!=null: pending_auth_message.text=str(result.get("message","Account creation failed."))
-		if not result.get("ok",false): return
-		auth.account=remote_auth.account; auth.session_token=remote_auth.session_token; pending_auth_message=null
-		pending_auth_mode=""; pending_auth_password=""
-		show_recovery_codes(result.get("recovery_codes",[]))
-		return
-	if path=="/v1/auth/recover":
-		if not result.get("ok",false):
-			if pending_auth_message!=null: pending_auth_message.text=str(result.get("message","Recovery failed."))
+	var succeeded=bool(result.get("ok",false))
+	match path:
+		"/v1/auth/register":
+			if pending_auth_mode!="register": return
+			show_auth_message(result,"Account creation failed.")
+			if not succeeded: return
+			auth.account=remote_auth.account
+			auth.session_token=remote_auth.session_token
+			pending_auth_message=null
+			pending_auth_mode=""
+			show_recovery_codes(result.get("recovery_codes",[]))
 			return
-		login_notice="Password changed. Sign in with your new password. You have %d recovery codes left." % int(result.get("recovery_codes_remaining",0))
-		pending_auth_message=null; show_login(); return
-	if path.begins_with("/v1/auth/") and path not in ["/v1/auth/login","/v1/auth/session","/v1/auth/register","/v1/auth/recover"]: return
-	if path=="/v1/auth/login" or path=="/v1/auth/session":
-		if pending_auth_message!=null: pending_auth_message.text=str(result.get("message","Authentication failed."))
-		if not result.get("ok",false): return
-		auth.account=remote_auth.account; auth.session_token=remote_auth.session_token; pending_auth_message=null
-		show_home(); remote_auth.load_profile(); remote_auth.list_friends(); remote_auth.list_characters(); return
+		"/v1/auth/recover":
+			if not succeeded:
+				show_auth_message(result,"Recovery failed.")
+				return
+			login_notice="Password changed. Sign in with your new password. You have %d recovery codes left." % int(result.get("recovery_codes_remaining",0))
+			pending_auth_message=null
+			show_login()
+			return
+		"/v1/auth/login", "/v1/auth/session":
+			show_auth_message(result,"Authentication failed.")
+			if not succeeded: return
+			auth.account=remote_auth.account
+			auth.session_token=remote_auth.session_token
+			pending_auth_message=null
+			show_home()
+			remote_auth.load_profile()
+			remote_auth.list_friends()
+			remote_auth.list_characters()
+			return
+	# Other account calls (password, devices, recovery codes) are handled by the security screen.
+	if path.begins_with("/v1/auth/"): return
 	if not result.get("ok",false): return
 	if result.has("profile"): social.profile=result.profile
 	if result.has("friends"):
@@ -107,6 +119,10 @@ func _remote_auth_completed(result:Dictionary):
 		social.friend_requests=[]
 		for request in result.requests: social.receive_friend_request(str(request.get("username",request)))
 	if result.has("friends") and screen==Screen.HOME: show_home()
+
+func show_auth_message(result:Dictionary, fallback:String):
+	if pending_auth_message!=null:
+		pending_auth_message.text=str(result.get("message",fallback))
 
 func _show_required_update(version:String, _apk_url:String):
 	clear_ui()
@@ -195,7 +211,11 @@ func show_login():
 	var remember_username=CheckBox.new(); remember_username.text="Remember username"; remember_username.button_pressed=not auth.get_remembered_username().is_empty(); login_options.add_child(remember_username)
 	var remember_device=CheckBox.new(); remember_device.text="Remember this device"; remember_device.button_pressed=remote_auth.remember_device; login_options.add_child(remember_device)
 	var message=Label.new(); message.text=notice_text; message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
-	var sign_in=Button.new(); sign_in.text="SIGN IN"; sign_in.custom_minimum_size.y=44; sign_in.pressed.connect(func(): remote_auth.api_url=server_url.text.strip_edges().rstrip("/"); pending_auth_mode="login"; pending_auth_message=message; pending_auth_username=user.text; pending_auth_password=passcode.text; message.text="Connecting to account server…"; remote_auth.remember_device=remember_device.button_pressed; auth.remember(user.text if remember_username.button_pressed else "",remember_device.button_pressed); remote_auth.request_login(user.text,passcode.text)); content.add_child(sign_in)
+	var sign_in=Button.new()
+	sign_in.text="SIGN IN"
+	sign_in.custom_minimum_size.y=44
+	sign_in.pressed.connect(attempt_login.bind(server_url,user,passcode,remember_username,remember_device,message))
+	content.add_child(sign_in)
 	var quick_unlock=Button.new(); quick_unlock.text="USE BIOMETRIC / DEVICE UNLOCK"; quick_unlock.custom_minimum_size.y=42; quick_unlock.disabled=remote_auth.session_token.is_empty(); quick_unlock.pressed.connect(func(): device_unlock(message)); content.add_child(quick_unlock)
 	var unlock_hint=Label.new(); unlock_hint.text="Passwords are never stored. Device unlock resumes your saved server session; native biometrics need a plugin that is not in this build."; unlock_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; unlock_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; unlock_hint.add_theme_font_size_override("font_size",11); unlock_hint.add_theme_color_override("font_color",appearance.color_for("#9eb6c0")); content.add_child(unlock_hint)
 	var links=HBoxContainer.new(); links.alignment=BoxContainer.ALIGNMENT_CENTER; links.add_theme_constant_override("separation",8); content.add_child(links)
@@ -226,57 +246,127 @@ func attempt_register(user:LineEdit, passcode:LineEdit, confirm:LineEdit, messag
 	if passcode.text!=confirm.text:
 		message.text="Passwords do not match."
 		return
-	pending_auth_mode="register"; pending_auth_message=message; pending_auth_username=user.text; pending_auth_password=passcode.text; message.text="Creating account on server…"; remote_auth.request_register(user.text,passcode.text)
+	pending_auth_mode="register"
+	pending_auth_message=message
+	message.text="Creating account on server…"
+	remote_auth.request_register(user.text,passcode.text)
+
+func attempt_login(server_url:LineEdit, user:LineEdit, passcode:LineEdit, remember_username:CheckBox, remember_device:CheckBox, message:Label):
+	remote_auth.api_url=server_url.text.strip_edges().rstrip("/")
+	remote_auth.remember_device=remember_device.button_pressed
+	auth.remember(user.text if remember_username.button_pressed else "",remember_device.button_pressed)
+	pending_auth_mode="login"
+	pending_auth_message=message
+	message.text="Connecting to account server…"
+	if remote_auth.is_insecure_transport():
+		message.text="Warning: this server uses plain HTTP over the internet, so your password can be intercepted. Ask the host to enable HTTPS.\n"+message.text
+	remote_auth.request_login(user.text,passcode.text)
+
+## Centered account card used by the recovery screens. Sets `content` to its column.
+func begin_card(card_size:Vector2):
+	clear_ui()
+	var root=CenterContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(root)
+	var panel=PanelContainer.new()
+	panel.custom_minimum_size=card_size
+	panel.add_theme_stylebox_override("panel",panel_style(appearance.color_for("#0d2437ee"),appearance.color_for("#d9a957")))
+	root.add_child(panel)
+	content=VBoxContainer.new()
+	content.add_theme_constant_override("separation",12)
+	panel.add_child(content)
+
+func add_message_label() -> Label:
+	var label=Label.new()
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_color_override("font_color",appearance.color_for("#ffcf88"))
+	content.add_child(label)
+	return label
 
 func show_reset_password():
-	clear_ui()
-	var root=CenterContainer.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.add_child(root)
-	var panel=PanelContainer.new(); panel.custom_minimum_size=Vector2(480,500); panel.add_theme_stylebox_override("panel",panel_style(appearance.color_for("#0d2437ee"),appearance.color_for("#d9a957"))); root.add_child(panel)
-	content=VBoxContainer.new(); content.add_theme_constant_override("separation",12); panel.add_child(content)
+	begin_card(Vector2(480,500))
 	add_title("RECOVER ACCOUNT",25,appearance.color_for("#ffe2a0"))
 	add_title("Use one of the recovery codes you saved when you registered. Each code works once.",14,appearance.color_for("#c6d5dc"))
 	var server_url=add_field("Server URL",false,remote_auth.api_url,38)
-	var user=add_field("Username",false,auth.get_remembered_username(),42)
-	var code=add_field("Recovery code (XXXX-XXXX-XXXX-XXXX)",false,"",42)
-	var fresh=add_field("New password (8+ characters)",true,"",42)
-	var confirm=add_field("Confirm new password",true,"",42)
-	var message=Label.new(); message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
-	var reset=Button.new(); reset.text="RESET PASSWORD"; reset.custom_minimum_size.y=44; reset.pressed.connect(func():
-		if fresh.text.length()<8: message.text="New password must be at least 8 characters."; return
-		if fresh.text!=confirm.text: message.text="Passwords do not match."; return
-		remote_auth.api_url=server_url.text.strip_edges().rstrip("/"); pending_auth_message=message; message.text="Checking recovery code…"
-		remote_auth.request_recover(user.text,code.text,fresh.text)
-	); content.add_child(reset)
+	var user=add_field("Username",false,auth.get_remembered_username())
+	var code=add_field("Recovery code (XXXX-XXXX-XXXX-XXXX)")
+	var fresh=add_field("New password (8+ characters)",true)
+	var confirm=add_field("Confirm new password",true)
+	var message=add_message_label()
+	var reset=Button.new()
+	reset.text="RESET PASSWORD"
+	reset.custom_minimum_size.y=44
+	reset.pressed.connect(attempt_recovery.bind(server_url,user,code,fresh,confirm,message))
+	content.add_child(reset)
 	add_button("BACK TO SIGN IN",show_login)
+
+func attempt_recovery(server_url:LineEdit, user:LineEdit, code:LineEdit, fresh:LineEdit, confirm:LineEdit, message:Label):
+	if fresh.text.length()<8:
+		message.text="New password must be at least 8 characters."
+		return
+	if fresh.text!=confirm.text:
+		message.text="Passwords do not match."
+		return
+	remote_auth.api_url=server_url.text.strip_edges().rstrip("/")
+	pending_auth_message=message
+	message.text="Checking recovery code…"
+	remote_auth.request_recover(user.text,code.text,fresh.text)
 
 func show_recovery_codes(codes:Array):
 	screen=Screen.HOME
-	clear_ui()
-	var root=CenterContainer.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.add_child(root)
-	var panel=PanelContainer.new(); panel.custom_minimum_size=Vector2(480,520); panel.add_theme_stylebox_override("panel",panel_style(appearance.color_for("#0d2437ee"),appearance.color_for("#d9a957"))); root.add_child(panel)
-	content=VBoxContainer.new(); content.add_theme_constant_override("separation",12); panel.add_child(content)
+	begin_card(Vector2(480,460))
 	add_title("SAVE YOUR RECOVERY CODES",23,appearance.color_for("#ffe2a0"))
 	add_title("These are the only way back into your account if you forget your password. They are shown once. Each works one time.",14,appearance.color_for("#c6d5dc"))
-	var list=Label.new(); list.text="\n".join(codes); list.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; list.add_theme_font_size_override("font_size",19); list.add_theme_color_override("font_color",Color("#f2f5f3")); content.add_child(list)
-	var copy=Button.new(); copy.text="COPY ALL CODES"; copy.custom_minimum_size.y=42; copy.pressed.connect(func(): DisplayServer.clipboard_set("\n".join(codes))); content.add_child(copy)
-	var saved=CheckBox.new(); saved.text="I have saved these codes somewhere safe"; content.add_child(saved)
-	var go=Button.new(); go.text="CONTINUE"; go.custom_minimum_size.y=46; go.disabled=true; content.add_child(go)
-	saved.toggled.connect(func(on): go.disabled=not on)
-	go.pressed.connect(func(): show_home(); remote_auth.load_profile(); remote_auth.list_friends(); remote_auth.list_characters())
+	var list=Label.new()
+	list.text="\n".join(codes)
+	list.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	list.add_theme_font_size_override("font_size",19)
+	list.add_theme_color_override("font_color",Color("#f2f5f3"))
+	content.add_child(list)
+	add_button("COPY ALL CODES",func(): DisplayServer.clipboard_set("\n".join(codes)))
+	var saved=CheckBox.new()
+	saved.text="I have saved these codes somewhere safe"
+	content.add_child(saved)
+	var continue_button=Button.new()
+	continue_button.text="CONTINUE"
+	continue_button.custom_minimum_size.y=46
+	continue_button.disabled=true
+	content.add_child(continue_button)
+	saved.toggled.connect(func(checked): continue_button.disabled=not checked)
+	continue_button.pressed.connect(finish_registration)
+
+func finish_registration():
+	show_home()
+	remote_auth.load_profile()
+	remote_auth.list_friends()
+	remote_auth.list_characters()
 
 func show_security():
-	var center=social_page("SECURITY"); content=center; content.add_theme_constant_override("separation",10)
-	var view=AccountSecurityViewType.new(); view.transport=remote_auth; view.accent=appearance.accent(); view.muted=appearance.color_for("#c6d5dc"); view.warning=appearance.color_for("#ffcf88")
+	var center=social_page("SECURITY")
+	content=center
+	content.add_theme_constant_override("separation",10)
+	var view=AccountSecurityViewType.new()
+	view.transport=remote_auth
+	view.accent=appearance.accent()
+	view.muted=appearance.color_for("#c6d5dc")
+	view.warning=appearance.color_for("#ffcf88")
 	content.add_child(view)
 	add_button("BACK TO SETTINGS",show_settings)
 
+## Resumes the saved SERVER session. A local file alone never signs anyone in.
 func device_unlock(message:Label):
-	# Resumes the saved SERVER session. A local file alone never signs anyone in.
-	if remote_auth.session_token.is_empty(): message.text="No saved session on this device. Sign in with your password."; return
+	if remote_auth.session_token.is_empty():
+		message.text="No saved session on this device. Sign in with your password."
+		return
 	if auth.biometric_available():
 		var verified=auth.biometric_login()
-		if not verified.ok and verified.message.contains("not completed"): message.text=verified.message; return
-	pending_auth_message=message; message.text="Resuming your saved session…"; remote_auth.restore_session()
+		if not verified.ok and verified.message.contains("not completed"):
+			message.text=verified.message
+			return
+	pending_auth_message=message
+	message.text="Resuming your saved session…"
+	remote_auth.restore_session()
 
 func dashboard_context(section:String="HOME") -> Dictionary:
 	var config=module_manager.get_config("community-dashboard")

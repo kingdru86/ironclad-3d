@@ -120,6 +120,14 @@ func run():
 	for index in 6000: service._rate("flood:%d" % index, 5, 3600)
 	check(service.rates.size() <= 5000, "abuse counters stay bounded (%d)" % service.rates.size())
 
+	# ---- attacker-controlled usernames must not become huge rate-limit keys
+	service.rates.clear()
+	call_api("POST", "/v1/auth/login", {"username": "x".repeat(50000), "password": "nope"}, "", "7.7.7.7")
+	call_api("POST", "/v1/auth/recover", {"username": "y".repeat(50000), "recovery_code": "A", "new_password": "long-enough-1"}, "", "7.7.7.7")
+	var longest := 0
+	for key in service.rates: longest = maxi(longest, str(key).length())
+	check(longest < 200, "rate-limit keys stay short even for 50 KB usernames (longest %d)" % longest)
+
 	# ---- worker-thread planning contract
 	service.rates.clear()
 	service.request_ip = "9.9.9.9"

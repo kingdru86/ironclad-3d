@@ -21,4 +21,5 @@ jobs:
       - run: python tools/test_community_http.py
       - run: python tools/test_auth_http.py
       - run: python tools/test_tls_http.py
+      - run: python tools/test_client_account_flow.py
       - run: docker compose -f godot/compose.yaml config -q

@@ -17,6 +17,7 @@ const RECOVERY_CODE_COUNT := 8
 const RECOVERY_ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const WEAK_PASSWORDS := ["password","password1","12345678","123456789","qwertyui","iloveyou","11111111","abcd1234","letmein1"]
 const MAX_DEFERRED_CLIENTS := 8
+const STATUS_TEXT := {200: "OK", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 409: "Conflict", 413: "Payload Too Large", 429: "Too Many Requests", 503: "Service Unavailable"}
 ## Verified against when the account does not exist so timing does not reveal usernames.
 const DUMMY_HASH := "pbkdf2-sha256$600000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000"
 ## Fixed-window counters for abuse control, keyed by bucket name. Bounded and pruned.
@@ -142,100 +143,38 @@ func _route(method:String, endpoint:String, headers:PackedStringArray, body:Dict
 func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:Dictionary) -> Dictionary:
 	var query := ""
 	if endpoint.contains("?"):
-		query = endpoint.get_slice("?", 1); endpoint = endpoint.get_slice("?", 0)
-	var token := _header(headers, "authorization").replace("Bearer ", "").strip_edges()
-	var current_session:=_find_session(token)
-	var username:=str(current_session.get("user",""))
-	if method == "OPTIONS": return {"code":204,"body":{}}
-	if endpoint == "/v1/auth/register" and method == "POST":
-		if not _rate("register-ip:"+request_ip,register_limit_per_hour,3600) or not _rate("register-all",500,3600): return {"code":429,"body":{"ok":false,"error":"Too many registrations. Try again later."}}
-		var name := str(body.get("username", "")).strip_edges().to_lower()
-		var password := str(body.get("password", ""))
-		if not name.is_valid_ascii_identifier() or name.length() < 3 or name.length() > 24: return {"code":400,"body":{"ok":false,"error":"Use a valid username (3-24 letters, numbers or underscores) and an 8+ character password."}}
-		var problem:=_password_problem(password,name)
-		if problem!="": return {"code":400,"body":{"ok":false,"error":problem}}
-		if accounts.has(name): return {"code":409,"body":{"ok":false,"error":"Username is already registered."}}
-		accounts[name] = {"username":name,"user_id":_new_user_id(),"password":_hash_password(password),"status":"","bio":"","privacy":"public","friends":[],"requests":[],"characters":[],"sessions":[],"recovery":[]}
-		accounts[name].user_level = 10
-		var codes:=_new_recovery_codes(name)
-		var reply:=_login(name,_clean_device(str(body.get("device",""))))
-		if reply.code!=200: accounts.erase(name); return reply
-		reply.body["recovery_codes"]=codes
-		return reply
-	if endpoint == "/v1/auth/login" and method == "POST":
-		var name := str(body.get("username", "")).strip_edges().to_lower()
-		if not _rate("login-ip:"+request_ip,30,60) or not _rate("login-user:"+name,20,60) or not _rate("login-pair:"+request_ip+"|"+name,5,60): return {"code":429,"body":{"ok":false,"error":"Too many login attempts. Try again in one minute."}}
-		var supplied:=str(body.get("password", ""))
-		var stored:=str(accounts[name].get("password","")) if accounts.has(name) else DUMMY_HASH
-		var verified:=_verify_password(supplied,stored)
-		if not accounts.has(name) or not verified: return {"code":401,"body":{"ok":false,"error":"Invalid username or password."}}
-		rates.erase("login-pair:"+request_ip+"|"+name)
-		if not stored.begins_with("pbkdf2-sha256$"):
-			accounts[name].password = _hash_password(supplied); _save()
-		return _login(name,_clean_device(str(body.get("device",""))))
-	if endpoint == "/v1/auth/recover" and method == "POST":
-		var name := str(body.get("username", "")).strip_edges().to_lower()
-		if not _rate("recover-ip:"+request_ip,10,3600) or not _rate("recover-user:"+name,10,3600): return {"code":429,"body":{"ok":false,"error":"Too many recovery attempts. Try again later."}}
-		var fresh:=str(body.get("new_password",""))
-		var problem:=_password_problem(fresh,name)
-		if problem!="": return {"code":400,"body":{"ok":false,"error":problem}}
-		var index:=_recovery_index(name,str(body.get("recovery_code","")))
-		if index<0: return {"code":401,"body":{"ok":false,"error":"Invalid username or recovery code."}}
-		var before=accounts[name].duplicate(true)
-		accounts[name].recovery.remove_at(index)
-		accounts[name].password=_hash_password(fresh)
-		accounts[name].sessions=[]
-		rates.erase("recover-user:"+name)
-		return _saved_or_rollback(name,before,{"ok":true,"recovery_codes_remaining":accounts[name].recovery.size()})
-	if endpoint == "/v1/auth/session" and username != "": return {"code":200,"body":{"ok":true,"session_id":str(current_session.session.id),"account":_private_account(accounts[username])}}
-	if username == "": return {"code":401,"body":{"ok":false,"error":"Session required."}}
+		query = endpoint.get_slice("?", 1)
+		endpoint = endpoint.get_slice("?", 0)
+	var current_session := _find_session(_bearer_token(headers))
+	var username := str(current_session.get("user", ""))
+	if method == "OPTIONS":
+		return {"code": 204, "body": {}}
+	if method == "POST":
+		match endpoint:
+			"/v1/auth/register": return _handle_register(body)
+			"/v1/auth/login": return _handle_login(body)
+			"/v1/auth/recover": return _handle_recover(body)
+	if username == "":
+		return _fail(401, "Session required.")
 	var account:Dictionary = accounts[username]
+	var session_id := str(current_session.session.id)
+	if endpoint == "/v1/auth/session":
+		return {"code": 200, "body": {"ok": true, "session_id": session_id, "account": _private_account(account)}}
 	for extension in http_extensions:
 		if endpoint.begins_with(extension.prefix):
-			return extension.provider.handle(method,endpoint+("?"+query if not query.is_empty() else ""),body,{"viewer":username,"friends":account.get("friends",[]),"user_level":int(account.get("user_level",10))})
-	var session_id:=str(current_session.session.id)
+			var forwarded_endpoint:String = endpoint + ("?" + query if not query.is_empty() else "")
+			var viewer := {"viewer": username, "friends": account.get("friends", []), "user_level": int(account.get("user_level", 10))}
+			return extension.provider.handle(method, forwarded_endpoint, body, viewer)
 	if endpoint == "/v1/auth/logout":
-		var before=account.duplicate(true)
-		account.sessions=_sessions_except(account,[session_id])
-		return _saved_or_rollback(username,before,{"ok":true})
-	if endpoint == "/v1/auth/logout_all" and method == "POST":
-		var before=account.duplicate(true)
-		var keep:Array=[session_id] if bool(body.get("keep_current",false)) else []
-		var removed:int=account.sessions.size()-keep.size()
-		account.sessions=_sessions_only(account,keep)
-		return _saved_or_rollback(username,before,{"ok":true,"revoked":maxi(0,removed)})
-	if endpoint == "/v1/auth/sessions" and method == "GET":
-		var rows:Array=[]
-		for item in account.get("sessions",[]):
-			if int(item.expires)>Time.get_unix_time_from_system(): rows.append({"id":str(item.id),"device":str(item.device),"created":int(item.created),"last_seen":int(item.last_seen),"expires":int(item.expires),"current":str(item.id)==session_id})
-		return {"code":200,"body":{"ok":true,"sessions":rows}}
-	if endpoint == "/v1/auth/sessions/revoke" and method == "POST":
-		var target:=str(body.get("session_id",""))
-		var before=account.duplicate(true)
-		var remaining:=_sessions_except(account,[target])
-		if remaining.size()==account.sessions.size(): return {"code":404,"body":{"ok":false,"error":"Session not found."}}
-		account.sessions=remaining
-		return _saved_or_rollback(username,before,{"ok":true,"signed_out_current":target==session_id})
-	if endpoint == "/v1/auth/password" and method == "POST":
-		if not _rate("pw-user:"+username,10,3600): return {"code":429,"body":{"ok":false,"error":"Too many password attempts. Try again later."}}
-		var current_password:=str(body.get("current_password",""))
-		var fresh:=str(body.get("new_password",""))
-		if not _verify_password(current_password,str(account.get("password",""))): return {"code":403,"body":{"ok":false,"error":"Current password is incorrect."}}
-		var problem:=_password_problem(fresh,username)
-		if fresh==current_password: problem="Choose a different password."
-		if problem!="": return {"code":400,"body":{"ok":false,"error":problem}}
-		var before=account.duplicate(true)
-		account.password=_hash_password(fresh)
-		var kept:=_sessions_only(account,[session_id])
-		var revoked:int=account.sessions.size()-kept.size()
-		account.sessions=kept
-		return _saved_or_rollback(username,before,{"ok":true,"revoked_other_sessions":revoked})
-	if endpoint == "/v1/auth/recovery/regenerate" and method == "POST":
-		if not _rate("pw-user:"+username,10,3600): return {"code":429,"body":{"ok":false,"error":"Too many password attempts. Try again later."}}
-		if not _verify_password(str(body.get("password","")),str(account.get("password",""))): return {"code":403,"body":{"ok":false,"error":"Password is incorrect."}}
-		var before=account.duplicate(true)
-		var fresh_codes:=_new_recovery_codes(username)
-		return _saved_or_rollback(username,before,{"ok":true,"recovery_codes":fresh_codes})
+		return _handle_logout(username, session_id)
+	if method == "GET" and endpoint == "/v1/auth/sessions":
+		return _handle_session_list(username, session_id)
+	if method == "POST":
+		match endpoint:
+			"/v1/auth/logout_all": return _handle_logout_all(username, session_id, body)
+			"/v1/auth/sessions/revoke": return _handle_revoke(username, session_id, body)
+			"/v1/auth/password": return _handle_password(username, session_id, body)
+			"/v1/auth/recovery/regenerate": return _handle_regenerate(username, body)
 	if endpoint == "/v1/admin/accounts" and method == "GET":
 		if int(account.get("user_level", 10)) < 40: return {"code":403,"body":{"ok":false,"error":"Administrator permission required."}}
 		var rows:Array=[]
@@ -284,6 +223,173 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 		return {"code":200,"body":{"ok":true,"characters":account.characters}}
 	return {"code":404,"body":{"ok":false,"error":"Not found."}}
 
+func _fail(code:int, message:String) -> Dictionary:
+	return {"code": code, "body": {"ok": false, "error": message}}
+
+## Bearer token from the Authorization header ("" when absent).
+func _bearer_token(headers:PackedStringArray) -> String:
+	return _header(headers, "authorization").trim_prefix("Bearer ").strip_edges()
+
+## Usernames are lowercased and capped so an attacker cannot build huge rate-limit keys.
+func _username_from(body:Dictionary) -> String:
+	return str(body.get("username", "")).strip_edges().to_lower().substr(0, 64)
+
+func _valid_username(account_name:String) -> bool:
+	return account_name.is_valid_ascii_identifier() and account_name.length() >= 3 and account_name.length() <= 24
+
+func _login_pair_bucket(account_name:String) -> String:
+	return "login-pair:%s|%s" % [request_ip, account_name]
+
+func _login_allowed(account_name:String, consume:=true) -> bool:
+	return _rate("login-ip:" + request_ip, 30, 60, consume) \
+		and _rate("login-user:" + account_name, 20, 60, consume) \
+		and _rate(_login_pair_bucket(account_name), 5, 60, consume)
+
+func _recovery_allowed(account_name:String, consume:=true) -> bool:
+	return _rate("recover-ip:" + request_ip, 10, 3600, consume) \
+		and _rate("recover-user:" + account_name, 10, 3600, consume)
+
+func _handle_register(body:Dictionary) -> Dictionary:
+	if not _rate("register-ip:" + request_ip, register_limit_per_hour, 3600) \
+			or not _rate("register-all", 500, 3600):
+		return _fail(429, "Too many registrations. Try again later.")
+	var account_name := _username_from(body)
+	var password := str(body.get("password", ""))
+	if not _valid_username(account_name):
+		return _fail(400, "Use a valid username (3-24 letters, numbers or underscores) and an 8+ character password.")
+	var problem := _password_problem(password, account_name)
+	if problem != "":
+		return _fail(400, problem)
+	if accounts.has(account_name):
+		return _fail(409, "Username is already registered.")
+	accounts[account_name] = {
+		"username": account_name,
+		"user_id": _new_user_id(),
+		"password": _hash_password(password),
+		"status": "",
+		"bio": "",
+		"privacy": "public",
+		"friends": [],
+		"requests": [],
+		"characters": [],
+		"sessions": [],
+		"recovery": [],
+		"user_level": 10,
+	}
+	var codes := _new_recovery_codes(account_name)
+	var reply := _login(account_name, _clean_device(str(body.get("device", ""))))
+	if reply.code != 200:
+		accounts.erase(account_name)
+		return reply
+	reply.body["recovery_codes"] = codes
+	return reply
+
+func _handle_login(body:Dictionary) -> Dictionary:
+	var account_name := _username_from(body)
+	if not _login_allowed(account_name):
+		return _fail(429, "Too many login attempts. Try again in one minute.")
+	var supplied := str(body.get("password", ""))
+	var known := accounts.has(account_name)
+	# Unknown names are checked against a dummy hash so timing does not reveal them.
+	var stored := str(accounts[account_name].get("password", "")) if known else DUMMY_HASH
+	var verified := _verify_password(supplied, stored)
+	if not known or not verified:
+		return _fail(401, "Invalid username or password.")
+	rates.erase(_login_pair_bucket(account_name))
+	if not stored.begins_with("pbkdf2-sha256$"):
+		accounts[account_name].password = _hash_password(supplied)
+		_save()
+	return _login(account_name, _clean_device(str(body.get("device", ""))))
+
+func _handle_recover(body:Dictionary) -> Dictionary:
+	var account_name := _username_from(body)
+	if not _recovery_allowed(account_name):
+		return _fail(429, "Too many recovery attempts. Try again later.")
+	var fresh := str(body.get("new_password", ""))
+	var problem := _password_problem(fresh, account_name)
+	if problem != "":
+		return _fail(400, problem)
+	var index := _recovery_index(account_name, str(body.get("recovery_code", "")))
+	if index < 0:
+		return _fail(401, "Invalid username or recovery code.")
+	var before:Dictionary = accounts[account_name].duplicate(true)
+	accounts[account_name].recovery.remove_at(index)
+	accounts[account_name].password = _hash_password(fresh)
+	accounts[account_name].sessions = []
+	rates.erase("recover-user:" + account_name)
+	var remaining:int = accounts[account_name].recovery.size()
+	return _saved_or_rollback(account_name, before, {"ok": true, "recovery_codes_remaining": remaining})
+
+func _handle_logout(username:String, session_id:String) -> Dictionary:
+	var account:Dictionary = accounts[username]
+	var before := account.duplicate(true)
+	account.sessions = _sessions_except(account, [session_id])
+	return _saved_or_rollback(username, before, {"ok": true})
+
+func _handle_logout_all(username:String, session_id:String, body:Dictionary) -> Dictionary:
+	var account:Dictionary = accounts[username]
+	var before := account.duplicate(true)
+	var keep:Array = [session_id] if bool(body.get("keep_current", false)) else []
+	var removed:int = account.sessions.size() - keep.size()
+	account.sessions = _sessions_only(account, keep)
+	return _saved_or_rollback(username, before, {"ok": true, "revoked": maxi(0, removed)})
+
+func _handle_session_list(username:String, session_id:String) -> Dictionary:
+	var now := Time.get_unix_time_from_system()
+	var rows:Array = []
+	for item in accounts[username].get("sessions", []):
+		if int(item.expires) <= now:
+			continue
+		rows.append({
+			"id": str(item.id),
+			"device": str(item.device),
+			"created": int(item.created),
+			"last_seen": int(item.last_seen),
+			"expires": int(item.expires),
+			"current": str(item.id) == session_id,
+		})
+	return {"code": 200, "body": {"ok": true, "sessions": rows}}
+
+func _handle_revoke(username:String, session_id:String, body:Dictionary) -> Dictionary:
+	var account:Dictionary = accounts[username]
+	var target := str(body.get("session_id", ""))
+	var remaining := _sessions_except(account, [target])
+	if remaining.size() == account.sessions.size():
+		return _fail(404, "Session not found.")
+	var before := account.duplicate(true)
+	account.sessions = remaining
+	return _saved_or_rollback(username, before, {"ok": true, "signed_out_current": target == session_id})
+
+func _handle_password(username:String, session_id:String, body:Dictionary) -> Dictionary:
+	if not _rate("pw-user:" + username, 10, 3600):
+		return _fail(429, "Too many password attempts. Try again later.")
+	var account:Dictionary = accounts[username]
+	var current := str(body.get("current_password", ""))
+	var fresh := str(body.get("new_password", ""))
+	if not _verify_password(current, str(account.get("password", ""))):
+		return _fail(403, "Current password is incorrect.")
+	var problem := _password_problem(fresh, username)
+	if fresh == current:
+		problem = "Choose a different password."
+	if problem != "":
+		return _fail(400, problem)
+	var before := account.duplicate(true)
+	account.password = _hash_password(fresh)
+	var kept := _sessions_only(account, [session_id])
+	var revoked:int = account.sessions.size() - kept.size()
+	account.sessions = kept
+	return _saved_or_rollback(username, before, {"ok": true, "revoked_other_sessions": revoked})
+
+func _handle_regenerate(username:String, body:Dictionary) -> Dictionary:
+	if not _rate("pw-user:" + username, 10, 3600):
+		return _fail(429, "Too many password attempts. Try again later.")
+	var account:Dictionary = accounts[username]
+	if not _verify_password(str(body.get("password", "")), str(account.get("password", ""))):
+		return _fail(403, "Password is incorrect.")
+	var before := account.duplicate(true)
+	var fresh_codes := _new_recovery_codes(username)
+	return _saved_or_rollback(username, before, {"ok": true, "recovery_codes": fresh_codes})
+
 func _login(name:String, device:="") -> Dictionary:
 	var previous=accounts[name].duplicate(true)
 	var token:=_new_session(name,device)
@@ -292,16 +398,26 @@ func _login(name:String, device:="") -> Dictionary:
 		return {"code":503,"body":{"ok":false,"error":"Session storage unavailable."}}
 	return {"code":200,"body":{"ok":true,"token":token,"account":_private_account(accounts[name])}}
 
-func _new_session(name:String, device:String) -> String:
-	var token:=credentials.token()
-	var now:=int(Time.get_unix_time_from_system())
-	var list:Array=[]
-	for item in accounts[name].get("sessions",[]):
-		if int(item.expires)>now: list.append(item)
-	list.append({"id":credentials.token().substr(0,16),"token_hash":token.sha256_text(),"created":now,"last_seen":now,"expires":now+SESSION_LIFETIME_SECONDS,"device":device if device!="" else "Unknown device"})
-	while list.size()>MAX_SESSIONS: list.pop_front()
-	accounts[name].sessions=list
-	accounts[name].erase("token_hash"); accounts[name].erase("token_expires"); accounts[name].erase("token")
+func _new_session(account_name:String, device:String) -> String:
+	var token := credentials.token()
+	var now := int(Time.get_unix_time_from_system())
+	var sessions:Array = []
+	for item in accounts[account_name].get("sessions", []):
+		if int(item.expires) > now:
+			sessions.append(item)
+	sessions.append({
+		"id": credentials.token().substr(0, 16),
+		"token_hash": token.sha256_text(),
+		"created": now,
+		"last_seen": now,
+		"expires": now + SESSION_LIFETIME_SECONDS,
+		"device": device if device != "" else "Unknown device",
+	})
+	while sessions.size() > MAX_SESSIONS:
+		sessions.pop_front()
+	accounts[account_name].sessions = sessions
+	for legacy_key in ["token_hash", "token_expires", "token"]:
+		accounts[account_name].erase(legacy_key)
 	return token
 
 func _find_session(token:String) -> Dictionary:
@@ -426,42 +542,73 @@ func _hash_key(password:String) -> String:
 func _verify_key(password:String, encoded:String) -> String:
 	return "verify:"+encoded.sha256_text()+":"+password.sha256_text()
 
+func _hash_job(password:String) -> Dictionary:
+	return {"kind": "hash", "password": password, "key": _hash_key(password)}
+
+func _verify_job(password:String, encoded:String) -> Dictionary:
+	return {"kind": "verify", "password": password, "encoded": encoded, "key": _verify_key(password, encoded)}
+
 ## Which expensive password computations a request will need, decided from a
 ## read-only look at the accounts so they can run on worker threads first.
+## Only rate checks that do not consume the budget are made here.
 func _heavy_plan(method:String, endpoint:String, headers:PackedStringArray, body:Dictionary) -> Array:
-	var base:=endpoint.get_slice("?",0)
-	if method!="POST": return []
-	var jobs:Array=[]
-	match base:
-		"/v1/auth/register":
-			var name:=str(body.get("username","")).strip_edges().to_lower()
-			var password:=str(body.get("password",""))
-			if _rate("register-ip:"+request_ip,register_limit_per_hour,3600,false) and name.is_valid_ascii_identifier() and name.length()>=3 and name.length()<=24 and not accounts.has(name) and _password_problem(password,name)=="":
-				jobs.append({"kind":"hash","password":password,"key":_hash_key(password)})
-		"/v1/auth/login":
-			var name:=str(body.get("username","")).strip_edges().to_lower()
-			if _rate("login-ip:"+request_ip,30,60,false) and _rate("login-user:"+name,20,60,false) and _rate("login-pair:"+request_ip+"|"+name,5,60,false):
-				var stored:=str(accounts[name].get("password","")) if accounts.has(name) else DUMMY_HASH
-				if stored.begins_with("pbkdf2-sha256$"): jobs.append({"kind":"verify","password":str(body.get("password","")),"encoded":stored,"key":_verify_key(str(body.get("password","")),stored)})
-		"/v1/auth/password":
-			var user:=_user_for_token(_header(headers,"authorization").replace("Bearer ","").strip_edges())
-			if user!="" and _rate("pw-user:"+user,10,3600,false):
-				var stored:=str(accounts[user].get("password",""))
-				var current:=str(body.get("current_password",""))
-				var fresh:=str(body.get("new_password",""))
-				if stored.begins_with("pbkdf2-sha256$"): jobs.append({"kind":"verify","password":current,"encoded":stored,"key":_verify_key(current,stored)})
-				if _password_problem(fresh,user)=="" and fresh!=current: jobs.append({"kind":"hash","password":fresh,"key":_hash_key(fresh)})
-		"/v1/auth/recovery/regenerate":
-			var user:=_user_for_token(_header(headers,"authorization").replace("Bearer ","").strip_edges())
-			if user!="" and _rate("pw-user:"+user,10,3600,false):
-				var stored:=str(accounts[user].get("password",""))
-				if stored.begins_with("pbkdf2-sha256$"): jobs.append({"kind":"verify","password":str(body.get("password","")),"encoded":stored,"key":_verify_key(str(body.get("password","")),stored)})
-		"/v1/auth/recover":
-			var name:=str(body.get("username","")).strip_edges().to_lower()
-			var fresh:=str(body.get("new_password",""))
-			if _rate("recover-ip:"+request_ip,10,3600,false) and _rate("recover-user:"+name,10,3600,false) and _password_problem(fresh,name)=="" and _recovery_index(name,str(body.get("recovery_code","")))>=0:
-				jobs.append({"kind":"hash","password":fresh,"key":_hash_key(fresh)})
+	var jobs:Array = []
+	if method != "POST":
+		return jobs
+	match endpoint.get_slice("?", 0):
+		"/v1/auth/register": _plan_register(body, jobs)
+		"/v1/auth/login": _plan_login(body, jobs)
+		"/v1/auth/recover": _plan_recover(body, jobs)
+		"/v1/auth/password": _plan_password(headers, body, jobs)
+		"/v1/auth/recovery/regenerate": _plan_regenerate(headers, body, jobs)
 	return jobs
+
+func _plan_register(body:Dictionary, jobs:Array) -> void:
+	var account_name := _username_from(body)
+	var password := str(body.get("password", ""))
+	var worthwhile := _rate("register-ip:" + request_ip, register_limit_per_hour, 3600, false) \
+		and _valid_username(account_name) \
+		and not accounts.has(account_name) \
+		and _password_problem(password, account_name) == ""
+	if worthwhile:
+		jobs.append(_hash_job(password))
+
+func _plan_login(body:Dictionary, jobs:Array) -> void:
+	var account_name := _username_from(body)
+	if not _login_allowed(account_name, false):
+		return
+	var stored := str(accounts[account_name].get("password", "")) if accounts.has(account_name) else DUMMY_HASH
+	if stored.begins_with("pbkdf2-sha256$"):
+		jobs.append(_verify_job(str(body.get("password", "")), stored))
+
+func _plan_recover(body:Dictionary, jobs:Array) -> void:
+	var account_name := _username_from(body)
+	var fresh := str(body.get("new_password", ""))
+	var worthwhile := _recovery_allowed(account_name, false) \
+		and _password_problem(fresh, account_name) == "" \
+		and _recovery_index(account_name, str(body.get("recovery_code", ""))) >= 0
+	if worthwhile:
+		jobs.append(_hash_job(fresh))
+
+func _plan_password(headers:PackedStringArray, body:Dictionary, jobs:Array) -> void:
+	var username := _user_for_token(_bearer_token(headers))
+	if username == "" or not _rate("pw-user:" + username, 10, 3600, false):
+		return
+	var stored := str(accounts[username].get("password", ""))
+	var current := str(body.get("current_password", ""))
+	var fresh := str(body.get("new_password", ""))
+	if stored.begins_with("pbkdf2-sha256$"):
+		jobs.append(_verify_job(current, stored))
+	if _password_problem(fresh, username) == "" and fresh != current:
+		jobs.append(_hash_job(fresh))
+
+func _plan_regenerate(headers:PackedStringArray, body:Dictionary, jobs:Array) -> void:
+	var username := _user_for_token(_bearer_token(headers))
+	if username == "" or not _rate("pw-user:" + username, 10, 3600, false):
+		return
+	var stored := str(accounts[username].get("password", ""))
+	if stored.begins_with("pbkdf2-sha256$"):
+		jobs.append(_verify_job(str(body.get("password", "")), stored))
 
 ## Runs on a worker thread. Uses its own crypto object and writes only its own slot.
 func _run_job(job:Dictionary, results:Array, slot:int) -> void:
@@ -519,8 +666,17 @@ func _resolve_user(value:String) -> String:
 	return ""
 
 func _public_account(row:Dictionary) -> Dictionary:
-	var level:=int(row.get("user_level", 10))
-	return {"username":str(row.get("username", "")),"user_id":str(row.get("user_id", "")),"status":str(row.get("status", "")),"bio":str(row.get("bio", "")),"privacy":str(row.get("privacy", "public")),"user_level":level,"rank":_rank_for_level(level),"online":_has_active_session(row)}
+	var level := int(row.get("user_level", 10))
+	return {
+		"username": str(row.get("username", "")),
+		"user_id": str(row.get("user_id", "")),
+		"status": str(row.get("status", "")),
+		"bio": str(row.get("bio", "")),
+		"privacy": str(row.get("privacy", "public")),
+		"user_level": level,
+		"rank": _rank_for_level(level),
+		"online": _has_active_session(row),
+	}
 
 func _has_active_session(row:Dictionary) -> bool:
 	for item in row.get("sessions",[]):
@@ -554,9 +710,19 @@ func _header(headers:PackedStringArray, name:String) -> String:
 	return ""
 
 func _reply(socket, code:int, body:Dictionary) -> bool:
-	var text := JSON.stringify(body)
-	var response := "HTTP/1.1 %d OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nConnection: close\r\n\r\n%s" % [code, text.to_utf8_buffer().size(), text]
-	socket.put_data(response.to_utf8_buffer()); socket.disconnect_from_host(); return true
+	var payload := "" if code == 204 else JSON.stringify(body)
+	var head := "HTTP/1.1 %d %s\r\n" % [code, STATUS_TEXT.get(code, "Status")]
+	head += "Content-Type: application/json\r\n"
+	head += "Content-Length: %d\r\n" % payload.to_utf8_buffer().size()
+	# Responses carry session tokens, so they must never be cached.
+	head += "Cache-Control: no-store\r\n"
+	head += "X-Content-Type-Options: nosniff\r\n"
+	head += "Access-Control-Allow-Origin: *\r\n"
+	head += "Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+	head += "Connection: close\r\n\r\n"
+	socket.put_data((head + payload).to_utf8_buffer())
+	socket.disconnect_from_host()
+	return true
 
 func _load() -> bool:
 	var backend:=OS.get_environment("AUTH_STORAGE")
@@ -606,15 +772,29 @@ func _normalize_accounts() -> bool:
 		if not accounts[name].has("sessions"): accounts[name].sessions=[]
 		if not accounts[name].has("recovery"): accounts[name].recovery=[]
 		if accounts[name].has("token_hash"):
-			if str(accounts[name].token_hash)!="" and int(accounts[name].get("token_expires",0))>Time.get_unix_time_from_system():
-				accounts[name].sessions.append({"id":credentials.token().substr(0,16),"token_hash":str(accounts[name].token_hash),"created":int(Time.get_unix_time_from_system()),"last_seen":int(Time.get_unix_time_from_system()),"expires":int(accounts[name].token_expires),"device":"Earlier session"})
-			accounts[name].erase("token_hash"); accounts[name].erase("token_expires")
+			_import_legacy_session(accounts[name])
 		if not accounts[name].has("user_level"): accounts[name].user_level=10
 		if not accounts[name].has("user_id"): accounts[name].user_id=_new_user_id()
 		if not accounts[name].has("friends"): accounts[name].friends=[]
 		if not accounts[name].has("requests"): accounts[name].requests=[]
 		if not accounts[name].has("privacy"): accounts[name].privacy="public"
 	return true
+
+## Converts the single-token format of older accounts into one entry in `sessions`.
+func _import_legacy_session(row:Dictionary) -> void:
+	var now := int(Time.get_unix_time_from_system())
+	var expires := int(row.get("token_expires", 0))
+	if str(row.token_hash) != "" and expires > now:
+		row.sessions.append({
+			"id": credentials.token().substr(0, 16),
+			"token_hash": str(row.token_hash),
+			"created": now,
+			"last_seen": now,
+			"expires": expires,
+			"device": "Earlier session",
+		})
+	row.erase("token_hash")
+	row.erase("token_expires")
 
 func _save() -> bool:
 	var success:=_persist()
