@@ -64,6 +64,15 @@ func verify() -> void:
 	check(app.screen == app.Screen.GAME, "game screen sets the screen id")
 	app.show_login()
 	check(app.screen == app.Screen.LOGIN, "login screen sets the screen id")
+	await process_frame
+	var address := "https://accounts.example.invalid"
+	app.content.find_children("*", "LineEdit", true, false)[0].text = address + "/"
+	for button in app.content.find_children("*", "Button", true, false):
+		if button.text == "REGISTER":
+			button.pressed.emit()
+			break
+	await process_frame
+	check(app.content.find_children("*", "LineEdit", true, false)[0].text == address, "registration uses the chosen server")
 	check(app.ui_kit != null and app.auth_screens != null and app.social_screens != null and app.game_screens != null and app.world_builder != null, "screen scripts exist")
 	check(app.world_root.get_child_count() > 20, "the 3D city is built")
 	app.queue_free()

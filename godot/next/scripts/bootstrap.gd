@@ -16,7 +16,7 @@ const AccountSecurityViewType = preload("res://scripts/account_security_view.gd"
 const PlayerControllerType = preload("res://scripts/player_controller.gd")
 const ThirdPersonCameraType = preload("res://scripts/third_person_camera.gd")
 const WorldConfigType = preload("res://scripts/world_config.gd")
-const CLIENT_VERSION := "0.1.0"
+const CLIENT_VERSION := "0.3.1"
 
 const ScreenIds = preload("res://scripts/screens/screen_ids.gd")
 const Screen = ScreenIds.Screen
