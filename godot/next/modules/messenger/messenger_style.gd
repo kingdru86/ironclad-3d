@@ -19,6 +19,7 @@ func px(value: float) -> int:
 	return int(round(value * zoom))
 
 
+## The window frame: themed panel colour with an accent border.
 func frame_style() -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = appearance.token("panel")
@@ -28,6 +29,7 @@ func frame_style() -> StyleBoxFlat:
 	return box
 
 
+## The title bar: a darker accent with rounded top corners only.
 func title_style() -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = appearance.accent().darkened(0.35)
@@ -41,6 +43,7 @@ func title_style() -> StyleBoxFlat:
 	return box
 
 
+## A bordered themed box for lists, logs and buttons. `radius` is in screen pixels.
 func card_style(radius := 5) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = appearance.token("card")
@@ -51,6 +54,7 @@ func card_style(radius := 5) -> StyleBoxFlat:
 	return box
 
 
+## A tab: raised (card colour, accent border) when selected, flat otherwise.
 func tab_style(selected: bool) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = appearance.token("card") if selected else appearance.token("panel")
@@ -62,18 +66,22 @@ func tab_style(selected: bool) -> StyleBoxFlat:
 	return box
 
 
+## The theme's normal text colour.
 func text_color() -> Color:
 	return appearance.token("text")
 
 
+## The theme's quiet text colour, for headings and hints.
 func muted_color() -> Color:
 	return appearance.token("muted")
 
 
+## The theme's highlight colour, for your own name and unread items.
 func highlight_color() -> Color:
 	return appearance.token("highlight")
 
 
+## Fixed colours (not themed): green online, amber away, accent for unread, grey for offline and anything else.
 func status_color(state: String) -> Color:
 	match state:
 		"online": return Color("#4fd18b")
@@ -96,6 +104,7 @@ func status_dot(state: String) -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 
+## A themed button that calls `action` when pressed.
 func button(text: String, action: Callable) -> Button:
 	var item := Button.new()
 	item.text = text
@@ -106,6 +115,7 @@ func button(text: String, action: Callable) -> Button:
 	return item
 
 
+## A themed label. `size` is in screen pixels; `muted` uses the quiet colour.
 func label(text: String, size := 12, muted := false) -> Label:
 	var item := Label.new()
 	item.text = text
@@ -114,6 +124,7 @@ func label(text: String, size := 12, muted := false) -> Label:
 	return item
 
 
+## Applies the theme to a list: card background, accent selection, no guide lines.
 func style_list(list: ItemList) -> void:
 	list.add_theme_stylebox_override("panel", card_style())
 	list.add_theme_color_override("font_color", text_color())

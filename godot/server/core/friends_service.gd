@@ -10,6 +10,7 @@ const MAX_PENDING_PER_TARGET := 50
 const REQUESTS_PER_HOUR := 30
 
 
+## True when `second` is on `first`'s friend list.
 func are_friends(first: String, second: String) -> bool:
 	return second in accounts.get(first, {}).get("friends", [])
 
@@ -24,8 +25,9 @@ func is_blocked_between(first: String, second: String) -> bool:
 	return has_blocked(first, second) or has_blocked(second, first)
 
 
-## Account names that currently have a pending request addressed to nobody but
-## `username`'s own outgoing list: every account whose `requests` holds them.
+## Names of the players `username` has sent a friend request to that is still waiting
+## for an answer, sorted. This scans every account, so it costs time in proportion to the
+## number of accounts.
 func outgoing_of(username: String) -> Array:
 	var names: Array = []
 	for name in accounts:
@@ -44,7 +46,8 @@ func profiles_of(names: Array, viewer: String) -> Array:
 	return result
 
 
-## GET /v1/friends and the POST actions below it.
+## GET /v1/friends (friends, incoming requests, outgoing requests, blocked players) and the
+## POST actions request, respond, cancel, remove, block and unblock.
 func handle(method: String, endpoint: String, username: String, body: Dictionary) -> Dictionary:
 	var account: Dictionary = accounts[username]
 	if endpoint == "/v1/friends":
@@ -84,6 +87,8 @@ func _target(username: String, body: Dictionary) -> String:
 	return target
 
 
+## Sends a friend request. Answers "ok" without doing anything when you are already friends
+## or the request already exists; a block looks the same as an unknown player.
 func _request(username: String, account: Dictionary, body: Dictionary) -> Dictionary:
 	if not _rate("friend-request:" + username, REQUESTS_PER_HOUR, 3600):
 		return _fail(429, "Too many friend requests. Try again later.")
@@ -108,10 +113,11 @@ func _request(username: String, account: Dictionary, body: Dictionary) -> Dictio
 	return {"code": 200, "body": {"ok": true}}
 
 
+## Accepts or declines a request sent to `username`. Both friend lists must have room to accept.
 func _respond(username: String, account: Dictionary, body: Dictionary) -> Dictionary:
 	var requester: String = ctx.store.resolve_user(_string_field(body, "user_id"))
 	var accept := _bool_field(body, "accept")
-	if requester == "" or requester not in account.requests:
+	if requester == "" or not accounts.has(requester) or requester not in account.requests:
 		return _fail(404, "Friend request not found.")
 	if accept and (account.friends.size() >= MAX_FRIENDS or accounts[requester].friends.size() >= MAX_FRIENDS):
 		return _fail(409, "A friends list is full.")
@@ -121,7 +127,8 @@ func _respond(username: String, account: Dictionary, body: Dictionary) -> Dictio
 			account.friends.append(requester)
 		if username not in accounts[requester].friends:
 			accounts[requester].friends.append(username)
-	_save()
+	if not _save():
+		return _fail(500, "Could not save your answer. Try again.")
 	if accept:
 		_announce("friends.accepted", {"user": username, "friend": requester})
 	return {"code": 200, "body": {"ok": true, "accepted": accept}}
@@ -133,7 +140,8 @@ func _cancel(username: String, body: Dictionary) -> Dictionary:
 	if target == "" or username not in accounts[target].requests:
 		return _fail(404, "Friend request not found.")
 	accounts[target].requests.erase(username)
-	_save()
+	if not _save():
+		return _fail(500, "Could not save the change. Try again.")
 	return {"code": 200, "body": {"ok": true}}
 
 
@@ -143,7 +151,8 @@ func _remove(username: String, account: Dictionary, body: Dictionary) -> Diction
 	if target == "" or target not in account.friends:
 		return _fail(404, "Friend not found.")
 	_drop_relationship(username, target)
-	_save()
+	if not _save():
+		return _fail(500, "Could not save the change. Try again.")
 	_announce("friends.removed", {"user": username, "friend": target})
 	return {"code": 200, "body": {"ok": true}}
 
@@ -160,20 +169,24 @@ func _block(username: String, account: Dictionary, body: Dictionary) -> Dictiona
 		return _fail(409, "Your block list is full.")
 	_drop_relationship(username, target)
 	account.blocked.append(target)
-	_save()
+	if not _save():
+		return _fail(500, "Could not save the block. Try again.")
 	_announce("friends.blocked", {"user": username, "blocked": target})
 	return {"code": 200, "body": {"ok": true}}
 
 
+## Removes a player from the block list. It does not restore the friendship.
 func _unblock(account: Dictionary, body: Dictionary) -> Dictionary:
 	var target: String = ctx.store.resolve_user(_string_field(body, "user_id"))
 	if target == "" or target not in account.blocked:
 		return _fail(404, "Player not found.")
 	account.blocked.erase(target)
-	_save()
+	if not _save():
+		return _fail(500, "Could not save the change. Try again.")
 	return {"code": 200, "body": {"ok": true}}
 
 
+## Removes the friendship and any pending request between two players, in both directions.
 func _drop_relationship(first: String, second: String) -> void:
 	for pair in [[first, second], [second, first]]:
 		accounts[pair[0]].friends.erase(pair[1])

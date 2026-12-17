@@ -1,6 +1,8 @@
 extends "res://modules/messenger/messenger_window.gd"
 ## The main messenger window: your status, your friends, and the chat rooms.
 ## Double-click a friend for a private window; double-click a room to join it.
+## It only draws what the app already knows (friends, presence, conversations and the room
+## list that the desktop fetched); every action goes back through `desktop`.
 
 const SHOW_FRIENDS := 0
 const SHOW_ROOMS := 1
@@ -23,6 +25,7 @@ var _friend_names: Array = []
 var _room_ids: Array = []
 
 
+## Builds the menu bar, profile header, tabs, toolbar and the two lists.
 func build(owner_desktop, owner_app) -> void:
 	desktop = owner_desktop
 	app = owner_app
@@ -51,6 +54,7 @@ func build(owner_desktop, owner_app) -> void:
 	_select_tab(SHOW_FRIENDS)
 
 
+## Shows one line of status text at the bottom of the window.
 func notify(text: String) -> void:
 	status_line.text = text
 
@@ -62,10 +66,13 @@ func refresh() -> void:
 	_fill_rooms()
 
 
+## The signed-in player's account name.
 func _my_name() -> String:
 	return str(app.remote_auth.account.get("username", "You"))
 
 
+## The Messenger / View / Contacts / Help menus. View holds two switches; Contacts and the
+## friends toolbar button both open the app's friends page.
 func _menu_bar() -> HBoxContainer:
 	var bar := HBoxContainer.new()
 	var messenger := _menu("Messenger", ["Online", "Away", "Invisible", "-", "Close messenger"])
@@ -98,6 +105,7 @@ func _menu_bar() -> HBoxContainer:
 	return bar
 
 
+## One drop-down menu; the item "-" becomes a separator. Returns its popup.
 func _menu(title: String, items: Array) -> PopupMenu:
 	var button := MenuButton.new()
 	button.text = title
@@ -113,6 +121,7 @@ func _menu(title: String, items: Array) -> PopupMenu:
 	return popup
 
 
+## The player's initial in a circle, their name and the Online / Away / Invisible choice.
 func _profile_header() -> PanelContainer:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", style.card_style(8))
@@ -145,6 +154,7 @@ func _profile_header() -> PanelContainer:
 	return card
 
 
+## The "Messenger" (friends) and "Chat Rooms" tab buttons.
 func _tabs() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", style.px(2))
@@ -162,6 +172,7 @@ func _tabs() -> HBoxContainer:
 	return row
 
 
+## Quick buttons: add friends, message the selected friend, show rooms, open your profile.
 func _toolbar() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -173,6 +184,7 @@ func _toolbar() -> HBoxContainer:
 	return row
 
 
+## One toolbar button with its caption underneath.
 func _tool(icon: String, caption: String, action: Callable) -> VBoxContainer:
 	var column := VBoxContainer.new()
 	var button := Button.new()
@@ -189,6 +201,7 @@ func _tool(icon: String, caption: String, action: Callable) -> VBoxContainer:
 	return column
 
 
+## An empty, themed list that grows to fill the window.
 func _make_list() -> ItemList:
 	var list := ItemList.new()
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -197,6 +210,8 @@ func _make_list() -> ItemList:
 	return list
 
 
+## Shows the friends list or the rooms list (with the create-room row) and highlights its tab.
+## Opening the rooms tab asks the server for a fresh room list.
 func _select_tab(tab: int) -> void:
 	_tab = tab
 	friends_list.visible = tab == SHOW_FRIENDS
@@ -208,6 +223,8 @@ func _select_tab(tab: int) -> void:
 		desktop.refresh_rooms()
 
 
+## Redraws the friends list. With the presence module on, friends are grouped into ONLINE and
+## OFFLINE; with it off there is one FRIENDS group and everyone counts as available.
 func _fill_friends() -> void:
 	friends_list.clear()
 	_friend_names.clear()
@@ -229,6 +246,8 @@ func _fill_friends() -> void:
 		_friend_names.append("")
 
 
+## Adds a heading and then the people sorted by name, with a status dot, "(N new)" for unread
+## messages and "– Away" where it applies. Names with unread messages are highlighted.
 func _add_group(title: String, people: Array, unread: Dictionary) -> void:
 	friends_list.add_item(title, null, false)
 	friends_list.set_item_custom_fg_color(friends_list.item_count - 1, style.muted_color())
@@ -246,6 +265,7 @@ func _add_group(title: String, people: Array, unread: Dictionary) -> void:
 		_friend_names.append(name)
 
 
+## Unread message counts keyed by friend name, from the latest conversation list.
 func _unread_by_name() -> Dictionary:
 	var counts := {}
 	for row in app.social.conversations:
@@ -253,6 +273,8 @@ func _unread_by_name() -> Dictionary:
 	return counts
 
 
+## Redraws the rooms list: official rooms first, then player rooms, with member counts.
+## A green dot marks a room the player is currently in.
 func _fill_rooms() -> void:
 	rooms_list.clear()
 	_room_ids.clear()
@@ -265,6 +287,7 @@ func _fill_rooms() -> void:
 		_room_ids.append("")
 
 
+## Adds a heading and its rooms; nothing is added when there are no rooms.
 func _add_rooms(title: String, rooms: Array) -> void:
 	if rooms.is_empty():
 		return
@@ -277,11 +300,13 @@ func _add_rooms(title: String, rooms: Array) -> void:
 		_room_ids.append(str(room.get("id", "")))
 
 
+## Opens a chat for the friend on this row. Headings and placeholder rows do nothing.
 func _open_friend(index: int) -> void:
 	if index < _friend_names.size() and _friend_names[index] != "":
 		desktop.open_chat(_friend_names[index])
 
 
+## The toolbar's IM button: opens a chat with the selected friend, or asks to choose one.
 func _open_selected_friend() -> void:
 	var picked := friends_list.get_selected_items()
 	if picked.is_empty():
@@ -291,11 +316,13 @@ func _open_selected_friend() -> void:
 	_open_friend(picked[0])
 
 
+## Joins and opens the room on this row. Headings and placeholder rows do nothing.
 func _open_room(index: int) -> void:
 	if index < _room_ids.size() and _room_ids[index] != "":
 		desktop.open_room(_room_ids[index])
 
 
+## Asks the server to create a room with the typed name. The server checks the name and the limits.
 func _create_room() -> void:
 	var name := new_room_name.text.strip_edges()
 	if name != "":

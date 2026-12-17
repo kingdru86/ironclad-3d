@@ -179,6 +179,19 @@ try:
     assert request('/v1/messages/conversations')[0] == 401
     assert request('/v1/messages/nothing', {}, ann)[0] == 404
 
+    # --- forbidden characters are rejected, never silently cleaned ---------------------------
+    assert send(ann, bob_id, 'spoof \u202e txet')[0] == 400
+    assert send(ann, bob_id, 'bell \x07 sound')[0] == 400
+    assert send(ann, bob_id, 'Arabic \u0645\u0631\u062d\u0628\u0627')[0] == 200
+
+    # --- after unfriending: history stays readable, sending stops ------------------------------
+    friend_up(ann, cat, cat_id, ann_id)
+    assert send(ann, cat_id, 'while we are friends')[0] == 200
+    expect(200, '/v1/friends/remove', {'user_id': cat_id}, ann)
+    assert send(ann, cat_id, 'after the break')[0] == 404
+    assert send(cat, ann_id, 'after the break')[0] == 404
+    assert [m['body'] for m in thread(cat, ann_id)[1]['messages']] == ['while we are friends']
+
     # --- limits ---------------------------------------------------------------
     codes = [send(bob, ann_id, 'spam %d' % i)[0] for i in range(70)]
     assert codes.count(429) >= 5 and codes[0] == 200, codes

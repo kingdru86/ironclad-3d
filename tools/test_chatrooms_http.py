@@ -199,9 +199,27 @@ try:
     members = read(ann, lobby)[1]['members']
     assert 'ann' in members and 'cat' not in members, members
 
+    # --- forbidden characters are rejected, never silently cleaned ---------------------------
+    assert say(ann, lobby, 'safe \u202e txet')[0] == 400, 'right-to-left override'
+    assert say(ann, lobby, 'bell \x07 sound')[0] == 400, 'control character'
+    assert say(ann, lobby, 'Arabic \u0645\u0631\u062d\u0628\u0627 and Hebrew \u05e9\u05dc\u05d5\u05dd')[0] == 200, 'real right-to-left text is fine'
+    expect(400, '/v1/rooms/create', {'name': 'Spoof \u202e Room'}, ann)
+    expect(400, '/v1/rooms/create', {'name': 'Fine Name', 'topic': 'bad \x07 topic'}, ann)
+    expect(400, '/v1/rooms/create', {'name': 'Fine Name', 'topic': ['not', 'text']}, ann)
+    assert 'Fine Name' not in rooms(ann), 'a rejected create leaves no room behind'
+
     # --- limits -----------------------------------------------------------------------
     codes = [say(ann, lobby, 'flood %d' % i)[0] for i in range(20)]
     assert codes.count(429) >= 4 and codes[0] == 200, codes
+
+    # --- joining and leaving cannot be used to flood a room -----------------------------------
+    codes = []
+    for _ in range(14):
+        codes.append(request('/v1/rooms/join', {'id': lobby}, cat)[0])
+        codes.append(request('/v1/rooms/leave', {'id': lobby}, cat)[0])
+    assert 429 in codes, codes
+    system_lines = [m for m in read(ann, lobby)[1]['messages'] if m['system']]
+    assert len(system_lines) < 40, len(system_lines)
 
     # --- restart: your rooms stay, chat history is gone ---------------------------------------
     stop()

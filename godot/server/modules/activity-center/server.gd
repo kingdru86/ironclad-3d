@@ -3,12 +3,17 @@ extends RefCounted
 ##
 ## Accounts and identity stay core-owned. One document ("feed") holds the posts and a
 ## second ("reports") holds reports for moderators. Rules enforced here:
-##   - Only the author edits a post; the author or a moderator deletes it.
+##   - Only the author edits a post. The author deletes it, and so can a moderator
+##     ("content.moderate") even for a post that the moderator could not otherwise see.
 ##   - A comment can be deleted by its author, the post's author or a moderator.
 ##   - Blocked players neither see nor reply to each other (the context's `is_blocked`).
 ##   - Spam limits per player come from the context's `rate` function when it is provided.
+##   - Post and comment text with control characters is rejected, not cleaned. Tabs and
+##     line breaks (including Windows CRLF) are allowed.
 ##   - Game milestones (kinds other than "post") can only come from `record_activity`,
 ##     which trusted server providers call; no route accepts them.
+##   - Screenshots are PNG files checked for size and content. Only the newest
+##     MAX_IMAGES_KEPT screenshots are kept; older posts stay but lose their picture.
 
 const KINDS := ["post", "announcement", "achievement", "pvp", "rare_item", "pet", "guild", "progression"]
 const VISIBILITIES := ["friends", "public"]
@@ -16,6 +21,8 @@ const MAX_POST_CHARS := 4000
 const MAX_COMMENT_CHARS := 1000
 const MAX_COMMENTS_PER_POST := 300
 const MAX_POSTS_KEPT := 5000
+## Caps the stored picture data at about MAX_IMAGES_KEPT x 700 KB.
+const MAX_IMAGES_KEPT := 300
 const MAX_REPORTS := 1000
 const MAX_REASON_CHARS := 200
 const FEED_LIMIT := 50
@@ -33,9 +40,13 @@ var directory := ""
 var state: Dictionary = {"version": 1, "posts": [], "preferences": {}}
 var ready := false
 var storage
+## Control characters except tab and line breaks.
+var _forbidden_chars := RegEx.new()
 
 
+## Opens the feed document. False (and every route answers 503) when it cannot be read.
 func initialize(data_directory: String, store = null) -> bool:
+	_forbidden_chars.compile("[\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]")
 	storage = store
 	if storage == null:
 		storage = preload("res://module_document_store.gd").new()
@@ -52,6 +63,7 @@ func initialize(data_directory: String, store = null) -> bool:
 	return true
 
 
+## Routes one request. Every POST runs on a copy of the state, which is restored if saving fails.
 func handle(method: String, route: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not ready:
 		return result(503, {"error": "Activity storage unavailable."})
@@ -92,13 +104,14 @@ func _change(path: String, body: Dictionary, viewer: String, context: Dictionary
 
 # --- reading ----------------------------------------------------------------
 
+## The newest FEED_LIMIT posts the viewer may see, newest first. `filter` is all, friends, games or posts.
 func _feed(route: String, viewer: String, context: Dictionary) -> Dictionary:
 	var filter := "all"
 	if route.contains("filter="):
 		filter = route.get_slice("filter=", 1).get_slice("&", 0)
 	if filter not in ["all", "friends", "games", "posts"]:
 		return result(400, {"error": "Invalid activity filter."})
-	var visible: Array = []
+	var matching: Array = []
 	for item in state.posts:
 		if not _can_view(item, context):
 			continue
@@ -108,9 +121,13 @@ func _feed(route: String, viewer: String, context: Dictionary) -> Dictionary:
 			continue
 		if filter == "posts" and item.kind != "post":
 			continue
-		visible.append(_public_item(item, context))
-	visible.sort_custom(func(a, b): return float(a.created_at) > float(b.created_at))
-	return result(200, {"activities": visible.slice(0, FEED_LIMIT), "preferences": _preferences_of(viewer)})
+		matching.append(item)
+	matching.sort_custom(func(a, b): return float(a.created_at) > float(b.created_at))
+	# Only the posts that are returned are copied, not every post the viewer could see.
+	var shown: Array = []
+	for item in matching.slice(0, FEED_LIMIT):
+		shown.append(_public_item(item, context))
+	return result(200, {"activities": shown, "preferences": _preferences_of(viewer)})
 
 
 ## A post as a viewer sees it: no image bytes, and no comments from blocked players.
@@ -125,6 +142,7 @@ func _public_item(item: Dictionary, context: Dictionary) -> Dictionary:
 	return shown
 
 
+## One screenshot's base64 data, if the viewer may see the post it belongs to.
 func _image(route: String, context: Dictionary) -> Dictionary:
 	var item: Dictionary = _find(route.get_slice("id=", 1).get_slice("&", 0))
 	if item.is_empty() or not _can_view(item, context) or not item.get("has_image", false):
@@ -132,6 +150,7 @@ func _image(route: String, context: Dictionary) -> Dictionary:
 	return result(200, {"image": {"id": item.id, "data": item.image}})
 
 
+## The open reports. Moderators only.
 func _reports(context: Dictionary) -> Dictionary:
 	if not _is_moderator(context):
 		return result(403, {"error": "You do not have permission to do that."})
@@ -143,6 +162,7 @@ func _reports(context: Dictionary) -> Dictionary:
 
 # --- writing ----------------------------------------------------------------
 
+## Stores the viewer's sharing choice: who sees automatic milestones and whether they are posted.
 func _set_preferences(body: Dictionary, viewer: String) -> Dictionary:
 	var visibility: String = str(body.get("visibility", "friends"))
 	if visibility not in VISIBILITIES or not body.get("automatic", false) is bool:
@@ -151,9 +171,12 @@ func _set_preferences(body: Dictionary, viewer: String) -> Dictionary:
 	return {}
 
 
+## Adds a player post (kind "post"), optionally with one PNG screenshot.
 func _create_post(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	if not _allow("post", viewer, context):
 		return result(429, {"error": "You are posting too fast. Try again later."})
+	if _has_forbidden_chars(body.get("body", "")):
+		return result(400, {"error": "That text contains characters that are not allowed."})
 	var text: String = _text(body.get("body", ""))
 	var image: String = _text(body.get("image", ""))
 	var visibility: String = _text(body.get("visibility", "friends"))
@@ -170,6 +193,7 @@ func _create_post(body: Dictionary, viewer: String, context: Dictionary) -> Dict
 	})
 	while state.posts.size() > MAX_POSTS_KEPT:
 		state.posts.pop_front()
+	_drop_oldest_images()
 	return {}
 
 
@@ -180,6 +204,8 @@ func _edit_post(body: Dictionary, viewer: String, context: Dictionary) -> Dictio
 	var item: Dictionary = _find(_text(body.get("id", "")))
 	if item.is_empty() or item.author != viewer or item.kind != "post":
 		return result(404, {"error": "Activity not found."})
+	if _has_forbidden_chars(body.get("body", "")):
+		return result(400, {"error": "That text contains characters that are not allowed."})
 	var text: String = _text(body.get("body", item.body))
 	var visibility: String = _text(body.get("visibility", item.visibility))
 	if text.length() > MAX_POST_CHARS or (text.is_empty() and not item.get("has_image", false)) or visibility not in VISIBILITIES:
@@ -190,18 +216,19 @@ func _edit_post(body: Dictionary, viewer: String, context: Dictionary) -> Dictio
 	return {}
 
 
+## Removes a post with its comments. The author or a moderator may do this; anyone else
+## gets the same answer as for a post that does not exist.
 func _delete_post(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	if not _allow("delete", viewer, context):
 		return result(429, {"error": "Too many deletions. Try again later."})
 	var item: Dictionary = _find(_text(body.get("id", "")))
-	if item.is_empty() or not _can_view(item, context):
-		return result(404, {"error": "Activity not found."})
-	if item.author != viewer and not _is_moderator(context):
+	if item.is_empty() or (item.author != viewer and not _is_moderator(context)):
 		return result(404, {"error": "Activity not found."})
 	state.posts.erase(item)
 	return {}
 
 
+## Adds the viewer's reaction to a post, or removes it when it is already there.
 func _react(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	if not _allow("react", viewer, context):
 		return result(429, {"error": "Too many reactions. Try again later."})
@@ -223,6 +250,8 @@ func _comment(body: Dictionary, viewer: String, context: Dictionary) -> Dictiona
 	var item: Dictionary = _find(_text(body.get("id", "")))
 	if item.is_empty() or not _can_view(item, context):
 		return result(404, {"error": "Activity not found."})
+	if _has_forbidden_chars(body.get("body", "")):
+		return result(400, {"error": "That text contains characters that are not allowed."})
 	var text: String = _text(body.get("body", ""))
 	if text.is_empty() or text.length() > MAX_COMMENT_CHARS:
 		return result(400, {"error": "Comment must contain 1–1,000 characters."})
@@ -241,12 +270,13 @@ func _comment(body: Dictionary, viewer: String, context: Dictionary) -> Dictiona
 	return {}
 
 
-## Removes the words but keeps the slot, so replies underneath still make sense.
+## Blanks one comment but keeps its slot, so replies underneath still make sense.
+## Allowed for the comment's author, the post's author and moderators.
 func _delete_comment(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	if not _allow("delete", viewer, context):
 		return result(429, {"error": "Too many deletions. Try again later."})
 	var item: Dictionary = _find(_text(body.get("id", "")))
-	if item.is_empty() or not _can_view(item, context):
+	if item.is_empty() or (not _can_view(item, context) and not _is_moderator(context)):
 		return result(404, {"error": "Activity not found."})
 	var comment: Dictionary = _find_comment(item, _text(body.get("comment_id", "")))
 	if comment.is_empty() or comment.get("deleted", false):
@@ -324,9 +354,13 @@ func _resolve_report(body: Dictionary, context: Dictionary) -> Dictionary:
 
 
 ## Trusted server providers record game milestones here. No public route reaches it.
+## Returns false when the kind or visibility is unknown, the player has not turned on
+## automatic sharing (announcements ignore that), or saving failed.
 func record_activity(author: String, kind: String, text: String, title: String = "", visibility: String = "friends") -> bool:
 	if kind not in KINDS or kind == "post" or visibility not in VISIBILITIES:
 		return false
+	text = text.left(MAX_POST_CHARS)
+	title = title.left(MAX_REASON_CHARS)
 	var prefs: Dictionary = state.preferences.get(author, {"automatic": false})
 	if kind != "announcement" and not bool(prefs.get("automatic", false)):
 		return false
@@ -346,16 +380,19 @@ func record_activity(author: String, kind: String, text: String, title: String =
 
 # --- helpers ----------------------------------------------------------------
 
+## True when the viewer may see this post: not blocked, and public, their own, or from a friend.
 func _can_view(item: Dictionary, context: Dictionary) -> bool:
 	if item.author != context.viewer and _is_blocked_with(str(item.author), context):
 		return false
 	return item.visibility == "public" or item.author == context.viewer or item.author in context.friends
 
 
+## True when the viewer and `other` have blocked each other in either direction.
 func _is_blocked_with(other: String, context: Dictionary) -> bool:
 	return other != context.viewer and context.has("is_blocked") and context.is_blocked.call(other)
 
 
+## True when the viewer holds the "content.moderate" permission.
 func _is_moderator(context: Dictionary) -> bool:
 	return "content.moderate" in context.get("permissions", [])
 
@@ -373,14 +410,32 @@ func _text(value) -> String:
 	return value.strip_edges() if typeof(value) == TYPE_STRING else ""
 
 
+## True when the value is text that holds a forbidden control character.
+func _has_forbidden_chars(value) -> bool:
+	return typeof(value) == TYPE_STRING and _forbidden_chars.search(value) != null
+
+
+## Keeps screenshots only on the newest MAX_IMAGES_KEPT posts, so stored picture data
+## (and the copy made before each change) stays bounded. Older posts keep their words.
+func _drop_oldest_images() -> void:
+	var with_image: Array = state.posts.filter(func(post): return post.get("has_image", false) and post.get("image", "") != "")
+	var excess := with_image.size() - MAX_IMAGES_KEPT
+	for index in range(maxi(excess, 0)):
+		with_image[index]["image"] = ""
+		with_image[index]["has_image"] = false
+
+
+## The viewer's saved sharing choice, or the default (friends only, nothing automatic).
 func _preferences_of(viewer: String) -> Dictionary:
 	return state.preferences.get(viewer, {"visibility": "friends", "automatic": false})
 
 
+## A random 32-character hexadecimal id.
 func _new_id() -> String:
 	return Crypto.new().generate_random_bytes(16).hex_encode()
 
 
+## The post with this id, or an empty dictionary.
 func _find(id: String) -> Dictionary:
 	for item in state.posts:
 		if item.id == id:
@@ -388,6 +443,7 @@ func _find(id: String) -> Dictionary:
 	return {}
 
 
+## The comment with this id on this post, or an empty dictionary. An empty id never matches.
 func _find_comment(item: Dictionary, id: String) -> Dictionary:
 	for comment in item.comments:
 		if str(comment.get("id", "")) == id and id != "":
@@ -405,23 +461,34 @@ func _give_legacy_comments_ids() -> void:
 				comment["deleted"] = false
 
 
-func _valid_png(encoded:String) -> bool:
-	if encoded.length()>700000: return false
-	if encoded.length()%4!=0: return false
-	var alphabet=RegEx.new(); alphabet.compile("^[A-Za-z0-9+/]*={0,2}$")
-	if alphabet.search(encoded)==null: return false
-	var bytes=Marshalls.base64_to_raw(encoded)
-	if bytes.size()<24 or bytes.size()>524288 or bytes.slice(0,8)!=PackedByteArray([137,80,78,71,13,10,26,10]): return false
-	var width=(int(bytes[16])<<24)|(int(bytes[17])<<16)|(int(bytes[18])<<8)|int(bytes[19])
-	var height=(int(bytes[20])<<24)|(int(bytes[21])<<16)|(int(bytes[22])<<8)|int(bytes[23])
-	if width<1 or height<1 or width>2048 or height>2048: return false
-	var image=Image.new()
-	return image.load_png_from_buffer(bytes)==OK
+## True for a base64 PNG of at most 512 KiB and 2048 x 2048 pixels that Godot can decode.
+## The size is read from the PNG header and checked before the image is decoded.
+func _valid_png(encoded: String) -> bool:
+	if encoded.length() > 700000 or encoded.length() % 4 != 0:
+		return false
+	# \A and \z match only the true start and end, unlike $, which also matches before a final newline.
+	var alphabet := RegEx.new()
+	alphabet.compile("\\A[A-Za-z0-9+/]*={0,2}\\z")
+	if alphabet.search(encoded) == null:
+		return false
+	var bytes := Marshalls.base64_to_raw(encoded)
+	var png_signature := PackedByteArray([137, 80, 78, 71, 13, 10, 26, 10])
+	if bytes.size() < 24 or bytes.size() > 524288 or bytes.slice(0, 8) != png_signature:
+		return false
+	var width := (int(bytes[16]) << 24) | (int(bytes[17]) << 16) | (int(bytes[18]) << 8) | int(bytes[19])
+	var height := (int(bytes[20]) << 24) | (int(bytes[21]) << 16) | (int(bytes[22]) << 8) | int(bytes[23])
+	if width < 1 or height < 1 or width > 2048 or height > 2048:
+		return false
+	var image := Image.new()
+	return image.load_png_from_buffer(bytes) == OK
 
+
+## Writes the feed document. False when storage refused the write.
 func _save() -> bool:
 	return storage.write_document("feed", state)
 
 
+## A reply in the shape the router expects; "ok" is true for 2xx codes.
 func result(code: int, body: Dictionary) -> Dictionary:
 	body["ok"] = code >= 200 and code < 300
 	return {"code": code, "body": body}

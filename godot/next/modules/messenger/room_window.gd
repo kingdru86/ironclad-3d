@@ -1,8 +1,11 @@
 extends "res://modules/messenger/messenger_window.gd"
 ## A public chat room: the conversation on the left, who is inside on the right.
+## The owner (messenger_desktop.gd) polls the server and passes each reply to `show_messages`;
+## this window only reports what the player types or clicks through the callables below.
 
 var room_id := ""
 var room_name := ""
+## Account name of the room's owner, as the server last reported it.
 var room_owner := ""
 var me := ""
 var log: RichTextLabel
@@ -12,14 +15,16 @@ var input: LineEdit
 var after := 0
 var poll_in := 0.0
 var say: Callable
-var leave: Callable
 var open_chat: Callable
 var befriend: Callable
 var set_topic: Callable
 var kick: Callable
 var friends: Array = []
+var _last_shown_id := 0
 
 
+## Creates the topic line, log, member list and buttons for the room `id`.
+## `own_name` is the player's account name, used to highlight their own lines.
 func build(id: String, display_name: String, own_name: String) -> void:
 	room_id = id
 	room_name = display_name
@@ -62,23 +67,42 @@ func build(id: String, display_name: String, own_name: String) -> void:
 	body.add_child(tools)
 	tools.add_child(style.button("TOPIC", _change_topic))
 	tools.add_child(style.button("REMOVE", _kick_selected))
-	tools.add_child(style.button("LEAVE", func(): leave.call(room_id); close()))
+	# Closing the window is what leaves the room: the owner listens to `closed`.
+	tools.add_child(style.button("LEAVE", close))
 
 
+## Shows one server reply: the topic, any lines not shown yet, and who is inside.
+## Lines with an id at or below the last one shown are skipped, so two polls that
+## overlap never print a line twice. A line without an id (a local notice) is always shown.
 func show_messages(reply: Dictionary) -> void:
-	var room: Dictionary = reply.get("room", {})
+	var room: Dictionary = reply.get("room", {}) if typeof(reply.get("room")) == TYPE_DICTIONARY else {}
 	room_owner = str(room.get("owner", ""))
 	topic_label.text = "Topic: %s" % str(room.get("topic", "")) if str(room.get("topic", "")) != "" else "No topic set."
-	for message in reply.get("messages", []):
+	var lines: Array = reply.get("messages", []) if typeof(reply.get("messages")) == TYPE_ARRAY else []
+	for message in lines:
+		if typeof(message) != TYPE_DICTIONARY:
+			continue
+		if message.has("id"):
+			if int(message["id"]) <= _last_shown_id:
+				continue
+			_last_shown_id = int(message["id"])
 		_add_line(message)
 	after = int(reply.get("newest", after))
+	_show_members(reply.get("members", []) if typeof(reply.get("members")) == TYPE_ARRAY else [])
+
+
+## Rebuilds the member list and keeps the same person selected if they are still inside.
+func _show_members(names: Array) -> void:
+	var selected := _selected_member()
 	members.clear()
-	for name in reply.get("members", []):
-		var state := "online"
-		members.add_item(str(name), style.status_dot(state))
+	for name in names:
+		members.add_item(str(name), style.status_dot("online"))
 		members.set_item_metadata(members.item_count - 1, str(name))
+		if str(name) == selected:
+			members.select(members.item_count - 1)
 
 
+## Appends one line: a system note in italics, a removed message as a placeholder, or "name: text".
 func _add_line(message: Dictionary) -> void:
 	if message.get("system", false):
 		log.push_color(style.muted_color())
@@ -101,6 +125,7 @@ func _add_line(message: Dictionary) -> void:
 		log.add_text(str(message.get("body", "")) + "\n")
 
 
+## Sends the typed text through `say`. The server decides whether it is accepted.
 func _say() -> void:
 	var text := input.text.strip_edges()
 	if text == "":
@@ -110,23 +135,28 @@ func _say() -> void:
 	poll_in = 0.3
 
 
+## The selected member's account name, or "" when nobody is selected.
 func _selected_member() -> String:
 	var picked := members.get_selected_items()
 	return str(members.get_item_metadata(picked[0])) if not picked.is_empty() else ""
 
 
+## Double-click: opens a private chat, but only with a friend (messages are friends-only).
 func _open_member(index: int) -> void:
 	var name := str(members.get_item_metadata(index))
 	if name != me and name in friends:
 		open_chat.call(name)
 
 
+## Asks the owner to send a friend request to the selected member.
 func _befriend_selected() -> void:
 	var name := _selected_member()
 	if name != "" and name != me:
 		befriend.call(name)
 
 
+## Sends the typed text as the new topic. Only the room owner or a moderator succeeds;
+## the server rejects everyone else.
 func _change_topic() -> void:
 	if input.text.strip_edges() != "":
 		set_topic.call(room_id, input.text.strip_edges())
@@ -135,6 +165,8 @@ func _change_topic() -> void:
 		topic_label.text = "Type the new topic in the box, then press TOPIC."
 
 
+## Asks the server to remove the selected member. Only the room owner or a moderator
+## succeeds; the server rejects everyone else.
 func _kick_selected() -> void:
 	var name := _selected_member()
 	if name != "" and name != me:

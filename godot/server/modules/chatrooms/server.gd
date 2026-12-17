@@ -1,14 +1,19 @@
 extends RefCounted
 ## Public chat rooms, in the style of the old messenger lobbies.
 ##
-## A few official rooms always exist; players can create their own (kept on disk).
-## Messages and who is inside live only in memory: a room is a place, not an archive.
-## Rules, all enforced here:
-##   - You must join a room to read or speak in it, and you stay a member only while you keep polling.
-##   - Messages from players you blocked (or who blocked you) never reach you.
-##   - Owners can set the topic, kick and close their room. Moderators can do the same anywhere,
-##     and can delete single messages.
-##   - Limits keep rooms from being flooded: message length, speed, rooms per owner, members per room.
+## Four official rooms always exist. Players can create their own; only the list of
+## player rooms (id, name, topic, owner) is saved to disk. Messages, members and kick
+## bans live in memory and are lost when the server restarts.
+## Rules, all enforced here and never by the client:
+##   - You must join a room to read or speak in it. You stay a member only while you
+##     keep polling it (`member_ttl_seconds`); after that you are dropped silently.
+##   - Messages and members you blocked, or who blocked you, are left out of your replies.
+##   - The room owner, or anyone with "content.moderate", can change the topic, remove
+##     a member and close a player room. Only "content.moderate" can delete a message.
+##   - A removed member cannot rejoin for KICK_SECONDS.
+##   - Text with control characters or text-direction overrides is rejected, not cleaned.
+##   - Limits per player: message length and speed, joins, polls, management actions,
+##     room creation, rooms joined and rooms owned. Limits per room: members and history.
 
 const OFFICIAL := [
 	{"id": "lobby", "name": "Lobby", "topic": "Say hello and meet other survivors."},
@@ -28,6 +33,9 @@ const PAGE_SIZE := 100
 const SAYS_PER_MINUTE := 15
 const SAYS_PER_HOUR := 400
 const CREATES_PER_DAY := 5
+const JOINS_PER_MINUTE := 20
+const POLLS_PER_MINUTE := 240
+const MANAGES_PER_MINUTE := 20
 
 var max_message_chars := 300
 var history := 200
@@ -36,9 +44,11 @@ var member_ttl_seconds := 45
 var _api
 var _documents
 var _rooms: Dictionary = {}
-var _control_chars := RegEx.new()
+## Matches control characters and the invisible text-direction overrides used to spoof names.
+var _forbidden_chars := RegEx.new()
 
 
+## Reads the settings, creates the official rooms and restores saved player rooms. Returns a message instead of true when core.api, document storage or the saved list is unavailable.
 func module_start(context: Dictionary) -> Variant:
 	_api = context["services"].get_service("core.api")
 	if _api == null:
@@ -49,7 +59,7 @@ func module_start(context: Dictionary) -> Variant:
 	max_message_chars = clampi(int(context["config"].get("max_message_chars", 300)), 1, 1000)
 	history = clampi(int(context["config"].get("history", 200)), 20, 2000)
 	member_ttl_seconds = clampi(int(context["config"].get("member_ttl_seconds", 45)), 5, 600)
-	_control_chars.compile("[\\x01-\\x08\\x0B-\\x1F\\x7F]")
+	_forbidden_chars.compile("[\\x01-\\x08\\x0B-\\x1F\\x7F\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
 	_rooms.clear()
 	for room in OFFICIAL:
 		_rooms[room["id"]] = _new_room(room["id"], room["name"], room["topic"], "", true)
@@ -57,29 +67,31 @@ func module_start(context: Dictionary) -> Variant:
 	if not loaded.get("ok", false) or typeof(loaded["data"].get("items")) != TYPE_ARRAY:
 		return "room list could not be read"
 	for saved in loaded["data"]["items"]:
-		if typeof(saved) == TYPE_DICTIONARY and saved.has("id") and saved.has("name"):
-			_rooms[str(saved["id"])] = _new_room(str(saved["id"]), str(saved["name"]), str(saved.get("topic", "")), str(saved.get("owner", "")), false)
+		_restore_saved_room(saved)
 	return true
 
 
+## Forgets every room. Saved player rooms stay on disk.
 func module_stop(_context: Dictionary) -> void:
 	_rooms.clear()
 
 
+## Routes the /v1/rooms/* requests. Anything else is 404. Idle members and expired bans are cleared first.
 func handle(method: String, endpoint: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	var path := endpoint.get_slice("?", 0)
 	var query := endpoint.get_slice("?", 1) if endpoint.contains("?") else ""
 	var viewer: String = context["viewer"]
 	_drop_idle_members()
+	_forget_expired_bans()
 	if method == "GET":
 		match path:
 			"/v1/rooms/list": return _list(viewer)
-			"/v1/rooms/messages": return _messages(viewer, query)
+			"/v1/rooms/messages": return _messages(viewer, query, context)
 	elif method == "POST":
 		match path:
 			"/v1/rooms/create": return _create(viewer, body, context)
-			"/v1/rooms/join": return _join(viewer, body)
-			"/v1/rooms/leave": return _leave(viewer, body)
+			"/v1/rooms/join": return _join(viewer, body, context)
+			"/v1/rooms/leave": return _leave(viewer, body, context)
 			"/v1/rooms/say": return _say(viewer, body, context)
 			"/v1/rooms/topic": return _set_topic(viewer, body, context)
 			"/v1/rooms/kick": return _kick(viewer, body, context)
@@ -90,6 +102,7 @@ func handle(method: String, endpoint: String, body: Dictionary, context: Diction
 
 # --- reading ----------------------------------------------------------------
 
+## Every room with its member count, official rooms first, then by name. `joined` says whether the viewer is inside.
 func _list(viewer: String) -> Dictionary:
 	var rows: Array = []
 	for id in _rooms:
@@ -102,8 +115,11 @@ func _list(viewer: String) -> Dictionary:
 	return {"code": 200, "body": {"ok": true, "rooms": rows}}
 
 
-## New messages since `after`, plus who is inside. Polling also keeps you a member.
-func _messages(viewer: String, query: String) -> Dictionary:
+## Messages newer than `after` (at most PAGE_SIZE, the newest ones) and who is inside.
+## Every successful poll also renews the viewer's membership.
+func _messages(viewer: String, query: String, context: Dictionary) -> Dictionary:
+	if not _allow(context, "poll:" + viewer, POLLS_PER_MINUTE, 60):
+		return _fail(429, "You are refreshing too fast.")
 	var room := _room_of(_query_value(query, "id"))
 	if room.is_empty() or not room["members"].has(viewer):
 		return _fail(404, "Room not found.")
@@ -128,12 +144,16 @@ func _messages(viewer: String, query: String) -> Dictionary:
 
 # --- writing ----------------------------------------------------------------
 
+## Creates a player room owned by the viewer, after checking the name, the topic, the daily limit and the room caps.
 func _create(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	var name := _clean_name(body.get("name"))
 	if name.length() < MIN_NAME_CHARS or name.length() > MAX_NAME_CHARS:
 		return _fail(400, "A room name needs %d to %d characters." % [MIN_NAME_CHARS, MAX_NAME_CHARS])
+	if _is_forbidden_text(body.get("topic", "")):
+		return _fail(400, "That topic contains characters that are not allowed.")
 	var topic := _clean_text(body.get("topic", "")).left(MAX_TOPIC_CHARS)
-	if not context["rate"].call("create:" + viewer, CREATES_PER_DAY, 86400):
+	# The daily limit is counted only after the request is known to be valid.
+	if not _allow(context, "create:" + viewer, CREATES_PER_DAY, 86400):
 		return _fail(429, "You are creating rooms too fast. Try again tomorrow.")
 	var owned := 0
 	var user_rooms := 0
@@ -156,7 +176,10 @@ func _create(viewer: String, body: Dictionary, context: Dictionary) -> Dictionar
 	return {"code": 200, "body": {"ok": true, "room": _summary(_rooms[id])}}
 
 
-func _join(viewer: String, body: Dictionary) -> Dictionary:
+## Adds the viewer to a room. Announces the arrival only when the viewer was not already inside.
+func _join(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
+	if not _allow(context, "join:" + viewer, JOINS_PER_MINUTE, 60):
+		return _fail(429, "You are joining rooms too fast.")
 	var room := _room_of(body.get("id"))
 	if room.is_empty():
 		return _fail(404, "Room not found.")
@@ -178,7 +201,10 @@ func _join(viewer: String, body: Dictionary) -> Dictionary:
 	return {"code": 200, "body": {"ok": true, "room": _summary(room)}}
 
 
-func _leave(viewer: String, body: Dictionary) -> Dictionary:
+## Removes the viewer from a room and tells the others. Shares the join limit.
+func _leave(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
+	if not _allow(context, "join:" + viewer, JOINS_PER_MINUTE, 60):
+		return _fail(429, "You are leaving rooms too fast.")
 	var room := _room_of(body.get("id"))
 	if room.is_empty() or not room["members"].has(viewer):
 		return _fail(404, "Room not found.")
@@ -187,12 +213,15 @@ func _leave(viewer: String, body: Dictionary) -> Dictionary:
 	return {"code": 200, "body": {"ok": true}}
 
 
+## Adds the viewer's message to a room they are inside. Also renews their membership.
 func _say(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
-	if not context["rate"].call("say:" + viewer, SAYS_PER_MINUTE, 60) or not context["rate"].call("say-hour:" + viewer, SAYS_PER_HOUR, 3600):
+	if not _allow(context, "say:" + viewer, SAYS_PER_MINUTE, 60) or not _allow(context, "say-hour:" + viewer, SAYS_PER_HOUR, 3600):
 		return _fail(429, "You are talking too fast.")
 	var room := _room_of(body.get("id"))
 	if room.is_empty() or not room["members"].has(viewer):
 		return _fail(404, "Room not found.")
+	if _is_forbidden_text(body.get("body")):
+		return _fail(400, "That message contains characters that are not allowed.")
 	var text := _clean_text(body.get("body"))
 	if text.is_empty() or text.length() > max_message_chars:
 		return _fail(400, "A message needs 1 to %d characters." % max_message_chars)
@@ -201,26 +230,34 @@ func _say(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	return {"code": 200, "body": {"ok": true, "message": message}}
 
 
+## Changes a room's topic. Owner or moderator only; the viewer must be inside the room.
 func _set_topic(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	var room := _room_of(body.get("id"))
 	if room.is_empty() or not room["members"].has(viewer):
 		return _fail(404, "Room not found.")
 	if not _may_manage(room, viewer, context):
 		return _fail(403, "Only the room owner or a moderator can do that.")
+	if not _allow(context, "manage:" + viewer, MANAGES_PER_MINUTE, 60):
+		return _fail(429, "You are changing the room too fast.")
+	if _is_forbidden_text(body.get("topic", "")):
+		return _fail(400, "That topic contains characters that are not allowed.")
 	var topic := _clean_text(body.get("topic", "")).left(MAX_TOPIC_CHARS)
 	room["topic"] = topic
 	_announce(room, "%s changed the topic." % viewer)
-	if not room["official"]:
-		_save_rooms()
+	if not room["official"] and not _save_rooms():
+		return _fail(503, "The topic changed but could not be saved. It may revert after a restart.")
 	return {"code": 200, "body": {"ok": true, "room": _summary(room)}}
 
 
+## Removes a member and bans them from rejoining for KICK_SECONDS. The owner cannot be removed. Owner or moderator only.
 func _kick(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	var room := _room_of(body.get("id"))
 	if room.is_empty() or not room["members"].has(viewer):
 		return _fail(404, "Room not found.")
 	if not _may_manage(room, viewer, context):
 		return _fail(403, "Only the room owner or a moderator can do that.")
+	if not _allow(context, "manage:" + viewer, MANAGES_PER_MINUTE, 60):
+		return _fail(429, "You are changing the room too fast.")
 	var target: String = _api.resolve_user(body.get("user_id") if typeof(body.get("user_id")) == TYPE_STRING else "")
 	if target == "" or target == viewer or target == room["owner"] or not room["members"].has(target):
 		return _fail(404, "Player not found.")
@@ -230,12 +267,15 @@ func _kick(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	return {"code": 200, "body": {"ok": true}}
 
 
+## Deletes a player room and everything in it. Official rooms cannot be closed.
 func _close(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	var room := _room_of(body.get("id"))
 	if room.is_empty() or room["official"]:
 		return _fail(404, "Room not found.")
 	if not _may_manage(room, viewer, context):
 		return _fail(403, "Only the room owner or a moderator can do that.")
+	if not _allow(context, "manage:" + viewer, MANAGES_PER_MINUTE, 60):
+		return _fail(429, "You are changing the room too fast.")
 	_rooms.erase(room["id"])
 	if not _save_rooms():
 		_rooms[room["id"]] = room
@@ -243,7 +283,8 @@ func _close(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary
 	return {"code": 200, "body": {"ok": true}}
 
 
-func _delete_message(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
+## Moderators blank one message in place. The slot stays, so message ids never shift.
+func _delete_message(_viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if "content.moderate" not in context["permissions"]:
 		return _fail(403, "You do not have permission to do that.")
 	var room := _room_of(body.get("id"))
@@ -262,6 +303,7 @@ func _delete_message(viewer: String, body: Dictionary, context: Dictionary) -> D
 
 # --- helpers ----------------------------------------------------------------
 
+## A room record with no messages, members or bans.
 func _new_room(id: String, name: String, topic: String, owner: String, official: bool) -> Dictionary:
 	return {
 		"id": id, "name": name, "topic": topic, "owner": owner, "official": official,
@@ -269,6 +311,7 @@ func _new_room(id: String, name: String, topic: String, owner: String, official:
 	}
 
 
+## The public facts about a room, without its messages.
 func _summary(room: Dictionary) -> Dictionary:
 	return {
 		"id": room["id"], "name": room["name"], "topic": room["topic"], "official": room["official"],
@@ -276,12 +319,14 @@ func _summary(room: Dictionary) -> Dictionary:
 	}
 
 
+## The room with this id, or an empty dictionary when the id is unknown or not text.
 func _room_of(id) -> Dictionary:
 	if typeof(id) != TYPE_STRING or not _rooms.has(id):
 		return {}
 	return _rooms[id]
 
 
+## Appends a message with the next id and trims the oldest ones beyond `history`.
 func _add_message(room: Dictionary, from: String, text: String, system: bool) -> Dictionary:
 	var message := {
 		"id": room["next"], "from": from, "body": text, "at": Time.get_unix_time_from_system(),
@@ -294,18 +339,22 @@ func _add_message(room: Dictionary, from: String, text: String, system: bool) ->
 	return message
 
 
+## Adds a system line (join, leave, topic, removal) to a room.
 func _announce(room: Dictionary, text: String) -> void:
 	_add_message(room, "", text, true)
 
 
+## True for another player's message when the viewer and the author have blocked each other. System lines are never hidden.
 func _hidden_from(message: Dictionary, viewer: String) -> bool:
 	return not message["system"] and message["from"] != viewer and _api.is_blocked(viewer, message["from"])
 
 
+## True for the room's owner and for anyone with "content.moderate".
 func _may_manage(room: Dictionary, viewer: String, context: Dictionary) -> bool:
 	return room["owner"] == viewer or "content.moderate" in context["permissions"]
 
 
+## True while the viewer is banned from the room; an expired ban is forgotten.
 func _kicked(room: Dictionary, viewer: String) -> bool:
 	if not room["banned"].has(viewer):
 		return false
@@ -315,6 +364,7 @@ func _kicked(room: Dictionary, viewer: String) -> bool:
 	return true
 
 
+## Players who have not polled for `member_ttl_seconds` are no longer inside.
 func _drop_idle_members() -> void:
 	var cutoff := Time.get_ticks_msec() - member_ttl_seconds * 1000
 	for room in _rooms.values():
@@ -323,7 +373,34 @@ func _drop_idle_members() -> void:
 				room["members"].erase(name)
 
 
-## A room name with single spaces and no control characters, or "" when unusable.
+## Counts one action against a per-player limit. `rate` comes from the router.
+func _allow(context: Dictionary, bucket: String, limit: int, window_seconds: int) -> bool:
+	return context["rate"].call(bucket, limit, window_seconds)
+
+
+## Forgets kick bans that have run out, so a room does not keep them forever.
+func _forget_expired_bans() -> void:
+	var now := Time.get_ticks_msec()
+	for room in _rooms.values():
+		for name in room["banned"].keys():
+			if now >= int(room["banned"][name]):
+				room["banned"].erase(name)
+
+
+## Re-creates one player room from the saved list. Entries that are malformed, or whose
+## id would replace an existing room (such as an official one), are skipped.
+func _restore_saved_room(saved) -> void:
+	if typeof(saved) != TYPE_DICTIONARY or typeof(saved.get("id")) != TYPE_STRING or typeof(saved.get("name")) != TYPE_STRING:
+		return
+	var id: String = saved["id"]
+	if _rooms.has(id):
+		return
+	var topic := str(saved.get("topic", "")) if typeof(saved.get("topic", "")) == TYPE_STRING else ""
+	var owner := str(saved.get("owner", "")) if typeof(saved.get("owner", "")) == TYPE_STRING else ""
+	_rooms[id] = _new_room(id, saved["name"].left(MAX_NAME_CHARS), topic.left(MAX_TOPIC_CHARS), owner, false)
+
+
+## A room name with single spaces, or "" when it is not text or holds forbidden characters.
 func _clean_name(value) -> String:
 	var text := _clean_text(value)
 	while text.contains("  "):
@@ -331,13 +408,22 @@ func _clean_name(value) -> String:
 	return text
 
 
+## Trimmed text, or "" when the value is not text or holds forbidden characters.
 func _clean_text(value) -> String:
 	if typeof(value) != TYPE_STRING:
 		return ""
 	var text: String = value.strip_edges()
-	return "" if _control_chars.search(text) != null else text
+	return "" if _forbidden_chars.search(text) != null else text
 
 
+## True when the value is not text or holds forbidden characters. Empty text is allowed.
+func _is_forbidden_text(value) -> bool:
+	if typeof(value) != TYPE_STRING:
+		return true
+	return _forbidden_chars.search(value.strip_edges()) != null
+
+
+## The decoded value of `key` in a "a=1&b=2" query string, or "" when it is absent.
 func _query_value(query: String, key: String) -> String:
 	for pair in query.split("&"):
 		if pair.get_slice("=", 0) == key:
@@ -345,6 +431,7 @@ func _query_value(query: String, key: String) -> String:
 	return ""
 
 
+## Writes the player rooms (not official ones, not messages) to the "rooms" document.
 func _save_rooms() -> bool:
 	var items: Array = []
 	for room in _rooms.values():
@@ -353,5 +440,6 @@ func _save_rooms() -> bool:
 	return _documents.write_document("rooms", {"v": 1, "items": items})
 
 
+## An error reply in the shape the router expects.
 func _fail(code: int, message: String) -> Dictionary:
 	return {"code": code, "body": {"ok": false, "error": message}}

@@ -1,11 +1,17 @@
 extends RefCounted
-## Private messages between friends.
+## Private messages between two players.
 ##
 ## Rules, all enforced here and never by the client:
-##   - Only friends can start or continue a conversation, and never across a block.
-##   - A blocked player cannot read or send; the answers match "no such player".
+##   - Sending needs a current friendship. If two players stop being friends, they can
+##     still read the history they already have, but neither can send.
+##   - A block in either direction hides the conversation and rejects every action; the
+##     answers match "no such player".
 ##   - You can delete only your own messages (the text is removed, the slot stays).
-##   - Reports keep a copy of the message so staff can act even after deletion.
+##   - You can report only the other player's messages that still exist. A report keeps a
+##     copy of the text, so staff can act even if the sender deletes it afterwards.
+##   - Text with control characters or text-direction overrides is rejected, not cleaned.
+##   - Limits per player: message length and send speed, reports, and how fast threads
+##     and the conversation list can be requested.
 ## Each conversation is one document, so removing this module leaves core data untouched.
 
 const PAGE_SIZE := 50
@@ -13,6 +19,8 @@ const MAX_REPORTS := 1000
 const MAX_REASON_CHARS := 200
 const REPORTS_PER_HOUR := 10
 const SENDS_PER_HOUR := 300
+const THREAD_POLLS_PER_MINUTE := 120
+const LIST_POLLS_PER_MINUTE := 30
 
 var max_message_chars := 1000
 var max_history := 500
@@ -23,9 +31,11 @@ var _events
 var _documents
 var _index: Dictionary = {}
 var _loaded: Dictionary = {}
-var _control_chars := RegEx.new()
+## Matches control characters and the invisible text-direction overrides used to spoof names.
+var _forbidden_chars := RegEx.new()
 
 
+## Reads the settings and the conversation index. Returns a message instead of true when core.api, document storage or the index is unavailable.
 func module_start(context: Dictionary) -> Variant:
 	_api = context["services"].get_service("core.api")
 	if _api == null:
@@ -37,7 +47,7 @@ func module_start(context: Dictionary) -> Variant:
 	max_message_chars = clampi(int(context["config"].get("max_message_chars", 1000)), 1, 4000)
 	max_history = clampi(int(context["config"].get("max_history", 500)), 10, 5000)
 	sends_per_minute = clampi(int(context["config"].get("sends_per_minute", 20)), 1, 120)
-	_control_chars.compile("[\\x01-\\x08\\x0B-\\x1F\\x7F]")
+	_forbidden_chars.compile("[\\x01-\\x08\\x0B-\\x1F\\x7F\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
 	var loaded: Dictionary = _documents.read_document("index", {"v": 1, "peers": {}})
 	if not loaded.get("ok", false) or typeof(loaded["data"].get("peers")) != TYPE_DICTIONARY:
 		return "message index could not be read"
@@ -46,19 +56,21 @@ func module_start(context: Dictionary) -> Variant:
 	return true
 
 
+## Forgets the in-memory copies. Saved conversations are left untouched.
 func module_stop(_context: Dictionary) -> void:
 	_loaded.clear()
 	_index = {}
 
 
+## Routes the /v1/messages/* requests. Anything else is 404.
 func handle(method: String, endpoint: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	var path := endpoint.get_slice("?", 0)
 	var query := endpoint.get_slice("?", 1) if endpoint.contains("?") else ""
 	var viewer: String = context["viewer"]
 	if method == "GET":
 		match path:
-			"/v1/messages/conversations": return _conversations(viewer)
-			"/v1/messages/thread": return _thread(viewer, query)
+			"/v1/messages/conversations": return _conversations(viewer, context)
+			"/v1/messages/thread": return _thread(viewer, query, context)
 			"/v1/messages/reports": return _reports(context)
 	elif method == "POST":
 		match path:
@@ -70,7 +82,11 @@ func handle(method: String, endpoint: String, body: Dictionary, context: Diction
 
 # --- reading ----------------------------------------------------------------
 
-func _conversations(viewer: String) -> Dictionary:
+## Every conversation the viewer has, newest first, with the last message and unread count.
+## Conversations with players the viewer has blocked (or who blocked them) are left out.
+func _conversations(viewer: String, context: Dictionary) -> Dictionary:
+	if not context["rate"].call("list:" + viewer, LIST_POLLS_PER_MINUTE, 60):
+		return _fail(429, "You are refreshing too fast.")
 	var me: String = _api.user_id_of(viewer)
 	var rows: Array = []
 	var unread_total := 0
@@ -89,7 +105,11 @@ func _conversations(viewer: String) -> Dictionary:
 	return {"code": 200, "body": {"ok": true, "conversations": rows, "unread": unread_total}}
 
 
-func _thread(viewer: String, query: String) -> Dictionary:
+## Messages newer than `after` (at most PAGE_SIZE, the newest ones). Reading a thread
+## marks everything in it as read for the viewer.
+func _thread(viewer: String, query: String, context: Dictionary) -> Dictionary:
+	if not context["rate"].call("thread:" + viewer, THREAD_POLLS_PER_MINUTE, 60):
+		return _fail(429, "You are refreshing too fast.")
 	var peer := _peer_from(viewer, _query_value(query, "user_id"))
 	if peer == "":
 		return _fail(404, "Player not found.")
@@ -113,12 +133,15 @@ func _thread(viewer: String, query: String) -> Dictionary:
 
 # --- writing ----------------------------------------------------------------
 
+## Appends a message from the viewer to a friend, then tells other modules via "messenger.sent".
 func _send(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not context["rate"].call("send:" + viewer, sends_per_minute, 60) or not context["rate"].call("send-hour:" + viewer, SENDS_PER_HOUR, 3600):
 		return _fail(429, "You are sending messages too fast.")
 	var peer := _peer_from(viewer, body.get("user_id"))
 	if peer == "" or not _api.are_friends(viewer, peer):
 		return _fail(404, "Player not found.")
+	if _is_forbidden_text(body.get("body")):
+		return _fail(400, "That message contains characters that are not allowed.")
 	var text := _clean_text(body.get("body"))
 	if text.is_empty() or text.length() > max_message_chars:
 		return _fail(400, "A message needs 1 to %d characters." % max_message_chars)
@@ -137,6 +160,7 @@ func _send(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	return {"code": 200, "body": {"ok": true, "message": _public(message, me)}}
 
 
+## Blanks one of the viewer's own messages. The slot stays so ids never shift.
 func _delete(viewer: String, body: Dictionary) -> Dictionary:
 	var peer := _peer_from(viewer, body.get("user_id"))
 	if peer == "":
@@ -154,6 +178,7 @@ func _delete(viewer: String, body: Dictionary) -> Dictionary:
 	return {"code": 200, "body": {"ok": true}}
 
 
+## Saves a copy of one of the other player's messages for moderators.
 func _report(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not context["rate"].call("report:" + viewer, REPORTS_PER_HOUR, 3600):
 		return _fail(429, "Too many reports. Try again later.")
@@ -179,6 +204,7 @@ func _report(viewer: String, body: Dictionary, context: Dictionary) -> Dictionar
 	return {"code": 200, "body": {"ok": true}}
 
 
+## The saved reports. Only players with "content.moderate" may read them.
 func _reports(context: Dictionary) -> Dictionary:
 	if "content.moderate" not in context["permissions"]:
 		return _fail(403, "You do not have permission to do that.")
@@ -201,16 +227,24 @@ func _peer_from(viewer: String, lookup) -> String:
 	return peer
 
 
-## Trimmed text without control characters, or "" when the value is not a string.
+## Trimmed text, or "" when the value is not text or holds forbidden characters.
 func _clean_text(value) -> String:
 	if typeof(value) != TYPE_STRING:
 		return ""
 	var text: String = value.strip_edges()
-	if _control_chars.search(text) != null:
+	if _forbidden_chars.search(text) != null:
 		return ""
 	return text
 
 
+## True when the value is not text or holds forbidden characters. Empty text is allowed.
+func _is_forbidden_text(value) -> bool:
+	if typeof(value) != TYPE_STRING:
+		return true
+	return _forbidden_chars.search(value.strip_edges()) != null
+
+
+## The decoded value of `key` in a "a=1&b=2" query string, or "" when it is absent.
 func _query_value(query: String, key: String) -> String:
 	for pair in query.split("&"):
 		if pair.get_slice("=", 0) == key:
@@ -218,6 +252,7 @@ func _query_value(query: String, key: String) -> String:
 	return ""
 
 
+## The message with this numeric id, or an empty dictionary when the id is not a number or unknown.
 func _find(conversation: Dictionary, id) -> Dictionary:
 	if typeof(id) != TYPE_INT and typeof(id) != TYPE_FLOAT:
 		return {}
@@ -227,6 +262,7 @@ func _find(conversation: Dictionary, id) -> Dictionary:
 	return {}
 
 
+## Messages from the other player that arrived after the viewer's read pointer and still exist.
 func _unread(conversation: Dictionary, me: String) -> int:
 	var seen := int(conversation["read"].get(me, 0))
 	var count := 0
@@ -247,6 +283,7 @@ func _public(message: Dictionary, me: String) -> Dictionary:
 	}
 
 
+## The document name for a pair of players. It is the same whichever order the two ids are given in.
 func _key(first: String, second: String) -> String:
 	var ids := [first, second]
 	ids.sort()
@@ -254,6 +291,8 @@ func _key(first: String, second: String) -> String:
 	return "c%s_%s" % [str(ids[0]).replace("-", ""), str(ids[1]).replace("-", "")]
 
 
+## The conversation document, read once and then kept in memory. Only the 200 most recently
+## opened conversations stay cached; older ones are read from storage again when needed.
 func _load(first: String, second: String) -> Dictionary:
 	var key := _key(first, second)
 	if not _loaded.has(key):
@@ -264,11 +303,13 @@ func _load(first: String, second: String) -> Dictionary:
 	return _loaded[key]
 
 
+## Saves one conversation document. False when storage refused the write.
 func _store(conversation: Dictionary) -> bool:
 	return _documents.write_document(str(conversation["key"]), conversation)
 
 
-## Both players list each other, so either can find the conversation.
+## Records that the two players share a conversation (each lists the other) and saves the
+## index only when something was added.
 func _remember_pair(first: String, second: String) -> bool:
 	var changed := false
 	for pair in [[first, second], [second, first]]:
@@ -280,5 +321,6 @@ func _remember_pair(first: String, second: String) -> bool:
 	return not changed or _documents.write_document("index", _index)
 
 
+## An error reply in the shape the router expects.
 func _fail(code: int, message: String) -> Dictionary:
 	return {"code": code, "body": {"ok": false, "error": message}}

@@ -1,5 +1,7 @@
 extends "res://modules/messenger/messenger_window.gd"
 ## A private conversation with one friend, in its own window.
+## The owner (messenger_desktop.gd) polls the server, passes the messages to `show_thread`
+## and supplies `send_message` and `report_message`. This window never talks to the server itself.
 
 var peer := ""
 var log: RichTextLabel
@@ -12,6 +14,7 @@ var send_message: Callable
 var report_message: Callable
 
 
+## Creates the log, the text box and the buttons for a conversation with `friend`.
 func build(friend: String) -> void:
 	peer = friend
 	set_heading("%s — Instant Message" % peer)
@@ -40,7 +43,8 @@ func build(friend: String) -> void:
 	input.grab_focus.call_deferred()
 
 
-## Called with the server's reply for this conversation.
+## Redraws the log from the server's messages. Does nothing when the newest message and
+## the message count are unchanged, so a poll does not reset scrolling or a text selection.
 func show_thread(messages: Array) -> void:
 	var signature := "%d:%s" % [messages.size(), str(messages.back().get("id", 0)) + str(messages.back().get("deleted", false)) if not messages.is_empty() else ""]
 	_messages = messages
@@ -56,15 +60,17 @@ func show_thread(messages: Array) -> void:
 		_add_line(message)
 
 
+## Shows one line of status text under the log; an empty string clears it.
 func show_notice(text: String) -> void:
 	notice.text = text
 
 
+## Appends one message with its time (UTC), who wrote it, and the text as plain text.
 func _add_line(message: Dictionary) -> void:
 	var mine: bool = message.get("mine", false)
 	var stamp := Time.get_datetime_dict_from_unix_time(int(message.get("at", 0)))
 	log.push_color(style.muted_color())
-	log.add_text("[%02d:%02d] " % [stamp.hour, stamp.minute])
+	log.add_text("[%02d:%02d UTC] " % [stamp.hour, stamp.minute])
 	log.pop()
 	log.push_color(style.highlight_color() if mine else style.text_color())
 	log.push_bold()
@@ -79,6 +85,7 @@ func _add_line(message: Dictionary) -> void:
 		log.add_text(str(message.get("body", "")) + "\n")
 
 
+## Sends the typed text through `send_message`. The server decides whether it is accepted.
 func _send() -> void:
 	var text := input.text.strip_edges()
 	if text == "":
@@ -88,11 +95,13 @@ func _send() -> void:
 	poll_in = 0.3
 
 
+## Asks the owner to report the newest message from the other player that still exists.
+## The result of the report arrives later through the owner, which shows it as a notice.
 func _report_last() -> void:
 	for index in range(_messages.size() - 1, -1, -1):
 		var message: Dictionary = _messages[index]
 		if not message.get("mine", false) and not message.get("deleted", false):
 			report_message.call(peer, int(message.get("id", 0)))
-			show_notice("Reported. A moderator will look at it.")
+			show_notice("Sending report…")
 			return
 	show_notice("There is no message from %s to report." % peer)

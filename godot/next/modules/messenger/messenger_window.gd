@@ -1,7 +1,8 @@
 extends Window
-## A themed, draggable window with its own title bar: minimize, maximize and close.
+## A themed, draggable window with its own title bar: hide ("–"), maximize and close.
 ## Messenger windows are embedded in the game, so they float over any screen
 ## (even the 3D world) and work the same on phones and desktops.
+## Subclasses put their content in `body` and call `set_heading`.
 
 signal closed(window)
 
@@ -13,6 +14,7 @@ var _normal_size := Vector2i.ZERO
 var _maximized := false
 
 
+## Applies the style and creates the frame. `window_size` and `start_position` are in app units.
 func setup(messenger_style, title: String, window_size: Vector2i, start_position: Vector2i) -> void:
 	style = messenger_style
 	borderless = true
@@ -40,15 +42,20 @@ func setup(messenger_style, title: String, window_size: Vector2i, start_position
 	close_requested.connect(close)
 
 
+## Sets the text in the title bar.
 func set_heading(text: String) -> void:
 	title_label.text = text
 
 
+## Closes the window for good: tells the owner (via `closed`), then frees it.
+## The title bar's "–" button only hides the window; it can be shown again.
 func close() -> void:
 	hide()
 	closed.emit(self)
+	queue_free()
 
 
+## The title bar: the heading text plus the hide, maximize and close buttons. Dragging it moves the window.
 func _title_bar(title: String) -> PanelContainer:
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", style.title_style())
@@ -66,6 +73,7 @@ func _title_bar(title: String) -> PanelContainer:
 	return bar
 
 
+## One small flat title-bar button.
 func _bar_button(text: String, action: Callable) -> Button:
 	var item := Button.new()
 	item.text = text
@@ -77,6 +85,8 @@ func _bar_button(text: String, action: Callable) -> Button:
 	return item
 
 
+## Moves the window while the left button is held on the title bar, keeping at least part
+## of the bar on screen so the window can always be grabbed again.
 func _drag(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_dragging = event.pressed
@@ -86,6 +96,7 @@ func _drag(event: InputEvent) -> void:
 		position = (position + Vector2i(event.relative)).clamp(Vector2i(-size.x + style.px(50), 0), limit - Vector2i(style.px(50), style.px(30)))
 
 
+## Fills the visible area, or returns to the size the window had before.
 func _toggle_maximize() -> void:
 	var area: Vector2i = Vector2i(get_parent().get_viewport().get_visible_rect().size)
 	_maximized = not _maximized

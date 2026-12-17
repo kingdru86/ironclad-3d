@@ -3,7 +3,9 @@ extends CanvasLayer
 ## conversation or chat room. It floats above every screen, including the 3D world.
 ##
 ## It talks to the server only through the app's remote service, and only while the
-## messenger module is on and a player is signed in. Everything else is a window.
+## messenger module is on and a player is signed in. When that stops being true every
+## window is closed. It does the polling for all windows (they only draw what they are
+## given) and skips a polling round whenever MAX_QUEUE requests are already waiting.
 
 const BuddyWindow = preload("res://modules/messenger/buddy_window.gd")
 const ChatWindow = preload("res://modules/messenger/chat_window.gd")
@@ -14,6 +16,9 @@ const LIST_SECONDS := 20.0
 const CHAT_SECONDS := 3.0
 const ROOM_SECONDS := 2.0
 const MAX_QUEUE := 6
+## At most this many chat windows open by themselves for one list refresh, so a player
+## returning to many unread chats is not buried in windows.
+const MAX_AUTO_POPUPS := 3
 
 var app
 var style
@@ -28,6 +33,7 @@ var _known_unread := {}
 var _opened := 0
 
 
+## Creates the launcher button and starts listening to server replies. Called once by the app.
 func setup(owner_app) -> void:
 	app = owner_app
 	layer = 90
@@ -54,10 +60,12 @@ func setup(owner_app) -> void:
 	app.remote_auth.completed.connect(_on_reply)
 
 
+## True while the messenger module is on and a player is signed in.
 func active() -> bool:
 	return app.messenger_active()
 
 
+## The launcher button: creates the buddy list the first time, then shows or hides it.
 func toggle_buddy_list() -> void:
 	if buddy == null or not is_instance_valid(buddy):
 		buddy = BuddyWindow.new()
@@ -74,12 +82,15 @@ func toggle_buddy_list() -> void:
 		refresh_all()
 
 
+## Sets the presence state ("online", "away" or "invisible") through the presence module.
+## Does nothing when that module is off.
 func set_status(state: String) -> void:
 	var provider = app.module_manager.modules.get("presence", {}).get("provider")
 	if provider != null and provider.has_method("set_state"):
 		provider.set_state(state)
 
 
+## Requests fresh friends, presence-aware friend data and conversations, and redraws the buddy list.
 func refresh_all() -> void:
 	app.remote_auth.list_friends()
 	app.remote_auth.list_conversations()
@@ -87,10 +98,12 @@ func refresh_all() -> void:
 		buddy.refresh()
 
 
+## Requests the room list; the reply updates the buddy list.
 func refresh_rooms() -> void:
 	app.remote_auth.list_rooms()
 
 
+## Opens (or brings forward) the private chat window for `friend` and loads the conversation.
 func open_chat(friend: String) -> void:
 	if chats.has(friend) and is_instance_valid(chats[friend]):
 		chats[friend].show()
@@ -101,13 +114,16 @@ func open_chat(friend: String) -> void:
 	window.setup(style, "", _fit(Vector2i(340, 440)), _next_position())
 	window.build(friend)
 	window.send_message = func(peer, text): app.remote_auth.send_chat_message(peer, text)
-	window.report_message = func(peer, id): app.remote_auth.report_chat_message(peer, id, "Reported from the messenger")
+	window.report_message = func(peer, id): app.remote_auth.report_chat_message(peer, id, "Reported from the messenger window")
 	window.closed.connect(func(_w): chats.erase(friend))
 	chats[friend] = window
 	window.show()
 	app.remote_auth.open_thread(friend)
 
 
+## Opens (or brings forward) the window for room `id`, joins the room and loads its messages.
+## Closing the window leaves the room. A window hidden with "–" stops polling, so the server
+## drops the player from the room after its idle timeout.
 func open_room(id: String) -> void:
 	if room_windows.has(id) and is_instance_valid(room_windows[id]):
 		room_windows[id].show()
@@ -123,9 +139,8 @@ func open_room(id: String) -> void:
 	window.build(id, room_name, str(app.remote_auth.account.get("username", "")))
 	window.friends = app.social.friends
 	window.say = func(room_id, text): app.remote_auth.say_in_room(room_id, text)
-	window.leave = func(room_id): app.remote_auth.leave_room(room_id)
 	window.open_chat = open_chat
-	window.befriend = func(name): app.remote_auth.send_friend_request(name); buddy_notice("Friend request sent to %s." % name)
+	window.befriend = _send_friend_request
 	window.set_topic = func(room_id, topic): app.remote_auth.set_room_topic(room_id, topic)
 	window.kick = func(room_id, name): app.remote_auth.kick_from_room(room_id, name)
 	window.closed.connect(func(_w): room_windows.erase(id); app.remote_auth.leave_room(id))
@@ -135,12 +150,21 @@ func open_room(id: String) -> void:
 	app.remote_auth.poll_room(id, 0)
 
 
+## Sends a friend request and tells the player it was sent. The answer arrives later
+## through the friends reply.
+func _send_friend_request(name: String) -> void:
+	app.remote_auth.send_friend_request(name)
+	buddy_notice("Sending a friend request to %s…" % name)
+
+
+## Shows one line of text at the bottom of the buddy list, if it is open.
 func buddy_notice(text: String) -> void:
 	if buddy != null and is_instance_valid(buddy):
 		buddy.notify(text)
 
 
-## Windows are sized in the same units as the rest of the app and never larger than the screen.
+## Converts a size given in screen pixels into app units and limits it to the visible area
+## (leaving room for the launcher and the edges).
 func _fit(wanted_pixels: Vector2i) -> Vector2i:
 	var area := Vector2i(app.get_viewport().get_visible_rect().size)
 	var wanted := Vector2i(style.px(wanted_pixels.x), style.px(wanted_pixels.y))
@@ -153,11 +177,13 @@ func _screen_zoom() -> float:
 	return virtual_width / maxf(1.0, float(app.get_viewport().get_window().size.x))
 
 
+## A start position that moves a little for each new window, so they do not sit exactly on top of each other.
 func _next_position() -> Vector2i:
 	_opened += 1
 	return Vector2i(style.px(30 + (_opened % 6) * 18), style.px(90 + (_opened % 6) * 18))
 
 
+## Every frame: shows or hides the launcher (twice a second), and sends the polls that are due.
 func _process(delta: float) -> void:
 	_visible_check += delta
 	if _visible_check >= 0.5:
@@ -186,6 +212,7 @@ func _process(delta: float) -> void:
 			app.remote_auth.poll_room(id, window.after)
 
 
+## Frees every messenger window without telling the server (the session has ended).
 func _close_everything() -> void:
 	for window in chats.values() + room_windows.values():
 		if is_instance_valid(window):
@@ -206,8 +233,10 @@ func _on_reply(result: Dictionary) -> void:
 		_on_conversations(result)
 	elif path == "/v1/messages/send" and not result.get("ok", false):
 		_notice_all_chats(str(result.get("message", "That message was not sent.")))
+	elif path == "/v1/messages/report":
+		_notice_all_chats("Report sent. A moderator can review it." if result.get("ok", false) else str(result.get("message", "The report was not sent.")))
 	elif path == "/v1/rooms/list" and result.get("ok", false):
-		rooms = result.get("rooms", [])
+		rooms = _array(result.get("rooms"))
 		if buddy != null and is_instance_valid(buddy):
 			buddy.refresh()
 	elif path.begins_with("/v1/rooms/messages"):
@@ -219,26 +248,35 @@ func _on_reply(result: Dictionary) -> void:
 			buddy.refresh()
 
 
+## Shows a thread reply in the window of the player it belongs to, if that window is open.
 func _on_thread(result: Dictionary) -> void:
-	var peer := str(result.get("peer", {}).get("username", ""))
+	var peer := str(_dict(result.get("peer")).get("username", ""))
 	if result.get("ok", false) and chats.has(peer):
-		chats[peer].show_thread(result.get("messages", []))
+		chats[peer].show_thread(_array(result.get("messages")))
 		chats[peer].show_notice("")
 
 
+## Handles the conversation list: opens a chat window for friends with new unread messages
+## (when the buddy list is open and "Pop up new messages" is on, at most MAX_AUTO_POPUPS at a
+## time), redraws the buddy list and shows the total unread count on the launcher.
 func _on_conversations(result: Dictionary) -> void:
-	for row in result.get("conversations", []):
-		var peer := str(row.get("peer", {}).get("username", ""))
-		var unread := int(row.get("unread", 0))
-		if unread > int(_known_unread.get(peer, 0)) and buddy != null and is_instance_valid(buddy) and buddy.pop_up_messages and not chats.has(peer):
+	var popped := 0
+	for row in _array(result.get("conversations")):
+		var peer := str(_dict(_dict(row).get("peer")).get("username", ""))
+		var unread := int(_dict(row).get("unread", 0))
+		var may_pop: bool = buddy != null and is_instance_valid(buddy) and buddy.pop_up_messages
+		if peer != "" and unread > int(_known_unread.get(peer, 0)) and may_pop and not chats.has(peer) and popped < MAX_AUTO_POPUPS:
 			open_chat(peer)
+			popped += 1
 		_known_unread[peer] = unread
 	if buddy != null and is_instance_valid(buddy):
 		buddy.refresh()
-	var total: int = result.get("unread", 0)
+	var total := int(result.get("unread", 0))
 	launcher.text = "✉  MESSENGER" + ("  (%d)" % total if total > 0 else "")
 
 
+## Shows a room reply in the room's window, or an explanation when the server refused
+## (for example after the player was removed or the room closed).
 func _on_room_messages(path: String, result: Dictionary) -> void:
 	var id := path.get_slice("id=", 1).get_slice("&", 0).uri_decode()
 	if not room_windows.has(id):
@@ -250,14 +288,27 @@ func _on_room_messages(path: String, result: Dictionary) -> void:
 		room_windows[id].show_messages({"messages": [{"system": true, "body": str(result.get("message", "You are not in this room."))}]})
 
 
+## Reports a failed room action in the buddy list. A new room is opened as soon as it exists.
 func _on_room_action(path: String, result: Dictionary) -> void:
 	if not result.get("ok", false):
 		buddy_notice(str(result.get("message", "That did not work.")))
 	if path == "/v1/rooms/create" and result.get("ok", false):
 		refresh_rooms()
-		open_room(str(result.get("room", {}).get("id", "")))
+		open_room(str(_dict(result.get("room")).get("id", "")))
 
 
+## Shows a line of status text in every open chat window. A reply does not say which window
+## asked, so every window shows it.
 func _notice_all_chats(text: String) -> void:
 	for window in chats.values():
 		window.show_notice(text)
+
+
+## The value when it is a dictionary, otherwise an empty one, so an unexpected reply cannot crash the UI.
+func _dict(value) -> Dictionary:
+	return value if typeof(value) == TYPE_DICTIONARY else {}
+
+
+## The value when it is an array, otherwise an empty one.
+func _array(value) -> Array:
+	return value if typeof(value) == TYPE_ARRAY else []

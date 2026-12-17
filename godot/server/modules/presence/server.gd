@@ -16,6 +16,7 @@ var _api
 var _seen: Dictionary = {}
 
 
+## Reads the settings and starts with nobody tracked. Returns a message instead of true when core.api is missing.
 func module_start(context: Dictionary) -> Variant:
 	_api = context["services"].get_service("core.api")
 	if _api == null:
@@ -26,10 +27,12 @@ func module_start(context: Dictionary) -> Variant:
 	return true
 
 
+## Forgets everyone. Presence is never saved.
 func module_stop(_context: Dictionary) -> void:
 	_seen.clear()
 
 
+## Routes POST /v1/presence/heartbeat and GET /v1/presence/friends. Anything else is 404.
 func handle(method: String, endpoint: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	var path := endpoint.get_slice("?", 0)
 	var viewer: String = context["viewer"]
@@ -40,6 +43,7 @@ func handle(method: String, endpoint: String, body: Dictionary, context: Diction
 	return {"code": 404, "body": {"ok": false, "error": "Not found."}}
 
 
+## Records the viewer's state ("online", "away" or "invisible") and the time. Invisible players are tracked but never reported.
 func _heartbeat(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not context["rate"].call("heartbeat:" + viewer, HEARTBEATS_PER_MINUTE, 60):
 		return {"code": 429, "body": {"ok": false, "error": "Too many heartbeats."}}
@@ -54,6 +58,7 @@ func _heartbeat(viewer: String, body: Dictionary, context: Dictionary) -> Dictio
 	return {"code": 200, "body": {"ok": true, "ttl_seconds": ttl_seconds}}
 
 
+## The viewer's friends who are online or away right now, leaving out blocked players, invisible players and expired entries.
 func _friends(viewer: String, context: Dictionary) -> Dictionary:
 	if not context["rate"].call("poll:" + viewer, POLLS_PER_MINUTE, 60):
 		return {"code": 429, "body": {"ok": false, "error": "Too many requests."}}
@@ -68,10 +73,12 @@ func _friends(viewer: String, context: Dictionary) -> Dictionary:
 	return {"code": 200, "body": {"ok": true, "friends": online}}
 
 
+## True when the last heartbeat is older than `ttl_seconds`.
 func _expired(entry: Dictionary) -> bool:
 	return Time.get_ticks_msec() - int(entry["at"]) > ttl_seconds * 1000
 
 
+## Drops every expired entry.
 func _prune() -> void:
 	for name in _seen.keys():
 		if _expired(_seen[name]):
