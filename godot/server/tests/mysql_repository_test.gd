@@ -18,6 +18,12 @@ func _initialize():
 	check(original.accounts.is_empty(),"isolated empty database")
 	var fixture={"alice":{"username":"alice","user_id":"101-2345","password":"legacyhash","bio":"MySQL persistence ✓ '; DROP TABLE ironclad_auth_accounts; --","status":"Online","friends":[],"requests":[],"characters":[],"user_level":10}}
 	check(adapter.save_accounts(fixture),"transaction persists account")
+	var document:Dictionary=adapter.load_document("module-test","preferences")
+	check(document.get("ok",false) and not document.exists,"missing namespaced document is explicit")
+	check(adapter.save_document("module-test","preferences",{"portrait":"female-ranger"},0),"module document persists")
+	document=adapter.load_document("module-test","preferences")
+	check(document.get("ok",false) and document.data.portrait=="female-ranger" and int(document.revision)==1,"module document reads with revision")
+	check(not adapter.save_document("module-test","preferences",{"portrait":"forged"},0),"stale module document cannot overwrite")
 	var second=load("res://storage/mysql/repository.gd").new()
 	second.query_directory=adapter.query_directory
 	var loaded:Dictionary=second.load_accounts()

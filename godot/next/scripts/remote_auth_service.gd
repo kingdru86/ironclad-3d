@@ -10,6 +10,8 @@ var session_token := ""
 var request:HTTPRequest
 var pending_path := ""
 var queued_requests:Array[Dictionary]=[]
+var pending_bearer:=""
+var pending_authorized:=false
 
 func _init():
 	var cfg=ConfigFile.new()
@@ -60,24 +62,30 @@ func list_admin_accounts():
 func set_account_level(user_id:String, user_level:int):
 	_request("/v1/admin/account/level",{"user_id":user_id,"user_level":user_level},true)
 
-func _request(path:String,body:Dictionary,authorized:=false,method:=HTTPClient.METHOD_POST):
+func _request(path:String,body:Dictionary,authorized:=false,method:=HTTPClient.METHOD_POST,bearer_override:Variant=null):
+	var bearer=session_token if bearer_override==null else str(bearer_override)
 	if request!=null and is_instance_valid(request):
-		queued_requests.append({"path":path,"body":body,"authorized":authorized,"method":method})
+		queued_requests.append({"path":path,"body":body,"authorized":authorized,"method":method,"bearer":bearer})
 		return
 	request=HTTPRequest.new(); add_child(request); request.request_completed.connect(_response)
 	request.timeout=30.0
 	pending_path=path
+	pending_bearer=bearer; pending_authorized=authorized
 	var headers=PackedStringArray(["Content-Type: application/json"])
-	if authorized: headers.append("Authorization: Bearer "+session_token)
+	if authorized: headers.append("Authorization: Bearer "+bearer)
 	var result=request.request(api_url+path,headers,method,JSON.stringify(body) if method!=HTTPClient.METHOD_GET else "")
 	if result!=OK:
 		request.queue_free(); request=null
 		completed.emit({"ok":false,"path":path,"message":"Authentication server is unavailable."})
 		call_deferred("_next_request")
 
+func request_json(path:String,body:Dictionary={},authorized:=true,method:=HTTPClient.METHOD_POST):
+	_request(path,body,authorized,method)
+
 func _response(result:int,status:int,_headers:PackedStringArray,body:PackedByteArray):
 	if request!=null: request.queue_free(); request=null
 	call_deferred("_next_request")
+	if pending_authorized and pending_bearer!=session_token: return
 	var parsed=JSON.parse_string(body.get_string_from_utf8())
 	if status==401:
 		session_token=""; account={}; _save_session()
@@ -92,12 +100,14 @@ func _response(result:int,status:int,_headers:PackedStringArray,body:PackedByteA
 	var result_payload:Dictionary={"ok":bool(parsed.get("ok",false)),"message":"Server authentication complete." if parsed.get("ok",false) else str(parsed.get("error","Authentication failed.")),"account":account,"path":pending_path}
 	for key in ["profile","friends","requests","characters","accepted","accounts"]:
 		if parsed.has(key): result_payload[key]=parsed[key]
+	for key in parsed:
+		if not result_payload.has(key): result_payload[key]=parsed[key]
 	completed.emit(result_payload)
 
 func _next_request():
 	if request!=null or queued_requests.is_empty(): return
 	var next:Dictionary=queued_requests.pop_front()
-	_request(next.path,next.body,next.authorized,next.method)
+	_request(next.path,next.body,next.authorized,next.method,next.bearer)
 
 func _save_session():
 	var cfg=ConfigFile.new(); cfg.set_value("session","token",session_token); cfg.set_value("session","api_url",api_url); cfg.save(SESSION_PREFS)

@@ -1,54 +1,105 @@
 extends RefCounted
-# Cosmetic only. No account or gameplay authority.
-const PREFS = "user://ironclad_appearance.cfg"
-const THEMES = [["system","System",""],["dark","Dark","#c6a46a"],["light","Light","#92703a"],["aries","Aries — Aquamarine","#42dcca"],["taurus","Taurus — Diamond","#dcecff"],["gemini","Gemini — Emerald","#00c878"],["cancer","Cancer — Alexandrite","#ad69dd"],["leo","Leo — Ruby","#e83145"],["virgo","Virgo — Peridot","#a5c639"],["libra","Libra — Sapphire","#649eff"],["scorpio","Scorpio — Tourmaline","#e85b98"],["sagittarius","Sagittarius — Topaz","#e6a332"],["capricorn","Capricorn — Tanzanite","#8270ed"],["aquarius","Aquarius — Garnet","#d65b79"],["pisces","Pisces — Amethyst","#a76ce5"]]
-var selected := "system"
+signal changed
+const PREFS="user://ironclad_appearance.cfg"
+const Definition=preload("res://scripts/ui_theme_definition.gd")
+var THEMES:Array=[]
+var definitions:Dictionary={}
+var selected:="system"
+var selected_header:="theme"
+
 func _init():
-	var cfg := ConfigFile.new()
-	if cfg.load(PREFS) == OK:
-		var saved := str(cfg.get_value("appearance", "theme", "system"))
-		for entry in THEMES:
-			if entry[0] == saved:
-				selected = saved
-func select_theme(id: String) -> Error:
-	for entry in THEMES:
-		if entry[0] == id:
-			var cfg := ConfigFile.new()
-			cfg.load(PREFS)
-			cfg.set_value("appearance", "theme", id)
-			var result := cfg.save(PREFS)
-			if result == OK:
-				selected = id
-			return result
-	return ERR_INVALID_PARAMETER
+	var catalog="res://modules/zodiac-themes/catalog.json"
+	if FileAccess.file_exists(catalog):
+		var paths=JSON.parse_string(FileAccess.get_file_as_string(catalog))
+		if paths is Array:
+			for path in paths:
+				if ResourceLoader.exists(str(path)):
+					var d=load(str(path))
+					if d is Resource: definitions[d.id]=d
+	if definitions.is_empty():
+		for id in ["system","dark","light"]:
+			var fallback=Definition.new(); fallback.id=id; fallback.label=id.capitalize(); definitions[id]=fallback
+	for id in definitions:
+		var d=definitions[id]
+		THEMES.append([id,d.label+(" — "+d.gemstone if not d.gemstone.is_empty() else ""),d.primary.to_html()])
+	var cfg=ConfigFile.new()
+	if cfg.load(PREFS)==OK:
+		var saved=str(cfg.get_value("appearance","theme","system"))
+		if definitions.has(saved): selected=saved
+		var header=str(cfg.get_value("appearance","header","theme"))
+		if header=="theme" or definitions.has(header): selected_header=header
+
+func select_theme(id:String) -> Error:
+	if not definitions.has(id): return ERR_INVALID_PARAMETER
+	var before=selected; selected=id
+	var error=_save()
+	if error!=OK: selected=before
+	else: changed.emit()
+	return error
+
+func select_header(id:String) -> Error:
+	if id!="theme" and (not definitions.has(id) or definitions[id].gemstone.is_empty()): return ERR_INVALID_PARAMETER
+	var before=selected_header; selected_header=id
+	var error=_save()
+	if error!=OK: selected_header=before
+	else: changed.emit()
+	return error
+
+func _save() -> Error:
+	var cfg=ConfigFile.new(); cfg.load(PREFS)
+	cfg.set_value("appearance","theme",selected); cfg.set_value("appearance","header",selected_header)
+	return cfg.save(PREFS)
+
 func resolved() -> String:
-	if selected == "system":
-		return "dark" if DisplayServer.is_dark_mode_supported() and DisplayServer.is_dark_mode() else ("light" if DisplayServer.is_dark_mode_supported() else "dark")
+	if selected=="system": return "light" if DisplayServer.is_dark_mode_supported() and not DisplayServer.is_dark_mode() else "dark"
 	return selected
-func accent() -> Color:
-	for entry in THEMES:
-		if entry[0] == resolved():
-			return Color(entry[2])
-	return Color("#c6a46a")
-func color_for(value: String) -> Color:
-	var original := Color(value)
-	var key := value.to_lower()
-	var light := resolved() == "light"
-	var result := original
-	if key in ["#ffe2a0","#ffe19a","#d9a957","#75e5d5","#ffcf88"]:
-		result = accent()
-	elif key in ["#081f2bf7","#0d2437ee","#123444","#1b2935","#0e2a38","#17232d"]:
-		result = Color("#f5efe5") if light else Color("#131b21").lerp(accent(), 0.035)
-	elif key in ["#274f60","#436474","#3f5968","#455763"]:
-		result = accent().lerp(Color("#d6cbb8") if light else Color("#131b21"), 0.65)
-	elif key in ["#28647d","#28576b"]:
-		result = accent().lerp(Color("#ffffff") if light else Color("#131b21"), 0.72)
-	elif key in ["#f2f5f3","#c6d5dc","#9eb6c0"]:
-		result = Color("#30291e") if light else original
-	result.a = original.a
+
+func definition(): return definitions.get(resolved(),definitions.values()[0])
+func accent() -> Color: return definition().primary
+func token(key:String) -> Color:
+	var d=definition()
+	if key=="selected_navigation" and resolved()!="light": return d.panel.lerp(d.primary,0.16).lerp(d.secondary,0.025)
+	if key=="border" and resolved()!="light": return d.border.lerp(d.secondary,0.14)
+	if key=="on_accent": return Color.BLACK if contrast(d.primary,Color.BLACK)>=contrast(d.primary,Color.WHITE) else Color.WHITE
+	if key=="highlight":
+		var color:Color=d.primary
+		for step in range(21):
+			if contrast(color,d.panel)>=4.5 and contrast(color,d.card)>=4.5: return color
+			color=d.primary.lerp(d.text,float(step+1)/21.0)
+		return d.text
+	return d.get(key) if d.get(key) is Color else d.text
+
+func color_for(value:String) -> Color:
+	var original=Color(value); var key=value.to_lower(); var result=original
+	if key in ["#ffe2a0","#ffe19a","#d9a957","#75e5d5","#ffcf88"]: result=token("highlight")
+	elif key in ["#081f2bf7","#0d2437ee","#123444","#0e2a38","#17232d"]: result=token("panel")
+	elif key=="#1b2935": result=token("card")
+	elif key in ["#274f60","#436474","#3f5968","#455763"]: result=token("border")
+	elif key in ["#28647d","#28576b"]: result=token("button")
+	elif key in ["#f2f5f3","#c6d5dc"]: result=token("text")
+	elif key=="#9eb6c0": result=token("muted")
+	result.a=original.a
 	return result
+
+func header_definition():
+	var id=resolved() if selected_header=="theme" else selected_header
+	if id in ["dark","light","system"]: id="aries"
+	return definitions.get(id,definition())
+
 func header_path() -> String:
-	var id := resolved()
-	if id in ["dark","light"]:
-		id = "harbor"
-	return "res://assets/headers/%s.webp" % id
+	var d=header_definition()
+	if d.header_art!="res://assets/headers/"+d.id+".webp": return d.header_art
+	var banner="res://modules/zodiac-themes/artwork/banners/"+d.id+".png"
+	if ResourceLoader.exists(banner): return banner
+	var corrected="res://modules/zodiac-themes/artwork/"+d.id+".png"
+	return corrected if ResourceLoader.exists(corrected) else d.header_art
+
+static func luminance(color:Color) -> float:
+	var value=0.0
+	for pair in [[color.r,0.2126],[color.g,0.7152],[color.b,0.0722]]:
+		var channel=float(pair[0]); value+=(channel/12.92 if channel<=0.04045 else pow((channel+0.055)/1.055,2.4))*float(pair[1])
+	return value
+
+static func contrast(first:Color,second:Color) -> float:
+	var a=luminance(first); var b=luminance(second)
+	return (maxf(a,b)+0.05)/(minf(a,b)+0.05)

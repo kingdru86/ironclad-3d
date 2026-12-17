@@ -52,3 +52,31 @@ func _query(sql:String) -> Dictionary:
 	DirAccess.remove_absolute(filename)
 	var text:="".join(output)
 	return {"ok":code==0,"output":text}
+
+func load_document(owner:String,key:String) -> Dictionary:
+	var result=_query("SELECT revision,HEX(payload) FROM ironclad_module_documents WHERE module_namespace=%s AND document_key=%s;" % [_literal(owner),_literal(key)])
+	if not result.ok: return {"ok":false}
+	var output=str(result.output).strip_edges()
+	if output.is_empty():
+		# Distinguish an empty table result from an absent schema/client error.
+		var health=_query("SELECT COUNT(*) FROM ironclad_module_documents;")
+		if not health.ok or not str(health.output).strip_edges().is_valid_int(): return {"ok":false}
+		return {"ok":true,"exists":false,"revision":0,"data":{}}
+	var parts=output.split("\t")
+	if parts.size()!=2 or not parts[0].is_valid_int(): return {"ok":false}
+	var parser=JSON.new()
+	if parser.parse(parts[1].hex_decode().get_string_from_utf8())!=OK or not parser.data is Dictionary: return {"ok":false}
+	return {"ok":true,"exists":true,"revision":int(parts[0]),"data":parser.data}
+
+func save_document(owner:String,key:String,data:Dictionary,expected_revision:int) -> bool:
+	var encoded=_literal(JSON.stringify(data))
+	var sql=""
+	if expected_revision==0:
+		sql="INSERT INTO ironclad_module_documents (module_namespace,document_key,revision,payload) VALUES (%s,%s,1,%s); SELECT ROW_COUNT();" % [_literal(owner),_literal(key),encoded]
+	else:
+		sql="UPDATE ironclad_module_documents SET payload=%s,revision=revision+1 WHERE module_namespace=%s AND document_key=%s AND revision=%d; SELECT ROW_COUNT();" % [encoded,_literal(owner),_literal(key),expected_revision]
+	var result=_query(sql)
+	return result.ok and str(result.output).strip_edges()=="1"
+
+func _literal(value:String) -> String:
+	return "CONVERT(0x%s USING utf8mb4)" % value.to_utf8_buffer().hex_encode()

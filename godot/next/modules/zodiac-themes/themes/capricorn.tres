@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_theme_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "capricorn"
+label = "Capricorn"
+gemstone = "Turquoise"
+symbol = "♑"
+figure = "Sea goat"
+primary = Color(0.18823529411764706, 0.7098039215686275, 0.6901960784313725, 1)
+secondary = Color(0.5411764705882353, 0.8352941176470589, 0.8, 1)
+header_art = "res://assets/headers/capricorn.webp"

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_theme_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "leo"
+label = "Leo"
+gemstone = "Ruby"
+symbol = "♌"
+figure = "Lion"
+primary = Color(0.9098039215686274, 0.19215686274509805, 0.27058823529411763, 1)
+secondary = Color(1, 0.5490196078431373, 0.5843137254901961, 1)
+header_art = "res://assets/headers/leo.webp"

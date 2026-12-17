@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_theme_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "taurus"
+label = "Taurus"
+gemstone = "Diamond"
+symbol = "♉"
+figure = "Bull"
+primary = Color(0.8627450980392157, 0.9254901960784314, 1, 1)
+secondary = Color(0.6235294117647059, 0.7254901960784313, 0.8588235294117647, 1)
+header_art = "res://assets/headers/taurus.webp"

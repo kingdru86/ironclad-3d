@@ -5,6 +5,6 @@
   "entrypoint": "repository.gd",
   "contract": ["load_accounts", "save_accounts"],
   "requires": ["mysql-client", "mysql-server>=8.0"],
-  "migrations": ["migrations/001_accounts.sql"],
+  "migrations": ["migrations/001_accounts.sql", "migrations/002_module_documents.sql"],
   "configuration": ["AUTH_STORAGE=mysql", "MYSQL_DEFAULTS_FILE", "MYSQL_CLIENT"]
 }

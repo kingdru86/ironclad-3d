@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_theme_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cancer"
+label = "Cancer"
+gemstone = "Pearl"
+symbol = "♋"
+figure = "Crab"
+primary = Color(0.9411764705882353, 0.8980392156862745, 0.8352941176470589, 1)
+secondary = Color(0.9098039215686274, 0.803921568627451, 0.8431372549019608, 1)
+header_art = "res://assets/headers/cancer.webp"

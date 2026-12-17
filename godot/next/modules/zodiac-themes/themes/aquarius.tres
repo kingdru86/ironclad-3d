@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_theme_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "aquarius"
+label = "Aquarius"
+gemstone = "Garnet"
+symbol = "♒"
+figure = "Water bearer"
+primary = Color(0.6078431372549019, 0.13725490196078433, 0.20784313725490197, 1)
+secondary = Color(0.803921568627451, 0.40784313725490196, 0.4627450980392157, 1)
+header_art = "res://assets/headers/aquarius.webp"

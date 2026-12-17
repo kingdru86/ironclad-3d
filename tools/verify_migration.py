@@ -38,6 +38,8 @@ for path in TESTS:
     run(['godot','--headless','--path','godot/next','--script','tests/'+path.name],env)
 directory=tempfile.mkdtemp(prefix='auth-',dir=WORK)
 run(['godot','--headless','--path','godot/server','--script','tests/auth_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory,AUTH_STORAGE='json'))
+directory=tempfile.mkdtemp(prefix='activity-',dir=WORK)
+run(['godot','--headless','--path','godot/server','--script','tests/activity_module_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory,AUTH_STORAGE='json'))
 run(['godot','--headless','--path','godot/build/server','--script',str(ROOT/'godot/tests/unit.gd')])
 run(['python','godot/tests/image_retention_test.py'])
 run(['godot','--headless','--path','godot/next','--quit-after','3'])

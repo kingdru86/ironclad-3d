@@ -103,11 +103,22 @@ def http_flow(env):
         token=result['token']
         code,result=request('/v1/profile',{'status':'Testing','bio':'Persisted over HTTP','privacy':'friends'},token)
         assert code==200 and result['profile']['bio']=='Persisted over HTTP',(code,result)
+        code,result=request('/v1/activity/posts',{'body':'Persisted in MySQL','visibility':'friends'},token)
+        assert code==200,(code,result)
+        code,result=request('/v1/avatars/select',{'avatar_id':'female-mage'},token)
+        assert code==200,(code,result)
         app.terminate(); app.wait(timeout=15); app=launch()
         code,result=request('/v1/auth/session',{},token)
         assert code==200 and result['account']['username']=='http_user',(code,result)
         code,result=request('/v1/profile',token=token)
         assert code==200 and result['profile']['bio']=='Persisted over HTTP',(code,result)
+        code,result=request('/v1/activity/feed?filter=all',token=token)
+        assert code==200 and result['activities'][0]['body']=='Persisted in MySQL',(code,result)
+        code,result=request('/v1/avatars/profile?username=http_user',token=token)
+        assert code==200 and result['avatar']['id']=='female-mage',(code,result)
+        assert not (TEST/'modules/activity-center/feed.json').exists()
+        assert not (TEST/'modules/profile-avatars/avatars.json').exists()
+        print('PASS: MySQL-backed activity and avatar modules survive restart without local JSON fallback')
         code,result=request('/v1/auth/logout',{},token)
         assert code==200,(code,result)
         code,result=request('/v1/auth/session',{},token)
@@ -133,7 +144,7 @@ try:
     start()
     password = secrets.token_hex(24)
     mysql("DROP DATABASE IF EXISTS ironclad_test; CREATE DATABASE ironclad_test; USE ironclad_test;\n" +
-          (SERVER / "storage/mysql/migrations/001_accounts.sql").read_text())
+          '\n'.join(path.read_text() for path in sorted((SERVER/'storage/mysql/migrations').glob('*.sql'))))
     mysql(f"DROP USER IF EXISTS 'ironclad_test'@'localhost'; CREATE USER 'ironclad_test'@'localhost' IDENTIFIED BY '{password}'; "
           "GRANT SELECT,INSERT,UPDATE,DELETE,EXECUTE ON ironclad_test.* TO 'ironclad_test'@'localhost';")
     config = TEST / "client.cnf"

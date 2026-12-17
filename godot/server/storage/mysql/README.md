@@ -103,3 +103,12 @@ import, preserved source file, no reimport overwrite, outage rejection, and actu
 Godot HTTP account/session/profile behavior across an application restart. Core
 storage loading was also tested with the adapter physically removed; selecting a
 missing adapter fails instead of falling back to empty storage.
+
+## Optional module documents
+
+Migration `002_module_documents.sql` adds the generic namespaced document table.
+Apply it to an existing database before enabling Activity Center or Profile Avatar
+providers. Those modules use the core `module_document_store.gd` contract; they do
+not read each other's tables or access client credentials. Writes use optimistic
+document revisions. Real MySQL tests cover stale-write rejection and HTTP activity/
+portrait persistence across a Godot restart with no JSON fallback.

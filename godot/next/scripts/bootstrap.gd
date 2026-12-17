@@ -16,11 +16,11 @@ enum Screen { TITLE, LOGIN, HOME, GAME_SELECT, SERVER, CHARACTER, GAME }
 var appearance = preload("res://scripts/appearance_service.gd").new()
 var screen := Screen.TITLE
 var ui := CanvasLayer.new()
-var content := VBoxContainer.new()
+var content:VBoxContainer
 var player := CharacterBody3D.new()
 var camera := Camera3D.new()
 var world_root := Node3D.new()
-var status := Label.new()
+var status:Label
 var selected_class := "Warrior"
 var selected_server := "Eternal"
 var feed_visibility := "friends"
@@ -90,6 +90,7 @@ func _remote_auth_completed(result:Dictionary):
 	if result.has("requests"):
 		social.friend_requests=[]
 		for request in result.requests: social.receive_friend_request(str(request.get("username",request)))
+	if result.has("friends") and screen==Screen.HOME: show_home()
 
 func _show_required_update(version:String, _apk_url:String):
 	clear_ui()
@@ -135,6 +136,7 @@ func control_style(color: Color, border: Color, radius:=6, border_width:=2) -> S
 
 func clear_ui():
 	for child in ui.get_children():
+		ui.remove_child(child)
 		child.queue_free()
 
 func add_version_label():
@@ -221,119 +223,41 @@ func show_reset_password():
 	var reset=Button.new(); reset.text="REQUEST RESET LINK"; reset.custom_minimum_size.y=44; reset.pressed.connect(func(): message.text=auth.request_password_reset(user.text).message); content.add_child(reset)
 	add_button("BACK TO SIGN IN",show_login)
 
-func add_theme_header(page:VBoxContainer, section:String="", include_artwork:bool=true):
-	# Shared chrome: theme artwork, navigation and spacing live in one place.
-	if include_artwork:
-		var artwork_path=appearance.header_path()
-		if ResourceLoader.exists(artwork_path):
-			var artwork=TextureRect.new(); artwork.texture=load(artwork_path); artwork.custom_minimum_size.y=180; artwork.size_flags_horizontal=Control.SIZE_EXPAND_FILL; artwork.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; artwork.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; page.add_child(artwork)
-	var header=HBoxContainer.new(); header.custom_minimum_size.y=70 if section.is_empty() else 58; header.add_theme_constant_override("separation",16); page.add_child(header)
-	var brand=Label.new(); brand.text="IRONCLAD"; brand.add_theme_font_size_override("font_size",34 if section.is_empty() else 27); brand.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); header.add_child(brand)
-	if not section.is_empty():
-		var section_label=Label.new(); section_label.text="  /  "+section; section_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; section_label.add_theme_color_override("font_color",appearance.accent()); header.add_child(section_label)
-	var tagline=Label.new(); tagline.text="COMMUNITY HUB"; tagline.add_theme_font_size_override("font_size",13); tagline.add_theme_color_override("font_color",appearance.color_for("#75e5d5")); tagline.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; header.add_child(tagline)
-	var spacer=Control.new(); spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL; header.add_child(spacer)
-	for item in ["HOME","MESSAGES","SETTINGS"]:
-		var header_button=Button.new(); header_button.text=item; header_button.custom_minimum_size=Vector2(88,38); header_button.add_theme_font_size_override("font_size",13); header_button.add_theme_stylebox_override("normal",control_style(appearance.color_for("#123444"),appearance.color_for("#274f60"),6,1)); header_button.add_theme_stylebox_override("hover",control_style(appearance.color_for("#28647d"),appearance.accent(),6,1))
-		if item=="HOME": header_button.pressed.connect(show_home)
-		elif item=="MESSAGES": header_button.pressed.connect(show_messages)
-		elif item=="SETTINGS": header_button.pressed.connect(show_settings)
-		header.add_child(header_button)
-	page.add_child(HSeparator.new())
 
-func add_theme_footer(page:VBoxContainer):
-	var footer=HBoxContainer.new(); footer.custom_minimum_size.y=30
-	var label=Label.new(); label.text="IRONCLAD  •  Sharktooth Island  •  Community Hub"; label.add_theme_font_size_override("font_size",11); label.add_theme_color_override("font_color",appearance.color_for("#9eb6c0")); label.size_flags_horizontal=Control.SIZE_EXPAND_FILL; footer.add_child(label)
-	var version=Label.new(); version.text="LIVE"; version.add_theme_font_size_override("font_size",11); version.add_theme_color_override("font_color",appearance.accent()); footer.add_child(version)
-	page.add_child(footer)
+func dashboard_context(section:String="HOME") -> Dictionary:
+	var config=module_manager.get_config("community-dashboard")
+	return {"appearance":appearance,"social":social,"account":auth.account,"transport":remote_auth,
+		"ui_factory":module_manager.build_ui,
+		"compact":get_window().size.x<760,
+		"section":section,"brand":str(ProjectSettings.get_setting("ironclad/brand_name",config.get("brand","IRONCLAD"))),
+		"game_label":config.get("game_label","New World"),
+		"content_ready":func(_center): pass,"open_profile":show_player_profile,
+		"navigation":{"HOME":show_home,"PROFILE":show_profile,"FRIENDS":show_friends,"MESSAGES":show_messages,
+			"GAMES":show_game_selection,"SETTINGS":show_settings,"LOGOUT":sign_out,
+			"GROUPS":func(): show_social_section("GROUPS","Groups and community features are in development."),
+			"EVENTS":func(): show_social_section("EVENTS","Community events are in development."),
+			"COLLECTIONS":func(): show_social_section("COLLECTIONS","Your game collection will appear here."),
+			"SEARCH":show_friends,"NOTIFICATIONS":func(): show_social_section("NOTIFICATIONS","No new notifications.")}}
 
 func show_home():
-	screen=Screen.HOME
-	social.set_presence("online")
-	clear_ui()
-	var root=CenterContainer.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.add_child(root)
-	var shell=PanelContainer.new(); shell.custom_minimum_size=Vector2(1040,600); shell.size_flags_horizontal=Control.SIZE_SHRINK_CENTER; shell.size_flags_vertical=Control.SIZE_SHRINK_CENTER; shell.add_theme_stylebox_override("panel",panel_style(appearance.color_for("#081f2bf7"),appearance.color_for("#d9a957"))); root.add_child(shell)
-	var page=VBoxContainer.new(); page.add_theme_constant_override("separation",14); shell.add_child(page)
-	add_theme_header(page)
-	var columns=HBoxContainer.new(); columns.size_flags_vertical=Control.SIZE_EXPAND_FILL; columns.add_theme_constant_override("separation",14); page.add_child(columns)
-
-	# Left rail: identity and navigation.
-	var left=PanelContainer.new(); left.custom_minimum_size=Vector2(220,0); left.add_theme_stylebox_override("panel",control_style(appearance.color_for("#123444"),appearance.color_for("#274f60"),10,1)); columns.add_child(left)
-	var left_box=VBoxContainer.new(); left_box.add_theme_constant_override("separation",12); left.add_child(left_box)
-	var avatar=Label.new(); avatar.text="◉"; avatar.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; avatar.add_theme_font_size_override("font_size",52); avatar.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); left_box.add_child(avatar)
-	var username=Label.new(); username.text=auth.account.get("username","kingdru"); username.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; username.add_theme_font_size_override("font_size",22); username.add_theme_color_override("font_color",appearance.color_for("#f2f5f3")); left_box.add_child(username)
-	var user_id=Button.new(); user_id.text="ID  "+auth.format_user_id(auth.get_user_id()); user_id.custom_minimum_size.y=28; user_id.add_theme_font_size_override("font_size",13); user_id.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); user_id.add_theme_stylebox_override("normal",control_style(Color("#12344400"),Color("#12344400"),4,0)); user_id.tooltip_text="Open your player profile"; user_id.pressed.connect(show_profile); left_box.add_child(user_id)
-	var online=Label.new(); online.text="●  "+social.presence_text("You"); online.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; online.add_theme_font_size_override("font_size",16); online.add_theme_color_override("font_color",Color("#13d99b")); left_box.add_child(online)
-	left_box.add_child(HSeparator.new())
-	for item in ["HOME","PROFILE","FRIENDS","GROUPS","EVENTS","GAMES","SETTINGS"]:
-		var nav_button=Button.new(); nav_button.text=item; nav_button.alignment=HORIZONTAL_ALIGNMENT_LEFT; nav_button.custom_minimum_size.y=42; nav_button.add_theme_font_size_override("font_size",16); nav_button.add_theme_stylebox_override("normal",control_style(Color("#12344400"),Color("#12344400"),6,0));
-		if item=="HOME": nav_button.pressed.connect(show_home)
-		if item=="PROFILE": nav_button.pressed.connect(show_profile)
-		if item=="FRIENDS": nav_button.pressed.connect(show_friends)
-		if item=="GROUPS": nav_button.pressed.connect(func(): show_social_section("GROUPS","Groups and guild communities will appear here."))
-		if item=="EVENTS": nav_button.pressed.connect(func(): show_social_section("EVENTS","Community events and tournaments will appear here."))
-		if item=="GAMES": nav_button.pressed.connect(show_game_selection)
-		if item=="SETTINGS": nav_button.pressed.connect(show_settings)
-		left_box.add_child(nav_button)
-	var logout=Button.new(); logout.text="LOG OUT"; logout.custom_minimum_size.y=42; logout.pressed.connect(sign_out); left_box.add_child(logout)
-
-	# Center feed: composer and posts.
-	var center=VBoxContainer.new(); center.size_flags_horizontal=Control.SIZE_EXPAND_FILL; center.custom_minimum_size.x=540; center.add_theme_constant_override("separation",12); columns.add_child(center)
-	var composer=PanelContainer.new(); composer.custom_minimum_size.y=142; composer.add_theme_stylebox_override("panel",control_style(appearance.color_for("#123444"),appearance.color_for("#274f60"),10,1)); center.add_child(composer)
-	var composer_box=VBoxContainer.new(); composer_box.add_theme_constant_override("separation",8); composer.add_child(composer_box)
-	var prompt=LineEdit.new(); prompt.placeholder_text="What's on your mind?"; prompt.custom_minimum_size.y=48; prompt.add_theme_font_size_override("font_size",18); composer_box.add_child(prompt)
-	var composer_line=HSeparator.new(); composer_box.add_child(composer_line)
-	var composer_actions=HBoxContainer.new(); composer_actions.alignment=BoxContainer.ALIGNMENT_END; composer_box.add_child(composer_actions)
-	var privacy=OptionButton.new(); privacy.add_item("Friends only"); privacy.add_item("Public"); privacy.selected=1 if feed_visibility=="public" else 0; privacy.item_selected.connect(func(index): feed_visibility="public" if index==1 else "friends"); composer_actions.add_child(privacy)
-	var post=Button.new(); post.text="POST"; post.custom_minimum_size=Vector2(100,38); post.add_theme_font_size_override("font_size",16); post.add_theme_stylebox_override("normal",control_style(appearance.color_for("#28647d"),appearance.color_for("#ffe19a"),7,1)); post.pressed.connect(func(): social.create_post(auth.account.get("username","Survivor-01"),prompt.text,feed_visibility); prompt.text=""; show_home()); composer_actions.add_child(post)
-	var feed_scroll=ScrollContainer.new(); feed_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; center.add_child(feed_scroll)
-	var feed=VBoxContainer.new(); feed.size_flags_horizontal=Control.SIZE_EXPAND_FILL; feed.add_theme_constant_override("separation",12); feed_scroll.add_child(feed)
-	var feed_heading=Label.new(); feed_heading.text="HOME FEED  •  %s" % ("PUBLIC" if feed_visibility=="public" else "FRIENDS + PUBLIC"); feed_heading.add_theme_font_size_override("font_size",14); feed_heading.add_theme_color_override("font_color",appearance.color_for("#75e5d5")); feed.add_child(feed_heading)
-	for item in social.get_feed(feed_visibility): add_social_card(feed,"%s  •  %s" % [item.author,item.age],item.body,item.visibility.to_upper())
-	add_social_card(feed,"Server announcements  •  5m","Explore Foundry City and prepare for the wilderness.","SERVER")
-
-	# Right rail: online friends and game launcher.
-	var right=PanelContainer.new(); right.custom_minimum_size=Vector2(220,0); right.add_theme_stylebox_override("panel",control_style(appearance.color_for("#123444"),appearance.color_for("#274f60"),10,1)); columns.add_child(right)
-	var right_box=VBoxContainer.new(); right_box.add_theme_constant_override("separation",10); right.add_child(right_box)
-	var friends_title=Label.new(); friends_title.text="ONLINE FRIENDS"; friends_title.add_theme_font_size_override("font_size",18); friends_title.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); right_box.add_child(friends_title)
-	for friend in social.friends:
-		var friend_presence=social.get_presence(str(friend)); var friend_profile=social.get_profile(str(friend)); var friend_box=VBoxContainer.new(); right_box.add_child(friend_box); var friend_button=Button.new(); friend_button.text="●  "+str(friend); friend_button.alignment=HORIZONTAL_ALIGNMENT_LEFT; friend_button.add_theme_font_size_override("font_size",15); friend_button.add_theme_color_override("font_color",Color("#13d99b") if friend_presence.state!="offline" else Color("#788b93")); friend_button.add_theme_stylebox_override("normal",control_style(Color("#12344400"),Color("#12344400"),4,0)); friend_button.pressed.connect(func(): show_player_profile(str(friend))); friend_box.add_child(friend_button); var friend_id=Button.new(); friend_id.text="    ID  "+str(friend_profile.user_id)+"  •  "+social.presence_text(str(friend)); friend_id.alignment=HORIZONTAL_ALIGNMENT_LEFT; friend_id.add_theme_font_size_override("font_size",11); friend_id.add_theme_color_override("font_color",appearance.color_for("#9eb6c0")); friend_id.add_theme_stylebox_override("normal",control_style(Color("#12344400"),Color("#12344400"),4,0)); friend_id.pressed.connect(func(): show_player_profile(str(friend))); friend_box.add_child(friend_id)
-	right_box.add_child(HSeparator.new())
-	var games_title=Label.new(); games_title.text="MY GAMES"; games_title.add_theme_font_size_override("font_size",18); games_title.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); right_box.add_child(games_title)
-	if social.my_games.is_empty():
-		var empty_games=Label.new(); empty_games.text="No games added yet."; empty_games.add_theme_color_override("font_color",appearance.color_for("#9eb6c0")); right_box.add_child(empty_games)
+	screen=Screen.HOME; social.set_presence("online")
+	var center=social_page("HOME")
+	var activity=module_manager.build_ui("social.activity",dashboard_context())
+	if activity!=null: center.add_child(activity)
 	else:
-		for game_id in social.my_games:
-			var game_name=Label.new(); game_name.text="Ironclad New World" if game_id=="ironclad-new-world" else str(game_id); game_name.add_theme_font_size_override("font_size",17); right_box.add_child(game_name)
-			var play=Button.new(); play.text="PLAY"; play.custom_minimum_size.y=48; play.add_theme_font_size_override("font_size",18); play.add_theme_stylebox_override("normal",control_style(appearance.color_for("#28647d"),appearance.color_for("#75e5d5"),8,1)); play.pressed.connect(show_game_selection); right_box.add_child(play)
-	var browse=Button.new(); browse.text="BROWSE GAMES"; browse.custom_minimum_size.y=42; browse.pressed.connect(show_game_selection); right_box.add_child(browse)
-	add_theme_footer(page)
+		add_title("Welcome",24,appearance.color_for("#f2f5f3")); add_button("GAMES",show_game_selection)
 
 func social_page(title:String) -> VBoxContainer:
-	clear_ui(); var root=CenterContainer.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.add_child(root)
-	var shell=PanelContainer.new(); shell.custom_minimum_size=Vector2(1040,600); shell.size_flags_horizontal=Control.SIZE_SHRINK_CENTER; shell.size_flags_vertical=Control.SIZE_SHRINK_CENTER; shell.add_theme_stylebox_override("panel",panel_style(appearance.color_for("#081f2bf7"),appearance.accent())); root.add_child(shell)
-	var page=VBoxContainer.new(); page.add_theme_constant_override("separation",12); shell.add_child(page)
-	add_theme_header(page,title,false); var columns=HBoxContainer.new(); columns.size_flags_vertical=Control.SIZE_EXPAND_FILL; columns.add_theme_constant_override("separation",14); page.add_child(columns)
-	var left=PanelContainer.new(); left.custom_minimum_size=Vector2(220,0); left.add_theme_stylebox_override("panel",control_style(appearance.color_for("#123444"),appearance.color_for("#274f60"),10,1)); columns.add_child(left); var left_box=VBoxContainer.new(); left_box.add_theme_constant_override("separation",8); left.add_child(left_box)
-	var avatar=Label.new(); avatar.text="◉"; avatar.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; avatar.add_theme_font_size_override("font_size",42); avatar.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); left_box.add_child(avatar); var name=Label.new(); name.text=auth.account.get("username","Survivor-01"); name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; name.add_theme_font_size_override("font_size",20); left_box.add_child(name); var id_button=Button.new(); id_button.text="ID  "+auth.format_user_id(auth.get_user_id()); id_button.pressed.connect(show_profile); id_button.add_theme_stylebox_override("normal",control_style(Color("#12344400"),Color("#12344400"),4,0)); left_box.add_child(id_button); left_box.add_child(HSeparator.new())
-	for item in ["HOME","PROFILE","FRIENDS","GROUPS","EVENTS","GAMES","SETTINGS"]:
-		var nav=Button.new(); nav.text=item; nav.alignment=HORIZONTAL_ALIGNMENT_LEFT; nav.custom_minimum_size.y=34; nav.add_theme_stylebox_override("normal",control_style(Color("#12344400"),Color("#12344400"),4,0));
-		if item=="HOME": nav.pressed.connect(show_home)
-		elif item=="PROFILE": nav.pressed.connect(show_profile)
-		elif item=="FRIENDS": nav.pressed.connect(show_friends)
-		elif item=="GROUPS": nav.pressed.connect(func(): show_social_section("GROUPS","Groups and guild communities."))
-		elif item=="EVENTS": nav.pressed.connect(func(): show_social_section("EVENTS","Community events and tournaments."))
-		elif item=="GAMES": nav.pressed.connect(show_game_selection)
-		elif item=="SETTINGS": nav.pressed.connect(show_settings)
-		left_box.add_child(nav)
-	var center=VBoxContainer.new(); center.size_flags_horizontal=Control.SIZE_EXPAND_FILL; center.custom_minimum_size.x=540; center.add_theme_constant_override("separation",12); columns.add_child(center)
-	var right=PanelContainer.new(); right.custom_minimum_size=Vector2(220,0); right.add_theme_stylebox_override("panel",control_style(appearance.color_for("#123444"),appearance.color_for("#274f60"),10,1)); columns.add_child(right); var right_box=VBoxContainer.new(); right_box.add_theme_constant_override("separation",8); right.add_child(right_box); var online=Label.new(); online.text="ONLINE FRIENDS"; online.add_theme_font_size_override("font_size",17); online.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); right_box.add_child(online)
-	for friend in social.friends:
-		var fp=social.get_profile(str(friend)); var f=Button.new(); f.text=str(friend)+"\nID  "+str(fp.user_id)+"\n"+social.presence_text(str(friend)); f.alignment=HORIZONTAL_ALIGNMENT_LEFT; f.add_theme_font_size_override("font_size",12); f.add_theme_stylebox_override("normal",control_style(Color("#12344400"),Color("#12344400"),4,0)); f.pressed.connect(func(): show_player_profile(str(friend))); right_box.add_child(f)
-	right_box.add_child(HSeparator.new()); var games=Label.new(); games.text="MY GAMES"; games.add_theme_font_size_override("font_size",17); games.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); right_box.add_child(games); var games_info=Label.new(); games_info.text="No games added yet." if social.my_games.is_empty() else "Ironclad New World"; right_box.add_child(games_info); var browse=Button.new(); browse.text="BROWSE GAMES"; browse.pressed.connect(show_game_selection); right_box.add_child(browse)
-	add_theme_footer(page)
-	content=center
-	return center
+	clear_ui()
+	var shell=module_manager.build_ui("social.shell",dashboard_context(title))
+	if shell!=null:
+		ui.add_child(shell); content=shell.center; return content
+	# Independently playable baseline when optional dashboard modules are absent.
+	var root=CenterContainer.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.add_child(root)
+	content=VBoxContainer.new(); content.custom_minimum_size=Vector2(420,300); root.add_child(content)
+	add_title(title,26,appearance.color_for("#f2f5f3"))
+	add_button("HOME",show_home); add_button("GAMES",show_game_selection); add_button("LOG OUT",sign_out)
+	return content
 
 func show_social_section(title:String, description:String):
 	var center=social_page(title); content=center; add_title(title,26,appearance.color_for("#ffe2a0")); add_title(description,15,appearance.color_for("#c6d5dc")); add_spacer(12); add_button("BACK TO COMMUNITY",show_home)
@@ -348,6 +272,8 @@ func show_profile():
 	var center=social_page("PROFILE"); content=center; content.add_theme_constant_override("separation",12)
 	add_title("PROFILE",28,appearance.color_for("#ffe2a0")); add_title(str(auth.account.get("username","Survivor-01")),22,appearance.color_for("#f2f5f3")); add_title("User ID  "+auth.format_user_id(auth.get_user_id()),15,appearance.color_for("#ffe2a0"))
 	var status_edit=LineEdit.new(); status_edit.placeholder_text="Status"; status_edit.text=social.profile.get("status","Online"); status_edit.custom_minimum_size.y=42; content.add_child(status_edit)
+	var avatar_picker=module_manager.build_ui("profile.avatar-picker",dashboard_context("PROFILE"))
+	if avatar_picker!=null: content.add_child(avatar_picker)
 	var bio=TextEdit.new(); bio.placeholder_text="Tell the community about yourself"; bio.text=social.profile.get("bio",""); bio.custom_minimum_size.y=120; content.add_child(bio)
 	var privacy=OptionButton.new(); privacy.add_item("Friends only"); privacy.add_item("Public"); privacy.selected=1 if social.profile.get("privacy","public")=="public" else 0; content.add_child(privacy)
 	var message=Label.new(); message.add_theme_color_override("font_color",appearance.color_for("#ffcf88")); content.add_child(message)
@@ -430,6 +356,15 @@ func show_settings():
 			feedback.text="Unable to save appearance."
 	)
 	add_title("Client updates",18,appearance.accent())
+	add_title("Header artwork",18,appearance.color_for("#f2f5f3"))
+	var header_picker=OptionButton.new(); header_picker.add_item("Follow interface theme"); header_picker.set_item_metadata(0,"theme")
+	for entry in appearance.THEMES:
+		if entry[0] in ["system","dark","light"]: continue
+		header_picker.add_item(entry[1]); header_picker.set_item_metadata(header_picker.item_count-1,entry[0])
+		if appearance.selected_header==entry[0]: header_picker.select(header_picker.item_count-1)
+	header_picker.item_selected.connect(func(index): appearance.select_header(str(header_picker.get_item_metadata(index))); show_settings()); content.add_child(header_picker)
+	var activity_preferences=module_manager.build_ui("social.preferences",dashboard_context("SETTINGS"))
+	if activity_preferences!=null: content.add_child(activity_preferences)
 	var update_feedback=Label.new(); update_feedback.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; update_feedback.add_theme_color_override("font_color",appearance.color_for("#c6d5dc")); content.add_child(update_feedback)
 	update_service.status_changed.connect(func(message): update_feedback.text=message)
 	var check_updates=Button.new(); check_updates.text="CHECK FOR CONTENT UPDATES"; check_updates.pressed.connect(update_service.check_for_updates); content.add_child(check_updates)
@@ -507,7 +442,7 @@ func show_game():
 	var mp_orb=preload("res://scripts/orb.gd").new(); mp_orb.title="MP"; mp_orb.tint=Color("#4a90e2"); mp_orb.position=Vector2(180,645); mp_orb.z_index=4; hud.add_child(mp_orb)
 	var help=Label.new(); help.text="WASD / touch pad Move   •   E Interact"; help.position=Vector2(253,608); help.add_theme_color_override("font_color",appearance.color_for("#ffe2a0")); hud.add_child(help)
 	build_touch_controls(hud)
-	status.text="Foundry City  •  Safe settlement  •  World: Eternal"; status.position=Vector2(20,115); status.add_theme_color_override("font_color",appearance.color_for("#c6d5dc")); hud.add_child(status)
+	status=Label.new(); status.text="Foundry City  •  Safe settlement  •  World: Eternal"; status.position=Vector2(20,115); status.add_theme_color_override("font_color",appearance.color_for("#c6d5dc")); hud.add_child(status)
 	add_hud_panel(hud,Vector2(1010,20),Vector2(250,150),"SHARKTOOTH ISLAND","MINIMAP\nFoundry City\nSafe settlement\nN  •  3,500m world")
 	add_hud_panel(hud,Vector2(1010,185),Vector2(250,142),"PARTY","Solo expedition\nInvite players from Social\nWorld chat: connected")
 	add_hud_panel(hud,Vector2(20,500),Vector2(290,100),"WORLD CHAT","[World] Welcome to Foundry City\n[System] Wilderness routes are open\n[Tip] Gather resources to craft")

@@ -1,0 +1,1 @@
+{"id":"profile-avatars","version":"1.0.0","core_api":1,"entrypoint":"server.gd","route_prefix":"/v1/avatars/","migration_namespace":"profile_avatars","dependencies":[]}

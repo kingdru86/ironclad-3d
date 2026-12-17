@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_theme_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "gemini"
+label = "Gemini"
+gemstone = "Emerald"
+symbol = "♊"
+figure = "Twin warriors"
+primary = Color(0, 0.7843137254901961, 0.47058823529411764, 1)
+secondary = Color(0.4470588235294118, 0.8588235294117647, 0.6823529411764706, 1)
+header_art = "res://assets/headers/gemini.webp"

@@ -1,0 +1,1 @@
+{"id":"zodiac-themes","version":"1.0.0","core_api_min":1,"core_api_max":1,"dependencies":[],"capabilities":["ui_theme_pack","independent_headers"],"client_entrypoint":"","server_entrypoint":"","migration_namespace":"zodiac_themes"}

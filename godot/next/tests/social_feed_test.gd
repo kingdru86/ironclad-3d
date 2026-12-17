@@ -4,6 +4,9 @@ const SocialServiceType=preload("res://scripts/social_service.gd")
 
 func _initialize():
 	var social=SocialServiceType.new()
+	# Explicit isolated compatibility fixtures, never production friends/posts.
+	social.friends=["Mara","Damon","Alex"]
+	social.posts=[{"author":"Mara","body":"Supply run","visibility":"friends","age":"now","kind":"player"},{"author":"Community","body":"Announcement","visibility":"public","age":"now","kind":"community"}]
 	assert(social.get_feed("friends").size()==1)
 	assert(social.get_feed("public").size()==2)
 	assert(social.create_post("Survivor-01","Public field report","public").ok)

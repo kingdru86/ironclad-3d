@@ -13,12 +13,14 @@ var login_attempts:Dictionary={}
 var repository
 var storage_failed:=false
 var update_distribution
+var http_extensions:Array=[]
 
 func start() -> bool:
 	randomize()
 	path = OS.get_environment("DATA_DIR") if OS.has_environment("DATA_DIR") else "user://"
 	DirAccess.make_dir_recursive_absolute(path)
 	if not _load(): return false
+	if not load_http_extensions(): return false
 	var update_dir:=OS.get_environment("UPDATE_DIR")
 	if not update_dir.is_empty():
 		var distribution_script=load("res://update_distribution.gd")
@@ -43,7 +45,9 @@ func _process(_delta):
 			continue
 		if socket.get_available_bytes() > 0:
 			client.buffer.append_array(socket.get_data(mini(socket.get_available_bytes(),65537))[1])
-		if client.buffer.size()>65536:
+		var request_parts=client.buffer.get_string_from_utf8().get_slice("\r\n",0).split(" ")
+		var request_limit=body_limit_for(str(request_parts[1]) if request_parts.size()>1 else "")+4096
+		if client.buffer.size()>request_limit:
 			_reply(socket,413,{"ok":false,"error":"Request too large."}); clients.erase(client); continue
 		if _handle(client): clients.erase(client)
 		elif Time.get_ticks_msec() - int(client.started) > 10000:
@@ -65,7 +69,8 @@ func _handle(client:Dictionary) -> bool:
 		if line.to_lower().begins_with("transfer-encoding:"): return _reply(client.socket,400,{"ok":false,"error":"Unsupported transfer encoding."})
 		if line.to_lower().begins_with("content-length:"):
 			var value:=line.substr(line.find(":")+1).strip_edges()
-			if length_seen or not value.is_valid_int() or int(value)<0 or int(value)>60000: return _reply(client.socket,400,{"ok":false,"error":"Invalid content length."})
+			var body_limit=body_limit_for(request[1])
+			if length_seen or not value.is_valid_int() or int(value)<0 or int(value)>body_limit: return _reply(client.socket,400,{"ok":false,"error":"Invalid content length."})
 			length_seen=true; length=int(value)
 	var body := raw.substr(split + 4)
 	if body.to_utf8_buffer().size() < length: return false
@@ -122,6 +127,9 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 	if endpoint == "/v1/auth/session" and username != "": return {"code":200,"body":{"ok":true,"account":_public_account(accounts[username])}}
 	if username == "": return {"code":401,"body":{"ok":false,"error":"Session required."}}
 	var account:Dictionary = accounts[username]
+	for extension in http_extensions:
+		if endpoint.begins_with(extension.prefix):
+			return extension.provider.handle(method,endpoint+("?"+query if not query.is_empty() else ""),body,{"viewer":username,"friends":account.get("friends",[]),"user_level":int(account.get("user_level",10))})
 	if endpoint == "/v1/auth/logout":
 		var previous=account.duplicate(true)
 		account.token_hash = ""; account.token_expires = 0
@@ -316,3 +324,32 @@ func _persist() -> bool:
 	var success:=file.get_error()==OK
 	file.close()
 	return success and DirAccess.rename_absolute(path.path_join("accounts.json.tmp"),path.path_join("accounts.json"))==OK
+
+func load_http_extensions() -> bool:
+	var catalog=OS.get_environment("HTTP_MODULE_CATALOG") if OS.has_environment("HTTP_MODULE_CATALOG") else "res://modules/catalog.json"
+	if catalog.is_empty(): return true
+	if not FileAccess.file_exists(catalog): return not OS.has_environment("HTTP_MODULE_CATALOG")
+	var manifests=JSON.parse_string(FileAccess.get_file_as_string(catalog))
+	if not manifests is Array: return false
+	for source in manifests:
+		if not FileAccess.file_exists(str(source)): return false
+		var manifest=JSON.parse_string(FileAccess.get_file_as_string(source))
+		if not manifest is Dictionary or manifest.get("core_api",0)!=1: return false
+		var entry=str(manifest.get("entrypoint",""))
+		if not entry.is_valid_filename(): return false
+		var script=load(str(source).get_base_dir().path_join(entry))
+		if script==null: return false
+		var provider=script.new()
+		if not provider.has_method("handle") or not provider.has_method("initialize"): return false
+		var store=preload("module_document_store.gd").new()
+		if not store.configure(str(manifest.id),path,repository): return false
+		if not provider.initialize(path,store): return false
+		var prefix=str(manifest.get("route_prefix",""))
+		if not prefix.begins_with("/v1/") or not prefix.ends_with("/"): return false
+		http_extensions.append({"prefix":prefix,"provider":provider,"limit":clampi(int(manifest.get("max_request_bytes",60000)),60000,1000000)})
+	return true
+
+func body_limit_for(endpoint:String) -> int:
+	for extension in http_extensions:
+		if endpoint.begins_with(extension.prefix): return int(extension.limit)
+	return 60000

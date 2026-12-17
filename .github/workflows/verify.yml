@@ -18,4 +18,5 @@ jobs:
           export-templates: false
       - run: python tools/verify_migration.py
       - run: python tools/test_update_distribution.py
+      - run: python tools/test_community_http.py
       - run: docker compose -f godot/compose.yaml config -q

@@ -9,25 +9,14 @@ signal friendship_changed(first_player:String, second_player:String)
 signal presence_changed(player_id:String, state:String, game_name:String)
 
 var party: Array = []
-var posts: Array = [
-	{"author":"Mara","body":"Looking for two players for a Millbrook Haven supply run. Add me as a friend to join.","visibility":"friends","age":"18m","kind":"player"},
-	{"author":"Ironclad Community","body":"New crafting stations and the Sharktooth Island sector map are now available for testing.","visibility":"public","age":"1h","kind":"community"}
-]
-var friends:Array=["Mara","Damon","Alex"]
+var posts:Array=[]
+var friends:Array=[]
 var friend_requests:Array=[]
 var my_games:Array=[]
 var messages:Array=[]
 var profile:Dictionary={"status":"Online","bio":"Survivor of Sharktooth Island."}
-var presence:Dictionary={
-	"Mara":{"state":"online","game":""},
-	"Damon":{"state":"in_game","game":"Ironclad New World"},
-	"Alex":{"state":"offline","game":""}
-}
-var profiles:Dictionary={
-	"Mara":{"username":"Mara","user_id":"101-4827","bio":"Supply runner and scout."},
-	"Damon":{"username":"Damon","user_id":"101-5931","bio":"Foundry City crafter."},
-	"Alex":{"username":"Alex","user_id":"101-7042","bio":"Wilderness explorer."}
-}
+var presence:Dictionary={}
+var profiles:Dictionary={}
 
 func set_presence(state:String, game_name:String="") -> Dictionary:
 	if state not in ["online","in_game","offline"]: return {"ok":false,"message":"Invalid presence state."}

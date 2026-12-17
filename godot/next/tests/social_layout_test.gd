@@ -28,7 +28,7 @@ func _verify():
 	quit()
 
 func find_button(node:Node, label:String):
-	if node is Button and node.text==label:
+	if node is Button and (node.text==label or node.get_meta("route","")==label):
 		return node
 	for child in node.get_children():
 		var found=find_button(child,label)

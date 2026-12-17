@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_theme_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "aries"
+label = "Aries"
+gemstone = "Aquamarine"
+symbol = "♈"
+figure = "Horned black ram"
+primary = Color(0.25882352941176473, 0.8627450980392157, 0.792156862745098, 1)
+secondary = Color(0.4588235294117647, 0.7843137254901961, 0.8588235294117647, 1)
+header_art = "res://assets/headers/aries.webp"

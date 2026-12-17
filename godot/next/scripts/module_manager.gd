@@ -12,6 +12,7 @@ signal module_changed(id:String, state:String)
 signal module_error(id:String, reason:String)
 
 var modules:Dictionary = {}
+var ui_factories:Dictionary={}
 var event_bus
 
 func _init(bus = null):
@@ -90,6 +91,10 @@ func _enable(id:String, visiting:Array) -> bool:
 			_set_error(id,"dependency_failed:%s" % dependency)
 			return false
 	var provider:Variant=entry.provider
+	if provider==null and not str(entry.manifest.get("client_entrypoint","")).is_empty():
+		var entry_script=get_entrypoint(id,"client")
+		if entry_script==null: _set_error(id,"entrypoint_missing"); return false
+		provider=entry_script.new(); entry.provider=provider
 	if provider != null and provider.has_method("module_enable"):
 		var result=provider.module_enable(self)
 		if result is bool and not result:
@@ -118,9 +123,22 @@ func disable(id:String) -> bool:
 			_set_error(id,"provider_disable_failed")
 			return false
 	entry.state="disabled"; entry.error=""
+	for slot in ui_factories.keys():
+		if ui_factories[slot].owner==id: ui_factories.erase(slot)
 	module_changed.emit(id,entry.state)
 	event_bus.publish("module.disabled",{"id":id})
 	return true
+
+func register_ui(owner:String, slot:String, factory:Callable) -> bool:
+	if not modules.has(owner) or ui_factories.has(slot) or not factory.is_valid(): return false
+	ui_factories[slot]={"owner":owner,"factory":factory}
+	return true
+
+func build_ui(slot:String, context:Dictionary):
+	if not ui_factories.has(slot): return null
+	var item:Dictionary=ui_factories[slot]
+	if get_state(item.owner)!="enabled": return null
+	return item.factory.call(context)
 
 func enable_all() -> bool:
 	var order=_dependency_order()
