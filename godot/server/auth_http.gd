@@ -11,12 +11,17 @@ var port := 8080
 var credentials := preload("auth_crypto.gd").new()
 const CryptoType := preload("auth_crypto.gd")
 const TlsPeerType := preload("tls_peer.gd")
+const PermissionsType := preload("permissions.gd")
+const AuditLogType := preload("audit_log.gd")
 const SESSION_LIFETIME_SECONDS := 2592000
 const MAX_SESSIONS := 10
 const RECOVERY_CODE_COUNT := 8
 const RECOVERY_ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const WEAK_PASSWORDS := ["password","password1","12345678","123456789","qwertyui","iloveyou","11111111","abcd1234","letmein1"]
 const MAX_DEFERRED_CLIENTS := 8
+const MAX_CLIENTS := 64
+const REQUEST_TIMEOUT_MS := 10000
+const DEFERRED_TIMEOUT_MS := 60000
 const STATUS_TEXT := {200: "OK", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 409: "Conflict", 413: "Payload Too Large", 429: "Too Many Requests", 503: "Service Unavailable"}
 ## Verified against when the account does not exist so timing does not reveal usernames.
 const DUMMY_HASH := "pbkdf2-sha256$600000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000"
@@ -27,10 +32,12 @@ var request_ip:="local"
 ## Results of password work already done on worker threads for the current request.
 var precomputed:Dictionary={}
 var use_worker:=true
-var register_limit_per_hour:=int(OS.get_environment("REGISTER_LIMIT_PER_HOUR")) if OS.has_environment("REGISTER_LIMIT_PER_HOUR") else 10
+var register_limit_per_hour:=_env_int("REGISTER_LIMIT_PER_HOUR",10)
 var trust_proxy:=OS.get_environment("TRUST_PROXY")=="1"
 ## Set when TLS_CERT and TLS_KEY name PEM files; clients then must speak HTTPS.
 var tls_options:TLSOptions
+var permissions := PermissionsType.new()
+var audit := AuditLogType.new()
 var repository
 var storage_failed:=false
 var update_distribution
@@ -40,7 +47,10 @@ func start() -> bool:
 	randomize()
 	path = OS.get_environment("DATA_DIR") if OS.has_environment("DATA_DIR") else "user://"
 	DirAccess.make_dir_recursive_absolute(path)
+	audit.configure(path)
+	if not _load_permission_policy(): return false
 	if not _load(): return false
+	if not _bootstrap_administrators(): return false
 	if not load_http_extensions(): return false
 	var update_dir:=OS.get_environment("UPDATE_DIR")
 	if not update_dir.is_empty():
@@ -48,96 +58,194 @@ func start() -> bool:
 		if distribution_script==null: return false
 		update_distribution=distribution_script.new(); update_distribution.directory=update_dir
 	if not _load_tls(): return false
-	port = int(OS.get_environment("HTTP_PORT")) if OS.has_environment("HTTP_PORT") else 8080
+	port = _env_int("HTTP_PORT",8080)
 	return listener.listen(port) == OK
 
-func _process(_delta):
-	while listener.is_connection_available():
-		var incoming=listener.take_connection()
-		if clients.size()>=64: incoming.disconnect_from_host(); continue
-		var peer:Variant=incoming
-		if tls_options!=null:
-			var secured=TlsPeerType.new()
-			if not secured.accept(incoming,tls_options): incoming.disconnect_from_host(); continue
-			peer=secured
-		clients.append({"socket":peer, "buffer":PackedByteArray(), "started":Time.get_ticks_msec(), "ip":incoming.get_connected_host()})
-	for client in clients.duplicate():
-		var socket = client.socket
-		if socket.get_status() == StreamPeerTCP.STATUS_NONE:
-			clients.erase(client); continue
-		if client.has("deferred"):
-			if _finish_deferred(client): clients.erase(client)
-			elif Time.get_ticks_msec()-int(client.started)>60000:
-				socket.disconnect_from_host(); clients.erase(client)
-			continue
-		if client.has("download"):
-			if update_distribution.send(client): clients.erase(client)
-			elif Time.get_ticks_msec()-int(client.started)>10000:
-				client.download.close(); socket.disconnect_from_host(); clients.erase(client)
-			continue
-		if socket.get_available_bytes() > 0:
-			client.buffer.append_array(socket.get_data(mini(socket.get_available_bytes(),65537))[1])
-		var request_parts=client.buffer.get_string_from_utf8().get_slice("\r\n",0).split(" ")
-		var request_limit=body_limit_for(str(request_parts[1]) if request_parts.size()>1 else "")+4096
-		if client.buffer.size()>request_limit:
-			_reply(socket,413,{"ok":false,"error":"Request too large."}); clients.erase(client); continue
-		if _handle(client): clients.erase(client)
-		elif Time.get_ticks_msec() - int(client.started) > 10000:
-			clients.erase(client); socket.disconnect_from_host()
+## Integer environment variable; unset or blank values use the default.
+func _env_int(name:String, default_value:int) -> int:
+	var raw := OS.get_environment(name).strip_edges()
+	return int(raw) if raw.is_valid_int() else default_value
 
+## Operator-defined permission thresholds. A bad file stops the server.
+func _load_permission_policy() -> bool:
+	var policy_path := OS.get_environment("PERMISSIONS_FILE").strip_edges()
+	if policy_path.is_empty():
+		return true
+	var problem := permissions.load_overrides(policy_path)
+	if problem != "":
+		push_error(problem)
+		return false
+	return true
+
+## BOOTSTRAP_ADMIN="alice,bob" promotes those EXISTING accounts to administrator when
+## the server starts. It is deliberately not done at registration: on a public server
+## anyone could otherwise claim the name first. Register in the app, then restart.
+func _bootstrap_administrators() -> bool:
+	var changed := false
+	for entry in OS.get_environment("BOOTSTRAP_ADMIN").split(",", false):
+		var account_name := entry.strip_edges().to_lower()
+		if not accounts.has(account_name):
+			push_warning("BOOTSTRAP_ADMIN names an account that does not exist yet: " + account_name)
+			continue
+		if permissions.level_of(accounts[account_name]) >= PermissionsType.LEVEL_ADMINISTRATOR:
+			continue
+		var before := int(accounts[account_name].get("user_level", PermissionsType.LEVEL_PLAYER))
+		accounts[account_name].user_level = PermissionsType.LEVEL_ADMINISTRATOR
+		if not audit.record("server", "bootstrap.administrator", account_name, {"from": before, "to": PermissionsType.LEVEL_ADMINISTRATOR}):
+			push_error("Could not write the audit log; refusing to promote " + account_name)
+			return false
+		changed = true
+	return not changed or _persist()
+
+func _process(_delta) -> void:
+	_accept_connections()
+	for client in clients.duplicate():
+		if _service_client(client):
+			clients.erase(client)
+
+func _accept_connections() -> void:
+	while listener.is_connection_available():
+		var incoming := listener.take_connection()
+		if clients.size() >= MAX_CLIENTS:
+			incoming.disconnect_from_host()
+			continue
+		var peer:Variant = incoming
+		if tls_options != null:
+			var secured := TlsPeerType.new()
+			if not secured.accept(incoming, tls_options):
+				incoming.disconnect_from_host()
+				continue
+			peer = secured
+		clients.append({
+			"socket": peer,
+			"buffer": PackedByteArray(),
+			"started": Time.get_ticks_msec(),
+			"ip": incoming.get_connected_host(),
+		})
+
+func _age_ms(client:Dictionary) -> int:
+	return Time.get_ticks_msec() - int(client.started)
+
+## Advances one connection. Returns true when it is finished and can be dropped.
+func _service_client(client:Dictionary) -> bool:
+	var socket = client.socket
+	if socket.get_status() == StreamPeerTCP.STATUS_NONE:
+		return true
+	if client.has("deferred"):
+		if _finish_deferred(client):
+			return true
+		if _age_ms(client) > DEFERRED_TIMEOUT_MS:
+			socket.disconnect_from_host()
+			return true
+		return false
+	if client.has("download"):
+		if update_distribution.send(client):
+			return true
+		if _age_ms(client) > REQUEST_TIMEOUT_MS:
+			client.download.close()
+			socket.disconnect_from_host()
+			return true
+		return false
+	if socket.get_available_bytes() > 0:
+		client.buffer.append_array(socket.get_data(mini(socket.get_available_bytes(), 65537))[1])
+	if client.buffer.size() > _request_limit(client):
+		_reply(socket, 413, {"ok": false, "error": "Request too large."})
+		return true
+	if _handle(client):
+		return true
+	if _age_ms(client) > REQUEST_TIMEOUT_MS:
+		socket.disconnect_from_host()
+		return true
+	return false
+
+## Largest request (headers plus body) accepted for the endpoint being requested.
+func _request_limit(client:Dictionary) -> int:
+	var first_line:PackedStringArray = client.buffer.get_string_from_utf8().get_slice("\r\n", 0).split(" ")
+	return body_limit_for(str(first_line[1]) if first_line.size() > 1 else "") + 4096
+
+## Declared body length, or {"error": message} for unsupported or invalid headers.
+func _read_content_length(lines:PackedStringArray, endpoint:String) -> Dictionary:
+	var length := 0
+	var seen := false
+	for line in lines:
+		var lowered := line.to_lower()
+		if lowered.begins_with("transfer-encoding:"):
+			return {"error": "Unsupported transfer encoding."}
+		if lowered.begins_with("content-length:"):
+			var value := line.substr(line.find(":") + 1).strip_edges()
+			if seen or not value.is_valid_int() or int(value) < 0 or int(value) > body_limit_for(endpoint):
+				return {"error": "Invalid content length."}
+			seen = true
+			length = int(value)
+	return {"length": length}
+
+## Parses one request once its body has fully arrived. Returns true when a reply was
+## sent; false when more data is needed or the work was handed to worker threads.
 func _handle(client:Dictionary) -> bool:
 	var raw:String = client.buffer.get_string_from_utf8()
 	var split := raw.find("\r\n\r\n")
-	if split < 0: return false
-	var header := raw.substr(0, split)
-	var lines := header.split("\r\n")
+	if split < 0:
+		return false
+	var lines := raw.substr(0, split).split("\r\n")
 	var request := lines[0].split(" ")
-	if request.size() < 2: return _reply(client.socket, 400, {"ok":false,"error":"bad request"})
-	if request[0]=="GET" and update_distribution!=null:
-		if update_distribution.begin(request[1].get_slice("?",0),client): return false
-	var length := 0
-	var length_seen:=false
-	for line in lines:
-		if line.to_lower().begins_with("transfer-encoding:"): return _reply(client.socket,400,{"ok":false,"error":"Unsupported transfer encoding."})
-		if line.to_lower().begins_with("content-length:"):
-			var value:=line.substr(line.find(":")+1).strip_edges()
-			var body_limit=body_limit_for(request[1])
-			if length_seen or not value.is_valid_int() or int(value)<0 or int(value)>body_limit: return _reply(client.socket,400,{"ok":false,"error":"Invalid content length."})
-			length_seen=true; length=int(value)
+	if request.size() < 2:
+		return _reply(client.socket, 400, {"ok": false, "error": "bad request"})
+	var method := request[0]
+	var endpoint := request[1]
+	if method == "GET" and update_distribution != null and update_distribution.begin(endpoint.get_slice("?", 0), client):
+		return false
+	var declared := _read_content_length(lines, endpoint)
+	if declared.has("error"):
+		return _reply(client.socket, 400, {"ok": false, "error": declared.error})
 	var body := raw.substr(split + 4)
-	if body.to_utf8_buffer().size() < length: return false
-	var json:Dictionary = {}
+	if body.to_utf8_buffer().size() < int(declared.length):
+		return false
+	var json := {}
 	if not body.is_empty():
 		var parsed = JSON.parse_string(body)
-		if not parsed is Dictionary: return _reply(client.socket,400,{"ok":false,"error":"JSON object required."})
+		if not parsed is Dictionary:
+			return _reply(client.socket, 400, {"ok": false, "error": "JSON object required."})
 		json = parsed
-	request_ip=_client_ip(client,lines)
-	if use_worker:
-		if _refresh_accounts():
-			var plan:=_heavy_plan(request[0],request[1],lines,json)
-			if not plan.is_empty():
-				var waiting:=0
-				for other in clients:
-					if other.has("deferred"): waiting+=1
-				if waiting>=MAX_DEFERRED_CLIENTS: return _reply(client.socket,503,{"ok":false,"error":"Server is busy. Try again shortly."})
-				var results:Array=[]
-				results.resize(plan.size())
-				var ids:Array=[]
-				for index in plan.size(): ids.append(WorkerThreadPool.add_task(_run_job.bind(plan[index],results,index)))
-				client.deferred={"method":request[0],"endpoint":request[1],"lines":lines,"json":json,"ids":ids,"jobs":plan,"results":results,"ip":request_ip}
-				client.started=Time.get_ticks_msec()
-				return false
-	var result := _route(request[0], request[1], lines, json)
+	request_ip = _client_ip(client, lines)
+	if use_worker and _refresh_accounts():
+		var plan := _heavy_plan(method, endpoint, lines, json)
+		if not plan.is_empty():
+			return _defer(client, method, endpoint, lines, json, plan)
+	var result := _route(method, endpoint, lines, json)
 	return _reply(client.socket, int(result.code), result.body)
 
+## Starts the password work on worker threads and parks the request until it is done.
+## Returns true only if the server was too busy and replied with 503 instead.
+func _defer(client:Dictionary, method:String, endpoint:String, lines:PackedStringArray, json:Dictionary, plan:Array) -> bool:
+	var waiting := 0
+	for other in clients:
+		if other.has("deferred"):
+			waiting += 1
+	if waiting >= MAX_DEFERRED_CLIENTS:
+		return _reply(client.socket, 503, {"ok": false, "error": "Server is busy. Try again shortly."})
+	var results:Array = []
+	results.resize(plan.size())
+	var ids:Array = []
+	for index in plan.size():
+		ids.append(WorkerThreadPool.add_task(_run_job.bind(plan[index], results, index)))
+	client.deferred = {
+		"method": method, "endpoint": endpoint, "lines": lines, "json": json,
+		"ids": ids, "jobs": plan, "results": results, "ip": request_ip,
+	}
+	client.started = Time.get_ticks_msec()
+	return false
+
 func _route(method:String, endpoint:String, headers:PackedStringArray, body:Dictionary) -> Dictionary:
-	if not _refresh_accounts(): return {"code":503,"body":{"ok":false,"error":"Account storage unavailable."}}
-	var previous:=accounts.duplicate(true)
-	storage_failed=false
-	var response:=_dispatch(method,endpoint,headers,body)
-	if storage_failed:
-		accounts=previous
-		return {"code":503,"body":{"ok":false,"error":"Account storage unavailable. Try again."}}
+	if not _refresh_accounts():
+		return _fail(503, "Account storage unavailable.")
+	# Reads never save, so only requests that may change data need a rollback copy.
+	var may_write := method != "GET" and method != "OPTIONS"
+	var previous := accounts.duplicate(true) if may_write else {}
+	storage_failed = false
+	var response := _dispatch(method, endpoint, headers, body)
+	if storage_failed and may_write:
+		accounts = previous
+		return _fail(503, "Account storage unavailable. Try again.")
 	return response
 
 func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:Dictionary) -> Dictionary:
@@ -163,7 +271,12 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 	for extension in http_extensions:
 		if endpoint.begins_with(extension.prefix):
 			var forwarded_endpoint:String = endpoint + ("?" + query if not query.is_empty() else "")
-			var viewer := {"viewer": username, "friends": account.get("friends", []), "user_level": int(account.get("user_level", 10))}
+			var viewer := {
+				"viewer": username,
+				"friends": account.get("friends", []),
+				"user_level": permissions.level_of(account),
+				"permissions": permissions.effective(account),
+			}
 			return extension.provider.handle(method, forwarded_endpoint, body, viewer)
 	if endpoint == "/v1/auth/logout":
 		return _handle_logout(username, session_id)
@@ -175,19 +288,10 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 			"/v1/auth/sessions/revoke": return _handle_revoke(username, session_id, body)
 			"/v1/auth/password": return _handle_password(username, session_id, body)
 			"/v1/auth/recovery/regenerate": return _handle_regenerate(username, body)
-	if endpoint == "/v1/admin/accounts" and method == "GET":
-		if int(account.get("user_level", 10)) < 40: return {"code":403,"body":{"ok":false,"error":"Administrator permission required."}}
-		var rows:Array=[]
-		for row in accounts.values(): rows.append(_public_account(row))
-		return {"code":200,"body":{"ok":true,"accounts":rows}}
-	if endpoint == "/v1/admin/account/level" and method == "POST":
-		if int(account.get("user_level", 10)) < 40: return {"code":403,"body":{"ok":false,"error":"Administrator permission required."}}
-		var target_admin := _resolve_user(str(body.get("user_id", "")))
-		var new_level := int(body.get("user_level", 0))
-		if target_admin == "" or new_level not in [10,20,30,40]: return {"code":400,"body":{"ok":false,"error":"Unknown account or reserved level."}}
-		if target_admin == username and new_level < 40: return {"code":400,"body":{"ok":false,"error":"An administrator cannot demote their own account."}}
-		accounts[target_admin].user_level=new_level; _save()
-		return {"code":200,"body":{"ok":true,"account":_public_account(accounts[target_admin])}}
+	if endpoint == "/v1/permissions" and method == "GET":
+		return _handle_my_permissions(account)
+	if endpoint.begins_with("/v1/admin/"):
+		return _handle_admin(method, endpoint, query, username, body)
 	if endpoint.begins_with("/v1/profile"):
 		if method == "GET" and query != "":
 			var lookup := query.get_slice("=", 1) if query.contains("=") else query
@@ -211,7 +315,7 @@ func _dispatch(method:String, endpoint:String, headers:PackedStringArray, body:D
 		return {"code":200,"body":{"ok":true}}
 	if endpoint == "/v1/friends/respond" and method == "POST":
 		var requester := _resolve_user(str(body.get("user_id", "")))
-		var accept := bool(body.get("accept", false))
+		var accept := _bool_field(body, "accept")
 		if requester == "" or requester not in account.requests: return {"code":404,"body":{"ok":false,"error":"Friend request not found."}}
 		account.requests.erase(requester)
 		if accept:
@@ -327,9 +431,12 @@ func _handle_logout(username:String, session_id:String) -> Dictionary:
 	return _saved_or_rollback(username, before, {"ok": true})
 
 func _handle_logout_all(username:String, session_id:String, body:Dictionary) -> Dictionary:
+	# A garbled request must never be read as "sign out everywhere, including me".
+	if body.has("keep_current") and not body.keep_current is bool:
+		return _fail(400, "keep_current must be true or false.")
 	var account:Dictionary = accounts[username]
 	var before := account.duplicate(true)
-	var keep:Array = [session_id] if bool(body.get("keep_current", false)) else []
+	var keep:Array = [session_id] if _bool_field(body, "keep_current") else []
 	var removed:int = account.sessions.size() - keep.size()
 	account.sessions = _sessions_only(account, keep)
 	return _saved_or_rollback(username, before, {"ok": true, "revoked": maxi(0, removed)})
@@ -389,6 +496,135 @@ func _handle_regenerate(username:String, body:Dictionary) -> Dictionary:
 	var before := account.duplicate(true)
 	var fresh_codes := _new_recovery_codes(username)
 	return _saved_or_rollback(username, before, {"ok": true, "recovery_codes": fresh_codes})
+
+## Permission and level management. Every route checks a named permission against
+## server-held data; changes are applied, saved and audited together or not at all.
+func _handle_admin(method:String, endpoint:String, query:String, username:String, body:Dictionary) -> Dictionary:
+	match [method, endpoint]:
+		["GET", "/v1/admin/accounts"]:
+			return _admin_list_accounts(username)
+		["GET", "/v1/admin/audit"]:
+			return _admin_audit(username, query)
+		["POST", "/v1/admin/account/level"]:
+			return _admin_set_level(username, body)
+		["POST", "/v1/admin/account/permissions"]:
+			return _admin_set_permission(username, body)
+	return _fail(404, "Not found.")
+
+## Returns an error response when the account lacks the permission, else {}.
+## Refusals are audited, but at most 5 an hour per account so they cannot flood the log.
+func _require_permission(username:String, permission:String, endpoint:String) -> Dictionary:
+	if permissions.allowed(accounts[username], permission):
+		return {}
+	if _rate("denied-log:" + username, 5, 3600):
+		audit.record(username, "permission.denied", "", {"permission": permission, "endpoint": endpoint}, request_ip)
+	return _fail(403, "You do not have permission to do that.")
+
+func _handle_my_permissions(account:Dictionary) -> Dictionary:
+	var body := {
+		"ok": true,
+		"level": permissions.level_of(account),
+		"rank": _rank_for_level(permissions.level_of(account)),
+		"permissions": permissions.effective(account),
+	}
+	if permissions.allowed(account, "permissions.manage"):
+		body["catalogue"] = permissions.required
+		body["assignable_levels"] = PermissionsType.ASSIGNABLE_LEVELS
+		body["locked"] = PermissionsType.LOCKED_TO_ADMINISTRATOR
+	return {"code": 200, "body": body}
+
+func _admin_list_accounts(username:String) -> Dictionary:
+	var denied := _require_permission(username, "accounts.read", "/v1/admin/accounts")
+	if not denied.is_empty():
+		return denied
+	var can_see_overrides := permissions.allowed(accounts[username], "permissions.manage")
+	var rows:Array = []
+	for row in accounts.values():
+		var entry := _public_account(row)
+		if can_see_overrides:
+			entry["permission_overrides"] = permissions.overrides_of(row)
+		rows.append(entry)
+	return {"code": 200, "body": {"ok": true, "accounts": rows}}
+
+func _admin_audit(username:String, query:String) -> Dictionary:
+	var denied := _require_permission(username, "audit.read", "/v1/admin/audit")
+	if not denied.is_empty():
+		return denied
+	var limit := int(_query_param(query, "limit")) if _query_param(query, "limit").is_valid_int() else 50
+	return {"code": 200, "body": {"ok": true, "entries": audit.recent(limit)}}
+
+func _admin_set_level(username:String, body:Dictionary) -> Dictionary:
+	var denied := _require_permission(username, "accounts.set_level", "/v1/admin/account/level")
+	if not denied.is_empty():
+		return denied
+	var target := _resolve_user(str(body.get("user_id", "")))
+	var new_level := _int_field(body, "user_level")
+	if target == "" or not permissions.is_assignable_level(new_level):
+		return _fail(400, "Unknown account or reserved level.")
+	var old_level := permissions.level_of(accounts[target])
+	# Only administrators reach this point, so refusing self-demotion guarantees that
+	# at least one administrator always remains.
+	if target == username and new_level < PermissionsType.LEVEL_ADMINISTRATOR:
+		return _fail(400, "An administrator cannot demote their own account.")
+	var before:Dictionary = accounts[target].duplicate(true)
+	accounts[target].user_level = new_level
+	var detail := {"from": old_level, "to": new_level}
+	return _commit_audited(username, "account.set_level", target, before, detail, {"ok": true, "account": _public_account(accounts[target])})
+
+func _admin_set_permission(username:String, body:Dictionary) -> Dictionary:
+	var denied := _require_permission(username, "permissions.manage", "/v1/admin/account/permissions")
+	if not denied.is_empty():
+		return denied
+	var target := _resolve_user(str(body.get("user_id", "")))
+	var permission := str(body.get("permission", ""))
+	var effect := str(body.get("effect", ""))
+	if target == "" or not permissions.is_known(permission) or effect not in ["grant", "deny", "clear"]:
+		return _fail(400, "Unknown account, permission or effect.")
+	if permissions.is_locked(permission):
+		return _fail(400, "That permission comes from the administrator level and cannot be changed here.")
+	if target == username:
+		return _fail(400, "You cannot change your own permissions.")
+	var before:Dictionary = accounts[target].duplicate(true)
+	permissions.apply_override(accounts[target], permission, effect)
+	var detail := {"permission": permission, "effect": effect}
+	var reply := {"ok": true, "account": _public_account(accounts[target]), "permission_overrides": permissions.overrides_of(accounts[target])}
+	return _commit_audited(username, "account.permission", target, before, detail, reply)
+
+## Saves an account change and records it. If either step fails the change is undone,
+## so an administrative action never exists without both its record and its effect.
+func _commit_audited(actor:String, action:String, target:String, before:Dictionary, detail:Dictionary, reply:Dictionary) -> Dictionary:
+	if not _save():
+		accounts[target] = before
+		return _fail(503, "Account storage unavailable.")
+	if not audit.record(actor, action, target, detail, request_ip):
+		accounts[target] = before
+		_save()
+		return _fail(503, "Audit log unavailable. The change was not applied.")
+	return {"code": 200, "body": reply}
+
+## Typed readers for request bodies. JSON can put any type in any field, and GDScript's
+## int() and bool() raise errors on some of them, so every numeric or boolean field goes
+## through these and anything of the wrong type becomes the default.
+func _int_field(body:Dictionary, key:String, default_value:=0) -> int:
+	var value = body.get(key, default_value)
+	if value is float and is_finite(value) and absf(value) < 1.0e9:
+		return int(value)
+	if value is int:
+		return clampi(value, -1000000000, 1000000000)
+	if value is String and value.is_valid_int() and value.length() < 10:
+		return int(value)
+	return default_value
+
+func _bool_field(body:Dictionary, key:String, default_value:=false) -> bool:
+	var value = body.get(key, default_value)
+	return value if value is bool else default_value
+
+## Value of one query-string parameter, URL-decoded ("" when absent).
+func _query_param(query:String, key:String) -> String:
+	for pair in query.split("&", false):
+		if pair.get_slice("=", 0) == key:
+			return pair.get_slice("=", 1).uri_decode()
+	return ""
 
 func _login(name:String, device:="") -> Dictionary:
 	var previous=accounts[name].duplicate(true)
@@ -666,7 +902,7 @@ func _resolve_user(value:String) -> String:
 	return ""
 
 func _public_account(row:Dictionary) -> Dictionary:
-	var level := int(row.get("user_level", 10))
+	var level := permissions.level_of(row)
 	return {
 		"username": str(row.get("username", "")),
 		"user_id": str(row.get("user_id", "")),
@@ -687,6 +923,7 @@ func _private_account(row:Dictionary) -> Dictionary:
 	var value:=_public_account(row)
 	value["recovery_codes_remaining"]=row.get("recovery",[]).size()
 	value["session_count"]=row.get("sessions",[]).size()
+	value["permissions"]=permissions.effective(row)
 	return value
 
 func _are_friends(first:String, second:String) -> bool:
@@ -773,7 +1010,7 @@ func _normalize_accounts() -> bool:
 		if not accounts[name].has("recovery"): accounts[name].recovery=[]
 		if accounts[name].has("token_hash"):
 			_import_legacy_session(accounts[name])
-		if not accounts[name].has("user_level"): accounts[name].user_level=10
+		permissions.sanitize(accounts[name])
 		if not accounts[name].has("user_id"): accounts[name].user_id=_new_user_id()
 		if not accounts[name].has("friends"): accounts[name].friends=[]
 		if not accounts[name].has("requests"): accounts[name].requests=[]

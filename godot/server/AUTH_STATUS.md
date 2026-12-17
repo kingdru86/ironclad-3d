@@ -69,3 +69,27 @@ Endpoints: `register`, `login`, `recover`, `session`, `logout`, `logout_all`, `s
 - Wrong passwords on authenticated endpoints return 403 (401 means the session is invalid).
 
 Not done yet: scalable MySQL storage (it is still snapshot based), a native secure keystore or biometric plugin for device tokens, and Windows to Android testing. TLS must be turned on by the operator.
+
+## Server permissions (priority 2)
+
+Levels: 40 Administrator, 30 Moderator, 20 Staff, 10 Player. 15, 25 and 35 are reserved and cannot be assigned. The server decides everything from the level and permission data it stores; nothing a client sends (body fields, headers) is ever read as a level or permission.
+
+A permission is allowed when it is known, the account has no `deny` for it, and the account either has a `grant` for it or its level meets the minimum. Defaults (`godot/server/permissions.gd`):
+
+| Permission | Minimum level |
+| --- | --- |
+| `accounts.read` | 20 |
+| `audit.read`, `reports.review`, `content.moderate` | 30 |
+| `accounts.set_level`, `permissions.manage`, `server.manage` | 40 |
+
+`accounts.set_level` and `permissions.manage` are locked to administrators: they cannot be granted, denied or reconfigured, so the system cannot lock itself out or be talked into escalating.
+
+Endpoints: `GET /v1/permissions` (your own level and permissions; administrators also get the catalogue), `GET /v1/admin/accounts`, `GET /v1/admin/audit?limit=N`, `POST /v1/admin/account/level`, `POST /v1/admin/account/permissions` (`grant`, `deny` or `clear` one permission on another account; never your own).
+
+Audit log: `audit.jsonl` in the data directory, one JSON line per administrative action (who, what, target, before/after, address), rotated at 5 MB with one previous file kept. Refused attempts are logged too, at most 5 an hour per account. A change that cannot be audited is not applied. It never contains passwords or tokens.
+
+Environment:
+- `BOOTSTRAP_ADMIN=alice,bob` promotes those existing accounts to administrator when the server starts. Register in the app first, then restart. It is not done at registration, because on a public server anyone could claim the name first.
+- `PERMISSIONS_FILE=/path/policy.json` with `{"audit.read": 20}` changes the minimum level of unlocked permissions. An invalid file stops the server.
+
+Tests: `godot/server/tests/permissions_test.gd` and `tools/test_permissions_http.py`.
