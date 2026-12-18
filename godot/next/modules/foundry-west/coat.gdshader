@@ -25,21 +25,21 @@ void fragment() {
 	float shoulder = exp(-10.0*(local_pos.x-0.48)*(local_pos.x-0.48));
 	float lay = torso ? 0.085*shoulder*(1.0-smoothstep(0.55,1.35,local_pos.y)) : 0.0;
 	vec2 flow = vec2(groom.x,groom.y+0.038*sin(groom.x*3.1)+0.014*mottle+0.004*curl-lay);
-	// Long locks, shorter undercoat and very fine banded tips. Only the
-	// low frequencies bend the fibres, so the ridges stay combed together.
-	float tufts = texture(grain,flow*vec2(0.39,3.6)).r;
-	float hair = texture(grain,flow*vec2(1.28,13.7)+vec2(0.0,0.009*tufts)).r;
-	float root = texture(grain,flow*vec2(1.33,24.0)+vec2(mark_offset,0.012*mottle)).r;
-	float strand = 1450.0*flow.y+8.0*tufts+3.6*curl;
-	float resolved = 1.0-smoothstep(1.1,3.1,fwidth(strand));
-	float under = 625.0*flow.y+30.0*flow.x+7.0*tufts;
-	float visible = 1.0-smoothstep(1.1,3.1,fwidth(under));
-	float guard = smoothstep(0.54,0.78,root)*detail;
-	float tips = smoothstep(0.48,0.77,hair+0.16*(curl-0.5));
-	float filaments = 0.18*sin(strand)*resolved*curl+0.115*sin(under)*visible*mottle;
-	float nap = 0.32*(tufts-0.5)+0.42*(hair-0.5)+0.18*(curl-0.5)+filaments+0.31*guard-0.069;
-	vec3 tone = COLOR.rgb*mix(vec3(0.96,0.94,0.93),vec3(1.16,1.15,1.13),tips*detail);
-	float height = 0.00052*nap+0.00017*guard*resolved;
+	// Wider locks hold their colour in the middle distance. Offset the
+	// coarse and fine fibres together so the tips follow the same parting.
+	float tufts = texture(grain,flow*vec2(0.47,2.7)).r;
+	float hair = texture(grain,flow*vec2(0.89,10.5)+vec2(0.0,0.056*tufts)).r;
+	float root = texture(grain,flow*vec2(1.62,19.0)+vec2(mark_offset,0.084*tufts)).r;
+	float strand = 1340.0*flow.y+18.0*tufts+8.0*hair;
+	float resolved = 1.0-smoothstep(0.83,2.87,fwidth(strand));
+	// Only the finest hairs need a synthetic ridge. Let mip filtering
+	// handle the two sampled layers of short fur underneath.
+	float guard = smoothstep(0.50,0.76,root)*detail;
+	float tips = smoothstep(0.46,0.74,hair+0.21*(curl-0.5));
+	float filaments = 0.245*sin(strand)*resolved*hair+0.24*(root-0.5);
+	float nap = 0.47*(tufts-0.5)+0.54*(hair-0.5)+0.14*(curl-0.5)+filaments+0.32*guard-0.082;
+	vec3 tone = COLOR.rgb*mix(vec3(0.93,0.91,0.90),vec3(1.26,1.24,1.21),tips*detail);
+	float height = 0.00073*nap+0.00028*guard*resolved;
 	float sheen = 0.058;
 	if (torso) {
 		// Dark saddle over lighter flanks, broken by the local coat grain.
@@ -73,12 +73,12 @@ void fragment() {
 		// Rounded locks overlap. Cream fleece carries the crimp, while
 		// the darker muzzle, ears and shins retain short guard hair.
 		float wool = smoothstep(0.39,0.72,COLOR.g);
-		float lock = texture(grain,uv*0.58+vec2(curl,mottle)*0.032).r;
+		float lock = texture(grain,uv*0.49+vec2(curl,mottle)*0.061).r;
 		float crimp = 1.0-abs(2.0*lock-1.0);
 		float roots = smoothstep(0.37,0.83,crimp+0.35*(curl-0.5));
-		nap = mix(0.44*nap,0.31*(curl-0.5)+0.21*(roots-0.55)+0.13*filaments,wool);
+		nap = mix(0.44*nap,0.33*(curl-0.5)+0.26*(roots-0.55)+0.39*filaments,wool);
 		tone *= mix(vec3(1.0),vec3(1.035,1.052,1.085),wool*roots);
-		height = mix(0.32*height,0.00104*roots+0.00054*crimp+0.0003*hair,wool);
+		height = mix(0.32*height,0.00124*roots+0.00076*crimp+0.00047*hair,wool);
 		sheen = mix(0.045,0.115,wool);
 	} else if (pattern==2) {
 		float spot = texture(grain,uv*0.098+0.019*curl).r+0.09*(mottle-0.5);

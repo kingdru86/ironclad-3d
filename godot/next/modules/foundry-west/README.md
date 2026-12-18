@@ -1,4 +1,4 @@
-# Foundry West 1.28.0
+# Foundry West 1.28.1
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -513,3 +513,9 @@ Run test.gd headlessly for the wing channels and test_anatomy.gd under the Compa
 Pig and sheep meshes have distinct body profiles, snouts, ears, tails, hocks and divided hooves. The pig rooting disc uses 0.85 vertex alpha for a moist finish. Wool crimp is restricted to cream fleece so the muzzle and legs retain short hair. The meshes use the same recipe system, feeding pivot and animal detail budgets.
 
 The horse import hook stores the routes to its albedo, normal and packed ORM surfaces. Grass and the horse use the shared texture quality policy. Keep maps_1024, grass/maps_512 and res://scripts/texture_detail.gd when installing the module. See docs/TEXTURE-QUALITY.md for controls and testing.
+
+### Coats and wings in 1.28.1
+
+Coat grain groups hairs into locks and filters out fine ridges as they become smaller than a pixel. Sheep have more defined fleece curls. The horse mirrors its fine normal layer inside the padded hair quadrant of the atlas. Bird barbs curve along the wing with small breaks in the vane. These shader changes reuse the same texture samples and meshes.
+
+Run test_textures.gd under each texture profile and test_anatomy.gd under Compatibility. Check a turning horse for seams, the sheep for short hair on the face, and a bird with its wings extended for the direction of the feather detail. Check the transition to distant views for shimmer.

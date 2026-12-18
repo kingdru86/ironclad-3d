@@ -48,7 +48,7 @@ def pelt():
     brush=np.random.default_rng(113)
     hairs=np.zeros_like(x)
     loft=np.zeros_like(x)
-    for count,length,width in [(24000,48,1.25),(12500,98,1.0),(3100,146,.78)]:
+    for count,length,width in [(28000,52,1.5),(16400,104,1.4),(4400,163,1.05)]:
         sx,sy=brush.uniform(0,size,(2,count,1))
         bend=brush.normal(0,length*.047,(count,1))
         t=np.arange(length)[None,:]/length
@@ -56,7 +56,7 @@ def pelt():
         line=(sy.astype(int)+np.arange(length))%size
         taper=np.maximum(.02,np.minimum(1-t,t*4)*1.5)
         band=brush.uniform(.38,.76,(count,1))
-        ink=brush.normal(0,25,(count,1))+35*np.exp(-((t-band)*8)**2)-19
+        ink=brush.normal(0,29,(count,1))+49*np.exp(-((t-band)*7)**2)-27
         for shift in (-1,0,1,2):
             col=np.floor(path).astype(int)+shift
             alpha=np.clip(width*taper+.45-abs(col-path),0,1)
@@ -66,9 +66,17 @@ def pelt():
     warped=[y,x+curl]
     hairs=map_coordinates(hairs,warped,order=1,mode="grid-wrap")
     loft=map_coordinates(loft,warped,order=1,mode="grid-wrap")
-    relief=.19*cover+.14*clusters+.13*hair+.24*tips+.06*down+.48*loft
-    write('pelt',relief,.63,.87-.09*tips-.026*cover-.057*loft,
-          205+16*cover+13*clusters+16*hair+28*tips+6*down+hairs)
+    # A few larger, flowing locks survive the first mip levels. Their
+    # seams break up into smaller fibres at the ends. Keep the scale RNG
+    # stream unchanged by reusing the existing periodic fields.
+    lay = x + curl + 7*cover + 2*clusters
+    bundle = np.sin(2*np.pi*(lay*33/size + y*3/size) + .44*cover)
+    parting = np.clip((-bundle-.37)*1.65,0,1)**2 * np.clip(.52-.35*clusters,0,1)
+    wisp = np.clip(guard*.7 + hair*.34,0,1)*np.clip(.56+.38*cover,.06,1)
+    volume = .55*cover+.42*clusters+.35*bundle-1.4*parting
+    relief = volume+.18*hair+.35*tips+.07*down+.53*loft+.33*wisp
+    write('pelt',relief,.68,.85-.094*tips-.04*volume-.048*loft-.054*wisp,
+          199+26*volume+20*hair+28*tips+8*down+hairs+24*wisp)
 
 
 def scales():
@@ -99,21 +107,53 @@ def scales():
           208+21*pigment-78*groove+9*rim+10*grain+8*pits+19*bands-53*speckle)
 
 
+def feather_cell(u, v, row, cells):
+    # Wrap the row *before* offsetting its columns. Otherwise a vertical
+    # repeat changes the seed of the feathers that straddle the tile edge.
+    wrapped = row.astype(int) % cells.shape[0]
+    column = u + .5 * wrapped
+    i = np.floor(column)
+    r = cells[wrapped, i.astype(int) % cells.shape[1]]
+    lateral = column - i - .5
+    d = abs(lateral)
+    tip = .98 + .095*r[..., 0] - 1.7*d**2 - 2.1*d**4
+    return lateral, tip - (v - row), r
+
+
 def plume():
-    # Slender quill with curved barb groups and intermittent gaps.
-    shaft=abs((x+noise(8,8)*4)%128-64)
-    barbs=np.sin(2*np.pi*(y*208/size+shaft/13+.001*shaft**2)+noise(32,32)*1.4)
-    rachis=np.exp(-shaft*.35)
-    splits=np.maximum(0,noise(120,28)-1)*shaft/64
-    vane=np.clip(1-(shaft/64)**5,0,1)
-    # Fine barbules fan from either side of the rachis. Broken edges
-    # alternate along the vane instead of repeating a solid pinstripe.
-    fine=np.sin(2*np.pi*(y*449/size+shaft/6+.002*shaft**2)+noise(57,21))
-    fray=np.clip(splits+.18*noise(55,17),0,1)*(1-rachis)
-    fan=(.23*barbs+.16*fine)*vane
-    write('plume',fan+.86*rachis+.31*vane+noise(77,96)*.08-.45*fray,.78,
-          .84-.13*rachis-.09*vane+.18*fan+.095*fray,
-          183+30*vane+28*rachis+74*fan-61*fray+12*noise(24,36))
+    # A staggered coat of individually curved vanes. Evaluate the next
+    # row through the gaps between the tips. Both axes wrap (even rows).
+    u = (x + 14*noise(5,7) + 3*noise(18,25)) * (12/size)
+    v = (y + 18*noise(7,6) + 3*noise(18,15)) * (8/size)
+    cells = rng.uniform(-1,1,(8,12,4)).astype('f')
+    # Select the overlying feather until its rounded edge ends.
+    row = np.floor(v-.08)
+    lateral,depth,r = feather_cell(u, v, row, cells)
+    exposed = depth < 0
+    lower,edge,values = feather_cell(u, v, row+1, cells)
+    lateral = np.where(exposed,lower,lateral)
+    depth = np.where(exposed,edge,depth)
+    r = np.where(exposed[:,:,None],values,r)
+    span = np.clip(1-depth,0,1)
+    d = abs(lateral - (.053*r[:,:,1]+.04)*(1-span)*span*3)
+    shaft = np.exp(-d*(43+68*span))*np.clip(depth*9,0,1)
+    # Vary barb spacing and rake on each feather. Form small splits
+    # along the lines of growth, strongest on the outer, worn edge.
+    along = v-row-exposed - .56*d - .69*d*d + .06*lateral*r[:,:,2]
+    phase = along*(29+3*r[:,:,1]) + .12*noise(31,42)
+    group = np.sin(2*np.pi*phase)
+    barb = np.sin(2*np.pi*(phase*2.28+.13*noise(52,38)))
+    fan = (.20*group+.088*barb)*(1-shaft)
+    notch = np.clip((np.cos(phase*1.79+2*r[:,:,1])-.82)*6,0,1)
+    splits = notch*np.clip(3.2*d-.62,0,1)
+    rim = np.exp(-((depth-.046)*31)**2)
+    lip = np.exp(-depth*43)
+    shoulder = np.clip(1-3.1*d*d,0,1)
+    volume = .55*shoulder+.29*span+.94*shaft+.19*rim-.82*lip
+    write('plume',volume+fan-.54*splits+.042*noise(73,82),.73,
+          .85-.12*shaft-.074*shoulder+.16*fan+.085*splits,
+          170+23*shoulder+13*span+38*shaft+23*rim-38*lip
+          +15*r[:,:,3]+81*fan-49*splits+9*noise(19,36))
 
 
 if __name__=='__main__':

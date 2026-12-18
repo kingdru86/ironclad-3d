@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.10.0
+# The Five Beast Kings • 0.10.1
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -93,3 +93,9 @@ The existing nine 2048 px tiles now carry individually tapered guard hairs with 
 The viper head has a dark eye stripe, narrow mouth, pale labials and a forked tongue. Arc-length markings, lighter abdominal scales and small bioluminescent spots follow the skin of the coil. The dorsal spikes have been removed. The axial length remains 168 m plus a 12 m skull. The tongue projects beyond the skull. All five meshes share the original 300-joint structure and tier budgets.
 
 Keep the maps_1024 directory and res://scripts/texture_detail.gd with the module. The import_hide hook stores material paths. Each fresh client loads either 1K or 2K per texture family. See docs/TEXTURE-QUALITY.md for controls and testing. Finish reimporting all GLBs before running the tests.
+
+### Pelt and plumage in 0.10.1
+
+The Dire Wolf and Great Bear share deeper locks under the fine guard hairs. The Roc uses staggered, overlapping feathers with a raised shaft and curved barbs. Each family bakes the same features into tone, OpenGL normals and roughness. The meshes, draw passes and map dimensions are unchanged.
+
+From the repository root run `python3 tools/king_materials.py` followed by `python3 tools/texture_variants.py`, then `python3 tools/test_king_materials.py` and `sh tools/import_project.sh`. Check the muzzle, brow, shoulder feathers and wing surface at both near and distant zoom with each texture profile. These are surface details and do not change the silhouette.
