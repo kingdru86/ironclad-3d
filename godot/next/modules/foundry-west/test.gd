@@ -65,9 +65,9 @@ func verify():
 				for slot in ["albedo_tile", "normal_tile", "roughness_tile"]:
 					var tile = mat.get_shader_parameter(slot)
 					check(tile is Texture2D and tile.get_size() == Vector2(1024, 1024), slot)
-	check(rows == {"corn":2666,"soybean":1333,"wheat":2666,"tomato":1333,"cotton":1333,"potato":1333}, "eight plots across six crops")
+	check(rows == {"pumpkin":1333,"cantaloupe":682,"watermelon":651,"corn":1333,"soybean":1333,"wheat":1333,"tomato":1333,"cotton":1333,"potato":1333}, "eight plots across nine crops")
 	const Crops = preload("res://modules/foundry-west/crops.gd")
-	for kind in ["tomato","cotton","potato"]:
+	for kind in ["tomato","cotton","potato","cantaloupe","watermelon","pumpkin"]:
 		var near_mesh := Crops.build(kind)
 		var far_mesh := Crops.build(kind,true)
 		check(near_mesh.surface_get_array_len(0) > far_mesh.surface_get_array_len(0), kind+" simplified distance mesh")

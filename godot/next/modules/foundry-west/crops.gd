@@ -1,14 +1,17 @@
 extends RefCounted
 ## One instanced four-metre row segment. UV.x measures distance across the
 ## midrib and UV.y distinguishes stems, leaf blades and fruit.
-const BEDS := [["corn","potato"],["soybean","wheat"],["wheat","cotton"],["corn","tomato"]]
+const BEDS := [["pumpkin","potato"],["soybean",["cantaloupe","watermelon"]],["wheat","cotton"],["corn","tomato"]]
 # Shader indices and nominal plant heights in metres.
-const PLANTS := {"soybean":0,"corn":1,"tomato":2,"cotton":3,"potato":4}
-const HEIGHTS := {"soybean":0.78,"corn":2.04,"wheat":1.04,"tomato":1.28,"cotton":1.12,"potato":0.56}
+const PLANTS := {"soybean":0,"corn":1,"tomato":2,"cotton":3,"potato":4,"cantaloupe":5,"watermelon":6,"pumpkin":7}
+const HEIGHTS := {"soybean":0.78,"corn":2.04,"wheat":1.04,"tomato":1.28,"cotton":1.12,"potato":0.56,"cantaloupe":1.0,"watermelon":1.0,"pumpkin":1.0}
 
 static func build(kind: String, distant := false) -> ArrayMesh:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if PLANTS[kind] >= 5:
+		_vine_row(mesh,kind,distant)
+		return mesh.commit()
 	if PLANTS[kind] >= 2:
 		_bush_row(mesh, kind, distant)
 		return mesh.commit()
@@ -130,3 +133,84 @@ static func _ball(mesh: SurfaceTool, center: Vector3, up: Vector3, radius: float
 		var width := dir.cross(Vector3.UP)*radius*0.588
 		_ribbon(mesh,center-up*radius,edge,Vector3.ZERO,width,tag)
 		_ribbon(mesh,edge,center+up*radius,width,Vector3.ZERO,tag)
+
+# Vine rows are modeled directly in metres. Both detail levels share anchors.
+const RADII := {
+	"cantaloupe": Vector3(0.115,0.11,0.115),
+	"watermelon": Vector3(0.142,0.14,0.24),
+	"pumpkin": Vector3(0.204,0.167,0.204)
+}
+
+static func _vine_row(mesh: SurfaceTool, kind: String, distant: bool):
+	var previous := Vector3(0,0.025,-2)
+	for i in 16:
+		var root := Vector3(sin(i*PI/4.0)*0.15,0.025,-2+(i+1)*0.25)
+		var side := Vector3.RIGHT if i%2 else Vector3.LEFT
+		var direction := side.rotated(Vector3.UP,0.45*sin(i*2.3))
+		var width := direction.cross(Vector3.UP)
+		var node := root + direction*(0.26+0.09*sin(i*1.7)) + Vector3.UP*(0.14+0.04*cos(i))
+		if not distant:
+			_ribbon(mesh,previous,root,Vector3.RIGHT*0.014,Vector3.RIGHT*0.014,0)
+			_ribbon(mesh,root,node,width*0.012,width*0.008,0)
+		previous = root
+		var leaf_width := 0.13 if kind == "watermelon" else 0.19
+		if not distant:
+			var inner := root.lerp(node,0.55)
+			var spread := direction * leaf_width*0.7
+			var blade := inner + width*0.14 + Vector3.UP*0.092
+			_ribbon(mesh,inner,blade,Vector3.ZERO,spread,1)
+			_ribbon(mesh,blade,blade+width*0.12-Vector3.UP*0.055,spread,Vector3.ZERO,1)
+		for lobe in ([0] if distant else [-1,0,1]):
+			var ray := direction.rotated(Vector3.UP,lobe*0.88)
+			var across := ray.cross(Vector3.UP)*leaf_width*(1.65 if distant else 0.62)
+			var mid := node + ray*0.135 + Vector3.UP*0.048
+			_ribbon(mesh,node,mid,Vector3.ZERO,across,1)
+			_ribbon(mesh,mid,mid+ray*0.145-Vector3.UP*0.085,across,Vector3.ZERO,1)
+		if i in [1,6,11]:
+			var radii: Vector3 = RADII[kind]*(1.0+0.11*sin(i*2.0))
+			var base := root - side*(0.33+0.06*cos(i))
+			base.y = 0
+			_fruit(mesh,kind,base,radii,distant)
+			if not distant:
+				_ribbon(mesh,root,base+Vector3.UP*0.04,width*0.014,width*0.014,0)
+				if kind == "pumpkin":
+					var stem := base+Vector3.UP*radii.y*1.82
+					for axis in [Vector3.RIGHT,Vector3.BACK]:
+						_ribbon(mesh,stem,stem+Vector3(0.026,0.122,0),axis*0.028,axis*0.014,0)
+
+# UV.x follows longitude. The fractional part of UV.y carries latitude.
+static func _fruit(mesh: SurfaceTool, kind: String, base: Vector3, radius: Vector3, distant: bool):
+	var slices := 6 if distant else (24 if kind == "pumpkin" else 12)
+	var rings := 3 if distant else 6
+	var center := base + Vector3.UP*radius.y
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var coords := PackedVector2Array()
+	for j in rings+1:
+		var v := float(j)/rings
+		var lat := PI*(v-0.5)
+		for i in slices+1:
+			var u := float(i)/slices
+			var angle := TAU*u
+			var unit := Vector3(cos(angle)*cos(lat),sin(lat),sin(angle)*cos(lat))
+			if kind == "watermelon":
+				unit = Vector3(unit.x,unit.z,unit.y)
+			var point := unit*radius
+			if kind == "pumpkin":
+				point *= 1.0-0.11*pow(absf(unit.y),6.0)-0.095*cos(angle*8)*cos(lat)
+				point.y += radius.y*0.11
+			normals.append((unit/radius).normalized())
+			coords.append(Vector2(u,PLANTS[kind]+1+v*0.4))
+			points.append(center+point)
+			if i > 0 and j > 0:
+				var k := points.size()-1
+				var below := k-slices-1
+				var indices := []
+				if j > 1:
+					indices.append_array([below-1,below,k])
+				if j < rings:
+					indices.append_array([below-1,k,k-1])
+				for idx in indices:
+					mesh.set_normal(normals[idx])
+					mesh.set_uv(coords[idx])
+					mesh.add_vertex(points[idx])

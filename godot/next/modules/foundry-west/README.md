@@ -1,4 +1,4 @@
-# Foundry West 1.6.0
+# Foundry West 1.7.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -137,8 +137,8 @@ Walk west from Foundry along the main road. The plots are arranged as follows.
 | --- | --- | --- |
 | -305 | Corn | Tomato |
 | -420 | Wheat | Cotton |
-| -565 | Soybean | Wheat |
-| -680 | Corn | Potato |
+| -565 | Soybean | Cantaloupe (west), watermelon (east) |
+| -680 | Pumpkin | Potato |
 
 Tomatoes carry red fruit on hanging stems (1.28 m plants). Cotton has
 broad leaves and cream bolls (1.12 m). Potatoes have violet flowers above
@@ -156,3 +156,14 @@ Each type has ten forms, with the first 50 IDs unchanged. Each block of
 Geometry.tree_species(code) to decode the collider. Keep LEAF_FAMILY
 and the foliage widths aligned with the order of Trees.SPECIES.
 The module test checks all 150 IDs in the live scene and 15 foliage meshes.
+
+## 1.7.0 • Vine crops
+
+The table above reflects the current planting plan. Nine crops occupy eight
+plots. From the west road, look south at X -585 for cantaloupes and -545
+for watermelons. Look north at -680 for pumpkins. Alternating rows rotate
+180 degrees to stagger fruit. Each four-metre segment has three fruits.
+The near and distant meshes share fruit positions. Wind moves leaves only
+on these vines. UV.x stores fruit longitude and UV.y packs a material ID
+(6 to 8) with latitude scaled to 0–0.4. The rind shader uses those coordinates
+for netting, stripes and grooves. This is scenery without harvesting.

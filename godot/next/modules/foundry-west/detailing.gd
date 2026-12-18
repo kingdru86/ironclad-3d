@@ -95,12 +95,16 @@ static func _strip(mesh: SurfaceTool, p: Vector3, direction: Vector3, h: float, 
 
 static func field(g: Geometry, x: int, side: int):
 	const Crops = preload("res://modules/foundry-west/crops.gd")
-	var crop: String = Crops.BEDS[Geometry.FIELDS.find(x)][int(side > 0)]
-	var scale_y: float = Crops.HEIGHTS[crop]
+	var bed = Crops.BEDS[Geometry.FIELDS.find(x)][int(side > 0)]
 	for row in range(-42,43,2):
+		var crop: String = bed[int(row > 0)] if bed is Array else bed
+		var scale_y: float = Crops.HEIGHTS[crop]
+		var rotation := Basis.IDENTITY
+		if crop in Crops.RADII and row % 4 != 0:
+			rotation = Basis(Vector3.UP, PI)
 		for segment in 31:
 			var height := scale_y * (1.0 + 0.085 * sin(row * 1.7 + segment))
-			g.part(Vector3(x+row,0.02,side*(25+segment*4)),Vector3(1,height,1),Color.WHITE,crop,S.CROP,Basis.IDENTITY,Crops.PLANTS.get(crop,0))
+			g.part(Vector3(x+row,0.02,side*(25+segment*4)),Vector3(1,height,1),Color.WHITE,crop,S.CROP,rotation,Crops.PLANTS.get(crop,0))
 	# Leave a six-metre gap in the frontage for carts.
 	for half in [-1,1]:
 		for i in 15:

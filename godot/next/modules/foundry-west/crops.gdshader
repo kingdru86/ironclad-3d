@@ -12,14 +12,18 @@ void vertex() {
 	if (species > 1.5) {
 		scale_y = species < 2.5 ? 1.28 : (species < 3.5 ? 1.12 : 0.56);
 	}
+	if (species > 4.5) {
+		scale_y = 0.29;
+	}
 	pos = VERTEX;
 	height = clamp(VERTEX.y / scale_y,0.0,1.0);
 	float phase = dot(pos.xz,vec2(0.17,0.095)) - TIME * 1.8;
-	VERTEX.xz += vec2(1.0,0.36) * sin(phase) * height * height * mix(0.037,0.113,corn);
+	if (species < 4.5 || UV.y == 1.0) VERTEX.xz += vec2(1.0,0.36) * sin(phase) * height * height * mix(0.037,0.113,corn);
 }
 void fragment() {
 	vec3 face = normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
 	vec3 up = mat3(VIEW_MATRIX) * vec3(0.0,1.0,0.0);
+	vec3 rind_normal = NORMAL;
 	NORMAL = normalize(mix(up,face * sign(dot(up,face)),0.42));
 	float speck = texture(grain,pos.xy + pos.zy*0.81).r;
 	float rib = 1.0-smoothstep(0.0,0.095,abs(UV.x-0.5));
@@ -32,7 +36,23 @@ void fragment() {
 		ALBEDO = mix(vec3(0.31,0.29,0.073),vec3(0.59,0.36,0.075),corn) * (0.78+speck*0.36);
 	}
 	ROUGHNESS = 0.81;
-	if (UV.y > 2.5) {
+	if (UV.y > 5.5) {
+		NORMAL = normalize(rind_normal);
+		float longitude = UV.x * 6.283185;
+		float latitude = fract(UV.y) * 2.5;
+		if (species < 5.5) {
+			vec2 cells = vec2(UV.x*24.0,latitude*13.0) + speck*1.7;
+			float net = smoothstep(0.8,0.99,max(cos(cells.x*6.283185),cos(cells.y*6.283185)));
+			ALBEDO = mix(vec3(0.56,0.35,0.12),vec3(0.94,0.78,0.42),net);
+		} else if (species < 6.5) {
+			float stripe = sin(longitude*9.0 + sin(latitude*26.0)*0.36 + speck*1.6);
+			ALBEDO = mix(vec3(0.013,0.087,0.02),vec3(0.19,0.42,0.053),smoothstep(-0.45,0.29,stripe));
+			ROUGHNESS = 0.44;
+		} else {
+			ALBEDO = vec3(0.98,0.19,0.012)*(0.83-0.17*cos(longitude*8.0));
+		}
+		ALBEDO *= 0.83 + speck*0.32;
+	} else if (UV.y > 2.5) {
 		NORMAL = face;
 		if (UV.y < 3.5) {
 			ALBEDO = vec3(0.88,0.042,0.012);
