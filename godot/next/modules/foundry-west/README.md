@@ -1,4 +1,4 @@
-# Foundry West 1.16.0
+# Foundry West 1.17.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -366,3 +366,19 @@ validation, replicated state, HP changes, drops or persistent data. The
 server must own gameplay outcomes when world transport becomes available.
 The existing Foundry West test covers warning, withdrawal, pursuit,
 strike, recovery and return. Removing the pack removes the encounters.
+
+## 1.17.0 • Articulated wildlife
+
+Each animal now has two-link legs with a separate paw or split hoof. Distance
+sets the gait phase, with staggered walking contacts and diagonal pairs at
+speed. Paw clearance is relative to the flat habitat plane. This is a
+procedural gait, without slope adaptation or world-space foot locking.
+Breathing, shoulder hair, tail swing, blinking and ear flicks run on visible
+actors. Warnings lift the head and lunges animate the lower jaw. Coat
+geometry is seeded by species and built once. No change to encounter rules,
+server authority, module dependencies or persistence.
+
+Run the Foundry West test above to exercise the four species. It also checks
+foot clearance and jaw articulation through pursuit, strike and recovery.
+For visual review approach along each habitat lane, back away during a
+warning, then approach again and watch the transition into pursuit.

@@ -399,12 +399,21 @@ func check_wildlife(pack, player):
 			for i in 28:
 				animal.advance(0.05,approach)
 		check(animal.state==Beast.State.HUNT,"pursuit for "+animal.name)
+		check(animal.paws.size()==4 and animal.shins.size()==4,"four articulated limbs")
+		var lifted := false
+		var open_jaw := false
 		var struck := false
 		var recovered := false
 		for i in 88:
 			animal.advance(0.05,approach)
+			for paw in animal.paws:
+				var height: float = (paw.global_position.y-animal.global_position.y)/animal.rig.scale.x
+				check(height>=0.04 and height<0.38,"paw clearance "+animal.name)
+				lifted = lifted or (animal.state==Beast.State.HUNT and height>0.14)
+			open_jaw = open_jaw or (animal.state==Beast.State.STRIKE and animal.jaw.rotation.z < -0.36)
 			struck = struck or animal.state==Beast.State.STRIKE
 			recovered = recovered or animal.state==Beast.State.RECOVER
+		check(lifted and open_jaw,"stride and jaw motion "+animal.name)
 		check(struck and recovered,"lunge and cooldown for "+animal.name)
 		for i in 160:
 			animal.advance(0.05,Vector2.ZERO)
