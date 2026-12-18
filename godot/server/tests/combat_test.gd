@@ -475,6 +475,12 @@ func check_undead(cfg: Dictionary):
 	for mob in combat.mobs:
 		check(mob.home.x < -212 and mob.home.x >= -749 and absf(mob.home.z)<150,"west spawns outside city")
 		walker = walker or mob.k=="undead_walker"
+		if mob.k=="undead_walker":
+			var looks := {}
+			for i in 8:
+				combat._roll_spawn(mob)
+				looks[mob.looks[mob.k]] = true
+			check(looks.size()==8,"walker cycles through eight appearances")
 		if mob.variants.is_empty(): continue
 		for i in 200:
 			combat._roll_spawn(mob)
@@ -487,6 +493,11 @@ func check_undead(cfg: Dictionary):
 	combat.step(0.05,1000)
 	check(infected.target==1 and not rt.ops(1,"hit").is_empty(),"infected animal attacks")
 	check(combat.snapshot_for(1).mobs[0].k==infected.k,"replicated animal kind")
+	var look: int = infected.looks[infected.k]
+	world.places[2] = infected.home
+	combat.realtime_join(2,"second",{"op":"join"})
+	for peer in [1,2]:
+		check(combat.snapshot_for(peer).mobs[0].look==look,"peers agree on injury")
 	check(combat.attack(1,infected.id,2000)=="","player fights back")
 	infected.dead_ms = 3000
 	combat.step(0.05,25000)

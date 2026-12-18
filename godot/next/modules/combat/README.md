@@ -40,3 +40,9 @@ shipped server positions.
 ### Carrion motion
 
 Carrion uses the shared gait filter before root travel extraction. Its head tilts and one side bends less during locomotion. Actions retain their original timing. Local material overrides display the mesh's vertex colors. This change leaves server movement and damage timing unchanged.
+
+### Replicated appearance
+
+Optional snapshot field `look` selects one of eight presets. Older servers fall back to ID modulo eight. Rebuild on a kind or appearance change only. Providers can supplement monster_visual(code, id) with monster_appearance(code, id, look). Combat dresses Carrion directly and passes the walker and infected Rust Hound a dress_model callback for replacement rigs. No actor-motion dependency is required to load combat. Full skeletal damage requires the corresponding models.
+
+The eight presets use vertex colors, UV-anchored relief and one shared noise tile. Pose scaling contracts damaged bone chains, including limbs, paws and armor pieces. The armored walker loses visor or armor parts in place of animal-specific details. Run `godot --headless --script tests/undead_appearance_test.gd` to verify all 24 rigged combinations during walking.

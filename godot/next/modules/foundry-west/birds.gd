@@ -66,7 +66,7 @@ func start(at: Vector3,forward: Vector3):
 	active = true
 	elapsed = 0
 
-static func model(id: int, form: int, close := false, infected := false) -> MeshInstance3D:
+static func model(id: int, form: int, close := false, infected := false, injury := -1) -> MeshInstance3D:
 	var spec: Array = TYPES[id]
 	var span: float = spec[1]*(0.44+0.013*form)
 	var length: float = spec[2]*(0.89+0.023*((form*3)%10))
@@ -116,8 +116,11 @@ static func model(id: int, form: int, close := false, infected := false) -> Mesh
 	feet.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for sign_x in [-1.0,1.0]:
 		var side: Vector3 = Vector3.RIGHT*sign_x
-		MeshKit._part(body,head+(side*0.086+Vector3.FORWARD*0.04)*length,Vector3.ONE*length*0.018,Color.MAGENTA if infected else Color("090804"))
-		if close:
+		if injury==0 and sign_x<0:
+			MeshKit._part(body,head+(side*0.086+Vector3.FORWARD*0.04)*length,Vector3.ONE*length*0.024,Color("280809"))
+		else:
+			MeshKit._part(body,head+(side*0.086+Vector3.FORWARD*0.04)*length,Vector3.ONE*length*0.018,Color.MAGENTA if infected else Color("090804"))
+		if close and not (injury==0 and sign_x<0):
 			MeshKit._part(body,head+(side*0.1+Vector3.FORWARD*0.045+Vector3.UP*0.006)*length,Vector3.ONE*length*0.004,Color("ded9c3"))
 			if id in [8,9]:
 				MeshKit._part(body,head+(side*0.026+Vector3.FORWARD*0.139)*length,Vector3(0.006,0.006,0.012)*length,Color("70472a"))

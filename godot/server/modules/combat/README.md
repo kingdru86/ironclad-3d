@@ -48,3 +48,7 @@ so the same animal can roll again. Omit variants for fixed or alternate spawns.
 To remove the infected pack, override spawns without its groups and restart.
 No database changes. Tests cover malformed pools, all 66 IDs, combat, respawn,
 and matching snapshots on two loopback peers.
+
+### Appearance replication
+
+Each infected spawn slot cycles eight cosmetic looks independently per species. Walker and Carrion use the same scheme. The optional snapshot integer `look` (0–7) stays constant through reconnects for the lifetime of that spawn. A server restart recreates the encounter counters. No client input, database migrations or changes to stats, hit detection or rewards are involved.

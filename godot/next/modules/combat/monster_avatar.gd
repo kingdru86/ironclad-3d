@@ -9,6 +9,7 @@ const SNAP_DISTANCE_M := 12.0
 const BAR_CELLS := 12
 
 var id := 0
+var look := 0
 var kind := ""
 var display_name := ""
 var level := 1
@@ -31,12 +32,15 @@ var _ring := MeshInstance3D.new()
 
 var visual: Node3D
 
-func _init(monster_id: int, kind_id: String, shown_name: String, custom: Node3D = null) -> void:
+func _init(monster_id: int, kind_id: String, shown_name: String, custom: Node3D = null, appearance := -1) -> void:
+	look = monster_id%8 if appearance<0 else clampi(appearance,0,7)
 	id = monster_id
 	kind = kind_id
 	name = "Monster%d" % monster_id
 	_body.set_meta("actor_key", "m%d" % monster_id)
 	_body.set_meta("actor_kind", kind_id)
+	if kind in ["undead_walker","infected_RustHound"]:
+		_body.set_meta("dress_model",preload("res://modules/combat/decay.gd").dress.bind(kind,look))
 	_body.add_to_group("actor_visuals")
 	add_child(_body)
 	visual = custom
@@ -130,13 +134,7 @@ func _build_body(kind_id: String) -> void:
 	if kind_id == "carrion" and ResourceLoader.exists("res://modules/combat/carrion.glb"):
 		var model := (load("res://modules/combat/carrion.glb") as PackedScene).instantiate()
 		_body.add_child(model)
-		for part in model.find_children("*","MeshInstance3D",true,false):
-			for i in part.mesh.get_surface_count():
-				var source = part.get_active_material(i)
-				if source is StandardMaterial3D:
-					var hide = source.duplicate()
-					hide.vertex_color_use_as_albedo = true
-					part.set_surface_override_material(i,hide)
+		preload("res://modules/combat/decay.gd").dress(model,kind_id,look)
 		_anim = model.get_node("AnimationPlayer")
 		_rig = model.get_node("Carrion/Skeleton3D")
 		preload("res://scripts/gait_filter.gd").apply(_anim,

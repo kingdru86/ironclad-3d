@@ -189,6 +189,14 @@ func verify() -> void:
 				mob.visual.drive(0.12,3.0)
 				check(mob.visual.attack>0 and mob.visual.find_children("*","MeshInstance3D",true,false).size()>0,"attack "+code)
 			count += 1
+	var snap := {"op":"snap","mobs":[{"id":8,"k":"infected_TimberWolf","look":1,"p":[-245,0,0]}]}
+	world.deliver(snap)
+	var previous = combat.monsters[8]
+	world.deliver(snap)
+	check(combat.monsters[8]==previous,"stable appearance across snapshots")
+	snap.mobs[0].look = 2
+	world.deliver(snap)
+	check(combat.monsters[8]!=previous and combat.monsters[8].visual.look==2,"same species respawn changes injury")
 	check(count==65,"all wildlife, birds and paddock species")
 	check(combat._visual("infected_../unknown",1)==null,"unknown kinds never load paths")
 	world.deliver({"op":"snap","mobs":[]})

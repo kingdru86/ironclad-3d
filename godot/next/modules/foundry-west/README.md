@@ -1,4 +1,4 @@
-# Foundry West 1.19.1
+# Foundry West 1.20.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -436,3 +436,22 @@ Run tests/combat_client_test.gd from a full checkout for the snapshot test.
 ### Infected gait
 
 Infected wildlife opts into reduced paw clearance on one side, a stiff neck and quieter torso motion. Infected birds use unequal wing strokes. The horse uses filtered skeletal clips, while other livestock use a body-only shuffle shader driven by distance. The shader defaults to zero displacement on other meshes. Run `godot --headless --script tests/undead_gait_test.gd` from godot/next to check both motion systems.
+
+### Infected appearances
+
+The optional monster_appearance(code, id, look) contract keeps the server slot ID separate from eight cosmetic presets. The original monster_visual(code, id) remains available. Each preset combines a different tint and wound mask with anatomy-specific damage.
+
+| Look | Wildlife | Livestock and birds |
+|---|---|---|
+| 0 | Empty socket | Lost eye |
+| 1 | Lost hind paw | Short hind leg or damaged wing |
+| 2 | Lost lower foreleg | Short foreleg or severely damaged wing |
+| 3 | Missing shoulder fur | Bare patches |
+| 4 | Pale healed scars | Pale healed scars |
+| 5 | Torn ear and deep cuts | Deep cuts |
+| 6 | Short tail | Dark mottling or wing damage |
+| 7 | Missing ear and open wounds | Extensive wounds |
+
+The horse uses skeletal equivalents. Local coordinates anchor wounds on rigid parts, and UVs anchor them on skinned models. Lighting changes the appearance of the scar edges and wet tissue through normal and roughness variation. These are cosmetic changes. No additional collision bodies, wound textures per actor or gore particles are needed.
+
+Run `godot --headless --script modules/foundry-west/test_injuries.gd` from godot/next for all 520 procedural and horse combinations.

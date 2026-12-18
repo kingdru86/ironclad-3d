@@ -184,11 +184,12 @@ func _apply_snapshot(message: Dictionary) -> void:
 		var where: Variant = _vector(row.get("p"))
 		if id < 1 or where == null:
 			continue
-		if monsters.has(id) and monsters[id].kind != str(row.get("k", "")):
+		var look := clampi(int(row.get("look",id%8)),0,7)
+		if monsters.has(id) and (monsters[id].kind != str(row.get("k", "")) or monsters[id].look != look):
 			_remove_monster(id)
 		if not monsters.has(id):
 			var code := str(row.get("k", ""))
-			var avatar := MonsterAvatar.new(id, code, str(row.get("n", "Monster")).substr(0, 32), _visual(code,id))
+			var avatar := MonsterAvatar.new(id, code, str(row.get("n", "Monster")).substr(0, 32), _visual(code,id,look),look)
 			_app.world_root.add_child(avatar)
 			monsters[id] = avatar
 			avatar.set_selected(id == target_id)
@@ -203,12 +204,12 @@ func _apply_snapshot(message: Dictionary) -> void:
 
 
 # Only enabled trusted providers may resolve a network kind. Never load a network path.
-func _visual(code: String, id: int) -> Node3D:
+func _visual(code: String, id: int, look := 0) -> Node3D:
 	for entry in _app.module_manager.list_modules():
 		if entry.state=="enabled" and "monster_visuals" in entry.capabilities:
 			var provider = _app.module_manager.modules[entry.id].provider
 			if provider != null and provider.has_method("monster_visual"):
-				var visual = provider.monster_visual(code,id)
+				var visual = provider.monster_appearance(code,id,look) if provider.has_method("monster_appearance") else provider.monster_visual(code,id)
 				if visual is Node3D: return visual
 	return null
 

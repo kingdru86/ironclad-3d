@@ -239,6 +239,9 @@ func _cottage_rows(g: Geometry):
 var infected_grain: Texture2D
 
 func monster_visual(code: String, id: int) -> Node3D:
+	return monster_appearance(code,id,id%8)
+
+func monster_appearance(code: String, id: int, look: int) -> Node3D:
 	const Infected = preload("res://modules/foundry-west/infected.gd")
 	if not code.begins_with("infected_"): return null
 	var species := code.trim_prefix("infected_")
@@ -249,4 +252,4 @@ func monster_visual(code: String, id: int) -> Node3D:
 		var tile := noise.get_seamless_image(256,256)
 		tile.generate_mipmaps()
 		infected_grain = ImageTexture.create_from_image(tile)
-	return Infected.new(species,id,infected_grain)
+	return Infected.new(species,id,infected_grain,look)

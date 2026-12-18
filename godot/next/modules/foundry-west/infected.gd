@@ -12,6 +12,7 @@ var elapsed := 0.0
 var attack := 0.0
 var step_phase := 0.0
 var stock_body: ShaderMaterial
+var imported_materials: Array[ShaderMaterial] = []
 var material := ShaderMaterial.new()
 
 static func supports(kind: String) -> bool:
@@ -21,8 +22,15 @@ static func supports(kind: String) -> bool:
 		if spec[0]==kind: return true
 	return false
 
-func _init(kind: String,id: int,grain: Texture2D):
+const TINT := ["afbcaa","957963","889881","c4a992","b6b7a6","92695f","738477","76685b"]
+const HORSE_DAMAGE := ["EyeR","HindLHoof","ForeRFetlock","Tail4","","EarL","HindRCannon","EarR"]
+var look: int
+
+func _init(kind: String,id: int,grain: Texture2D,appearance := -1):
+	look = id%8 if appearance<0 else clampi(appearance,0,7)
 	material.shader = Decay
+	material.set_shader_parameter("style",float(look))
+	material.set_shader_parameter("tint",Color(TINT[look]))
 	material.set_shader_parameter("grain",grain)
 	name = "Infected"+kind
 	if Beast.Catalog.SPECIES.has(kind):
@@ -30,6 +38,20 @@ func _init(kind: String,id: int,grain: Texture2D):
 		add_child(wild)
 		wild.setup(kind,Vector2.ZERO,grain,id%6)
 		wild.rotation.y = -PI/2
+		match look:
+			0:
+				wild.eyes[0].hide()
+				_cap(wild.head,wild.eyes[0].position,0.047)
+			1:
+				wild.paws[2].hide()
+				_cap(wild.shins[2],wild.paws[2].position,0.068)
+			2:
+				wild.shins[1].hide()
+				_cap(wild.legs[1],wild.shins[1].position,0.11)
+			3: wild.guard_hairs.hide()
+			5: wild.ears[1].hide()
+			6: wild.tail.scale *= 0.23
+			7: wild.ears[0].hide()
 		set_meta("bar_height",maxf(1.25,wild.rig.scale.y*2.55))
 	elif Stock.STOCK.has(kind.to_lower()):
 		var key := kind.to_lower()
@@ -41,8 +63,11 @@ func _init(kind: String,id: int,grain: Texture2D):
 		spec[0] = 0
 		spec[1] = 0
 		spec[2] = -PI/2
-		stock._animal(key,spec,true)
+		stock._animal(key,spec,true,look)
 		if stock.motion:
+			var rig: Skeleton3D = stock.find_children("*","Skeleton3D",true,false)[0]
+			var bone := rig.find_bone(HORSE_DAMAGE[look])
+			if bone>=0: rig.set_bone_pose_scale(bone,Vector3.ONE*0.035)
 			preload("res://scripts/gait_filter.gd").apply(stock.motion,
 				{"Spine":0.4,"Withers":0.35,"Pelvis":0.42,"Neck0":0.2,"Neck1":0.2,
 				"Neck2":0.2,"Neck3":0.2,"Neck4":0.2,"ForeRKnee":0.4,"HindRHock":0.44},
@@ -54,7 +79,9 @@ func _init(kind: String,id: int,grain: Texture2D):
 	else:
 		for index in Birds.TYPES.size():
 			if Birds.TYPES[index][0]!=kind: continue
-			bird = Birds.model(index,id%10,true,true)
+			bird = Birds.model(index,id%10,true,true,look)
+			if look in [1,2,6,7]:
+				bird.get_child(look%2).scale.x *= 0.46 if look in [2,7] else 0.73
 			bird.rotation.y = PI
 			hz = Birds.TYPES[index][5]
 			bird.get_child(2).hide()
@@ -63,13 +90,19 @@ func _init(kind: String,id: int,grain: Texture2D):
 			set_meta("bar_height",2.15)
 			break
 	for part in find_children("*","MeshInstance3D",true,false):
-		if stock and stock.motion:
+		if part.has_meta("wound"):
+			var raw := StandardMaterial3D.new()
+			raw.albedo_color = Color("421515")
+			raw.roughness = 0.42
+			part.mesh.material = raw
+		elif stock and stock.motion:
 			for i in part.mesh.get_surface_count():
 				var source = part.get_active_material(i)
 				var hide := material.duplicate()
 				hide.set_shader_parameter("imported",true)
 				if source is StandardMaterial3D:
 					hide.set_shader_parameter("hide_map",source.albedo_texture)
+				imported_materials.append(hide)
 				part.set_surface_override_material(i,hide)
 		elif wild and part.get_parent() in wild.eyes:
 			part.material_override = material.duplicate()
@@ -80,6 +113,19 @@ func _init(kind: String,id: int,grain: Texture2D):
 		stock_body = material.duplicate()
 		stock.get_child(0).get_child(0).material_override = stock_body
 	drive(0,0)
+
+func _cap(parent: Node3D, at: Vector3, radius: float):
+	var cap := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radial_segments = 10
+	mesh.rings = 5
+	mesh.radius = radius
+	mesh.height = radius*1.6
+	cap.mesh = mesh
+	cap.position = at
+	parent.add_child(cap)
+	# Assigned after the general hide pass.
+	cap.set_meta("wound",true)
 
 func strike():
 	attack = 0.42

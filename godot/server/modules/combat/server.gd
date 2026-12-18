@@ -172,6 +172,10 @@ func _roll_spawn(mob: Dictionary) -> void:
 	mob.k = mob.alt if alt else mob.base
 	if not mob.variants.is_empty():
 		mob.k = mob.variants[rng.randi_range(0, mob.variants.size()-1)]
+	# Cycle each kind independently at a spawn point, including mixed pools.
+	if mob.k.begins_with("infected_") or mob.k in ["undead_walker","carrion"]:
+		if not mob.has("looks"): mob.looks = {}
+		mob.looks[mob.k] = (int(mob.looks.get(mob.k, mob.id + str(mob.k).hash())) + 1) % 8
 	mob.kind = mob.pool[mob.k]
 	mob.hp = float(mob.kind.life)
 	mob.swing_ms = 0
@@ -519,6 +523,8 @@ func snapshot_for(peer_id: int) -> Dictionary:
 		var mob: Dictionary = entry[1]
 		shown.append({"id": mob["id"], "k": mob["k"], "n": mob["kind"]["name"], "p": _array(mob["p"]),
 			"hp": int(ceil(mob["hp"])), "max": mob["kind"]["life"], "lvl": mob["kind"]["level"]})
+		if mob.has("looks") and mob.looks.has(mob.k):
+			shown.back()["look"] = mob.looks[mob.k]
 		if mob.k == "carrion" and mob.target != -1:
 			var row: Dictionary = shown.back()
 			var focus: Variant = _world.position_of(mob.target)

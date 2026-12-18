@@ -71,7 +71,7 @@ func _process(delta):
 		necks[i].rotation.z = -smoothstep(-0.62,0.78,sin(phase))*float(necks[i].get_meta("bend"))+0.035*sin(5.0*phase)
 		necks[i].rotation.y = 0.16*sin(phase*1.4)
 
-func _animal(kind: String, spec: Array, infected := false):
+func _animal(kind: String, spec: Array, infected := false, injury := -1):
 	var horse := kind in ["horse","donkey"]
 	var fur := Color(spec[3])
 	var skin := Color("59463d") if kind=="sheep" else fur
@@ -115,7 +115,8 @@ func _animal(kind: String, spec: Array, infected := false):
 			var foot := Vector3(hip.x+0.065*side,0.12,hip.z)
 			var haunch := 0.254 if end<0 else 0.21
 			var bend := knee.x-hip.x
-			MeshKit.loft(body,Vector3(hip.x,0,hip.z),Vector3.UP,[
+			var cut: bool = (injury==1 and side==1 and end<0) or (injury==2 and side<0 and end>0)
+			var stations := [
 				Vector4(0.075,foot.x-hip.x,0.041,0.044),
 				Vector4(0.17,foot.x-hip.x,0.077,0.071),
 				Vector4(0.39,bend*0.6,0.054,0.052),
@@ -124,7 +125,13 @@ func _animal(kind: String, spec: Array, infected := false):
 				Vector4(0.86,-bend*0.47,haunch*0.82,0.134),
 				Vector4(1.11,0,haunch,0.167),
 				Vector4(1.34,0,haunch*0.73,0.124),
-				Vector4(1.48,0,0,0)],skin,12,2)
+				Vector4(1.48,0,0,0)]
+			if cut:
+				stations = stations.slice(2 if injury==1 else 4)
+				var joint: Vector4 = stations[0]
+				MeshKit._part(body,Vector3(hip.x-joint.y,joint.x,hip.z),Vector3.ONE*joint.z,Color("611919"))
+			MeshKit.loft(body,Vector3(hip.x,0,hip.z),Vector3.UP,stations,skin,12,2)
+			if cut: continue
 			if pet:
 				MeshKit._part(body,foot+Vector3(0.068,-0.03,0),Vector3(0.18,0.1,0.102),CREAM)
 				continue
@@ -247,6 +254,9 @@ func _animal(kind: String, spec: Array, infected := false):
 		var out := Vector3(0.56 if broad else 0.33,0,side*0.83).normalized()
 		var iris := Color("ac934a") if kind=="cat" else Color("644126")
 		MeshKit._part(head,eye-out*0.009,Vector3(0.063,0.048,0.039),skin.darkened(0.2),8)
+		if injury==0 and side<0:
+			MeshKit._part(head,eye,Vector3(0.055,0.043,0.042),Color("31090a"))
+			continue
 		MeshKit._part(head,eye,Vector3(0.049,0.035,0.038),Color("19120e"),9)
 		MeshKit._part(head,eye+out*0.024,Vector3(0.03,0.027,0.022),iris)
 		var pupil := Vector3(0.009,0.022,0.01) if kind=="cat" else Vector3(0.024,0.013,0.014)
