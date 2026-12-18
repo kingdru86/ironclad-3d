@@ -1,4 +1,4 @@
-# Actor Motion 1.0.7
+# Actor Motion 1.0.8
 
 Optional visual module for Godot 4.7.2. Install this folder and list its manifest after core-world in modules/modules.json. Disable actor-motion at restart for the baseline figures. No server module, persistence or migrations are needed. Removing the module leaves movement, collision, targeting and damage unchanged.
 
@@ -42,3 +42,7 @@ python3 tools/refine_hound.py /tmp/original-hound.glb
 ### Rust Hound coat in 1.0.7
 
 The dry coat uses distinct directions for the undercoat and longer hairs. Each frequency fades as it approaches a pixel, limiting highlights on distant fur without changing the imported rig or adding a sampler.
+
+### Rust Hound coat in 1.0.8
+
+Two filtered strand frequencies overlap to break up the bright tips in the coat. The existing vertex pigment is slightly desaturated. No additional texture or pass is needed.

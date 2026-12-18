@@ -149,7 +149,7 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 				stations = stations.slice(2 if injury==1 else 4)
 				var joint: Vector4 = stations[0]
 				MeshKit._part(body,Vector3(hip.x-joint.y,joint.x,hip.z),Vector3.ONE*joint.z,Color("611919"))
-			MeshKit.loft(body,Vector3(hip.x,0,hip.z),Vector3.UP,stations,skin,12,2)
+			MeshKit.loft(body,Vector3(hip.x,0,hip.z),Vector3.UP,stations,Color(skin,0.5),12,2)
 			if cut: continue
 			if pet:
 				MeshKit._part(body,foot+Vector3(0.068,-0.03,0),Vector3(0.18,0.1,0.102),CREAM)

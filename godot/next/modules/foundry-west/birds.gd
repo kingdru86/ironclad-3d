@@ -225,15 +225,24 @@ static func _tri(s: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,color: Color):
 	if s.has_meta("recipe"): s.get_meta("recipe").append([_tri, a, b, c, color])
 	_facet(s,a,b,c,color)
 
-static func _facet(s: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,color: Color, normal := Vector3.ZERO):
+static func _facet(s: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,color: Color, normal := Vector3.ZERO, across := Vector3.ONE):
 	# Mirror the camber across the spine while keeping both upper faces lit.
 	if normal.is_zero_approx(): normal = (b-a).cross(c-a).normalized()
 	if normal.y<0.0: normal = -normal
 	normal = Vector3.UP.lerp(normal,0.68).normalized()
-	for p in [a,b,c]:
-		s.set_normal(normal)
-		s.set_color(color.srgb_to_linear())
-		s.add_vertex(p)
+	# Opaque wings store distance from the shaft in the existing colour
+	# alpha channel. 1 marks non-vane triangles. No extra UV stream.
+	var tint := color.srgb_to_linear()
+	s.set_normal(normal)
+	tint.a = across.x
+	s.set_color(tint)
+	s.add_vertex(a)
+	tint.a = across.y
+	s.set_color(tint)
+	s.add_vertex(b)
+	tint.a = across.z
+	s.set_color(tint)
+	s.add_vertex(c)
 
 # Cambered vanes with rounded ends and a narrow, lighter rachis.
 static func _feather(s: SurfaceTool,base: Vector3,tip: Vector3,width: float,tint: Color):
@@ -257,10 +266,10 @@ static func _feather(s: SurfaceTool,base: Vector3,tip: Vector3,width: float,tint
 			# One normal for both triangles avoids a diagonal seam and
 			# lets SurfaceTool index the shared edge of this vane section.
 			var section := (a-prev).cross(mid-prev).normalized()
-			_facet(s,prev,a,mid,c,section)
-			if j+1<steps: _facet(s,a,b,mid,c,section)
+			_facet(s,prev,a,mid,c,section,Vector3(0,0.9,0))
+			if j+1<steps: _facet(s,a,b,mid,c,section,Vector3(0.9,0.9,0))
 		if steps==5 and j<3:
 			var shaft := prev+Vector3.UP*width*0.019
-			_facet(s,shaft-across*0.044,shaft+across*0.044,mid+Vector3.UP*width*0.019,tint.lightened(0.14))
+			_facet(s,shaft-across*0.044,shaft+across*0.044,mid+Vector3.UP*width*0.019,tint.lightened(0.14),Vector3.ZERO,Vector3.ZERO)
 		prev=mid
 		half=edge

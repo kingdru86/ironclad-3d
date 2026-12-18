@@ -1,4 +1,4 @@
-# Foundry West 1.26.0
+# Foundry West 1.27.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -499,3 +499,11 @@ Run test.gd for wing relief and basin alignment, test_detail.gd for all five tie
 The coat, plumage, horse and infected hide shaders distinguish dry fibres from moist surfaces. Timber and masonry use bounded relief at sharp joints. Grass, flowers, crop leaves and wheat vary roughness with veins and seed heads while reducing high-frequency contrast at distance. A wet bank reflects more strongly than the adjacent turf. Distant water highlights broaden and dim, while denser clouds transmit less light. These changes reuse the existing texture samples, geometry and material passes. No changes to timekeeping or simulation.
 
 Review using the Compatibility renderer, with test.gd and test_anatomy.gd. Inspect dry fur and grass at grazing angles, and compare the highlights at the near and far banks of Mill Pond.
+
+### Animal textures in 1.27.0
+
+The coat shader uses the existing grain texture for the undercoat, tapered groups of guard hairs, fleece and sparse bristles. Animal meshes carry the groom direction in vertex colour alpha. The default 1 follows the back and 0.5 follows the legs. Keep the material opaque. Spot patterns use staggered rows. The horse retains its authored maps, white markings and dark points with a less saturated bay pigment. Infected animals keep their injury masks over a finer coat.
+
+The plumage shader uses the same spare channel on bird meshes for a different purpose. A feather has 0 on the shaft and 0.9 at either edge. Web and body triangles use 1. Vertex colours interpolate across a vane so its barbs follow it as it folds. No mesh streams, textures or passes were added.
+
+Run test.gd headlessly for the wing channels and test_anatomy.gd under the Compatibility renderer for leg tags and visible muscle response. Inspect the shoulder, hock, feather edges and horse socks at close and distant zoom.

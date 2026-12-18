@@ -377,6 +377,8 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 			legs.append(leg)
 			leg.position = Vector3(end*0.53,0.79,side*girth*0.65)
 			var limb := _surface()
+			# Half alpha on an opaque coat marks the downward hair axis.
+			var limb_fur := Color(fur,0.5)
 			var radius := girth*(0.43 if heavy else (0.375 if hoof else 0.46))
 			var breadth := radius*(1.72 if end<0 else 1.38)
 			var sweep: float = radius*end
@@ -386,20 +388,20 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 				Vector4(-0.14,sweep*0.26,breadth,radius*1.03),
 				Vector4(0,sweep*0.07,breadth*0.98,radius*1.10),
 				Vector4(0.106,sweep*0.32,breadth*0.65,radius*0.62),
-				Vector4(0.176,sweep*0.48,0,0)],fur,11,2)
+				Vector4(0.176,sweep*0.48,0,0)],limb_fur,11,2)
 			_finish(limb,leg)
 			var shin := Node3D.new()
 			leg.add_child(shin)
 			shins.append(shin)
 			shin.position.y = -0.4
 			limb = _surface()
-			Kit._part(limb,Vector3.ZERO,Vector3(0.59,0.68,0.54)*radius,fur)
+			Kit._part(limb,Vector3.ZERO,Vector3(0.59,0.68,0.54)*radius,limb_fur)
 			Kit.loft(limb,Vector3.ZERO,Vector3.UP,[
 				Vector4(-0.44,0,0,0),Vector4(-0.40,0,radius*0.42,radius*0.39),
 				Vector4(-0.29,sweep*0.09,radius*0.32,radius*0.30),
 				Vector4(-0.18,-sweep*0.12,radius*0.46,radius*0.39),
 				Vector4(-0.09,sweep*0.05,radius*0.69,radius*0.55),
-				Vector4(0,0,radius*0.61,radius*0.61)],fur,9,2)
+				Vector4(0,0,radius*0.61,radius*0.61)],limb_fur,9,2)
 			_finish(limb,shin)
 			var paw := Node3D.new()
 			shin.add_child(paw)

@@ -254,6 +254,10 @@ func check_catalog():
 		for side in 2:
 			var wing: Mesh = near.get_child(side).mesh
 			check(wing.surface_get_array_index_len(0)>3*500,"layered flight feathers")
+			var channels := {}
+			for tint in wing.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+				channels[roundi(tint.a*10.0)] = true
+			check(channels.has_all([0,9,10]),"plumage shaft, feather edge and web")
 			var tilted := 0
 			for normal in wing.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]:
 				if normal.y<0.995: tilted+=1

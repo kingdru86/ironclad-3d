@@ -26,9 +26,9 @@ void fragment() {
 	if (imported) st = UV*vec2(3.0,1.7)+style*0.159;
 	float n = texture(grain,st*0.41).r;
 	float scab = texture(grain,st*1.37+n*0.15).r;
-	float bristle = texture(grain,st*vec2(1.7,15.0)+n*0.06).r;
-	float fibre = texture(grain,st*vec2(2.5,8.5)+scab*0.09).r;
-	fibre += (bristle-0.5)*0.45*(1.0-smoothstep(1.0,7.0,length(VERTEX)));
+	float bristle = texture(grain,st*vec2(0.82,19.0)+n*0.035).r;
+	float fibre = texture(grain,st*vec2(0.52,6.5)+scab*0.012).r;
+	fibre += (bristle-0.5)*0.76*(1.0-smoothstep(1.0,7.0,length(VERTEX)));
 	vec3 base = COLOR.rgb;
 	if (imported) base *= texture(hide_map,UV).rgb;
 	float value = dot(base,vec3(0.28,0.57,0.15));
@@ -41,7 +41,7 @@ void fragment() {
 	// Dry hair and crust stay matte around the exposed tissue.
 	ROUGHNESS = mix(0.92-0.11*fibre,0.46+0.12*scab,wear.z);
 	SPECULAR = mix(0.14,0.36,wear.z);
-	NORMAL = worn_normal(VERTEX,NORMAL,(0.0018*fibre+0.004*wear.y-0.011*wear.z)/frequency);
+	NORMAL = worn_normal(VERTEX,NORMAL,(0.00094*fibre+0.004*wear.y-0.011*wear.z)/frequency);
 	if (eye || (!imported && base.r>0.95 && base.b>0.95 && base.g<0.05)) {
 		ALBEDO = vec3(1.0,0.22,0.015);
 		EMISSION = vec3(2.6,0.18,0.015);

@@ -35,6 +35,11 @@ func run():
 			animal.setup(kind,Vector2.ZERO,grain)
 			animal.pose(0.1,0.3,3.0)
 			if animal.legs[0].get_child(0).scale.x<=1.0: failures+=1
+			var leg: MeshInstance3D = animal.legs[0].get_child(0)
+			var tags: PackedColorArray = leg.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			if absf(tags[0].a-0.5)>0.01:
+				printerr("FAIL: missing leg hair direction for ",kind)
+				failures+=1
 			actor = animal
 			mat = animal.thorax.material_override
 			center.y = animal.rig.scale.y*0.8
