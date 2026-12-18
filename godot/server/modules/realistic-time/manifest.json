@@ -31,5 +31,8 @@
       "epoch_unix": "int"
     }
   },
-  "migration_namespace": "realistic-time"
+  "migration_namespace": "realistic-time",
+  "provides": [
+    "realism.clock"
+  ]
 }

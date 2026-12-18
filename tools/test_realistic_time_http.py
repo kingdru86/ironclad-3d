@@ -88,6 +88,12 @@ try:
     # The parent Realistic Adaptations module answers too, with its shared settings.
     code, hub = request('/v1/realism/status', token=token)
     assert code == 200 and hub['strength'] == 100, hub
+    # Realistic Spawns reads the clock service: day and night decide which creatures are out.
+    code, out = request('/v1/spawns/active', token=token)
+    assert code == 200 and out['clock'] and out['phase'] in ('morning', 'mid_morning', 'afternoon', 'late_afternoon', 'evening', 'late_evening', 'midnight', 'pre_dawn'), out
+    assert 'undead_walker' in out['active'] and ('undead_stalker' in out['active']) == (out['phase'] in ('evening', 'late_evening', 'midnight', 'pre_dawn')), out
+    assert ('undead_flier' in out['active']) == (out['phase'] in ('morning', 'mid_morning', 'afternoon', 'late_afternoon')), out
+    assert request('/v1/spawns/active')[0] == 401 and request('/v1/spawns/active', {'x': 1}, token)[0] == 404
     assert request('/v1/realism/status')[0] == 401 and request('/v1/realism/other', token=token)[0] == 404
     stop()
     start()

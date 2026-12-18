@@ -57,11 +57,24 @@ func module_start(context: Dictionary) -> Variant:
 		return "cycle_minutes must be between %d and %d" % [MIN_CYCLE_MINUTES, MAX_CYCLE_MINUTES]
 	if daylight_percent < MIN_DAYLIGHT_PERCENT or daylight_percent > MAX_DAYLIGHT_PERCENT:
 		return "daylight_percent must be between %d and %d" % [MIN_DAYLIGHT_PERCENT, MAX_DAYLIGHT_PERCENT]
+	context["services"].register("realistic-time", "realism.clock", self)
 	return true
 
 
 func module_stop(_context: Dictionary) -> void:
 	pass
+
+
+## The service "realism.clock": the time of day right now, in the same shape the route returns.
+## Other modules (such as Realistic Spawns) read it; when this module is off the service is
+## missing and they treat every time as "any".
+func current_state() -> Dictionary:
+	var now := Time.get_unix_time_from_system()
+	var state := state_at(now, cycle_minutes, daylight_percent, epoch_unix)
+	if mode == "real_time":
+		state = state_at(now, 1440, daylight_percent, -utc_offset_hours * 3600)
+	state["mode"] = mode
+	return state
 
 
 ## GET /v1/world/clock. Anything else is 404.
@@ -70,12 +83,8 @@ func handle(method: String, endpoint: String, _body: Dictionary, context: Dictio
 		return {"code": 404, "body": {"ok": false, "error": "Not found."}}
 	if not context["rate"].call("clock:" + str(context["viewer"]), READS_PER_MINUTE, 60):
 		return {"code": 429, "body": {"ok": false, "error": "You are refreshing too fast."}}
-	var now := Time.get_unix_time_from_system()
-	var state := state_at(now, cycle_minutes, daylight_percent, epoch_unix)
-	if mode == "real_time":
-		# Midnight of the real day (shifted by the offset) is the start of an in-game day of 1,440 minutes.
-		state = state_at(now, 1440, daylight_percent, -utc_offset_hours * 3600)
-	state["mode"] = mode
+	# In real_time mode midnight of the real day (shifted by the offset) starts an in-game day of 1,440 minutes.
+	var state := current_state()
 	state["ok"] = true
 	return {"code": 200, "body": state}
 

@@ -35,3 +35,15 @@ client where running features register themselves. Realistic Time lists `realism
 
 Future realism features (weather, water, nature, animals, pathing) follow the same pattern: their own module folder,
 `requires: {"realism": "^1.0.0"}`, and `register(id, label)` on the hub in `module_enable`.
+
+## Realistic Spawns (day and night creatures)
+
+`realistic-spawns` is a second sub-module of Realism. It reads the clock through the `realism.clock` service that
+Realistic Time provides and answers `GET /v1/spawns/active` with the creature kinds that are out in the current phase.
+Rules are a list of `kind:when` entries in its config (`any`, `day`, `night`, or phases joined with `+`). The defaults use
+the kind ids of the combat module: the Zombie walker is out always; birds, small infected, Carrion and raiders by day;
+stalkers and brutes at night; Rust Hounds from evening to pre-dawn. Change them with `MODULE_CONFIG`.
+
+A kind with no rule is always out. With Realistic Time off there is no clock, so nothing is hidden. The combat module is
+not edited: when its owner wants phase-based spawns, its respawn step asks the `realistic-spawns` service or route first
+(that step is separate work on the combat branch, which this stack does not touch).
