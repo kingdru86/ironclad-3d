@@ -8,6 +8,8 @@ var columns:HBoxContainer
 var left:PanelContainer
 var right:PanelContainer
 var header:PanelContainer
+## The theme's header artwork; null when the theme has none.
+var header_art:Texture2D
 var page:VBoxContainer
 var appearance
 
@@ -21,10 +23,13 @@ func _ready():
 	for edge in ["left","right","top","bottom"]: margins.add_theme_constant_override("margin_"+edge,12)
 	add_child(margins)
 	page=VBoxContainer.new(); page.add_theme_constant_override("separation",8); margins.add_child(page)
-	header=PanelContainer.new(); header.name="ThemeHeader"; header.clip_contents=true; var header_style=style("panel",18); header_style.set_content_margin_all(0); header.add_theme_stylebox_override("panel",header_style); page.add_child(header)
+	# clip_children masks the header's contents to its rounded panel shape.
+	header=PanelContainer.new(); header.name="ThemeHeader"; header.clip_contents=true; header.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW; var header_style=style("panel",18); header_style.set_content_margin_all(0); header.add_theme_stylebox_override("panel",header_style); page.add_child(header)
 	var path=appearance.header_path()
 	if ResourceLoader.exists(path):
-		var art=TextureRect.new(); art.name="HeaderArtwork"; art.texture=load(path); art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; art.size_flags_horizontal=Control.SIZE_EXPAND_FILL; art.size_flags_vertical=Control.SIZE_EXPAND_FILL; var rounded=ShaderMaterial.new(); rounded.shader=load("res://modules/community-dashboard/rounded_banner.gdshader"); art.material=rounded; header.add_child(art)
+		# The header is sized to the artwork's shape (see `_size_header`), so it fills it exactly.
+		header_art=load(path)
+		var art=TextureRect.new(); art.name="HeaderArtwork"; art.texture=header_art; art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; art.size_flags_horizontal=Control.SIZE_EXPAND_FILL; art.size_flags_vertical=Control.SIZE_EXPAND_FILL; header.add_child(art)
 	var bar=PanelContainer.new(); bar.add_theme_stylebox_override("panel",style("panel",12)); page.add_child(bar)
 	var nav=HBoxContainer.new(); nav.add_theme_constant_override("separation",8); bar.add_child(nav)
 	var brand=label(str(context.get("brand","IRONCLAD")),26); brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL; nav.add_child(brand)
@@ -80,21 +85,20 @@ func _ready():
 	_resize()
 	context.content_ready.call(center)
 
-## Largest share of the window height the header artwork may take.
-const HEADER_MAX_SHARE := 0.25
-## Smallest header height, so the artwork stays recognizable on short windows.
-const HEADER_MIN_HEIGHT := 72.0
+## Scale of the header artwork relative to its own pixel size (0.5 = half size, so the
+## 2172 x 724 zodiac banners show at 1086 x 362).
+const HEADER_SCALE := 0.5
+## Header size used when the theme has no artwork, in the banners' 3:1 shape.
+const HEADER_FALLBACK_SIZE := Vector2(2172,724)
 
-## Sizes the header banner. The supplied artwork is 3:1, so it is shown at 3:1, never
-## cropped or stretched. Its height is the full-width 3:1 height, but at most
-## HEADER_MAX_SHARE of the window height (and at least HEADER_MIN_HEIGHT, unless the
-## window is too narrow for that). When the cap applies, the banner is narrower than the
-## page and centred.
+## Sizes the header banner: the whole artwork at HEADER_SCALE of its pixel size, centred,
+## never cropped or stretched. On windows narrower than that, it shrinks evenly to the page
+## width.
 func _size_header():
-	var full_width_height=(size.x-24)/3.0
-	var height=minf(full_width_height,maxf(size.y*HEADER_MAX_SHARE,HEADER_MIN_HEIGHT))
+	var art_size=Vector2(header_art.get_size()) if header_art!=null else HEADER_FALLBACK_SIZE
+	var width=minf(art_size.x*HEADER_SCALE,maxf(size.x-24,1.0))
 	header.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-	header.custom_minimum_size=Vector2(height*3.0,height)
+	header.custom_minimum_size=Vector2(width,width*art_size.y/art_size.x)
 
 func _resize():
 	var pixels=Vector2(get_window().size)
