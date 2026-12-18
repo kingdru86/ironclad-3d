@@ -1,8 +1,21 @@
-# Ironclad humanoid · first art review
+# Ironclad humanoid · head and neck revision
 
 One clothed frontier worker study for the master player, NPC and infected rig.
 Keep the GLB outside the game until the owner approves the look. No application
 or runtime files are part of this delivery. See the [art standard](../../docs/TECHNICAL-ART.md).
+
+## Head and neck revision
+
+The throat, jaw, face and scalp now share one continuous strip of quad
+rings. A cropped hairline follows the skull. The shoulder slope and
+collar rise into a tapered neck. The eyes sit at 1.676 m with 64 mm
+between their centres. The crown stays at 1.800 m.
+
+Head, Jaw and Eye bind pivots moved with the sculpt. Import the mesh
+and its updated bind pose together. The joint names, hierarchy, four
+shape names, seven clips and cut-section tags are unchanged. The UV
+packing on the base body was regenerated. Recheck wound placement
+before painting any localized trauma detail.
 
 ## Export
 
@@ -13,12 +26,12 @@ Trousers are removable. Pose and shape controls share the same bind space.
 
 | Mesh | Triangles |
 |---|---:|
-| Body | 19,088 |
+| Body | 18,544 |
 | Overshirt | 2,644 |
 | Trousers | 1,540 |
-| Dressed with caps hidden | 23,272 |
+| Dressed with caps hidden | 22,728 |
 | Each of 12 caps | 360 |
-| Entire export | 27,592 |
+| Entire export | 27,048 |
 
 This is one detail level. The Python source builds quad strips, including
 eye loops, finger sections and extra loops around bending joints, then

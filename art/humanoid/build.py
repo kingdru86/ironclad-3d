@@ -199,13 +199,13 @@ def skeleton():
         ("Chest", 1.226, 0),
         ("Thorax", 1.37, 0),
         ("Neck", 1.485, 0),
-        ("Head", 1.578, -0.012),
+        ("Head", 1.625, -0.008),
     ]:
         bone(name, last, [0, y, z])
         last = name
-    bone("Jaw", "Head", [0, 1.625, -0.04])
+    bone("Jaw", "Head", [0, 1.636, -0.024])
     for side, s in SIDES:
-        bone("Eye_" + side, "Head", [s * 0.031, 1.692, -0.094])
+        bone("Eye_" + side, "Head", [s * 0.032, 1.676, -0.095])
         last = "Thorax"
         for key, index in [
             ("Clavicle", None),
@@ -401,7 +401,11 @@ def shapes(pos, tags):
     torso = center & (y > 0.94) & (y < 1.47)
     cheek = np.exp(-(((y - 1.648) / 0.034) ** 2)) * (y > 1.609) * (z < -0.038)
     waist = np.exp(-(((y - 1.145) / 0.129) ** 2)) * torso
-    jaw = np.clip((1.666 - y) / 0.075, 0, 1) * (z < -0.042) * (y > 1.56)
+    jaw = (
+        np.clip((1.666 - y) / 0.075, 0, 1)
+        * np.clip((-z - 0.058) / 0.045, 0, 1)
+        * np.clip((y - 1.533) / 0.027, 0, 1)
+    )
     zero = 0 * x
     h = np.clip((y - 1.15) / 0.47, 0, 1)
     h *= np.where(center, 1.0, np.clip((y - 1.30) / 0.10, 0, 1))
@@ -457,9 +461,9 @@ def trunk():
             (1.316, 0.192, 0.123, -0.009),
             (1.36, 0.195, 0.111, -0.002),
             (1.403, 0.201, 0.091, 0),
-            (1.432, 0.173, 0.075, 0.005),
-            (1.452, 0.112, 0.068, 0.006),
-            (1.477, 0.065, 0.062, 0.006),
+            (1.436, 0.173, 0.088, 0.005),
+            (1.462, 0.115, 0.080, 0.006),
+            (1.492, 0.065, 0.066, 0.006),
         ]
     )
     body.loft(rows, lambda j, a: tint(PANTS if j < 4 else "786f5d"), spine, 36)
@@ -476,17 +480,22 @@ def trunk():
     )
     for y, x, z, w, d in rows[5:-1:2]:
         body.oval((0, y, z - d - 0.013), (0.005, 0.005, 0.003), "af9667", spine, 8, 4)
+
+    def collar(p, a):
+        p[1] += 0.008 * np.sin(a)
+
     coat.loft(
         profile(
             [
-                (1.439, 0.098, 0.078, 0.005),
-                (1.465, 0.084, 0.077, 0.003),
-                (1.492, 0.073, 0.073, 0.002),
+                (1.451, 0.108, 0.089, 0.005),
+                (1.486, 0.089, 0.085, 0.003),
+                (1.509, 0.070, 0.074, 0.002),
             ]
         ),
         "34484a",
         "Thorax",
         24,
+        sculpt=collar,
         closed=False,
     )
     # Reinforced work pockets on the removable shirt.
@@ -535,129 +544,247 @@ def trunk():
         "Pelvis",
         12,
     )
-    body.loft(
-        profile(
-            [
-                (1.42, 0.072, 0.073, 0),
-                (1.49, 0.062, 0.063, 0),
-                (1.55, 0.057, 0.059, 0.006),
-                (1.617, 0.067, 0.066, 0.004),
-            ]
-        ),
-        SKIN,
-        blend([(1.42, "Thorax"), (1.50, "Neck"), (1.602, "Head")]),
-        24,
-    )
 
 
 def face():
-    skull = profile(
-        [
-            (1.562, 0.026, 0.028, -0.059),
-            (1.571, 0.041, 0.055, -0.034),
-            (1.585, 0.057, 0.064, -0.025),
-            (1.602, 0.066, 0.075, -0.014),
-            (1.62, 0.069, 0.085, -0.005),
-            (1.64, 0.072, 0.092, -0.002),
-            (1.659, 0.076, 0.095, 0),
-            (1.677, 0.076, 0.094, 0.001),
-            (1.692, 0.075, 0.093, 0.003),
-            (1.704, 0.076, 0.1, 0.002),
-            (1.72, 0.077, 0.098, 0.004),
-            (1.747, 0.075, 0.093, 0.006),
-            (1.768, 0.065, 0.082, 0.007),
-            (1.784, 0.046, 0.061, 0.009),
-            (1.791, 0.023, 0.031, 0.01),
-        ]
-    )
-
-    def planes(p, a):
-        x, y, z = p
-        if z < -0.02:
-            p[2] -= 0.008 * np.exp(-(((abs(x) - 0.041) / 0.02) ** 2) - ((y - 1.666) / 0.019) ** 2)
-            p[2] += 0.003 * np.exp(-(((abs(x) - 0.03) / 0.021) ** 2) - ((y - 1.69) / 0.009) ** 2)
-
-    jaw = blend([(1.578, "Jaw"), (1.631, "Head")])
-    body.loft(skull, SKIN, jaw, 56, sculpt=planes)
+    # Anatomical sections in mm. Each row gives the height at the lips,
+    # lateral radius, front and rear Z, and lift at the side of the jaw.
+    # Run a single surface from the shirt through the throat to the skull.
+    rings = [
+        (1443, 87, -72, 79, 0),
+        (1470, 76, -68, 78, 1),
+        (1495, 65, -62, 75, 4),
+        (1517, 59, -62, 70, 4),
+        (1534, 57, -67, 66, 5),
+        (1545, 56, -72, 64, 8),
+        (1551, 56, -83, 63, 11),
+        (1552, 58, -100, 62, 16),
+        (1555, 61, -112, 62, 22),
+        (1561, 63, -117, 62, 22),
+        (1570, 66, -118, 64, 20),
+        (1580, 68, -116, 66, 17),
+        (1587, 69, -113, 69, 15),
+        (1592, 69, -115, 71, 13),
+        (1597, 70, -118, 73, 11),
+        (1600, 70, -119, 74, 10),
+        (1602, 70, -118, 75, 9),
+        (1604, 70, -120, 76, 8),
+        (1608, 70, -119, 77, 7),
+        (1612, 70, -116, 78, 6),
+        (1619, 71, -115, 79, 4),
+        (1625, 71, -115, 80, 3),
+        (1629, 72, -114, 81, 2),
+        (1633, 73, -114, 82, 1),
+        (1638, 74, -113, 83, 0),
+        (1643, 75, -113, 84, 0),
+        (1650, 77, -112, 85, 0),
+        (1658, 78, -111, 86, 0),
+        (1665, 78, -111, 87, 0),
+        (1671, 77, -110, 88, 0),
+        (1677, 76, -109, 88, 0),
+        (1683, 76, -110, 88, 0),
+        (1689, 76, -113, 88, 0),
+        (1695, 77, -115, 88, 0),
+        (1703, 78, -114, 87, 0),
+        (1714, 79, -112, 85, 0),
+        (1728, 80, -108, 82, 0),
+        (1741, 79, -102, 78, 0),
+        (1754, 76, -94, 72, 0),
+        (1766, 70, -85, 64, 0),
+        (1778, 62, -73, 54, 0),
+        (1788, 48, -58, 41, 0),
+        (1795, 32, -42, 27, 0),
+        (1799, 15, -26, 9, 0),
+        (1800, 6, -17, -2, 0),
+    ]
+    n = 44
+    first = len(body.points)
     body.loft(
         profile(
             [
-                (1.642, 0.007, 0.006, -0.096),
-                (1.648, 0.015, 0.012, -0.099),
-                (1.655, 0.013, 0.016, -0.1),
-                (1.667, 0.009, 0.013, -0.096),
-                (1.691, 0.008, 0.008, -0.091),
-                (1.706, 0.013, 0.009, -0.09),
+                (y / 1000, w / 1000, (back - front) / 2000, (back + front) / 2000)
+                for y, w, front, back, lift in rings
             ]
         ),
         SKIN,
         "Head",
-        16,
+        n,
     )
+    neck = blend([(1.44, "Thorax"), (1.51, "Neck"), (1.602, "Head")])
+
+    def g(x, scale):
+        return np.exp(-((x / scale) ** 2))
+
+    def ramp(t):
+        t = np.clip(t, 0, 1)
+        return t * t * (3 - 2 * t)
+
+    def mix(a, b, r):
+        return (1 - r) * a + r * b
+
+    for j, (y, w, front, back, lift) in enumerate(rings):
+        for i in range(n + 1):
+            index = first + j * (n + 1) + i
+            a = i * 2 * np.pi / n
+            # More samples across the eyes, mouth and nose than the occiput.
+            a -= 0.59 * np.cos(a)
+            f = -np.sin(a)
+            x = w * np.cos(a)
+            u = abs(x)
+            h = y + lift * (1 - max(f, 0) ** 3)
+            z = (back + front - (back - front) * f) * 0.5
+            # Suppress lip detail outside the mouth, smoothing the cheek plane.
+            if 1580 <= y <= 1619:
+                z += (front * -1 - 116) * ramp((u - 18) / 14) * (0.5 + 0.5 * f) * g(y - 1602, 14)
+            col = tint(SKIN)
+            if y < 1561:
+                # Oblique paired sternocleidomastoids and laryngeal prominence.
+                ridge = g(f - (0.86 - 0.006 * (y - 1480)), 0.18) * g(y - 1522, 54)
+                x *= 1 + 0.065 * ridge
+                z -= 3 * ridge + 4.1 * g(u, 12) * g(y - 1529, 10) * max(f, 0)
+            if f > 0 and y >= 1551:
+                # Mandibular plane and submental curve.
+                z -= 9 * g(y - 1582, 32) * g(u - 47, 19) * ramp(f / 0.45)
+                z += 2 * g(y - 1568, 17) * g(u - 31, 14)
+                # Zygomatic arch, hollow of cheek, orbit, brow and glabella.
+                z -= 8 * g(u - 46, 22) * g(y - 1654, 19) + 6 * g(u - 38, 20) * g(y - 1695, 10)
+                z += 4 * g(u - 32, 20) * g(y - 1676, 11) + 1.5 * g(u - 48, 15) * g(y - 1623, 17)
+                z -= 4 * g(u, 14) * g(y - 1693, 13)
+                # Bridge, tip, alae and philtrum.
+                z -= 18 * g(u, 9) * g(y - 1655, 32) + 12 * g(u, 12) * g(y - 1639, 10)
+                z -= 14 * g(u - 13, 7) * g(y - 1634, 6)
+                z += 2.1 * g(u, 3.5) * g(y - 1618, 7)
+                z += 2.1 * g(u - 26, 6) * g(y - 1614, 16)
+                # Keep the vermilion edge and lip corners in the facial surface.
+                h += g(y - 1604, 12) * (1 * g(u - 6, 4) - 2.4 * g(u - 24, 6))
+                lip = ramp((27 - u) / 10)
+                z -= 2.4 * lip * (g(y - 1598, 3.4) + g(y - 1606, 3.4))
+                z += 3.3 * g(y - 1602, 1.6) * lip
+                stubble = ramp((1632 - h) / 24) * ramp((h - 1542) / 16)
+                stubble = max(stubble, g(u - 57, 22) * g(y - 1614, 40), 0.88 * g(y - 1617, 5) * lip)
+                col = mix(col, tint("43332b"), 0.70 * stubble * ramp(f / 0.36))
+                col = mix(col, tint("955041"), lip * g(y - 1602, 6))
+                col = mix(col, tint("46261e"), lip * g(y - 1602, 1.5))
+                col = mix(col, tint("784735"), 0.46 * g(y - 1676, 13) * g(u - 32, 22))
+            # Close-cut scalp follows the cranium and tapers above the ears.
+            line = np.interp(
+                f,
+                [-1, -0.46, 0, 0.18, 0.36, 0.56, 0.77, 1],
+                [1614, 1644, 1689, 1688, 1710, 1729, 1739, 1744],
+            )
+            line += 1.2 * np.sin(7 * a) + 0.7 * np.sin(13 * a)
+            # The fade spans several rows where the hairline crosses the temple.
+            if f < 0.78 and y > 1580:
+                # Gentle fade behind ear and at temple, with no separate shell.
+                fade = 42 + 10 * g(f - 0.48, 0.3)
+            else:
+                fade = 24
+            hair = ramp((h - line + fade * 0.57) / fade)
+            col = mix(col, tint(HAIR) * (0.94 + 0.085 * np.sin(16 * a + j * 0.3)), hair)
+            body.points[index] = np.array([x, h, z]) * 0.001
+            body.color[index] = col
+            mandible = ramp((f - 0.26) / 0.59) * ramp((h - 1546) / 18) * ramp((1631 - h) / 32)
+            if mandible > 0:
+                body.groups[index] = {"Jaw": mandible, "Head": 1 - mandible}
+            else:
+                body.groups[index] = neck(h * 0.001)
+    # Relax the closely spaced lip rings at the sides and back. Keep the
+    # mouth, nose and eye sockets fixed while smoothing the cheek surface.
+    strip = np.array(body.points[first:-2]).reshape(len(rings), n + 1, 3)
+    x, y, z = strip[1:-1].transpose(2, 0, 1)
+    amount = ramp((np.abs(x) - 0.020) / 0.022) + ramp((z + 0.06) / 0.045)
+    amount = np.minimum(1, amount) * ramp((y - 1.54) / 0.032) * ramp((1.671 - y) / 0.04)
+    for _ in range(6):
+        midpoint = (strip[:-2] + strip[2:]) * 0.5
+        strip[1:-1] += (midpoint - strip[1:-1]) * (0.66 * amount[:, :, None])
+    body.points[first:-2] = list(strip.reshape(-1, 3))
+    body.groups[-2] = "Thorax"
+    body.color[-1] = tint(HAIR)
     for side, s in SIDES:
-        eye = "Eye_" + side
-        # Periorbital loops circle each eye in the facial plane.
+        # A recessed concha surrounded by the helix, facing out and slightly forward.
         start = len(body.points)
         body.loft(
             [
-                (-0.093, s * 0.03, 0, 0.015, 0.005),
-                (-0.092, s * 0.03, 0, 0.018, 0.008),
-                (-0.088, s * 0.03, 0, 0.021, 0.012),
-                (-0.081, s * 0.03, 0, 0.025, 0.017),
+                (0.0, 0, 0, 0.012, 0.024),
+                (0.009, 0, 0, 0.014, 0.030),
+                (0.014, 0, 0, 0.013, 0.029),
+                (0.017, 0, 0, 0.010, 0.023),
+                (0.020, 0, 0, 0.006, 0.014),
+                (0.021, 0, 0, 0.002, 0.007),
             ],
-            SKIN,
+            lambda j, a: tint(["996048", SKIN, "b57956", "a5684d", "713e31", "965740"][j]),
             "Head",
-            24,
+            16,
+        )
+        for p in body.points[start:]:
+            u, d, v = p
+            p[:] = [
+                s * (0.071 + min(d, 0.016) - max(0, d - 0.016) * 1.8 + 0.14 * v + 0.15 * s * u),
+                1.651 + v,
+                -0.012 + s * u + 0.22 * v,
+            ]
+        # Almond-shaped lid loops and curved sclera.
+        start = len(body.points)
+        body.loft(
+            [
+                (-0.007, 0, 0, 0.014, 0.0047),
+                (-0.005, 0, 0, 0.016, 0.0057),
+                (-0.003, 0, 0, 0.018, 0.008),
+                (0.0, 0, 0, 0.021, 0.011),
+                (0.009, 0, 0, 0.024, 0.015),
+            ],
+            lambda j, a: tint(["694134", "a36549", "b67754", "a4674a", SKIN][j]),
+            "Head",
+            20,
             closed=False,
         )
         for p in body.points[start:]:
-            p[1], p[2] = 1.691 - p[2], p[1] + 0.62 * (abs(p[0]) - 0.03)
-        body.oval(
-            (s * 0.077, 1.658, 0.001), (0.013, 0.032, 0.017), SKIN, "Head", 14, 9, tilt=s * 0.23
-        )
-        body.oval((s * 0.086, 1.659, -0.006), (0.005, 0.019, 0.008), "81513b", "Head")
-        body.oval((s * 0.03, 1.691, -0.082), (0.016, 0.006, 0.011), "c9ad95", eye, 16, 7)
-        body.oval((s * 0.03, 1.691, -0.092), (0.005, 0.005, 0.002), "403a2d", eye)
-        body.oval((s * 0.03, 1.691, -0.094), (0.0026, 0.003, 0.001), "251d17", eye, 8, 5)
-        body.oval((s * 0.013, 1.651, -0.098), (0.008, 0.007, 0.01), SKIN, "Head")
-        body.oval((s * 0.012, 1.647, -0.106), (0.004, 0.002, 0.002), "4a2d22", "Head", 8, 4)
-        for k in range(6):
-            x = 0.013 + k * 0.0068
-            body.oval(
-                (s * x, 1.705 + 0.003 * np.sin(0.77 * k), -0.098 + 0.019 * (x / 0.05) ** 2),
-                (0.008, 0.0038 - 0.00032 * k, 0.004),
-                HAIR,
-                "Head",
-                8,
-                4,
-            )
-    body.oval((0, 1.616, -0.09), (0.025, 0.004, 0.006), "955746", jaw, 18)
-    body.oval((0, 1.611, -0.089), (0.024, 0.004, 0.006), "ab6852", jaw, 18)
-    body.oval((0, 1.614, -0.095), (0.022, 0.001, 0.001), "482f29", jaw, 16, 4)
-
-    def hairline(p, a):
-        p[2] += 0.009 * np.sin(a)
-        p[0] += 0.005 * np.cos(a)
-        p[1] -= (0.057 + 0.052 * np.sin(a) + 0.007 * np.sin(a * 3)) * np.clip(
-            (1.785 - p[1]) / 0.048, 0, 1
-        )
-
-    body.loft(
-        profile(
-            [
-                (1.737, 0.08, 0.103, 0.006),
-                (1.753, 0.081, 0.101, 0.006),
-                (1.769, 0.075, 0.094, 0.008),
-                (1.784, 0.061, 0.08, 0.011),
-                (1.796, 0.037, 0.054, 0.01),
-                (1.80, 0.016, 0.02, 0.012),
+            u, d, v = p
+            p[:] = [
+                s * 0.032 + u,
+                1.676 - v + 0.08 * s * u,
+                -0.1 + d + 0.52 * s * u + 0.005 * (u / 0.025) ** 2,
             ]
-        ),
-        lambda j, a: tint(HAIR) * (0.95 + 0.13 * np.cos(17 * a + j * 0.25)),
-        "Head",
-        40,
-        sculpt=hairline,
-    )
+        eye = "Eye_" + side
+        start = len(body.points)
+        body.oval((s * 0.032, 1.676, -0.095), (0.015, 0.0051, 0.010), "ab9685", eye, 14, 6)
+        body.oval((s * 0.032, 1.676, -0.105), (0.0056, 0.0048, 0.001), "38291e", eye, 12, 5)
+        body.oval((s * 0.032, 1.676, -0.106), (0.003, 0.003, 0.00065), "201d19", eye, 8, 4)
+        for p in body.points[start:]:
+            p[2] += 0.46 * (abs(p[0]) - 0.032)
+        # Tapered brow and nostril.
+        start = len(body.points)
+        body.loft(
+            [
+                (u * 0.001, 0, 0, r * 0.001, 0.002)
+                for u, r in [
+                    (12, 1.4),
+                    (17, 3.2),
+                    (27, 3.3),
+                    (37, 3),
+                    (46, 2.4),
+                    (52, 1.5),
+                    (57, 0.4),
+                ]
+            ],
+            HAIR,
+            "Head",
+            8,
+        )
+        for p in body.points[start:]:
+            v, u, d = p
+            p[:] = [
+                s * u,
+                1.693 - s * v + 0.004 * g(u - 0.036, 0.014) - 0.005 * g(u - 0.057, 0.007),
+                d
+                + 0.001
+                * np.interp(
+                    u * 1000,
+                    [12, 17, 27, 37, 46, 52, 57],
+                    [-118, -116.5, -113, -109, -101, -93, -84],
+                ),
+            ]
+        body.oval((s * 0.0108, 1.630, -0.128), (0.0042, 0.0015, 0.002), "513029", "Head", 8, 4)
 
 
 def cap(id_, idx, label, ring, parent):

@@ -88,7 +88,25 @@ for mesh in doc["meshes"]:
     if name == "Body":
         assert np.isclose(xyz[:, 1].max(), 1.80) and np.isclose(xyz[:, 1].min(), 0.0)
         assert 18000 <= len(ids3) <= 35000
-        assert np.any(xyz[xyz[:, 1] > 1.62, 2] < -0.11)
+        # The crown and the chin must stay connected to the same neck
+        # surface. Separate facial features can have their own islands.
+        crown = int(xyz[:, 1].argmax())
+        neighbors = {}
+        for a, b, c in ids3[xyz[ids3, 1].min(axis=1) > 1.43]:
+            for index in (a, b, c):
+                neighbors.setdefault(index, set()).update((a, b, c))
+        seen = {crown}
+        pending = [crown]
+        while pending:
+            for other in neighbors[pending.pop()] - seen:
+                seen.add(other)
+                pending.append(other)
+        continuous = xyz[list(seen)]
+        assert continuous[:, 1].min() < 1.45
+        assert continuous[:, 2].min() < -0.13
+        eye_l, eye_r = (bind[ids["Eye_" + side], :3, 3] for side in "LR")
+        assert np.isclose(eye_r[0] - eye_l[0], 0.064)
+        assert np.allclose([eye_l[1], eye_r[1]], 1.676)
     for cut in info["cuts"]:
         limb, index = cut["limb"], cut["remove_from"]
         if (name == "Trousers" and limb <= 2) or (name == "Overshirt" and limb > 2):
