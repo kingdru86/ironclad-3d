@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://modules/foundry-west/anatomy.gdshaderinc"
 #include "res://scripts/surface_wear.gdshaderinc"
 uniform float style;
 uniform vec3 tint : source_color;
@@ -12,6 +13,9 @@ uniform float frequency = 1.0;
 varying vec3 p;
 void vertex() {
 	p = VERTEX*frequency;
+	if (imported) VERTEX = equine(VERTEX,effort);
+	else if (chest_height>0.0) VERTEX = trunk(VERTEX,chest_height,effort);
+	else if (chest_height<0.0) VERTEX = breast(VERTEX,1.0/frequency,effort.x);
 	float foot = (1.0-smoothstep(0.12,0.86,VERTEX.y))*smoothstep(0.3,0.48,abs(VERTEX.x));
 	float pair_sign = sign(VERTEX.x*VERTEX.z);
 	VERTEX.x += shuffle.x*foot*pair_sign;
@@ -22,7 +26,9 @@ void fragment() {
 	if (imported) st = UV*vec2(3.0,1.7)+style*0.159;
 	float n = texture(grain,st*0.41).r;
 	float scab = texture(grain,st*1.37+n*0.15).r;
+	float bristle = texture(grain,st*vec2(1.7,15.0)+n*0.06).r;
 	float fibre = texture(grain,st*vec2(2.5,8.5)+scab*0.09).r;
+	fibre += (bristle-0.5)*0.45*(1.0-smoothstep(1.0,7.0,length(VERTEX)));
 	vec3 base = COLOR.rgb;
 	if (imported) base *= texture(hide_map,UV).rgb;
 	float value = dot(base,vec3(0.28,0.57,0.15));

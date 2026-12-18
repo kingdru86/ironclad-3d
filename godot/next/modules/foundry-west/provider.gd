@@ -31,6 +31,7 @@ func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	terrain.plant(g)
 	g.finish()
 	var birds := preload("res://modules/foundry-west/birds.gd").new()
+	birds.grain = g.material.get_shader_parameter("grain")
 	birds.name = "SkyBirds"
 	parent.add_child(birds)
 	var residents := preload("res://modules/foundry-west/residents.gd").new()

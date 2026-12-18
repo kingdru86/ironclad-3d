@@ -86,6 +86,7 @@ func _init(kind: String,id: int,grain: Texture2D,appearance := -1):
 			hz = Birds.TYPES[index][5]
 			bird.get_child(2).hide()
 			add_child(bird)
+			material.set_shader_parameter("chest_height",-1.0)
 			material.set_shader_parameter("frequency",1.0/float(bird.get_meta("length")))
 			set_meta("bar_height",2.15)
 			break
@@ -104,6 +105,9 @@ func _init(kind: String,id: int,grain: Texture2D,appearance := -1):
 					hide.set_shader_parameter("hide_map",source.albedo_texture)
 				imported_materials.append(hide)
 				part.set_surface_override_material(i,hide)
+		elif wild and part==wild.thorax:
+			part.material_override = material.duplicate()
+			part.material_override.set_shader_parameter("chest_height",0.75)
 		elif wild and part.get_parent() in wild.eyes:
 			part.material_override = material.duplicate()
 			part.material_override.set_shader_parameter("eye",true)
@@ -111,6 +115,7 @@ func _init(kind: String,id: int,grain: Texture2D,appearance := -1):
 			part.material_override = material
 	if stock and not stock.motion:
 		stock_body = material.duplicate()
+		stock_body.set_shader_parameter("chest_height",1.16)
 		stock.get_child(0).get_child(0).material_override = stock_body
 	drive(0,0)
 
@@ -150,6 +155,7 @@ func drive(dt: float, speed: float):
 		wild.jaw.rotation.z -= 0.17
 	elif bird:
 		bird.position = Vector3(0,1.37+0.045*twitch-0.53*lunge,0.37*lunge)
+		material.set_shader_parameter("effort",Vector3(0.23*sin(TAU*elapsed*hz),0,0))
 		bird.rotation.x = 0.28*lunge
 		for i in 2:
 			# Uneven, shallow wing strokes with a locked right wing.
@@ -158,9 +164,12 @@ func drive(dt: float, speed: float):
 	elif stock.motion:
 		var clip := "Gallop" if speed>2.5 else ("Walk" if speed>0.18 else "Idle")
 		if stock.motion.current_animation!=clip: stock.motion.play(clip,0.14)
+		for hide in imported_materials:
+			hide.set_shader_parameter("effort",Vector3(0.09*twitch,0.21*drag,-0.21*drag))
 		stock.mount.rotation.x = 0.14*lunge
 	else:
 		var swing := TAU*(step_phase-0.085*sin(TAU*step_phase))
+		stock_body.set_shader_parameter("effort",Vector3(0.09*twitch,0.22*drag,-0.22*drag))
 		stock_body.set_shader_parameter("shuffle",Vector2(0.22*sin(swing),cos(swing))*minf(1,speed))
 		stock.necks[0].rotation.z = -0.39-0.52*lunge+0.09*twitch
 		stock.necks[0].rotation.x = 0.17

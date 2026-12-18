@@ -15,6 +15,8 @@ const DARK := Color("21191b")
 const CREAM := Color("f5e4c4")
 const CENTER := Vector3(-24,0,56)
 var necks: Array[Node3D] = []
+var hides: Array[ShaderMaterial] = []
+var horse_hide: ShaderMaterial
 var clock := 0.0
 var coat := ShaderMaterial.new()
 
@@ -70,6 +72,11 @@ func _process(delta):
 		var phase := clock*(0.63+0.044*i)+i*2.2
 		necks[i].rotation.z = -smoothstep(-0.62,0.78,sin(phase))*float(necks[i].get_meta("bend"))+0.035*sin(5.0*phase)
 		necks[i].rotation.y = 0.16*sin(phase*1.4)
+		hides[i].set_shader_parameter("effort",Vector3(sin(phase*3.1),0.38*sin(phase),0.27*cos(phase)))
+	if horse_hide:
+		var step := motion.current_animation_position*TAU/maxf(0.01,motion.current_animation_length)
+		var load := sin(step) if motion.current_animation=="Walk" else 0.16*sin(clock)
+		horse_hide.set_shader_parameter("effort",Vector3(sin(clock*1.6),load,-load))
 
 func _animal(kind: String, spec: Array, infected := false, injury := -1):
 	var horse := kind in ["horse","donkey"]
@@ -91,6 +98,15 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 		var rig = preload("res://modules/foundry-west/BayHorse.glb").instantiate()
 		mount.add_child(rig)
 		preload("res://scripts/mesh_detail.gd").imported(rig,"large")
+		if not infected:
+			var part: MeshInstance3D = rig.find_children("*","MeshInstance3D",true,false)[0]
+			var source := part.get_active_material(0) as StandardMaterial3D
+			horse_hide = ShaderMaterial.new()
+			horse_hide.shader = preload("res://modules/foundry-west/horse.gdshader")
+			horse_hide.set_shader_parameter("coat",source.albedo_texture)
+			horse_hide.set_shader_parameter("fibres",source.normal_texture)
+			horse_hide.set_shader_parameter("orm",source.roughness_texture)
+			part.set_surface_override_material(0,horse_hide)
 		motion = rig.get_node("AnimationPlayer")
 		motion.get_animation("Walk").loop_mode = Animation.LOOP_LINEAR
 		motion.play("Idle")
@@ -115,7 +131,8 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 			var hip := Vector3(end*0.55,1.13,side*(0.148 if pet else 0.17))
 			var knee := hip+Vector3(-0.12 if end<0 else 0.04,-0.59,0)
 			var foot := Vector3(hip.x+0.065*side,0.12,hip.z)
-			var haunch := 0.254 if end<0 else 0.21
+			var haunch := (0.254 if end<0 else 0.21)*(1.12 if stocky else 0.94)
+			var width := (0.21 if stocky else 0.159) if end<0 else (0.19 if stocky else 0.151)
 			var bend := knee.x-hip.x
 			var cut: bool = (injury==1 and side==1 and end<0) or (injury==2 and side<0 and end>0)
 			var stations := [
@@ -124,9 +141,9 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 				Vector4(0.39,bend*0.6,0.054,0.052),
 				Vector4(0.53,bend,0.09,0.072),
 				Vector4(0.65,bend*0.59,0.093,0.09),
-				Vector4(0.86,-bend*0.47,haunch*0.82,0.134),
-				Vector4(1.11,0,haunch,0.167),
-				Vector4(1.34,0,haunch*0.73,0.124),
+				Vector4(0.86,-bend*0.47,haunch*0.82,width*0.87),
+				Vector4(1.11,bend*0.19,haunch,width),
+				Vector4(1.34,-bend*0.64,haunch*0.73,width*0.83),
 				Vector4(1.48,0,0,0)]
 			if cut:
 				stations = stations.slice(2 if injury==1 else 4)
@@ -287,6 +304,8 @@ func _finish(s: SurfaceTool, parent: Node3D):
 	part.material_override = coat
 	if parent not in necks:
 		part.material_override = coat.duplicate()
+		hides.append(part.material_override)
+		part.material_override.set_shader_parameter("chest_height",1.16)
 		part.material_override.set_shader_parameter("torso",true)
 		part.material_override.set_shader_parameter("dark_legs",parent.get_meta("stock") in ["horse","donkey"])
 	if parent in necks and coat.get_shader_parameter("pattern") in [2,3]:

@@ -14,6 +14,7 @@ var speed: float
 var timer := 0.0
 var phase := 0.0
 var stride := 0.0
+var thorax: MeshInstance3D
 var rig := Node3D.new()
 var legs: Array[Node3D] = []
 var shins: Array[Node3D] = []
@@ -136,6 +137,10 @@ func pose(dt: float, travel: float, pace: float, stiff := false):
 	if stiff:
 		breath *= 0.12
 		bounce *= 0.28
+	var load_scale := 0.28 if stiff else 1.0
+	var effort := Vector3(breath,cos(TAU*(stride+lerpf(0.25,0.5,running)))*motion*load_scale,
+		cos(TAU*stride)*motion*load_scale)
+	thorax.material_override.set_shader_parameter("effort",effort)
 	var rise := 0.009*breath+bounce*lerpf(0.012,0.041,running)+0.055*reach
 	rig.position = Vector3(0.24*reach,rise,0.025*motion*sin(stride*TAU))*rig.scale.x
 	rig.rotation.x = 0.043*motion*sin(stride*TAU)
@@ -178,6 +183,11 @@ func _step(i: int, running: float, cycle: float, reach: float, stiff: bool):
 	var bend := acos(clampf(Vector2(local.x,local.y).length()/0.80,0,1))*(-1 if front else 1)
 	leg.rotation.z = atan2(local.x,-local.y)+bend
 	shins[i].rotation.z = -2*bend
+	# Widen the contracting belly without scaling the shin chain or contact point.
+	var load := absf(bend)*motion+reach*(0.6 if front else 0.25)
+	var bulge := minf(load,1.0)*(0.023 if stiff else 0.093)
+	leg.get_child(0).scale = Vector3(1.0+bulge,1.0,1.0+0.71*bulge)
+	shins[i].get_child(0).scale = Vector3(1.0+0.48*bulge,1.0,1.0+0.36*bulge)
 	paws[i].rotation.z = -leg.rotation.z+2*bend-(0.06 if stiff else 0.35)*sin(TAU*u)*motion
 
 func _surface() -> SurfaceTool:
@@ -218,7 +228,7 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 	var s := _surface()
 	Kit.loft(s,Vector3.UP*0.75,Vector3.RIGHT,[
 		Vector4(-0.94,0,0,0),Vector4(-0.76,0.02,girth*0.86,girth*0.85),
-		Vector4(-0.55,0,girth,girth),Vector4(-0.1,0,girth*0.94,girth*0.9),
+		Vector4(-0.55,0,girth,girth),Vector4(-0.1,girth*(0.035 if heavy else 0.16),girth*(0.97 if heavy else 0.81),girth*(0.95 if heavy else 0.79)),
 		Vector4(0.36,0,girth*1.15,girth),Vector4(0.58,0.05,girth*1.05,girth*0.93),
 		Vector4(0.82,0.02,0,0)],fur,36 if refined else 18,6 if refined else 3)
 	if kind=="TimberWolf":
@@ -240,7 +250,9 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 	if detail in ["bib","ruff"] or family=="goat":
 		Kit._part(s,Vector3(0.63,0.77,0),Vector3(0.21,0.25,0.17),cream.darkened(0.19))
 	_finish(s,rig)
-	rig.get_child(-1).material_override.set_shader_parameter("pattern",8 if detail in ["saddle","mantle"] else data[6])
+	thorax = rig.get_child(-1)
+	thorax.material_override.set_shader_parameter("chest_height",0.75)
+	thorax.material_override.set_shader_parameter("pattern",8 if detail in ["saddle","mantle"] else data[6])
 	# Overlapping tapered locks follow the shoulders as the animal breathes.
 	rig.add_child(guard_hairs)
 	guard_hairs.position = Vector3(0.36,0.75,0)
@@ -351,8 +363,15 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 			leg.position = Vector3(end*0.53,0.79,side*girth*0.65)
 			var limb := _surface()
 			var radius := girth*0.52
-			Kit._part(limb,Vector3(0,-0.105,0),Vector3(radius*1.34,0.29,radius),fur)
-			Kit._link(limb,Vector3.ZERO,Vector3.DOWN*0.4,radius,radius*0.67,fur)
+			var breadth := radius*(1.53 if end<0 else 1.23)
+			var sweep: float = radius*end
+			Kit.loft(limb,Vector3.ZERO,Vector3.UP,[
+				Vector4(-0.46,0,0,0),Vector4(-0.40,0,radius*0.71,radius*0.67),
+				Vector4(-0.30,-sweep*0.18,radius*0.89,radius*0.7),
+				Vector4(-0.14,sweep*0.26,breadth,radius*1.03),
+				Vector4(0,sweep*0.07,breadth*0.98,radius*1.10),
+				Vector4(0.13,sweep*0.38,breadth*0.77,radius*0.74),
+				Vector4(0.23,sweep*0.64,0,0)],fur,11,2)
 			_finish(limb,leg)
 			var shin := Node3D.new()
 			leg.add_child(shin)
@@ -360,7 +379,12 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 			shin.position.y = -0.4
 			limb = _surface()
 			Kit._part(limb,Vector3.ZERO,Vector3.ONE*radius*0.69,fur)
-			Kit._link(limb,Vector3.ZERO,Vector3.DOWN*0.4,radius*0.68,radius*0.39,fur)
+			Kit.loft(limb,Vector3.ZERO,Vector3.UP,[
+				Vector4(-0.44,0,0,0),Vector4(-0.40,0,radius*0.42,radius*0.39),
+				Vector4(-0.29,sweep*0.09,radius*0.32,radius*0.30),
+				Vector4(-0.18,-sweep*0.12,radius*0.46,radius*0.39),
+				Vector4(-0.09,sweep*0.05,radius*0.69,radius*0.55),
+				Vector4(0,0,radius*0.61,radius*0.61)],fur,9,2)
 			_finish(limb,shin)
 			var paw := Node3D.new()
 			shin.add_child(paw)

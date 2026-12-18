@@ -19,6 +19,7 @@ const TYPES := [
 	["Eagle",2.14,0.89,0.027,0.0,1.8,"543726"],
 	["Kite",1.51,0.63,0.06,0.14,2.2,"a64f31"]
 ]
+var grain: Texture2D
 var elapsed := 0.0
 var flight := 0
 var active := false
@@ -45,6 +46,7 @@ func _process(delta):
 		bird.position = origin + travel*(9.0*t-54.0-1.7*i)+Vector3.UP*(sin(t*1.1+i)+0.13*flap)+travel.cross(Vector3.UP)*(i%2*2-1)*(1.4*i+sin(t))
 		bird.get_child(0).rotation.z = -flap
 		bird.get_child(1).rotation.z = flap
+		contract(bird,flap,t)
 		bird.rotation.z = 0.14*sin(t+i)
 	if t>14:
 		for bird in get_children(): bird.queue_free()
@@ -59,12 +61,24 @@ func start(at: Vector3,forward: Vector3):
 	origin.y = maxf(19.0,at.y+12.0)+flight%5
 	for i in (1+((flight+2)%5)):
 		var bird := model(species,(flight/15+i*3)%10)
+		dress(bird,grain)
 		bird.get_child(2).hide()
 		add_child(bird)
 		bird.position = origin-travel*54.0
 		bird.look_at(bird.global_position+travel)
 	active = true
 	elapsed = 0
+
+static func dress(bird: MeshInstance3D, texture: Texture2D):
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://modules/foundry-west/plumage.gdshader")
+	mat.set_shader_parameter("grain",texture)
+	mat.set_shader_parameter("body_length",bird.get_meta("length"))
+	bird.material_override = mat
+	for part in bird.get_children(): part.material_override = mat
+
+static func contract(bird: MeshInstance3D, flap: float, time: float):
+	bird.material_override.set_shader_parameter("effort",Vector3(-flap+0.13*sin(4.0*time),0,0))
 
 static func model(id: int, form: int, close := false, infected := false, injury := -1) -> MeshInstance3D:
 	var spec: Array = TYPES[id]
@@ -89,6 +103,11 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 	var bill := Color("e89d2e") if id in [2,5,8,10,11,12,13,14] else Color("342f31")
 	MeshKit._part(body,Vector3.ZERO,Vector3(0.16,0.144,0.35)*length,base,10 if close else 6)
 	MeshKit._part(body,Vector3(0,-0.063,-0.09)*length,Vector3(0.137,0.093,0.235)*length,Color("89462b") if id==8 else base.lightened(0.24))
+	# A narrow central keel separates the paired flight muscles.
+	var mass := 1.14 if id in [6,7,8,9] else (0.86 if id in [0,1,10] else 1.0)
+	for side in [-1,1]:
+		MeshKit._part(body,Vector3(side*0.059,-0.069,-0.097)*length,
+			Vector3(0.085,0.101*mass,0.195)*length,base.lightened(0.14),6 if close else 4)
 	var base_neck := Vector3(0,0,-0.215)*length
 	if close:
 		var neck_line := head-base_neck

@@ -1,4 +1,4 @@
-# Foundry West 1.22.0
+# Foundry West 1.23.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -469,3 +469,11 @@ Run `godot --headless --script modules/foundry-west/test_detail.gd` from godot/n
 ### Coat detail in 1.22.0
 
 Canids, cats and bears use cheek fans with variation by form and side. The timber wolf has irregular, curved collar strands. Both use the existing strand recipe and zoom policy. The shared coat shader filters cross-grain underfur and guard hairs independently using fragment derivatives. No additional texture reads are needed. Run test_species.gd and test_detail.gd for anatomy and tier regressions.
+
+### Muscle response in 1.23.0
+
+Wildlife uses lofted limb cross sections and a family-dependent abdominal tuck. The articulated leg meshes change thickness with joint bend independently of foot placement. The shared anatomy shader applies local rib, shoulder and hip deformation to the torso. Grazing stock uses its own feeding phase. The imported horse retains its 75-joint rig, animations and PBR textures with added surface detail and gait-driven deformation. Resident and travelling birds share keel geometry, wingbeat-driven breast expansion and feather relief. Infected appearances keep their injury geometry and restricted movement. These are visual effects only, with no gameplay or storage changes.
+
+Run Godot 4.7 with a display from godot/next using
+`godot --rendering-method gl_compatibility --resolution 640x360 --fixed-fps 30 --script modules/foundry-west/test_anatomy.gd`.
+The render test freezes actor transforms and compares contraction extremes on all 40 wildlife species, 10 livestock types, 15 bird species and an infected wolf. Combine with test.gd, test_detail.gd, test_species.gd and test_injuries.gd. Physical device performance and species-by-species artistic review are separate checks.

@@ -21,12 +21,7 @@ func populate(terrain: Land, grain: Texture2D):
 				anchor.y=terrain._ground_y(anchor.x,anchor.z)
 		anchors.append(anchor)
 		var bird := Birds.model(id,4,true)
-		var plumage := ShaderMaterial.new()
-		plumage.shader = preload("res://modules/foundry-west/plumage.gdshader")
-		plumage.set_shader_parameter("grain",grain)
-		plumage.set_shader_parameter("body_length",bird.get_meta("length"))
-		bird.material_override = plumage
-		for part in bird.get_children(): part.material_override = plumage
+		Birds.dress(bird,grain)
 		bird.name = Birds.TYPES[id][0]
 		add_child(bird)
 		animate(bird,id,0.0)
@@ -82,6 +77,7 @@ func animate(bird: MeshInstance3D,id: int,time: float):
 	bird.set_meta("behavior",behavior)
 	var beat := float(Birds.TYPES[id][5])*TAU*time
 	var flap := (0.16+0.73*sin(beat)*maxf(1.0-lift,smoothstep(-0.4,0.25,sin(time*1.7))))*open
+	Birds.contract(bird,flap,time)
 	for i in 2:
 		var wing := bird.get_child(i) as MeshInstance3D
 		var side := i*2-1

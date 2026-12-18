@@ -1,11 +1,13 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://modules/foundry-west/anatomy.gdshaderinc"
 #include "res://modules/foundry-west/fibres.gdshaderinc"
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float body_length;
 varying vec3 p;
 void vertex() {
 	p = VERTEX/body_length;
+	VERTEX = breast(VERTEX,body_length,effort.x);
 }
 void fragment() {
 	vec2 uv = vec2(p.x+p.y*0.48,p.z+p.y*0.73);
@@ -22,10 +24,12 @@ void fragment() {
 	float feathered = 1.0-smoothstep(0.21,0.35,-p.z);
 	float comb = 573.0*(uv.y-0.46*abs(lateral)*0.08)+3.0*barbs;
 	layer += 0.11*sin(comb)*(1.0-smoothstep(1.0,3.1,fwidth(comb)));
+	float vane = texture(grain,vec2(uv.x*4.0,uv.y*21.0+abs(lateral)*0.8)).r;
+	layer += 0.24*(vane-0.5)*smoothstep(0.1,0.43,abs(lateral));
 	float relief = fine*feathered*(0.00085*layer+0.00036*soft);
 	NORMAL = fibre_normal(VERTEX,NORMAL,relief);
 	ALBEDO = COLOR.rgb*(0.88+0.22*soft+fine*(0.45*(barbs-0.5)+feathered*layer));
-	ROUGHNESS = 0.57+0.19*soft-0.11*layer;
+	ROUGHNESS = clamp(0.57+0.19*soft-0.11*layer-0.09*shaft*fine,0.35,0.94);
 	RIM = 0.19;
 	RIM_TINT = 0.88;
 }
