@@ -11,6 +11,8 @@ services:
       # Blank means "off". See godot/server/AUTH_STATUS.md for what each one does.
       TLS_CERT: "${TLS_CERT:-}"
       TLS_KEY: "${TLS_KEY:-}"
+      # With TLS_CERT and TLS_KEY set: HTTPS on this port as well as plain HTTP on HTTP_PORT.
+      HTTPS_PORT: "${HTTPS_PORT:-}"
       TRUST_PROXY: "${TRUST_PROXY:-}"
       REGISTER_LIMIT_PER_HOUR: "${REGISTER_LIMIT_PER_HOUR:-}"
       BOOTSTRAP_ADMIN: "${BOOTSTRAP_ADMIN:-}"
@@ -19,6 +21,8 @@ services:
     ports:
       - "${BIND_IP:-127.0.0.1}:${PORT:-7400}:${PORT:-7400}/udp"
       - "${BIND_IP:-127.0.0.1}:${HTTP_PORT:-8080}:${HTTP_PORT:-8080}/tcp"
+      # Nothing answers here unless HTTPS_PORT is set to the same number (default 8443).
+      - "${BIND_IP:-127.0.0.1}:${HTTPS_PORT:-8443}:${HTTPS_PORT:-8443}/tcp"
     volumes:
       - pilots:/data
 volumes:

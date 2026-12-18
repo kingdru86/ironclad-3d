@@ -11,11 +11,13 @@ var _list_elapsed := LIST_SECONDS
 var _thread_elapsed := 0.0
 
 
+## Starts the module. Nothing to prepare except asking for the list at the next tick.
 func module_enable(_manager) -> bool:
 	_list_elapsed = LIST_SECONDS
 	return true
 
 
+## Stops the module. It keeps no data, so there is nothing to clean up.
 func module_disable(_manager) -> bool:
 	return true
 

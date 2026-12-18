@@ -29,7 +29,11 @@ jobs:
       - run: python tools/test_password_edge_cases.py
       - run: python tools/test_friends_http.py
       - run: python tools/test_messenger_http.py
+      - run: python tools/test_chatrooms_http.py
       - run: python tools/test_posts_http.py
+      - run: sh tools/import_project.sh
+      - run: godot --headless --path godot/next --script res://tests/screens_smoke_test.gd
+      - run: godot --headless --path godot/next --script res://tests/messenger_windows_test.gd
       - run: python tools/test_modules_cli.py
       - run: python tools/modules.py validate
       - run: docker compose -f godot/compose.yaml config -q

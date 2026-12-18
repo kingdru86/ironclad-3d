@@ -70,7 +70,8 @@ func start() -> bool:
 		return false
 	if not http.load_tls():
 		return false
-	return http.listen(Fields.env_int("HTTP_PORT", DEFAULT_HTTP_PORT))
+	# HTTPS_PORT (blank or 0 = off) adds HTTPS next to plain HTTP; see http_server.listen.
+	return http.listen(Fields.env_int("HTTP_PORT", DEFAULT_HTTP_PORT), Fields.env_int("HTTPS_PORT", 0))
 
 
 func _process(_delta) -> void:
@@ -93,6 +94,11 @@ func _start_update_distribution() -> bool:
 var port: int:
 	get:
 		return http.port
+
+## The separate HTTPS port, or 0 when HTTPS_PORT is off.
+var https_port: int:
+	get:
+		return http.https_port
 
 var path: String:
 	get:

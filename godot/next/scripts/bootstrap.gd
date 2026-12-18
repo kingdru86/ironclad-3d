@@ -9,6 +9,7 @@ const EventBusType = preload("res://scripts/event_bus.gd")
 const ModuleManagerType = preload("res://scripts/module_manager.gd")
 const PresenceProvider = preload("res://modules/presence/provider.gd")
 const MessengerProvider = preload("res://modules/messenger/provider.gd")
+const MessengerDesktop = preload("res://modules/messenger/messenger_desktop.gd")
 const UpdateServiceType = preload("res://scripts/update_service.gd")
 const RemoteAuthServiceType = preload("res://scripts/remote_auth_service.gd")
 const AccountSecurityViewType = preload("res://scripts/account_security_view.gd")
@@ -38,6 +39,7 @@ var selected_server := "Eternal"
 var feed_visibility := "friends"
 var friends_page_open := false  ## the friends screen is showing and should refresh with new data
 var friends_notice := ""
+var messenger_desktop  ## the floating messenger: launcher, buddy list and chat windows
 var chat_peer := ""  ## the player whose chat is showing ("" when none)
 var chat_notice := ""
 var chat_list: VBoxContainer  ## where the open chat's messages are drawn
@@ -74,6 +76,9 @@ func _ready():
 	remote_auth = RemoteAuthServiceType.new()
 	add_child(remote_auth)
 	remote_auth.completed.connect(_remote_auth_completed)
+	messenger_desktop = MessengerDesktop.new()
+	add_child(messenger_desktop)
+	messenger_desktop.setup(self)
 	remote_auth.load_server_modules()
 	remote_auth.restore_session()
 	update_service.mandatory_update.connect(_show_required_update)
@@ -92,7 +97,10 @@ func _ready():
 	call_deferred("_check_updates_on_start")
 
 
+## Runs once the first frame is set up: tells the updater this launch worked (so an
+## installed content pack is kept), then checks for a newer one unless running headless.
 func _check_updates_on_start():
+	update_service.confirm_launch()
 	update_service.server_url = remote_auth.api_url
 	# Network failure is non-blocking; the client remains playable offline.
 	if DisplayServer.get_name() == "headless":
@@ -214,6 +222,11 @@ func finish_message_call(path: String, result: Dictionary):
 	if chat_peer != "":
 		remote_auth.open_thread(chat_peer)
 		remote_auth.list_conversations()
+
+
+## True when messages go through the server: signed in and the messenger module is on.
+func messenger_active() -> bool:
+	return social_screens.messenger_active()
 
 
 ## Refills only the message list, so text being typed is never lost.

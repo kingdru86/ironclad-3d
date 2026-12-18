@@ -65,7 +65,7 @@ Endpoints: `register`, `login`, `recover`, `session`, `logout`, `logout_all`, `s
 - 8 single-use recovery codes are issued at registration (shown once, stored only as hashes). Regenerating needs the password.
 - Password hashing (PBKDF2, 600k) runs on worker threads, so the server keeps answering other requests while a login hashes.
 - Rate limits: login per IP, per user and per IP+user; registration per IP and global; recovery and password changes per IP/user.
-- Environment: `TLS_CERT` and `TLS_KEY` enable HTTPS; `TRUST_PROXY=1` trusts the last `X-Forwarded-For` hop; `REGISTER_LIMIT_PER_HOUR` sets the per-IP registration limit.
+- Environment: `TLS_CERT` and `TLS_KEY` enable HTTPS. On their own they make `HTTP_PORT` HTTPS-only. Add `HTTPS_PORT` to serve both at once: plain HTTP on `HTTP_PORT` and HTTPS on `HTTPS_PORT`, from the same server and data. `HTTPS_PORT` without a certificate and key, or equal to `HTTP_PORT`, stops the server. Plain HTTP sends passwords and session tokens unencrypted, so keep that port on a trusted network (the client warns when an `http://` server is not local or private). `TRUST_PROXY=1` trusts the last `X-Forwarded-For` hop; `REGISTER_LIMIT_PER_HOUR` sets the per-IP registration limit.
 - Wrong passwords on authenticated endpoints return 403 (401 means the session is invalid).
 
 Not done yet: scalable MySQL storage (it is still snapshot based), a native secure keystore or biometric plugin for device tokens, and Windows to Android testing. TLS must be turned on by the operator.

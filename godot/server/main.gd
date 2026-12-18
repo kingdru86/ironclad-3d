@@ -30,7 +30,7 @@ func _ready():
 	multiplayer.peer_disconnected.connect(disconnect_pilot)
 	for pos in [Vector2i(6,8),Vector2i(12,5),Vector2i(11,13)]:
 		enemies.append({pos=pos, spawn=pos, hp=3, wake=0})
-	print("Arena ready ", port, " HTTP auth ", auth_http.port)
+	print("Arena ready ", port, " HTTP auth ", auth_http.port, ("  HTTPS auth %d" % auth_http.https_port) if auth_http.https_port != 0 else "")
 	for address in IP.get_local_addresses():
 		if address.contains(".") and not address.contains(":") and not address.begins_with("127."):
 			print("LAN endpoint candidate ",address,"  UDP ",port)

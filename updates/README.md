@@ -5,9 +5,9 @@ No player client embeds a GitHub token or anonymously downloads private GitHub
 assets. Existing installed clients that hardcode the old repository need a
 one-time replacement build before they can use these migrated URLs.
 
-The client checks `<configured account server>/v1/updates/manifest`. The project
-setting `ironclad/update_manifest_url` can override the complete manifest URL for
-an operator-controlled HTTPS update service. Choose an authenticated/trusted
+The client asks the project setting `ironclad/update_manifest_url` first and, when
+that fails (for example a GitHub release that does not exist yet), falls back to
+`<configured account server>/v1/updates/manifest`. Choose an authenticated/trusted
 publisher and HTTPS before public use: SHA-256 alone verifies file integrity,
 not publisher identity. The existing development hash-bypass behavior is preserved
 for compatibility and remains an open security issue.
@@ -37,8 +37,18 @@ validates and stages them on their independent server; production deployment is
 not automatic. Keep current and one previous validated directory. Rotate at a
 controlled restart boundary, preserving the previous directory for rollback.
 The APK installer still requires Android's consent. Windows binary installation
-and platform-specific native updater behavior remain unfinished; resource packs
-use the existing client reload behavior.
+(`windows.zip`) remains unfinished; only content packs install themselves.
+
+How a content pack is installed (`godot/next/scripts/update_service.gd`):
+
+- A newer pack whose SHA-256 matches is saved as `user://updates/content-<version>.pck`;
+  older packs are deleted.
+- The game starts at `scenes/launcher.tscn`, which mounts that pack before the main
+  scene loads, so the new scripts and scenes are the ones that run.
+- Windows, Linux and macOS builds restart themselves right after installing. Android and
+  web builds ask the player to close and reopen the game.
+- If a launch with a new pack does not get as far as the main scene's first frame, the
+  next launch removes the pack, runs the built-in content and skips that version.
 
 ## Automatic GitHub release updates (development)
 

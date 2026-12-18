@@ -21,39 +21,75 @@ const STATUS_TEXT := {
 	503: "Service Unavailable",
 }
 
+## Listens on `port`. It speaks HTTPS when TLS is loaded and no separate HTTPS port is set,
+## otherwise plain HTTP.
 var listener := TCPServer.new()
+## Listens on `https_port` when both protocols are served at once; otherwise unused.
+var tls_listener := TCPServer.new()
 var clients: Array[Dictionary] = []
-## When set, clients must speak HTTPS (TLS_CERT and TLS_KEY name PEM files).
+## Set by `load_tls` from TLS_CERT and TLS_KEY (PEM files). Null means no HTTPS at all.
 var tls_options: TLSOptions
 var trust_proxy := OS.get_environment("TRUST_PROXY") == "1"
 var use_worker := true
 var update_distribution
 var port := 8080
+## 0 means "no separate HTTPS port". See `listen`.
+var https_port := 0
 
 
-func listen(wanted_port: int) -> bool:
+## Opens the listening sockets. Three setups are possible:
+##   - no TLS, `wanted_https_port` 0: plain HTTP on `wanted_port`.
+##   - TLS, `wanted_https_port` 0: HTTPS only, on `wanted_port` (plain HTTP is refused there).
+##   - TLS and a `wanted_https_port`: plain HTTP on `wanted_port` and HTTPS on
+##     `wanted_https_port`, both answered by the same router, at the same time.
+## Fails (returns false) when an HTTPS port is asked for without TLS, when both ports are the
+## same, or when a port cannot be opened. It never quietly drops the HTTPS side.
+func listen(wanted_port: int, wanted_https_port: int = 0) -> bool:
 	port = wanted_port
-	return listener.listen(port) == OK
+	https_port = wanted_https_port
+	if https_port != 0:
+		if tls_options == null:
+			push_error("HTTPS_PORT needs TLS_CERT and TLS_KEY.")
+			return false
+		if https_port == port:
+			push_error("HTTPS_PORT must differ from HTTP_PORT.")
+			return false
+	if listener.listen(port) != OK:
+		return false
+	if https_port != 0 and tls_listener.listen(https_port) != OK:
+		listener.stop()
+		return false
+	return true
+
+
+## True when the server answers plain HTTP somewhere (on `port`).
+func serves_plain_http() -> bool:
+	return tls_options == null or https_port != 0
 
 
 ## Advances every connection once. Call from the main loop.
 func poll() -> void:
-	_accept_connections()
+	_accept_connections(listener, null if serves_plain_http() else tls_options)
+	if https_port != 0:
+		_accept_connections(tls_listener, tls_options)
 	for client in clients.duplicate():
 		if _service_client(client):
 			clients.erase(client)
 
 
-func _accept_connections() -> void:
-	while listener.is_connection_available():
-		var incoming := listener.take_connection()
+## Takes every waiting connection from `server`. With `options` each one is wrapped in TLS
+## first; without, it is used as plain HTTP. Beyond MAX_CLIENTS (both ports together)
+## new connections are closed at once.
+func _accept_connections(server: TCPServer, options: TLSOptions) -> void:
+	while server.is_connection_available():
+		var incoming := server.take_connection()
 		if clients.size() >= MAX_CLIENTS:
 			incoming.disconnect_from_host()
 			continue
 		var peer: Variant = incoming
-		if tls_options != null:
+		if options != null:
 			var secured := TlsPeerType.new()
-			if not secured.accept(incoming, tls_options):
+			if not secured.accept(incoming, options):
 				incoming.disconnect_from_host()
 				continue
 			peer = secured
@@ -224,7 +260,10 @@ func _reply(socket, code: int, body: Dictionary) -> bool:
 	return true
 
 
-## Optional TLS. Misconfiguration stops the server instead of silently serving plain HTTP.
+## Optional TLS from TLS_CERT and TLS_KEY. Both blank means no TLS (returns true). One of
+## them blank, a missing file or an unreadable PEM returns false, so the server stops
+## instead of silently serving plain HTTP. Whether plain HTTP is also served is decided by
+## `listen` (HTTPS_PORT).
 func load_tls() -> bool:
 	var cert_path := OS.get_environment("TLS_CERT")
 	var key_path := OS.get_environment("TLS_KEY")

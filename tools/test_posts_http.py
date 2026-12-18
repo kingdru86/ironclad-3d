@@ -74,10 +74,6 @@ def names(result, key):
     return sorted(card['username'] for card in result[key])
 
 
-def names(result, key):
-    return sorted(card['username'] for card in result[key])
-
-
 def friends(token):
     return request('/v1/friends', token=token)[1]
 
@@ -174,6 +170,37 @@ try:
     expect(404, '/v1/activity/delete', {'id': doomed['id']}, ann)
     mod_target = post(bob, 'Moderator will delete this')
     expect(200, '/v1/activity/delete', {'id': mod_target['id']}, root_token)
+
+    # --- control characters are rejected; Windows line breaks are fine --------------------------
+    expect(400, '/v1/activity/posts', {'body': 'bell \x07 here', 'visibility': 'public'}, root_token)
+    expect(400, '/v1/activity/comment', {'id': first['id'], 'body': 'bell \x07 here'}, bob)
+    expect(400, '/v1/activity/edit', {'id': first['id'], 'body': 'bell \x07 here'}, ann)
+    assert post(root_token, 'two\r\nlines')['body'] == 'two\r\nlines'
+    expect(400, '/v1/activity/posts', {'body': 'spoof ‮ txet', 'visibility': 'public'}, root_token)
+    expect(400, '/v1/activity/comment', {'id': first['id'], 'body': 'spoof ⁦ here'}, bob)
+    expect(400, '/v1/activity/report', {'id': first['id'], 'reason': 'bell \x07'}, cat)
+    assert post(root_token, 'Hebrew שלום')['body'] == 'Hebrew שלום'
+
+    # --- a screenshot may not contain stray characters -----------------------------------------
+    import base64, struct, zlib
+    def png(width=2, height=2):
+        def chunk(kind, data):
+            return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+        raw = b''.join(b'\x00' + b'\xff\x00\x00' * width for _ in range(height))
+        return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0))
+                + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+    good = base64.b64encode(png()).decode()
+    while len(good) % 4:
+        good += '='
+    expect(200, '/v1/activity/posts', {'body': 'with picture', 'image': good, 'visibility': 'public'}, root_token)
+    expect(400, '/v1/activity/posts', {'body': 'newline picture', 'image': good[:8] + '\n' + good[9:], 'visibility': 'public'}, root_token)
+
+    # --- a moderator can delete a friends-only post they cannot see ------------------------------
+    hidden = post(cat, 'Friends only secret', 'friends')
+    assert all(p['body'] != 'Friends only secret' for p in feed(root_token))
+    expect(404, '/v1/activity/delete', {'id': hidden['id']}, bob)
+    expect(200, '/v1/activity/delete', {'id': hidden['id']}, root_token)
+    assert all(p['body'] != 'Friends only secret' for p in feed(cat))
 
     # --- blocks hide content both ways -----------------------------------------
     shared = post(ann, 'Before the block')
