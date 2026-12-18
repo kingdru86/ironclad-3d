@@ -10,5 +10,6 @@
   "res://modules/presence/manifest.json",
   "res://modules/messenger/manifest.json",
   "res://modules/world-network/manifest.json",
-  "res://modules/combat/manifest.json"
+  "res://modules/combat/manifest.json",
+  "res://modules/actor-motion/manifest.json"
 ]

@@ -33,6 +33,9 @@ func _init(monster_id: int, kind_id: String, shown_name: String) -> void:
 	id = monster_id
 	kind = kind_id
 	name = "Monster%d" % monster_id
+	_body.set_meta("actor_key", "m%d" % monster_id)
+	_body.set_meta("actor_kind", kind_id)
+	_body.add_to_group("actor_visuals")
 	add_child(_body)
 	_build_body(kind_id)
 	for label in [_name, _bar]:

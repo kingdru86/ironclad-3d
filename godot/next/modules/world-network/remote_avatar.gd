@@ -16,9 +16,10 @@ var _model: Node3D
 var _label := Label3D.new()
 
 
-func _init(character_name: String, character_class: String) -> void:
+func _init(character_name: String, character_class: String, peer_id := -1) -> void:
 	name = "RemotePlayer"
 	_model = PlayerControllerType.build_placeholder_model()
+	_model.set_meta("actor_key", "p%d" % peer_id)
 	add_child(_model)
 	_label.text = character_name if character_class.is_empty() else "%s\n%s" % [character_name, character_class]
 	_label.position = Vector3(0, 2.15, 0)
