@@ -37,7 +37,7 @@ One module per commit, behaviour unchanged, its tests kept green, most valuable 
 |---|---|---|---|
 | 1 | combat (on the combat branch, not yet merged here) | hit, damage, health, death, respawn | critical, attack-speed, stats, elements (per realm), mana-magic, classes, progression |
 | 2 | performance-guard (client) | profile detection, settings storage | fps-guard, graphics-presets, lod-tools, battle-test |
-| 3 | messenger (client 1,224 lines) | conversation list, send and read | chat-window, desktop-popout, reports, typing/receipts |
+| 3 | messenger (client 1,224 lines) | the window, buddy-list frame, shared message rules | im, rooms, friends, reports |
 | 4 | notifications | store and read state | bell UI, per-type rules, delivery |
 | 5 | activity-center | activity feed | posts, comments and reactions, feed filters |
 | 6 | chatrooms | rooms and members | moderation, history |
@@ -72,6 +72,20 @@ How a section works (design, not yet built):
   dates, with `yearly: true` for holidays and seasons. Outside the schedule the section is hidden from every profile and
   its data is kept, so it comes back next season with nothing lost.
 - Remove a section and profiles simply lose that box. The profile itself and every other section keep working.
+
+## Messenger: a parent with its own sub-modules
+
+`messenger` is the parent for everything that runs in the pop-out messenger window, which plugs into the game core.
+Its parts, each its own sub-module in `modules/messenger/<part>/`:
+- `im`: one-to-one messages, the conversation list, unread counts, blocking (today's messenger module).
+- `rooms`: chat rooms (today's chatrooms module).
+- `friends`: the buddy list and add-friend screens. The friend records and their routes stay in core
+  (`/v1/friends` is reserved), so this part is the window's view of them and stays removable.
+- `reports`: report a message and the staff review queue.
+The parent owns the window, the buddy-list frame, the shared message rules (size, rate limits, blocks) and the
+registration point where a part adds a tab or a list. The window keeps working with any part missing.
+
+Order: after combat, and as part of the Social family. Routes, data keys and the window's look stay exactly as they are.
 
 ## Bundling tiny modules (owner decision, 18 Dec 2026)
 
