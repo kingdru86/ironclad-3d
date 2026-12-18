@@ -10,6 +10,9 @@ func check(ok: bool, what: String):
 		failures += 1
 
 func _initialize():
+	call_deferred("run")
+
+func run():
 	var manager := Manager.new(Events.new())
 	check(manager.discover_manifest("res://modules/beast-kings/manifest.json"),"discover")
 	check(manager.enable("beast-kings"),"enable")
@@ -34,7 +37,7 @@ func _initialize():
 				if not normal.is_finite() or normal.length()<0.95:
 					check(false,key+" normals")
 					break
-		check(triangles>0 and triangles<=20000 and part.mesh.get_surface_count()==2,key+" budget")
+		check(triangles>=150000 and triangles<=200000 and part.mesh.get_surface_count()==2,key+" budget")
 		match key:
 			"great_bear": check(is_equal_approx(size.y,30.0),key)
 			"great_bear_reared": check(is_equal_approx(size.y,55.0),key)
@@ -43,6 +46,45 @@ func _initialize():
 			"roc": check(is_equal_approx(size.y,40.0) and is_equal_approx(size.z,120.0),key)
 			"world_serpent": check(size.z<70.0 and size.z>50.0,"coiled pose")
 		print(key," ",size," ",triangles," triangles")
+		root.add_child(model)
+		var rig: Skeleton3D = model.get_node("Skeleton3D")
+		var detail = model.get_node("Detail")
+		detail.set_process(false)
+		var expected := int({"roc":250,"elder_komodo":180,"world_serpent":300}.get(key,150))
+		check(rig.get_bone_count()==expected and part.skin.get_bind_count()==expected,key+" rig")
+		var player: AnimationPlayer = model.get_node("AnimationPlayer")
+		var jaw := rig.find_bone("Jaw0")
+		player.advance(0.0)
+		var before := rig.get_bone_global_pose(jaw)
+		player.advance(1.5)
+		check(not before.is_equal_approx(rig.get_bone_global_pose(jaw)),key+" jaw motion")
+		check(detail.tier_for_pixels(100)==3 and detail.tier_for_pixels(60)==4,key+" far thresholds")
+		for tier in [1,2,3,4,0]:
+			var until := Time.get_ticks_msec()+10000
+			while detail.level!=tier and Time.get_ticks_msec()<until:
+				detail.request_tier(tier)
+				await process_frame
+			check(detail.level==tier,key+" tier "+str(tier))
+			var count := 0
+			var active := {}
+			for surface in part.mesh.get_surface_count():
+				var arrays := part.mesh.surface_get_arrays(surface)
+				count += arrays[Mesh.ARRAY_INDEX].size()/3
+				var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+				var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+				check(weights.size()==arrays[Mesh.ARRAY_VERTEX].size()*4,key+" four influences")
+				for i in range(0,weights.size(),4):
+					if absf(weights[i]+weights[i+1]+weights[i+2]+weights[i+3]-1.0)>0.001:
+						check(false,key+" normalized weights")
+						break
+					for j in range(i,i+4):
+						if weights[j]>0.0001: active[joints[j]]=true
+			if tier==0: check(active.size()==expected,key+" all joints weighted")
+			var target := int([triangles,75000,35000,15000,5000][tier])
+			check(abs(count-target)<target*.04,key+" triangle budget "+str(tier))
+			check(part.get_active_material(0).normal_enabled,key+" relief")
+			check(rig==model.get_node("Skeleton3D"),key+" same skeleton")
+		model.get_node("AnimationPlayer").stop()
 		model.free()
 	check(manager.disable("beast-kings"),"disable")
 	check(pack.create_model("roc")==null,"disabled provider")

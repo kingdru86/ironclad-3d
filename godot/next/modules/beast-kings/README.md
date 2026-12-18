@@ -1,6 +1,6 @@
-# The Five Beast Kings • 0.1.0
+# The Five Beast Kings • 0.2.0
 
-Optional static model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear poses are separate studies. They are not frames of a skeletal animation.
+Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
 | Provider key | Sanctum | Element | Measurement |
 |---|---|---|---|
@@ -15,12 +15,39 @@ The wolf's ears and ice rise above its shoulder. The serpent uses a 168 m curved
 
 ## Installation and review
 
-Keep the whole folder at `res://modules/beast-kings/` including the import settings and import script. The Ironclad client catalog lists `res://modules/beast-kings/manifest.json`. For a standalone Godot art review, import the project and open any GLB as an inherited scene. The editor hook enables vertex paint on all surfaces. Each model has hide and emissive surfaces with generated Godot LODs.
+Keep the whole folder at `res://modules/beast-kings/` including the import settings and import script. The Ironclad client catalog lists `res://modules/beast-kings/manifest.json`. For a standalone Godot art review, import the project and open any GLB as an inherited scene. The editor hook enables vertex paint on all surfaces. Each model has hide and emissive surfaces with explicit LOD files. Open the provider version for the 2K relief and tone maps. Raw GLBs include vertex paint, emissive material, UVs and skinning.
 
 In Ironclad, request the enabled provider with capability `beast_king_models` and call `create_model("roc")` or another key above. The caller owns the returned instance and releases it with its scene. No meshes load at module enable. Unknown keys and disabled providers return null. Disable through the module manager or remove the catalog entry and pack together at a restart boundary.
 
 These are visual studies only. They do not add collision, AI, drops, quests or live spawns. Reserve these models for the hidden optional sanctums. Future encounters must start in slumber, track disturbance and deny free ambush damage before the rampage opener.
 
+## Mesh and rig budgets
+
+| Rest pose | LOD0 triangles | Joints |
+|---|---:|---:|
+| Bear | 159,976 | 150 |
+| Reared Bear | 159,986 | 150 |
+| Wolf | 159,972 | 150 |
+| Komodo | 175,000 | 180 |
+| Roc | 179,990 | 250 |
+| Serpent | 199,496 | 300 |
+
+Each LOD uses four skin influences per vertex. Articulated chains include the spine, jaws, limbs and species-specific tail, wings or coils. Secondary controls follow the nearest primary driver. The breathing test covers small displacements only. Large motion such as a dive or uncoiling needs a separate skinning review.
+
+The client samples projected bounds every 150 ms. At approximately 900, 510, 240 and 105 pixels of coverage it changes to the 75k, 35k, 15k and 5k meshes. A 10% dead band avoids repeated switching at the boundary. The mesh changes on the existing skeleton, preserving playback. Geometry is cached per instance until freed. The full bone palette remains active at each level.
+
+Use `create_model(key, first_tier, minimum_tier)` to choose initial detail and a permanent cost cap. Mobile defaults to LOD1 as the most detailed level. A distant spawn can start at 4 to avoid a full import. These are provisional limits pending profiling on Android hardware. The shared 2048² pelt, scute and feather maps use the tone tile for color and roughness modulation and a separate tangent normal tile.
+
 ## Authoring and testing
 
-From the repository root run `python3 tools/beast_kings.py` with NumPy and SciPy installed. This rewrites all six GLBs. Reimport with `godot --headless --path godot/next --editor --quit`. Run `godot --headless --path godot/next --script modules/beast-kings/test.gd` to check pack lifecycle, imported geometry, normals, colors, dimensions and triangle counts. Shoulder height and axial length are checked during generation.
+Run from the repository root with Python, NumPy, SciPy, Pillow and Godot 4.7 installed.
+
+```sh
+python3 tools/king_materials.py
+python3 tools/beast_kings.py
+godot --headless --path godot/next --editor --quit
+godot --headless --path godot/next --script modules/beast-kings/test.gd
+godot --path godot/next --rendering-method gl_compatibility --resolution 480x270 --script modules/beast-kings/render_test.gd
+```
+
+The generator checks the serpent centreline and diameter, close-up joint use and triangle budgets. The headless test checks lifecycle, all 30 meshes, weights and skeleton reuse. The last test needs a display and compares posed vertex arrays while sweeping an orthographic camera through every tier.

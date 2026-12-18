@@ -19,11 +19,25 @@ func module_disable(_manager) -> bool:
 	return true
 
 ## The caller owns the instance. Do not accept file paths from the network.
-func create_model(key: String) -> Node3D:
+const Detail = preload("res://modules/beast-kings/detail.gd")
+
+func create_model(key: String, first_tier := 0, minimum_tier := -1) -> Node3D:
 	if not enabled or not MODELS.has(key):
 		return null
-	var path := "res://modules/beast-kings/%s.glb" % MODELS[key]
+	var limit := clampi(minimum_tier,0,4)
+	if minimum_tier<0 and OS.has_feature("mobile"): limit = 1
+	var tier := clampi(first_tier,limit,4)
+	var path := Detail.path_for(MODELS[key],tier)
 	if not ResourceLoader.exists(path):
 		return null
 	var scene := load(path) as PackedScene
-	return scene.instantiate() as Node3D if scene else null
+	if not scene: return null
+	var actor := scene.instantiate() as Node3D
+	var detail := Detail.new()
+	detail.name = "Detail"
+	actor.add_child(detail)
+	detail.setup(MODELS[key],actor.find_children("*","MeshInstance3D",true,false)[0],tier,limit)
+	var player := actor.get_node("AnimationPlayer") as AnimationPlayer
+	player.get_animation("Breathe").loop_mode = Animation.LOOP_LINEAR
+	player.play("Breathe")
+	return actor

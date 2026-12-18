@@ -1,5 +1,7 @@
 """Build original, metre-scale Y-up GLBs. Requires numpy and scipy."""
 from pathlib import Path
+from king_rigs import Rig
+from king_detail import budgets, refine, groom
 from math import sin, cos, pi
 import struct
 import json
@@ -42,7 +44,7 @@ def sweep(rows, color, n=10, steps=2, axis=(0, 0, 1), grain=.06):
     rgb = A([list(bytes.fromhex(s)) for s in shades])/255
     t = np.linspace(0, 1, len(path))[:, None, None]
     col = np.clip((rgb[0]*(1-t)+rgb[-1]*t)*(1+noise), 0, 1)**1.85
-    parts.append((points.reshape(-1, 3), triangles, col.reshape(-1, 3), color.startswith('!')))
+    parts.append((points.reshape(-1, 3), triangles, col.reshape(-1, 3), color.startswith('!'), n))
 
 
 def oval(x, y, z, a, b, c, color, n=10):
@@ -55,20 +57,37 @@ def spike(start, end, r, color, bend=(0, 0, 0), flat=1, n=6):
 
 
 def save(name, height=None, length=None, span=None, shoulder=None):
-    pts = np.concatenate([p[0] for p in parts])
-    scale = np.ones(3)
-    floor = pts[:, 1].min()
-    if height:
-        scale[:] = height/np.ptp(pts[:, 1])
-    if shoulder:
-        scale[:] = 25/(shoulder-floor)
-        assert abs((shoulder-floor)*scale[1]-25) < 1e-6
-    if length:
-        scale[0] = length/np.ptp(pts[:, 0])
-    if span:
-        scale[2] = span/np.ptp(pts[:, 2])
+    rig = Rig(name, parts)
+    maximum = dict(Roc=180000, WorldSerpent=199500, ElderKomodo=175000).get(name,160000)
+    for level, target in enumerate([maximum,75000,35000,15000,5000]):
+        locks = [5600,1800,470,0,0][level] if name not in ['WorldSerpent','ElderKomodo'] else 0
+        shapes = budgets(parts,target-locks*5)
+        refined = [refine(part,shape) for part,shape in zip(parts,shapes) if shape[0]]
+        if locks:
+            main = [i for i,part in enumerate(parts) if part[4]>=13 and not part[3]
+                    and np.ptp(part[0],axis=0).max()>6]
+            lookup = np.cumsum(shapes[:,0]>0)-1
+            for i in main:
+                refined.append(groom(refined[lookup[i]],i+24,locks//len(main),name=='Roc'))
+        if level==0:
+            pts = np.concatenate([p[0] for p in refined])
+            scale = np.ones(3)
+            floor = pts[:,1].min()
+            if height:
+                scale[:] = height/np.ptp(pts[:,1])
+            if shoulder:
+                scale[:] = 25/(refined[0][0][:,1].max()-floor)
+            if length:
+                scale[0] = length/np.ptp(pts[:,0])
+            if span:
+                scale[2] = span/np.ptp(pts[:,2])
+        export(name,level,refined,rig,floor,scale,target)
+    parts.clear()
+
+
+def export(name,level,geometry,rig,floor,scale,target):
     doc = dict(asset=dict(version="2.0", generator="Sharktooth / Beast Kings"),
-               scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name=name, mesh=0)],
+               scene=0, scenes=[dict(nodes=[0,1])], nodes=[dict(name=name, mesh=0,skin=0)],
                meshes=[dict(name=name, primitives=[])], materials=[], bufferViews=[], accessors=[])
     data = bytearray()
 
@@ -78,20 +97,55 @@ def save(name, height=None, length=None, span=None, shoulder=None):
         doc['bufferViews'].append(dict(buffer=0, byteOffset=start, byteLength=len(data)-start))
         data.extend(bytes(-len(data) % 4))
         rec = dict(bufferView=len(doc['bufferViews'])-1, count=len(arr), type=kind, componentType=code)
-        if code == 5126:
+        if code == 5126 and kind!='MAT4':
             rec.update(min=arr.min(0).tolist(), max=arr.max(0).tolist())
         elif code == 5121:
             rec['normalized'] = True
         doc['accessors'].append(rec)
         return len(doc['accessors'])-1
 
+    joints = (rig.points-[0,floor,0])*scale
+    bind = np.tile(np.eye(4),(len(joints),1,1))
+    bind[:,3,:3] = -joints
+    doc['skins'] = [dict(name='Armature',skeleton=1,joints=list(range(1,len(joints)+1)),
+                         inverseBindMatrices=field(bind.reshape(-1,16),'<f4',5126,'MAT4'))]
+    for i,(point,parent) in enumerate(zip(joints,rig.parents)):
+        translation = point if parent<0 else point-joints[parent]
+        doc['nodes'].append(dict(name=rig.names[i], translation=translation.tolist()))
+        if parent>=0:
+            doc['nodes'][parent+1].setdefault('children',[]).append(i+1)
+    # Slow rest cycle for rig review. No locomotion or combat state changes.
+    times = field(np.arange(5)*1.5,'<f4',5126,'SCALAR')
+    anim = dict(name='Breathe', channels=[], samplers=[])
+    for joint,axis,amplitude in [('Skull' if not rig.snake else 'Skull0',2,.046),
+                                  ('Jaw0',2,-.055),('WingL0',0,-.025),('WingR0',0,.025),
+                                  ('Spine6',2,.015),('Coil276',2,.035)]:
+        if joint not in rig.names:
+            continue
+        angles = np.array([0,1,0,-1,0])*amplitude/2
+        rot = np.zeros((5,4))
+        rot[:,axis],rot[:,3]=np.sin(angles),np.cos(angles)
+        anim['channels'].append(dict(sampler=len(anim['samplers']),target=dict(node=1+rig.names.index(joint),path='rotation')))
+        anim['samplers'].append(dict(input=times,output=field(rot,'<f4',5126,'VEC4')))
+    doc['animations'] = [anim]
     total = 0
+    used = set()
     for glow in [False, True]:
-        vertices, faces, colors = [], [], []
+        vertices, faces, colors, tex = [], [], [], []
         offset = 0
-        for points, tris, col, hot in parts:
+        for points, tris, col, hot, uv, sides in geometry:
             if hot != glow:
                 continue
+            # Split the UV wrap while keeping the geometric normal continuous.
+            if sides:
+                seam = np.arange(0,len(points),sides)
+                mask = np.ptp(tris%sides,axis=1)>sides/2
+                edge = tris[mask]
+                tris[mask] = np.where(edge%sides==0,len(points)+edge//sides,edge)
+                uv = np.vstack([uv,uv[seam]+[round(uv[:,0].max()*sides/(sides-1)),0]])
+                points = np.vstack([points,points[seam]])
+                col = np.vstack([col,col[seam]])
+            tex.append(uv)
             vertices.append((points-[0, floor, 0])*scale)
             colors.append(col)
             faces.append(tris+offset)
@@ -99,13 +153,19 @@ def save(name, height=None, length=None, span=None, shoulder=None):
         if not vertices:
             continue
         v, f = np.vstack(vertices), np.vstack(faces)
-        assert len(v) < 65535
+        indices, weights = rig.weights(v/scale+[0,floor,0])
+        used.update(np.unique(indices[weights>.0001]))
         total += len(f)
         normals = np.zeros_like(v)
         a, b, c = v[f].transpose(1, 0, 2)
         for col in f.T:
             np.add.at(normals, col, unit(np.cross(b-a, c-a)))
-        assert np.all(np.linalg.norm(normals, axis=1) > 1e-8)
+        _, inverse = np.unique(v,axis=0,return_inverse=True)
+        inverse = inverse.ravel()
+        merged = np.zeros_like(v)
+        np.add.at(merged,inverse,normals)
+        normals = merged[inverse]
+        normals[np.linalg.norm(normals,axis=1)<1e-8]=[0,1,0]
         rgb = np.vstack(colors)
         material = dict(name='Veins' if glow else 'Hide',
                         pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=.32 if glow else .78))
@@ -114,14 +174,20 @@ def save(name, height=None, length=None, span=None, shoulder=None):
         doc['materials'].append(material)
         attrs = dict(POSITION=field(v, '<f4', 5126, 'VEC3'), NORMAL=field(unit(normals), '<f4', 5126, 'VEC3'),
                      COLOR_0=field(np.c_[np.rint(rgb*255), np.full(len(rgb),255)], 'u1', 5121, 'VEC4'))
-        doc['meshes'][0]['primitives'].append(dict(attributes=attrs, indices=field(f.flatten(), '<u2', 5123, 'SCALAR'), material=int(glow)))
+        attrs.update(TEXCOORD_0=field(np.vstack(tex),'<f4',5126,'VEC2'),
+                     JOINTS_0=field(indices,'<u2',5123,'VEC4'),
+                     WEIGHTS_0=field(weights,'<f4',5126,'VEC4'))
+        doc['meshes'][0]['primitives'].append(dict(attributes=attrs, indices=field(f.flatten(), '<u4', 5125, 'SCALAR'), material=int(glow)))
     doc['buffers'] = [dict(byteLength=len(data))]
     meta = json.dumps(doc, separators=(',', ':')).encode()
     meta += b' '*(-len(meta) % 4)
     header = struct.pack('<4sIII4s', b'glTF', 2, 28+len(meta)+len(data), len(meta), b'JSON')
-    (OUT/(name+'.glb')).write_bytes(header+meta+struct.pack('<I4s', len(data), b'BIN\0')+data)
-    print(name, total, 'triangles', np.ptp(pts, axis=0)*scale)
-    parts.clear()
+    suffix = '' if not level else '_L'+str(level)
+    (OUT/(name+suffix+'.glb')).write_bytes(header+meta+struct.pack('<I4s',len(data),b'BIN\0')+data)
+    print(name,level,total,'triangles',len(used),'weighted',flush=True)
+    assert abs(total-target)<target*.04
+    if not level:
+        assert 150000<=total<=200000 and len(used)==len(joints)
 
 
 def paw(x, y, z, r, fur, toes=4):
