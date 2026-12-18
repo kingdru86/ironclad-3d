@@ -224,9 +224,13 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 	if kind=="TimberWolf":
 		Kit._part(s,Vector3(0.54,0.87,0),Vector3(0.32,0.31,0.24),fur.lightened(0.12))
 		for side in [-1,1]:
-			for i in 13:
-				var root := Vector3(0.60,1.08-0.021*i,side*0.17)
-				Kit._link(s,root,root+Vector3(-0.22,-0.14,side*0.087),0.065,0.001,fur)
+			# Stagger the collar along the shoulder instead of stacking cones.
+			for i in 52:
+				var t := i/51.0
+				var wave := sin(i*13.71+side+form_id)
+				var root := Vector3(0.55+wave*0.062,1.09-0.4*t,side*(0.15+0.061*sin(t*PI)))
+				var tip := root+Vector3(-0.12-0.07*sin(i*2.51),-0.095-0.07*t,side*(0.043+wave*0.032))
+				Kit.strand(s,root,root+Vector3(-0.06,-0.013,side*0.056),tip,0.019+0.008*wave,fur.darkened(0.1+wave*0.09))
 	if detail=="hump":
 		Kit._part(s,Vector3(0.37,0.99,0),Vector3(0.34,0.24,0.28),fur)
 	if detail=="crest":
@@ -316,8 +320,20 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 		Kit._part(iris,Vector3(0.034,0,side*0.024),Vector3.ONE*0.012,Color("100e0b"))
 		Kit._part(iris,Vector3(0.041,0.008,side*0.028),Vector3.ONE*0.005,Color.WHITE,4)
 		_finish(iris,eye)
-		Kit._part(s,eye.position+Vector3(-0.022,0.035,0),Vector3(0.069,0.023,0.032),fur.darkened(0.15))
+		Kit._part(s,eye.position+Vector3(-0.022,0.035,0),Vector3(0.064,0.016,0.028),fur.darkened(0.16))
 		Kit._part(s,muzzle+Vector3(0.049,0,side*0.034),Vector3(0.009,0.017,0.014),Color("080605"),4)
+		if family in ["dog","fox","cat","bear"]:
+			# Pale cheek fan, dark tear line and short hairs around each eye.
+			var cheek := skull+Vector3(0.077,-0.041,0.176*side)
+			var bib := fur.lerp(cream,0.23 if bear else 0.52)
+			Kit._part(s,cheek,Vector3(0.113,0.077,0.052),bib,7)
+			for k in 32:
+				var w := sin(k*8.32+form_id+side)
+				var start := cheek+Vector3(0.044*w,0.06-k*0.0036,side*0.035)
+				var end := start+Vector3(-0.115-0.037*w,-0.042-k*0.0018,side*(0.033+0.014*w))
+				Kit.strand(s,start,start+Vector3(-0.052,0,0.042*side),end,0.011,bib.darkened(0.14+0.13*w))
+			var corner := eye.position+Vector3(0.015,-0.018,side*0.018)
+			Kit.strand(s,corner,corner+Vector3(0.027,-0.022,-0.01*side),corner+Vector3(0.066,-0.055,-0.042*side),0.009,dark)
 		if not pig and not hoof:
 			Kit._link(chin,Vector3(length,-0.04,side*0.045),Vector3(length+0.01,0.04,side*0.055),0.015,0.001,cream)
 			for k in 5:

@@ -1,4 +1,4 @@
-# Foundry West 1.21.0
+# Foundry West 1.22.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -465,3 +465,7 @@ The camera's projected bounding rectangle drives selection, including perspectiv
 The procedural builder records the original cross sections and colors. A worker calculates vertex arrays at the requested density from those instructions. The main thread swaps meshes on the same animated parts and keeps the old mesh visible during a build. Each animal retains previously requested tiers until it leaves the world. One new job can start per frame. The targets are approximate because small eyes, claws and wing silhouettes retain minimum geometry. Scripted budgets do not modify combat or the server.
 
 Run `godot --headless --script modules/foundry-west/test_detail.gd` from godot/next to verify the profiles, cache, injuries and camera zoom. Profile on physical devices before treating these defaults as frame-time guarantees.
+
+### Coat detail in 1.22.0
+
+Canids, cats and bears use cheek fans with variation by form and side. The timber wolf has irregular, curved collar strands. Both use the existing strand recipe and zoom policy. The shared coat shader filters cross-grain underfur and guard hairs independently using fragment derivatives. No additional texture reads are needed. Run test_species.gd and test_detail.gd for anatomy and tier regressions.

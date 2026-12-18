@@ -24,7 +24,11 @@ void fragment() {
 	// Fine guard hairs follow the coat flow, filtered at subpixel widths.
 	float strand = 890.0*flow.y+12.0*tufts+2.5*curl;
 	float resolved = 1.0-smoothstep(1.1,3.1,fwidth(strand));
-	nap += 0.115*sin(strand)*resolved;
+	// Underfur crosses the long hairs in clumps. Filter each frequency separately.
+	float under = 407.0*flow.y+78.0*flow.x+9.0*curl;
+	float visible = 1.0-smoothstep(1.1,3.1,fwidth(under));
+	nap += 0.16*sin(strand)*resolved+0.12*sin(under)*visible;
+	nap += 0.24*(tufts-hair)*detail;
 	float height = 0.0012*nap;
 	float sheen = 0.07;
 	if (torso) {
