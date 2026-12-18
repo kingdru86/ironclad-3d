@@ -7,6 +7,8 @@ const GraphicsSettings = preload("res://modules/performance-guard/graphics_setti
 
 var settings
 var on_changed: Callable
+## Called when the player asks for the battle test; empty when it is not offered.
+var on_battle_test: Callable
 var appearance
 
 
@@ -29,6 +31,7 @@ func setup(graphics_settings, theme_appearance, changed: Callable) -> void:
 	if settings.is_auto():
 		_title("Auto adjusts detail while you play to keep the game smooth.", 12)
 		_switch("Show FPS", "show_fps", settings.show_fps)
+		_add_battle_test()
 		return
 	var caps := OptionButton.new()
 	for fps in GraphicsSettings.FPS_CHOICES:
@@ -49,6 +52,17 @@ func setup(graphics_settings, theme_appearance, changed: Callable) -> void:
 	_choice("Shadows", GraphicsSettings.SHADOW_LABELS, settings.shadows, "shadows")
 	_choice("Anti-aliasing", GraphicsSettings.AA_LABELS, settings.anti_aliasing, "anti_aliasing")
 	_switch("Show FPS", "show_fps", settings.show_fps)
+	_add_battle_test()
+
+
+## A button that starts the battle test (about a minute) when the module offers it.
+func _add_battle_test() -> void:
+	if not on_battle_test.is_valid():
+		return
+	var start := Button.new()
+	start.text = "RUN BATTLE TEST (about 1 minute)"
+	start.pressed.connect(func(): on_battle_test.call())
+	add_child(start)
 
 
 func _pick(id: String) -> void:

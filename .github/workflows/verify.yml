@@ -41,6 +41,7 @@ jobs:
       - run: godot --headless --path godot/next --script res://tests/module_pages_test.gd
       - run: godot --headless --path godot/next --script res://tests/performance_guard_test.gd
       - run: godot --headless --path godot/next --script res://tests/graphics_settings_test.gd
+      - run: godot --headless --path godot/next --script res://tests/battle_benchmark_test.gd
       - run: python tools/test_modules_cli.py
       - run: python tools/modules.py validate
       - run: docker compose -f godot/compose.yaml config -q

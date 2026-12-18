@@ -11,6 +11,7 @@ extends RefCounted
 const MobileFPSGuard = preload("res://modules/performance-guard/mobile_fps_guard.gd")
 const GraphicsSettings = preload("res://modules/performance-guard/graphics_settings.gd")
 const GraphicsPage = preload("res://modules/performance-guard/graphics_page.gd")
+const BattleBenchmark = preload("res://modules/performance-guard/battle_benchmark.gd")
 const SETTINGS_PATH := "user://graphics.cfg"
 
 var settings := GraphicsSettings.new()
@@ -67,6 +68,7 @@ func app_tick(delta: float, app) -> void:
 ## The Graphics section for the Settings screen.
 func build_page(context: Dictionary):
 	var page = GraphicsPage.new()
+	page.on_battle_test = _start_battle_test
 	page.setup(settings, context["appearance"], _changed.bind(context))
 	return page
 
@@ -78,6 +80,16 @@ func _changed(redraw: bool, context: Dictionary) -> void:
 	_apply()
 	if redraw and context.has("navigation"):
 		context["navigation"]["SETTINGS"].call_deferred()
+
+
+## Runs the battle test over the current screen; the player's choices are restored afterwards.
+func _start_battle_test() -> void:
+	if _app == null or _guard == null:
+		return
+	var test := BattleBenchmark.new()
+	test.name = "BattleBenchmark"
+	_app.add_child(test)
+	test.start(settings, _apply)
 
 
 ## Hands control to the guard (Auto) or to the fixed values (other presets).

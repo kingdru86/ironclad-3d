@@ -41,3 +41,9 @@ Settings > Graphics (from the `performance-guard` module) offers **Auto** (the g
 | Medium | 60 | 90% | low | FXAA |
 | High | 90 | 100% | high | MSAA 2x |
 | Ultra | none | 100% | high | MSAA 4x |
+
+## Battle test (measuring a device)
+Settings > Graphics > RUN BATTLE TEST plays the same fight (a boss of about 130,000 triangles with particle bursts, 24 dense enemies, a shadowed sun, 40 props) in each mode for 8 seconds and shows a table: average FPS, 1% low and lowest FPS per mode. It restores your graphics choices afterwards and saves the table, with the device name, GPU and renderer, to `user://battle_test.txt` (on Android that is the app's private storage, so read it from the screen). The numbers only mean something on a real device with a real GPU: in a software renderer it runs at about 7 FPS.
+
+## Background saving
+When the app loses focus, is minimised or is paused by the phone, modules are ticked once a second instead of every frame, which lowers battery and data use for polling features such as notifications and messages.

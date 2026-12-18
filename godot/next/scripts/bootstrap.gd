@@ -334,6 +334,20 @@ func sign_out():
 	show_title()
 
 
+## True while the window or app has lost focus or was paused by the system.
+var in_background := false
+var _background_time := 0.0
+const BACKGROUND_TICK_SECONDS := 1.0
+
+
+func _notification(what):
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		in_background = true
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		in_background = false
+		_background_time = 0.0
+
+
 func _physics_process(delta):
 	_tick_presence(delta)
 	_tick_modules(delta)
@@ -349,6 +363,14 @@ func _physics_process(delta):
 ## Optional modules that want per-frame time or server replies provide `app_tick(delta, app)`
 ## and `app_reply(result, app)`; only modules that are enabled are called. No module is named here.
 func _tick_modules(delta: float):
+	# While the app is in the background (minimised, another app in front, phone locked) modules
+	# are ticked once a second with the time that passed, to save battery and data.
+	if in_background:
+		_background_time += delta
+		if _background_time < BACKGROUND_TICK_SECONDS:
+			return
+		delta = _background_time
+		_background_time = 0.0
 	for id in module_manager.modules:
 		if module_manager.get_state(id) != "enabled":
 			continue

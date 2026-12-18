@@ -121,7 +121,9 @@ func apply(viewport: Viewport, tree: SceneTree) -> void:
 	Engine.max_fps = max_fps
 	viewport.scaling_3d_scale = render_scale
 	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][anti_aliasing]
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if anti_aliasing == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+	# FXAA exists only in the Forward+ and Mobile renderers; the Compatibility renderer ignores it.
+	var has_fxaa := RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if anti_aliasing == 1 and has_fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
 	if tree == null:
 		return
 	for light in tree.get_nodes_in_group("graphics_sun"):
