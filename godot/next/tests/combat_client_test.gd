@@ -66,8 +66,9 @@ func verify() -> void:
 	check(world.ops("join").size() == 1, "joins combat once the world is online")
 	combat.app_tick(0.016, app)
 	check(world.ops("join").size() == 1, "joins only once per world session")
-	world.deliver({"op": "ready", "class": "Warrior", "life": 260, "range": 2.5, "interval": 1.2, "respawn": 5.0})
+	world.deliver({"op": "ready", "class": "Warrior", "life": 260, "range": 2.5, "interval": 1.2, "respawn": 5.0, "safe": {"center": [-6.0, 6.0], "half_extent": 9.0}})
 	check(combat.max_hp == 260, "ready sets life")
+	check(is_instance_valid(combat._border) and combat._border.get_child_count() == 4 and combat._border.get_parent() == app.world_root, "the safe zone is outlined on the ground")
 
 	# Monsters from a snapshot appear in the world; missing ones disappear.
 	app.player.global_position = Vector3(0, 0.1, 0)
@@ -126,6 +127,7 @@ func verify() -> void:
 	world.online = false
 	combat.app_tick(0.016, app)
 	check(combat.monsters.is_empty() and not is_instance_valid(combat._ui), "offline clears monsters and the HUD")
+	check(combat._border == null, "offline removes the safe-zone outline")
 	world.online = true
 	world.session = 2
 	combat.app_tick(0.016, app)

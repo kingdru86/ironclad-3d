@@ -50,6 +50,8 @@ var _notice: Label
 var _notice_left := 0.0
 var _death_panel: PanelContainer
 var _respawn_button: Button
+## Glowing strips on the ground along the edge of the safe zone.
+var _border: Node3D
 
 
 func module_enable(_manager) -> bool:
@@ -108,6 +110,7 @@ func _message(message: Dictionary) -> void:
 	match message.get("op", ""):
 		"ready":
 			ready_info = message
+			_draw_safe_border(message.get("safe"))
 			max_hp = int(message.get("life", 0))
 			hp = max_hp
 		"snap":
@@ -441,6 +444,9 @@ func _reset() -> void:
 	if is_instance_valid(_ui):
 		_ui.queue_free()
 	_ui = null
+	if is_instance_valid(_border):
+		_border.queue_free()
+	_border = null
 
 
 func _position_of(who: String) -> Variant:
@@ -463,3 +469,44 @@ static func _vector(value: Variant) -> Variant:
 		if typeof(item) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(item)):
 			return null
 	return Vector3(float(value[0]), float(value[1]), float(value[2]))
+
+
+## Outlines the safe zone on the ground (clipped to the walkable town) so players can see
+## where fighting starts.
+func _draw_safe_border(safe: Variant) -> void:
+	if is_instance_valid(_border):
+		_border.queue_free()
+	_border = null
+	if not safe is Dictionary:
+		return
+	var center: Variant = safe.get("center")
+	var half := float(safe.get("half_extent", 0.0))
+	if typeof(center) != TYPE_ARRAY or center.size() != 2 or not is_finite(half) or half <= 0.0:
+		return
+	var reach: float = _app.player.bounds.end.x if _app.player.bounds.has_area() else 1000.0
+	var low := Vector2(maxf(float(center[0]) - half, -reach), maxf(float(center[1]) - half, -reach))
+	var high := Vector2(minf(float(center[0]) + half, reach), minf(float(center[1]) + half, reach))
+	if low.x >= high.x or low.y >= high.y:
+		return
+	_border = Node3D.new()
+	_border.name = "SafeZoneBorder"
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#7fd6ff")
+	material.emission_enabled = true
+	material.emission = Color("#7fd6ff")
+	material.emission_energy_multiplier = 0.8
+	var width := 0.12
+	var edges := [
+		[Vector3((low.x + high.x) / 2, 0.05, low.y), Vector3(high.x - low.x, 0.04, width)],
+		[Vector3((low.x + high.x) / 2, 0.05, high.y), Vector3(high.x - low.x, 0.04, width)],
+		[Vector3(low.x, 0.05, (low.y + high.y) / 2), Vector3(width, 0.04, high.y - low.y)],
+		[Vector3(high.x, 0.05, (low.y + high.y) / 2), Vector3(width, 0.04, high.y - low.y)]]
+	for edge in edges:
+		var strip := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = edge[1]
+		strip.mesh = mesh
+		strip.material_override = material
+		strip.position = edge[0]
+		_border.add_child(strip)
+	_app.world_root.add_child(_border)

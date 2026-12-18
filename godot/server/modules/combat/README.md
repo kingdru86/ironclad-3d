@@ -11,8 +11,12 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 - Settings (manifest defaults, override with `MODULE_CONFIG`): `safe_center`,
   `safe_half_extent`, `range_slack_m`, `respawn_seconds`, `regen_delay`,
   `regen_per_second`, `interest_radius`, `snapshot_hz`, `monsters` (kind definitions) and
-  `spawns` (groups of monsters on a circle). The defaults keep Foundry City (400 x 400 m
-  around the origin) safe and put a raider camp and hound pack just north of it.
+  `spawns` (groups of monsters on a circle). The defaults are a training yard
+  in the client's town plaza until the wilderness terrain exists: the south-west of the
+  plaza around the spawn is safe (`safe_center` [-6, 6], half extent 9 m), two Scrap Raiders
+  stand in the north-east corner and two Rust Hounds in the north-west, with short aggro
+  and leash ranges. For the planned map, set a 400 m safe Foundry City (`safe_center`
+  [0, 0], `safe_half_extent` 200) and move `spawns` out to the wilderness.
 - Not yet: saved life (a rejoin starts at full life), experience, loot, abilities,
   monster pathing (they move in straight lines) and PvP.
 - Data: none stored.

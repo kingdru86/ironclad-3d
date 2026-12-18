@@ -109,6 +109,21 @@ func test_rules() -> void:
 	check(Rules.monster_kind({"damage": [1, 2], "speed": 1e12})["speed"] == 50.0, "monster settings are clamped")
 
 
+## The shipped defaults are a training yard in the client's town plaza (the player walks
+## within 15 m of the origin and spawns at 0, 4): the spawn is safe, every monster can be
+## reached, stands outside the safe zone, and its leash cannot drag it off the plaza.
+func check_training_yard(config: Dictionary) -> void:
+	var world := FakeWorld.new()
+	var combat := start_module(world, FakeRealtime.new(), config)
+	check(combat.in_safe_zone(Vector3(0, 0.1, 4)), "the player spawn is safe")
+	check(combat.mobs.size() >= 2, "the yard has monsters")
+	for mob in combat.mobs:
+		var home: Vector3 = mob["home"]
+		check(absf(home.x) <= 14.0 and absf(home.z) <= 14.0, "monster %d stands on the plaza" % mob["id"])
+		check(not combat.in_safe_zone(home), "monster %d stands outside the safe zone" % mob["id"])
+		check(float(mob["kind"]["leash"]) <= 12.0, "monster %d stays near its post" % mob["id"])
+
+
 func start_module(world: FakeWorld, realtime: FakeRealtime, config: Dictionary) -> Combat:
 	var services := FakeServices.new()
 	services.services = {"core.realtime": realtime, "world.players": world}
@@ -121,7 +136,18 @@ func start_module(world: FakeWorld, realtime: FakeRealtime, config: Dictionary) 
 
 func test_module() -> void:
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
-	var defaults: Dictionary = manifest["config"]["defaults"]
+	var shipped: Dictionary = manifest["config"]["defaults"]
+	check_training_yard(shipped)
+	# The checks below use a fixed wilderness layout so they hold whatever the shipped
+	# defaults are: a 400 m safe city, a raider camp and a hound pack north of it.
+	var defaults: Dictionary = shipped.duplicate(true)
+	defaults["safe_center"] = [0.0, 0.0]
+	defaults["safe_half_extent"] = 200.0
+	defaults["monsters"]["scrap_raider"].merge({"aggro": 14.0, "leash": 40.0, "respawn": 20.0}, true)
+	defaults["monsters"]["rust_hound"].merge({"aggro": 18.0, "leash": 45.0, "respawn": 15.0}, true)
+	defaults["spawns"] = [
+		{"kind": "scrap_raider", "p": [0.0, 0.1, -240.0], "count": 4, "radius": 12.0},
+		{"kind": "rust_hound", "p": [40.0, 0.1, -265.0], "count": 3, "radius": 8.0}]
 	var world := FakeWorld.new()
 	var realtime := FakeRealtime.new()
 

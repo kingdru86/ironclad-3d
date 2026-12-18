@@ -10,7 +10,8 @@ on channel `combat`) and shows nothing while the world is offline or the module 
 - Shows: monster bodies by kind with name and life bar, a target frame, floating damage
   numbers (gold for critical hits, red for damage taken, "Dodge"), refusals ("Too far
   away", "No fighting inside Foundry City"), own life in the HP orb and character plate,
-  and a respawn panel that stops movement while defeated.
+  and a respawn panel that stops movement while defeated. The safe zone is outlined on the
+  ground in light blue.
 - The server decides every outcome; the client only checks range and the swing interval to
   avoid sending requests it knows would be refused.
 - Test: `godot/next/tests/combat_client_test.gd`.
