@@ -1,0 +1,1 @@
+{"id": "performance-graphics-presets", "version": "1.0.0", "core_api_min": 1, "core_api_max": 1, "dependencies": ["performance-guard"], "capabilities": ["performance-graphics-presets"], "client_entrypoint": "res://modules/performance-guard/graphics-presets/provider.gd", "server_entrypoint": "", "migration_namespace": "performance-graphics-presets"}

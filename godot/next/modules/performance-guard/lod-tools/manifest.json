@@ -1,0 +1,1 @@
+{"id": "performance-lod-tools", "version": "1.0.0", "core_api_min": 1, "core_api_max": 1, "dependencies": ["performance-guard"], "capabilities": ["performance-lod-tools"], "client_entrypoint": "res://modules/performance-guard/lod-tools/provider.gd", "server_entrypoint": "", "migration_namespace": "performance-lod-tools"}

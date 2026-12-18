@@ -16,6 +16,8 @@ extends Node
 ## through a modern graphics API (a RenderingDevice exists) the guard also turns on occlusion
 ## culling and, on ULTRA devices, multisample anti-aliasing. `shutdown()` undoes all of it.
 
+const DeviceProfile = preload("res://modules/performance-guard/device_profile.gd")
+
 ## Emitted when the quality tier changes: "ULTRA", "HIGH", "BALANCED" or "SAFETY_FLOOR".
 signal quality_tier_changed(new_tier: String, current_threshold: float)
 
@@ -33,9 +35,9 @@ signal quality_tier_changed(new_tier: String, current_threshold: float)
 @export var max_lod_threshold: float = 5.0
 
 @export_group("Hardware Detection Baselines")
-@export var ultra_ram_mb: int = 7000
-@export var mid_ram_mb: int = 4500
-@export var min_cpu_cores_for_ultra: int = 6
+@export var ultra_ram_mb: int = DeviceProfile.ULTRA_RAM_MB
+@export var mid_ram_mb: int = DeviceProfile.MID_RAM_MB
+@export var min_cpu_cores_for_ultra: int = DeviceProfile.MIN_CPU_CORES_FOR_ULTRA
 
 @export_group("Sampling & Reactivity")
 @export var check_interval: float = 0.5
@@ -107,13 +109,11 @@ func _ready() -> void:
 ## When the platform does not report its memory, the device is treated as mid range
 ## instead of low end.
 func _detect_system_resources() -> void:
-	var memory: Dictionary = OS.get_memory_info()
-	var physical_bytes := int(memory.get("physical", -1))
-	var physical_ram_mb := physical_bytes / (1024 * 1024) if physical_bytes > 0 else -1
-	apply_profile(profile_for(physical_ram_mb, OS.get_processor_count(), RenderingServer.get_video_adapter_name(), OS.has_feature("mobile")))
+	apply_profile(DeviceProfile.detect(mid_ram_mb, ultra_ram_mb, min_cpu_cores_for_ultra))
 
 
-## Which profile a device gets. `ram_mb` is -1 when unknown.
+## Which profile a device gets, using this guard's thresholds (see device_profile.gd). `ram_mb` is -1
+## when unknown. The profile decides where the guard starts:
 ##   LOW   - legacy phones (an iPhone 8 or older, and anything with less than `mid_ram_mb` of
 ##           memory or a low-end GPU). The oldest phones the game supports. Starts at low detail
 ##           and may climb to "balanced" if the frame rate allows.
@@ -122,20 +122,7 @@ func _detect_system_resources() -> void:
 ##   ULTRA - high-memory tablets and PCs. Starts at high detail and may climb to ultra detail.
 ## PCs and tablets need only 4 cores for ULTRA; phones need `min_cpu_cores_for_ultra`.
 func profile_for(ram_mb: int, cpu_cores: int, gpu: String, is_mobile: bool) -> String:
-	var gpu_name := gpu.to_lower()
-	var low_end_gpu := (
-		"mali-g5" in gpu_name or "mali-g3" in gpu_name
-		or "adreno 5" in gpu_name or "adreno 61" in gpu_name
-		or "powervr" in gpu_name
-	)
-	if ram_mb < 0:
-		return "LOW" if low_end_gpu else "MID"
-	if low_end_gpu or ram_mb < mid_ram_mb:
-		return "LOW"
-	var needed_cores := min_cpu_cores_for_ultra if is_mobile else 4
-	if ram_mb >= ultra_ram_mb and cpu_cores >= needed_cores:
-		return "ULTRA"
-	return "MID"
+	return DeviceProfile.profile_for(ram_mb, cpu_cores, gpu, is_mobile, mid_ram_mb, ultra_ram_mb, min_cpu_cores_for_ultra)
 
 
 ## Sets the starting threshold and the finest detail this profile may reach. Every profile

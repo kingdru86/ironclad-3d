@@ -1,0 +1,1 @@
+{"id": "performance-battle-test", "version": "1.0.0", "core_api_min": 1, "core_api_max": 1, "dependencies": ["performance-guard"], "capabilities": ["performance-battle-test"], "client_entrypoint": "res://modules/performance-guard/battle-test/provider.gd", "server_entrypoint": "", "migration_namespace": "performance-battle-test"}

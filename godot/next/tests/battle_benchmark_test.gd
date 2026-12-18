@@ -3,8 +3,9 @@ extends SceneTree
 ## ignored, and the player's graphics choices coming back afterwards. It is driven with chosen
 ## frame times, so it does not depend on how fast the machine is.
 
-const Benchmark = preload("res://modules/performance-guard/battle_benchmark.gd")
+const Benchmark = preload("res://modules/performance-guard/battle-test/battle_benchmark.gd")
 const Settings = preload("res://modules/performance-guard/graphics_settings.gd")
+const Presets = preload("res://modules/performance-guard/graphics-presets/presets.gd")
 var failures := 0
 
 
@@ -30,7 +31,8 @@ func verify() -> void:
 	check(Benchmark.summarize("low", PackedFloat32Array())["frames"] == 0, "no frames gives zero, not a crash")
 
 	var settings := Settings.new()
-	settings.choose_preset("medium")
+	settings.preset = "medium"
+	Presets.fill(settings, "medium")
 	settings.change("show_fps", true)
 	var applied := []
 	var test = Benchmark.new()
@@ -39,6 +41,10 @@ func verify() -> void:
 	root.add_child(test)
 	var done := []
 	test.finished.connect(func(results): done.append(results))
+	test.choose_preset = func(id: String) -> bool:
+		settings.preset = id
+		Presets.fill(settings, id)
+		return true
 	test.start(settings, func(): applied.append(settings.preset), false)
 	check(test.running and applied == ["battery"], "the test starts on Battery saver")
 	var guard := 0

@@ -55,6 +55,9 @@ One module per commit, behaviour unchanged, its tests kept green, most valuable 
 | 8 | groups, events, library, showcase | core records | visibility rules, display modes |
 | 9 | profile-media, profile-avatars, presence | core records | uploads, portraits, status |
 
+Done so far: combat on branch `feature/combat-family`; performance-guard on branch `feature/performance-guard-family`
+(see `godot/next/modules/performance-guard/README.md`).
+
 Combat is first because the owner will add stats, elements, critical strikes, attack speed and mana next, but its code
 lives on another branch, so the new parent and children are built fresh here as `combat` modules and joined later by a
 small hookup, not a rewrite.

@@ -3,16 +3,15 @@ extends Node
 ##
 ## Builds a temporary arena: a very dense boss (about 130,000 triangles) with particle bursts,
 ## a ring of 24 dense enemies circling it, a sun with shadows and 40 background props.
-## It then plays the same fight for `seconds_per_mode` seconds in each mode (Battery saver, Low,
-## Medium, High, Ultra, Auto) and records, per mode, the average frame rate, the 1% low (the
-## frame rate of the slowest 1% of frames) and the lowest frame rate. The first `warmup_seconds` of
+## It then plays the same fight for `seconds_per_mode` seconds in each mode in `modes` (by default
+## Battery saver, Low, Medium, High, Ultra and Auto) and records, per mode, the average frame
+## rate, the 1% low (the frame rate of the slowest 1% of frames) and the lowest frame rate. The first `warmup_seconds` of
 ## each mode are not counted, so switching cost does not distort the numbers.
 ## When it ends it shows the table, writes it to user://battle_test.txt with the device details,
 ## restores the player's graphics choices and the previous camera, and emits `finished`.
 
 const GraphicsSettings = preload("res://modules/performance-guard/graphics_settings.gd")
-const LodBuilder = preload("res://modules/performance-guard/lod_builder.gd")
-const MODES := ["battery", "low", "medium", "high", "ultra", "auto"]
+const MODES: Array[String] = ["battery", "low", "medium", "high", "ultra", "auto"]
 const REPORT_PATH := "user://battle_test.txt"
 
 signal finished(results: Array)
@@ -22,6 +21,16 @@ var warmup_seconds := 1.5
 ## One entry per finished mode: {"mode", "frames", "average", "one_percent_low", "lowest"}.
 var results: Array = []
 var running := false
+## The modes to play, in order. The battle-test part sets this to the modes the running parts offer.
+var modes: Array = MODES.duplicate()
+## The device profile shown in the report; empty when unknown.
+var device_profile := ""
+## Gives a dense mesh lower-detail versions; returns false when it cannot. Unset means the
+## meshes keep full detail.
+var build_lods: Callable
+## Chooses a mode (preset id) and fills in its values; returns false when it cannot. Unset means
+## only the preset id is changed.
+var choose_preset: Callable
 
 var _settings
 var _apply_mode: Callable
@@ -46,12 +55,13 @@ func start(settings, apply_mode: Callable, with_scene := true) -> void:
 		return
 	_settings = settings
 	_apply_mode = apply_mode
-	_saved = {"preset": settings.preset}
-	for key in ["max_fps", "render_scale", "shadows", "anti_aliasing", "show_fps"]:
-		_saved[key] = settings.get(key)
+	_saved = settings.snapshot()
 	results = []
 	_mode_index = 0
 	running = true
+	if modes.is_empty():
+		_finish()
+		return
 	if with_scene:
 		_build_scene()
 	_enter_mode()
@@ -68,11 +78,11 @@ func step(delta: float) -> void:
 		_samples.append(delta)
 	_move_arena()
 	if _label != null:
-		_label.text = "BATTLE TEST  %s  %d/%d\n%d FPS" % [_mode_name(), _mode_index + 1, MODES.size(), roundi(1.0 / maxf(delta, 0.0001))]
+		_label.text = "BATTLE TEST  %s  %d/%d\n%d FPS" % [_mode_name(), _mode_index + 1, modes.size(), roundi(1.0 / maxf(delta, 0.0001))]
 	if _mode_time >= warmup_seconds + seconds_per_mode:
-		results.append(summarize(MODES[_mode_index], _samples))
+		results.append(summarize(modes[_mode_index], _samples))
 		_mode_index += 1
-		if _mode_index >= MODES.size():
+		if _mode_index >= modes.size():
 			_finish()
 		else:
 			_enter_mode()
@@ -102,13 +112,17 @@ static func summarize(mode: String, frame_times: PackedFloat32Array) -> Dictiona
 
 
 func _mode_name() -> String:
-	return GraphicsSettings.PRESET_LABELS[MODES[_mode_index]]
+	return GraphicsSettings.PRESET_LABELS[modes[_mode_index]]
 
 
 func _enter_mode() -> void:
 	_mode_time = 0.0
 	_samples = PackedFloat32Array()
-	_settings.choose_preset(MODES[_mode_index])
+	var id: String = modes[_mode_index]
+	if choose_preset.is_valid():
+		choose_preset.call(id)
+	else:
+		_settings.preset = id
 	_apply_mode.call()
 
 
@@ -116,7 +130,7 @@ func _enter_mode() -> void:
 func report_text() -> String:
 	var lines: Array = []
 	lines.append("%s | %s | %s | %d MB RAM" % [OS.get_name(), OS.get_model_name(), RenderingServer.get_video_adapter_name(), int(OS.get_memory_info().get("physical", 0)) / (1024 * 1024)])
-	lines.append("Renderer: %s | Auto profile: see guard | seconds per mode: %.0f" % [RenderingServer.get_current_rendering_method(), seconds_per_mode])
+	lines.append("Renderer: %s | Device profile: %s | seconds per mode: %.0f" % [RenderingServer.get_current_rendering_method(), device_profile if not device_profile.is_empty() else "unknown", seconds_per_mode])
 	lines.append("Mode            avg   1% low   lowest")
 	for entry in results:
 		lines.append("%-14s %4d   %6d   %6d" % [GraphicsSettings.PRESET_LABELS[entry["mode"]], roundi(entry["average"]), roundi(entry["one_percent_low"]), roundi(entry["lowest"])])
@@ -125,11 +139,7 @@ func report_text() -> String:
 
 func _finish() -> void:
 	running = false
-	for key in _saved:
-		if key == "preset":
-			continue
-		_settings.set(key, _saved[key])
-	_settings.preset = _saved["preset"]
+	_settings.restore(_saved)
 	_apply_mode.call()
 	var report := report_text()
 	var file := FileAccess.open(REPORT_PATH, FileAccess.WRITE)
@@ -208,7 +218,7 @@ func _build_scene() -> void:
 	add_child(_layer)
 
 
-## A sphere with LODs built from the given segment counts (radial x rings/2 x 2 triangles).
+## A sphere (with LODs when `build_lods` is set) built from the given segment counts (radial x rings/2 x 2 triangles).
 func _dense_sphere(radial: int, rings: int, colour: Color) -> MeshInstance3D:
 	var primitive := SphereMesh.new()
 	primitive.radial_segments = radial
@@ -217,7 +227,8 @@ func _dense_sphere(radial: int, rings: int, colour: Color) -> MeshInstance3D:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, primitive.get_mesh_arrays())
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
-	LodBuilder.apply_to(instance)
+	if build_lods.is_valid():
+		build_lods.call(instance)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = colour
 	instance.material_override = material

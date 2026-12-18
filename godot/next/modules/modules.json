@@ -16,6 +16,10 @@
   "res://modules/showcase/manifest.json",
   "res://modules/staff-console/manifest.json",
   "res://modules/performance-guard/manifest.json",
+  "res://modules/performance-guard/graphics-presets/manifest.json",
+  "res://modules/performance-guard/fps-guard/manifest.json",
+  "res://modules/performance-guard/lod-tools/manifest.json",
+  "res://modules/performance-guard/battle-test/manifest.json",
   "res://modules/realism/manifest.json",
   "res://modules/realism/time/manifest.json"
 ]

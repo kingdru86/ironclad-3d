@@ -3,8 +3,8 @@ extends SceneTree
 ## there is headroom (never below the device's limit), leaves it alone in between, hides and
 ## restores only the nodes it changed, and puts everything back on shutdown.
 
-const Guard = preload("res://modules/performance-guard/mobile_fps_guard.gd")
-const LodBuilder = preload("res://modules/performance-guard/lod_builder.gd")
+const Guard = preload("res://modules/performance-guard/fps-guard/mobile_fps_guard.gd")
+const LodBuilder = preload("res://modules/performance-guard/lod-tools/lod_builder.gd")
 var failures := 0
 
 
