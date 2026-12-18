@@ -34,6 +34,7 @@ func verify():
 	app.show_game()
 	await physics_frame
 	var player: CharacterBody3D = app.player
+	check_wildlife(app.world_root.get_node("Wildlife"),player)
 	check_light(app.world_root.get_node("Daylight"))
 	check(app.world_root.get_meta("flora_forms")==600,"ten forms for each of 60 plants")
 	var plans = app.world_builder.environment_provider.plans
@@ -379,3 +380,32 @@ func check_light(clock):
 	clock._process(1.2)
 	check(is_equal_approx(clock.hour,0.01),"visual day wraps")
 	clock.set_hour(start)
+
+func check_wildlife(pack, player):
+	const Beast = preload("res://modules/foundry-west/beast.gd")
+	check(pack.player==player and pack.get_child_count()==4,"wildlife bound on world entry")
+	for animal in pack.get_children():
+		var defensive: bool = animal.name in ["BrownBear","WildBoar"]
+		var approach: Vector2 = animal.home + Vector2.DOWN*(7 if defensive else 15)
+		animal.advance(0.05,approach)
+		if defensive:
+			check(animal.state==Beast.State.WARN,"defensive warning")
+			for i in 30:
+				animal.advance(0.05,approach)
+			check(animal.point==animal.home,"no charge at warning distance")
+			animal.advance(0.05,animal.home+Vector2.DOWN*12)
+			check(animal.state==Beast.State.RETURN,"withdrawal ends warning")
+			approach = animal.home+Vector2.DOWN*3
+			for i in 28:
+				animal.advance(0.05,approach)
+		check(animal.state==Beast.State.HUNT,"pursuit for "+animal.name)
+		var struck := false
+		var recovered := false
+		for i in 88:
+			animal.advance(0.05,approach)
+			struck = struck or animal.state==Beast.State.STRIKE
+			recovered = recovered or animal.state==Beast.State.RECOVER
+		check(struck and recovered,"lunge and cooldown for "+animal.name)
+		for i in 160:
+			animal.advance(0.05,Vector2.ZERO)
+		check(animal.state==Beast.State.ROAM and animal.home.distance_to(animal.point)<0.12,"leash resets "+animal.name)

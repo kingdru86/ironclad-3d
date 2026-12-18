@@ -11,6 +11,7 @@ const City := WorldConfig.SAFE_CITY_FOOTPRINT_M
 const Chunk := SectorIndex.CHUNK_SIZE_M
 var footprints := []
 var plans := []
+var wildlife: Node3D
 
 func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	plans.clear()
@@ -36,6 +37,10 @@ func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	residents.name = "ResidentBirds"
 	parent.add_child(residents)
 	residents.populate(terrain,g.material.get_shader_parameter("grain"))
+	wildlife = preload("res://modules/foundry-west/wildlife.gd").new()
+	wildlife.name = "Wildlife"
+	parent.add_child(wildlife)
+	wildlife.populate(g.material.get_shader_parameter("grain"))
 	footprints = g.footprints
 	env.fog_enabled = true
 	env.fog_density = 0.004
@@ -62,6 +67,7 @@ func configure_lighting(parent: Node3D, sun: DirectionalLight3D, env: Environmen
 	parent.add_child(daylight)
 
 func build_map(hud: Control, player: CharacterBody3D, status: Label):
+	wildlife.player = player
 	var map := Map.new()
 	map.player = player
 	map.status = status

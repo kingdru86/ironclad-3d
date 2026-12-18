@@ -1,4 +1,4 @@
-# Foundry West 1.15.0
+# Foundry West 1.16.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -341,3 +341,28 @@ roughness controls highlights on masonry, metal, timber, glass and plants.
 Curved ears, irises, lashes, mane strands, rounded wing and tail feathers
 use the existing animation pivots. No new texture downloads are required.
 Check cost on target hardware, particularly near dense fields.
+
+## 1.16.0 • Wildlife encounters
+
+Take the west road and turn along the grassy corridors between fields.
+Local X/Z homes and distances in metres are configured in wildlife.gd.
+
+| Species | X | Z | Warning | Pursuit |
+|---|---:|---:|---:|---:|
+| Brown bear | -362 | -122 | 10 | 5 |
+| Wild boar | -362 | 108 | 8 | 4 |
+| Timber wolf | -622 | 115 | none | 17 |
+| Cougar | -622 | -110 | none | 20 |
+
+Defensive animals face the player and raise their heads for at least 1.2 s
+before pursuing. Back away beyond the warning radius to disengage before a
+charge. Hunters pursue immediately. All four lunge and recover, then return
+when the player escapes. Distances use horizontal proximity within open
+habitats bounded to ±10 m X and ±29 m Z from home. No obstacle sensing.
+Keep homes on flat, clear ground when editing the roster.
+
+These are local visual encounters only. No collision with animals, hit
+validation, replicated state, HP changes, drops or persistent data. The
+server must own gameplay outcomes when world transport becomes available.
+The existing Foundry West test covers warning, withdrawal, pursuit,
+strike, recovery and return. Removing the pack removes the encounters.
