@@ -130,8 +130,19 @@ func _build_body(kind_id: String) -> void:
 	if kind_id == "carrion" and ResourceLoader.exists("res://modules/combat/carrion.glb"):
 		var model := (load("res://modules/combat/carrion.glb") as PackedScene).instantiate()
 		_body.add_child(model)
+		for part in model.find_children("*","MeshInstance3D",true,false):
+			for i in part.mesh.get_surface_count():
+				var source = part.get_active_material(i)
+				if source is StandardMaterial3D:
+					var hide = source.duplicate()
+					hide.vertex_color_use_as_albedo = true
+					part.set_surface_override_material(i,hide)
 		_anim = model.get_node("AnimationPlayer")
 		_rig = model.get_node("Carrion/Skeleton3D")
+		preload("res://scripts/gait_filter.gd").apply(_anim,
+			{"Spine":0.35,"Chest":0.26,"Pelvis":0.38,"ArmRLower":0.35,"LegRLower":0.41,
+			"ArmLLower":0.74,"LegLLower":0.78,"Nape":0.16,"Neck":0.25,"Skull":0.2},
+			{"Skull":Vector3(0.13,0.0,-0.17)},0.16)
 		# World movement is replicated. Extract the GLB's forward travel only.
 		_anim.root_motion_track = NodePath("Carrion/Skeleton3D:Root")
 		for clip in ["Run", "Walk", "Idle"]:

@@ -118,7 +118,7 @@ func advance(dt: float, target: Vector2):
 		return
 	pose(dt,travel,pace)
 
-func pose(dt: float, travel: float, pace: float):
+func pose(dt: float, travel: float, pace: float, stiff := false):
 	var reverse := state == State.RECOVER
 	var running := smoothstep(1.6,5.0,pace)
 	var cycle := lerpf(1.06,2.35 if heavy_build else 2.95,running)
@@ -128,11 +128,14 @@ func pose(dt: float, travel: float, pace: float):
 	var reach := sin(PI*clampf(timer/0.42,0,1)) if state==State.STRIKE else 0.0
 	var breath := sin(phase*respiration)
 	var bounce := -cos(stride*TAU*2)*motion
+	if stiff:
+		breath *= 0.12
+		bounce *= 0.28
 	var rise := 0.009*breath+bounce*lerpf(0.012,0.041,running)+0.055*reach
 	rig.position = Vector3(0.24*reach,rise,0.025*motion*sin(stride*TAU))*rig.scale.x
 	rig.rotation.x = 0.043*motion*sin(stride*TAU)
 	for i in legs.size():
-		_step(i,running,cycle,reach)
+		_step(i,running,cycle,reach,stiff)
 	head.rotation.z = -0.07+0.29*alert-0.21*reach+0.035*breath-0.055*bounce
 	head.rotation.y = lerpf(head.rotation.y,0.17*sin(phase*1.7) if state==State.ROAM else 0.0,minf(1.0,dt*6))
 	jaw.rotation.z = -0.46*reach-0.16*alert-0.032*(1+breath)
@@ -146,7 +149,7 @@ func pose(dt: float, travel: float, pace: float):
 
 # Linear stance travels backwards at body speed. Swing lifts the paw and
 # returns it to the next contact. Solve each pair of equal links in rig space.
-func _step(i: int, running: float, cycle: float, reach: float):
+func _step(i: int, running: float, cycle: float, reach: float, stiff: bool):
 	var leg := legs[i]
 	var front := i%2==1
 	var offset := 0.5 if i>=2 else 0.0
@@ -157,6 +160,10 @@ func _step(i: int, running: float, cycle: float, reach: float):
 	var u := clampf((t-stance)/(1.0-stance),0,1)
 	var slide := 0.5-t/stance if t<stance else smoothstep(0,1,u)-0.5
 	var lift := sin(PI*u)*lerpf(0.125,0.245,running)*motion
+	if stiff:
+		# Keep stance speed matched to travel and lift one diagonal only
+		# a few centimetres. The other pair carries the animal forward.
+		lift *= 0.15 if i in [0,3] else 0.55
 	var x := slide*stance*cycle*motion
 	if front:
 		x += reach*0.26
@@ -166,7 +173,7 @@ func _step(i: int, running: float, cycle: float, reach: float):
 	var bend := acos(clampf(Vector2(local.x,local.y).length()/0.80,0,1))*(-1 if front else 1)
 	leg.rotation.z = atan2(local.x,-local.y)+bend
 	shins[i].rotation.z = -2*bend
-	paws[i].rotation.z = -leg.rotation.z+2*bend-0.35*sin(TAU*u)*motion
+	paws[i].rotation.z = -leg.rotation.z+2*bend-(0.06 if stiff else 0.35)*sin(TAU*u)*motion
 
 func _surface() -> SurfaceTool:
 	var s := SurfaceTool.new()

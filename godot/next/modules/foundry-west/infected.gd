@@ -10,6 +10,8 @@ var bird: MeshInstance3D
 var hz := 0.0
 var elapsed := 0.0
 var attack := 0.0
+var step_phase := 0.0
+var stock_body: ShaderMaterial
 var material := ShaderMaterial.new()
 
 static func supports(kind: String) -> bool:
@@ -40,6 +42,14 @@ func _init(kind: String,id: int,grain: Texture2D):
 		spec[1] = 0
 		spec[2] = -PI/2
 		stock._animal(key,spec,true)
+		if stock.motion:
+			preload("res://scripts/gait_filter.gd").apply(stock.motion,
+				{"Spine":0.4,"Withers":0.35,"Pelvis":0.42,"Neck0":0.2,"Neck1":0.2,
+				"Neck2":0.2,"Neck3":0.2,"Neck4":0.2,"ForeRKnee":0.4,"HindRHock":0.44},
+				{"Skull":Vector3(0.19,0,0.13)},0.17)
+			for clip in ["Idle","Walk","Gallop"]:
+				stock.motion.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+			stock.motion.play("Idle")
 		set_meta("bar_height",maxf(1.25,float(spec[4])*2.8))
 	else:
 		for index in Birds.TYPES.size():
@@ -66,6 +76,9 @@ func _init(kind: String,id: int,grain: Texture2D):
 			part.material_override.set_shader_parameter("eye",true)
 		else:
 			part.material_override = material
+	if stock and not stock.motion:
+		stock_body = material.duplicate()
+		stock.get_child(0).get_child(0).material_override = stock_body
 	drive(0,0)
 
 func strike():
@@ -75,24 +88,35 @@ func drive(dt: float, speed: float):
 	elapsed += dt
 	attack = maxf(attack-dt,0)
 	var lunge := sin(PI*attack/0.42)
-	var twitch := pow(maxf(0,cos(elapsed*3.7)),12)
+	step_phase = fposmod(step_phase+speed*dt*0.65,1.0)
+	var twitch := smoothstep(0.95,0.995,cos(elapsed*3.7))
+	var drag := smoothstep(0.25,0.43,step_phase)-smoothstep(0.62,0.73,step_phase)
 	rotation.z = 0.045+0.09*twitch
 	if wild:
 		wild.phase += dt
 		wild.state = Beast.State.STRIKE if attack>0 else Beast.State.HUNT
 		wild.timer = attack
-		wild.pose(dt,speed*dt/wild.rig.scale.x,speed)
-		wild.head.rotation.z -= 0.18+0.13*twitch
+		wild.pose(dt,speed*dt/wild.rig.scale.x,speed,true)
+		wild.head.rotation.z = -0.24-0.14*twitch-0.2*lunge
+		wild.head.rotation.x = -0.16
+		wild.tail.rotation = Vector3(0,0.14,-0.12)
+		for ear in wild.ears: ear.rotation.z = 0.22
 		wild.jaw.rotation.z -= 0.17
 	elif bird:
-		bird.position = Vector3(0,1.37+0.14*sin(elapsed*4.0)-0.53*lunge,0.37*lunge)
+		bird.position = Vector3(0,1.37+0.045*twitch-0.53*lunge,0.37*lunge)
 		bird.rotation.x = 0.28*lunge
 		for i in 2:
-			bird.get_child(i).rotation.z = (1 if i else -1)*0.7*sin(TAU*elapsed*hz)
+			# Uneven, shallow wing strokes with a locked right wing.
+			var stroke := smoothstep(-0.42,0.42,sin(TAU*elapsed*hz))-0.5
+			bird.get_child(i).rotation.z = 0.22+0.25*stroke if i else -0.28-0.86*stroke
 	elif stock.motion:
 		var clip := "Gallop" if speed>2.5 else ("Walk" if speed>0.18 else "Idle")
 		if stock.motion.current_animation!=clip: stock.motion.play(clip,0.14)
 		stock.mount.rotation.x = 0.14*lunge
 	else:
-		stock.necks[0].rotation.z = -0.32-0.52*lunge+0.16*twitch
-		stock.position = Vector3(0,0.055*absf(sin(elapsed*9))*minf(1,speed),0.22*lunge)
+		var swing := TAU*(step_phase-0.085*sin(TAU*step_phase))
+		stock_body.set_shader_parameter("shuffle",Vector2(0.22*sin(swing),cos(swing))*minf(1,speed))
+		stock.necks[0].rotation.z = -0.39-0.52*lunge+0.09*twitch
+		stock.necks[0].rotation.x = 0.17
+		stock.rotation.x = 0.055*drag*minf(1,speed)
+		stock.position = Vector3(0,0.024*drag*minf(1,speed),0.22*lunge)

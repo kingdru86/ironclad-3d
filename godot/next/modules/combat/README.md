@@ -36,3 +36,7 @@ receives visual speed in m/s. strike() plays on confirmed attacks, including
 dodges. Neither method decides hits. Unknown kinds retain the placeholder.
 The server needs no model files. Use a matching Foundry West map for the
 shipped server positions.
+
+### Carrion motion
+
+Carrion uses the shared gait filter before root travel extraction. Its head tilts and one side bends less during locomotion. Actions retain their original timing. Local material overrides display the mesh's vertex colors. This change leaves server movement and damage timing unchanged.

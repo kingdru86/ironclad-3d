@@ -1,4 +1,4 @@
-# Actor Motion 1.0.0
+# Actor Motion 1.0.2
 
 Optional visual module for Godot 4.7.2. Install this folder and list its manifest after core-world in modules/modules.json. Disable actor-motion at restart for the baseline figures. No server module, persistence or migrations are needed. Removing the module leaves movement, collision, targeting and damage unchanged.
 
@@ -19,3 +19,7 @@ From godot/next after import, run Godot with --headless --script modules/actor-m
 The infected Rust Hound and ordinary walker reuse the Rust Hound and
 Scrap Raider rigs with per-instance discolored materials. Disabling this
 module restores the default combat shapes. Tests include both new aliases.
+
+### Infected locomotion
+
+The undead walker and infected Rust Hound use instance-local copies of idle and movement clips. The shared gait filter limits joint travel, holds one part of the stride longer and preserves the loop duration. Only use its rotation weights on tracks with identity rest rotations. The material overrides also read the models' vertex colors. Run `godot --headless --script tests/undead_gait_test.gd` from godot/next.

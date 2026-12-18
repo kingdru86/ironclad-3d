@@ -1,4 +1,4 @@
-# Foundry West 1.19.0
+# Foundry West 1.19.1
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -432,3 +432,7 @@ Bird wings and dives are visual. The horse uses its imported skeleton.
 Other stock use a simple neck lunge and body bounce. All animal kinds
 use existing hit, XP, death and respawn handling. No new loot tables.
 Run tests/combat_client_test.gd from a full checkout for the snapshot test.
+
+### Infected gait
+
+Infected wildlife opts into reduced paw clearance on one side, a stiff neck and quieter torso motion. Infected birds use unequal wing strokes. The horse uses filtered skeletal clips, while other livestock use a body-only shuffle shader driven by distance. The shader defaults to zero displacement on other meshes. Run `godot --headless --script tests/undead_gait_test.gd` from godot/next to check both motion systems.

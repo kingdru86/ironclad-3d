@@ -42,11 +42,21 @@ func _install(anchor: Node3D, kind: String) -> void:
 			originals.append(part)
 			part.hide()
 	if kind in ["infected_RustHound","undead_walker"]:
+		var weights := {"Pelvis":0.42,"Spine":0.18,"Chest":0.25,"Neck":0.16,"Head":0.2,
+			"UpperChest":0.15,"RArm":0.23,"LArm":0.42,"RElbow":0.2,"LElbow":0.28,
+			"RKnee":0.34,"LKnee":0.76,"Back":0.16,"Nape":0.12,
+			"ForeRLower":0.35,"HindRLower":0.4,"ForeLLower":0.75,"HindLLower":0.7}
+		var offsets := {"Head":Vector3(0.15,0.0,0.19),"Chest":Vector3(0.12,0,0.045)}
+		if kind=="undead_walker":
+			offsets["RArm"] = Vector3(-0.62,0,0.09)
+			offsets["LArm"] = Vector3(-0.35,0,-0.08)
+		preload("res://scripts/gait_filter.gd").apply(anim,weights,offsets,0.19)
 		for part in model.find_children("*","MeshInstance3D",true,false):
 			for i in part.mesh.get_surface_count():
 				var source = part.get_active_material(i)
 				if source is StandardMaterial3D:
 					var decay = source.duplicate()
+					decay.vertex_color_use_as_albedo = true
 					decay.albedo_color = Color("859a78")
 					decay.emission_enabled = true
 					decay.emission = Color("381313")

@@ -5,9 +5,16 @@ uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D hide_map : source_color, hint_default_white;
 uniform bool imported = false;
 uniform bool eye = false;
+uniform vec2 shuffle = vec2(0.0);
 uniform float frequency = 1.0;
 varying vec3 p;
-void vertex() { p = VERTEX*frequency; }
+void vertex() {
+	p = VERTEX*frequency;
+	float foot = (1.0-smoothstep(0.12,0.86,VERTEX.y))*smoothstep(0.3,0.48,abs(VERTEX.x));
+	float pair_sign = sign(VERTEX.x*VERTEX.z);
+	VERTEX.x += shuffle.x*foot*pair_sign;
+	VERTEX.y += max(0.0,shuffle.y*pair_sign)*foot*(pair_sign>0.0 ? 0.012 : 0.058);
+}
 void fragment() {
 	vec2 st = vec2(p.x+p.z*0.43,p.y-p.z*0.68);
 	float n = texture(grain,st*0.41).r;
