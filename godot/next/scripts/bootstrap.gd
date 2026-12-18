@@ -79,8 +79,12 @@ func _ready():
 	messenger_desktop = MessengerDesktop.new()
 	add_child(messenger_desktop)
 	messenger_desktop.setup(self)
-	remote_auth.load_server_modules()
-	remote_auth.restore_session()
+	# Headless simulations must not join a remembered live account.
+	if DisplayServer.get_name() == "headless":
+		remote_auth.session_token = ""
+	else:
+		remote_auth.load_server_modules()
+		remote_auth.restore_session()
 	update_service.mandatory_update.connect(_show_required_update)
 	register_core_modules()
 	register_manifests()

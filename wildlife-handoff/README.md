@@ -14,6 +14,6 @@ This branch is based on the combat checkout at 6bbab72. Combat 0.1.1 includes se
 
 ![Bay horse in the animation viewer](horse.png)
 
-[Horse GLB](BayHorse.glb)
+[Horse GLB](../godot/next/modules/foundry-west/BayHorse.glb)
 
-This replacement candidate was modeled from the paddock reference. Its 75 bones include articulated legs, fetlocks, hooves, neck, ears, mane and tail. The horse has 84,856 triangles. Preserve the game's actor origin, pathing and paddock limits. All eight clips loop in place. Match Walk, Trot and Gallop to approximately 1.15, 3.18 and 7.93 m/s at playback rate 1. Use Idle, Graze, Paw, Alert and Swish while standing. Test the hoof contacts and grazing height on local terrain. The replacement has been viewed in a standalone player and still needs integration in the separate Foundry West Wildlife workspace.
+This replacement candidate was modeled from the paddock reference. Its 75 bones include articulated legs, fetlocks, hooves, neck, ears, mane and tail. The horse has 84,856 triangles. Preserve the game's actor origin, pathing and paddock limits. All eight clips loop in place. Match Walk, Trot and Gallop to approximately 1.15, 3.18 and 7.93 m/s at playback rate 1. Use Idle, Graze, Paw, Alert and Swish while standing. Test the hoof contacts and grazing height on local terrain. The replacement has been viewed in a standalone player and is installed in the Foundry West South Paddock.

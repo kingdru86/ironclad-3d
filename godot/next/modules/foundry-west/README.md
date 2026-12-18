@@ -1,4 +1,4 @@
-# Foundry West 1.17.0
+# Foundry West 1.18.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -382,3 +382,7 @@ Run the Foundry West test above to exercise the four species. It also checks
 foot clearance and jaw articulation through pursuit, strike and recovery.
 For visual review approach along each habitat lane, back away during a
 warning, then approach again and watch the transition into pursuit.
+
+## 1.18.0 • South Paddock horse
+
+The bay horse uses a 75-joint skeleton with a short walking circuit, grazing, pawing, alert poses, idle breathing and tail swishes. Visit the fenced paddock at X -24, Z 56. Trot and Gallop remain available in the GLB for open spaces. This decorative animal pauses when the camera is more than 70 m away. The other nine stock species retain their procedural animation.

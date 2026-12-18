@@ -100,7 +100,7 @@ func _drive(item: Dictionary, delta: float) -> void:
 	item.previous = anchor.global_position
 	var speed := Vector2(shift.x, shift.z).length() / maxf(delta, 0.001)
 	var vertical := shift.y / maxf(delta, 0.001)
-	var airborne := item.kind == "player" and absf(vertical) > 0.65 and shift.length() < 2.0
+	var airborne: bool = item.kind == "player" and absf(vertical) > 0.65 and shift.length() < 2.0
 	if actor is CharacterBody3D:
 		speed = Vector2(actor.velocity.x, actor.velocity.z).length()
 		vertical = actor.velocity.y

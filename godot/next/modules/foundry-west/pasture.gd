@@ -1,6 +1,13 @@
 extends Node3D
 const MeshKit = preload("res://modules/foundry-west/animal_mesh.gd")
-## Decorative stock. Each animal has a stationary body and a pivoting neck.
+## Local ambient stock. Short walking circuits keep the horse clear of the fence.
+var mount: Node3D
+var motion: AnimationPlayer
+var routine_index := 0
+const ROUTINE := ["Idle", "Graze", "Swish", "Walk", "Alert", "Paw", "Walk", "Graze"]
+var leg := 0
+var elapsed := 0.0
+const POINTS := [Vector3(-3,0,-2.4),Vector3(-1,0,-1),Vector3(-3,0,-0.45),Vector3(-4.35,0,-1.85)]
 const Detail = preload("res://modules/foundry-west/detailing.gd")
 const Geometry = preload("res://modules/foundry-west/geometry.gd")
 const S = Geometry.Surface
@@ -52,7 +59,12 @@ const STOCK := {
 
 func _process(delta):
 	var cam := get_viewport().get_camera_3d()
-	if not cam or cam.global_position.distance_squared_to(global_position)>4900: return
+	var nearby := cam != null and cam.global_position.distance_squared_to(global_position) <= 4900
+	if motion:
+		motion.active = nearby
+		mount.visible = nearby
+	if not nearby: return
+	if motion: _advance_horse(delta)
 	clock += delta
 	for i in necks.size():
 		var phase := clock*(0.63+0.044*i)+i*2.2
@@ -73,6 +85,15 @@ func _animal(kind: String, spec: Array):
 	pivot.rotation.y = yaw
 	pivot.scale = Vector3(1.0,0.72 if kind in ["pig","rabbit"] else 1.0,1.0)*float(spec[4])
 	pivot.set_meta("stock",kind)
+	if kind == "horse":
+		mount = pivot
+		mount.rotation.y += PI * 0.5
+		var rig = preload("res://modules/foundry-west/BayHorse.glb").instantiate()
+		mount.add_child(rig)
+		motion = rig.get_node("AnimationPlayer")
+		motion.get_animation("Walk").loop_mode = Animation.LOOP_LINEAR
+		motion.play("Idle")
+		return
 	var body := SurfaceTool.new()
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Rounded rump, tucked flank, rib cage, withers and brisket.
@@ -257,3 +278,25 @@ func _finish(s: SurfaceTool, parent: Node3D):
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	part.visibility_range_end = 73
 	parent.add_child(part)
+
+
+func _advance_horse(delta: float) -> void:
+	elapsed += delta
+	if ROUTINE[routine_index] == "Walk":
+		var goal: Vector3 = POINTS[(leg + 1) % POINTS.size()]
+		var offset := goal - mount.position
+		var angle := atan2(offset.x, offset.z)
+		mount.rotation.y = rotate_toward(mount.rotation.y, angle, delta * 2.6)
+		var aligned := absf(angle_difference(mount.rotation.y, angle)) < 0.16
+		motion.speed_scale = 0.9 if aligned else 0.35
+		if aligned:
+			mount.position = mount.position.move_toward(goal, delta * 1.03)
+		if mount.position.distance_to(goal) > 0.015:
+			return
+		leg = (leg + 1) % POINTS.size()
+	elif elapsed < motion.get_animation(ROUTINE[routine_index]).length - 0.12:
+		return
+	elapsed = 0.0
+	routine_index = (routine_index + 1) % ROUTINE.size()
+	motion.speed_scale = 1.0
+	motion.play(ROUTINE[routine_index], 0.18)

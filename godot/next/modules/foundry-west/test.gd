@@ -282,6 +282,17 @@ func check_stockyard(app, space: PhysicsDirectSpaceState3D):
 	for animal in yard.get_children():
 		var kind = animal.get_meta("stock")
 		species[kind] = species.get(kind,0)+1
+		if kind == "horse":
+			var rig: Skeleton3D = animal.find_children("*","Skeleton3D",true,false)[0]
+			check(rig.get_bone_count() == 75, "horse joint count")
+			check(yard.motion.get_animation_list().size() == 8, "horse clips")
+			var seen := {}
+			for frame in 2600:
+				yard._advance_horse(0.033)
+				seen[yard.motion.current_animation] = true
+				check(absf(animal.position.x) < 5.5 and absf(animal.position.z) < 3.5, "horse stays clear of rails")
+			check(seen.has("Walk") and seen.has("Graze") and seen.has("Paw"), "horse routine")
+			continue
 		var neck: Node3D = animal.get_child(1)
 		var body: MeshInstance3D = animal.get_child(0)
 		check_surface(body)

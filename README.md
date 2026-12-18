@@ -1,9 +1,25 @@
 # Ironclad 3D — New World
 
-Private Godot 4 project: third-person survival PvPvE MMORPG and a modular social
+Godot 4 project: third-person survival PvPvE MMORPG and a modular social
 platform. Work continues on `development`; `main` is the reviewed migration
 baseline. Source history starts here without Robot Arena's browser application or
 historical build binaries.
+
+## Integrated visuals and PvE
+
+This checkout combines Foundry West, player movement, replicated avatars and server-authoritative combat. Visit the South Paddock at (-24, 56) for the animated bay horse. The four training spawns around (9, -10) and (-8, -12) use the server combat defaults. Each northwest slot rolls a 25% chance for Carrion, including on respawn. The separate wildlife encounters are ambient and do not apply server damage. The combat safe-zone border follows server configuration.
+
+The [motion module](godot/next/modules/actor-motion/README.md) contains the 75-joint player, Scrap Raider and Rust Hound. The [combat module](godot/next/modules/combat/README.md) owns Carrion. Use Tab to select an enemy, F or 1 to attack, and Esc to stop.
+
+### Opening the combined checkout
+
+Use Git with symlinks enabled. Both godot/next/modkit and godot/server/modkit must resolve to godot/shared/modkit. On Windows, enable Developer Mode and clone with git -c core.symlinks=true. Import the client before running headless script tests.
+
+    godot --headless --path godot/next --import
+    godot --headless --path godot/next --script modules/actor-motion/test.gd
+    godot --headless --fixed-fps 60 --path godot/next --script modules/foundry-west/test.gd
+    godot --headless --path godot/next --script tests/combat_client_test.gd
+    godot --headless --path godot/server --script tests/combat_test.gd
 
 ## Projects
 

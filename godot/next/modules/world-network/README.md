@@ -31,3 +31,5 @@ See the header of `godot/server/modules/world-network/server.gd` and of
 - Character choice is interim: the newest character of the chosen class, created from the
   profile's display name when there is none, until a character module exists.
 - All players share one world instance; sector streaming comes with `world-streaming`.
+
+Version 0.1.1 adds remote actor keys for optional motion providers. Protocol, server authority and interpolation are unchanged.
