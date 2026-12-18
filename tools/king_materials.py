@@ -42,13 +42,37 @@ def pelt():
     guard=flow(16,790,.82)
     tips=np.clip(guard-.13,0,1)*np.clip(.57+.4*noise(45,27),0,1)
     down=flow(95,475,-.18)
-    relief=.25*cover+.18*clusters+.21*hair+.36*tips+.065*down
-    write('pelt',relief,.68,.87-.09*tips-.026*cover,
-          198+19*cover+13*clusters+24*hair+34*tips+6*down)
+    # Taper individual banded fibres from dark roots to pale tips. Each
+    # strand is defined in the unwarped tile, then bent with its neighbours.
+    # Separate random stream so edits to the groom leave the scales alone.
+    brush=np.random.default_rng(113)
+    hairs=np.zeros_like(x)
+    loft=np.zeros_like(x)
+    for count,length,width in [(24000,48,1.25),(12500,98,1.0),(3100,146,.78)]:
+        sx,sy=brush.uniform(0,size,(2,count,1))
+        bend=brush.normal(0,length*.047,(count,1))
+        t=np.arange(length)[None,:]/length
+        path=sx+bend*t*(1.7-t)
+        line=(sy.astype(int)+np.arange(length))%size
+        taper=np.maximum(.02,np.minimum(1-t,t*4)*1.5)
+        band=brush.uniform(.38,.76,(count,1))
+        ink=brush.normal(0,25,(count,1))+35*np.exp(-((t-band)*8)**2)-19
+        for shift in (-1,0,1,2):
+            col=np.floor(path).astype(int)+shift
+            alpha=np.clip(width*taper+.45-abs(col-path),0,1)
+            pos=(line,col%size)
+            hairs[pos]+=alpha*(ink-hairs[pos])
+            loft[pos]=np.maximum(loft[pos],alpha)
+    warped=[y,x+curl]
+    hairs=map_coordinates(hairs,warped,order=1,mode="grid-wrap")
+    loft=map_coordinates(loft,warped,order=1,mode="grid-wrap")
+    relief=.19*cover+.14*clusters+.13*hair+.24*tips+.06*down+.48*loft
+    write('pelt',relief,.63,.87-.09*tips-.026*cover-.057*loft,
+          205+16*cover+13*clusters+16*hair+28*tips+6*down+hairs)
 
 
 def scales():
-    # Jittered staggered follicles on a torus. The gap to the next
+    # Staggered scale centres on a torus. The gap to the next
     # centre gives an irregular groove with the same border on both sides.
     rows,cols=38,34
     j,i=np.indices((rows,cols))
@@ -65,9 +89,14 @@ def scales():
     pits=noise(465,455)
     grain=noise(150,113)
     bands=noise(7,10)
-    relief=.44*dome-.76*groove+.085*grain+.054*pits+.067*pigment
-    write('scale',relief,1.36,.86+.07*groove-.078*dome+.034*grain,
-          210+18*pigment-100*groove+11*grain+6*pits+17*bands)
+    # Raised granular centres and worn rims. Keep the hinge softer and
+    # less reflective than the exposed keratin. No directional light in tone.
+    grain_tip=np.clip(.9*pits-.18,0,1)*(1-groove)
+    rim=np.exp(-((groove-.23)*8)**2)
+    speckle=np.clip((grain+bands*.35-1.02)*1.7,0,1)*dome
+    relief=.50*dome-.55*groove+.08*rim+.078*grain+.12*grain_tip+.048*pigment
+    write('scale',relief,1.24,.845+.09*groove-.085*dome+.034*grain+.045*grain_tip,
+          208+21*pigment-78*groove+9*rim+10*grain+8*pits+19*bands-53*speckle)
 
 
 def plume():
@@ -77,9 +106,14 @@ def plume():
     rachis=np.exp(-shaft*.35)
     splits=np.maximum(0,noise(120,28)-1)*shaft/64
     vane=np.clip(1-(shaft/64)**5,0,1)
-    write('plume',barbs*.31*vane+rachis+.41*vane+noise(77,96)*.12-.42*splits,.8,
-          .85-.13*rachis-.09*vane+.055*barbs+.09*splits,
-          177+35*vane+24*rachis+18*barbs-52*splits+12*noise(24,36))
+    # Fine barbules fan from either side of the rachis. Broken edges
+    # alternate along the vane instead of repeating a solid pinstripe.
+    fine=np.sin(2*np.pi*(y*449/size+shaft/6+.002*shaft**2)+noise(57,21))
+    fray=np.clip(splits+.18*noise(55,17),0,1)*(1-rachis)
+    fan=(.23*barbs+.16*fine)*vane
+    write('plume',fan+.86*rachis+.31*vane+noise(77,96)*.08-.45*fray,.78,
+          .84-.13*rachis-.09*vane+.18*fan+.095*fray,
+          183+30*vane+28*rachis+74*fan-61*fray+12*noise(24,36))
 
 
 if __name__=='__main__':

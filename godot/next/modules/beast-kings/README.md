@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.8.0
+# The Five Beast Kings • 0.9.0
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -83,3 +83,7 @@ The Elder Komodo has a continuous monitor skull and lip, hooded eyes, an ear ope
 All five Kings use three shared 2048-square material families with mipmaps. Staggered, irregular scale cells replace the rigid shield grid. Directional hair groups and feather barbs have separate pigment and roughness. The generator follows surface distance over curved sections. Nominal repeat lengths are 10.5 m on the Komodo, 7 m on the serpent, 7.2 m on the wolf, 7.8 m on bears and 6.5 m on the Roc. Circumferential repeats round to whole tiles. Polished enamel remains a separate surface. The optional module, authored triangle limits, texture count, rig sizes and mobile tier policy are unchanged.
 
 After regeneration, let Godot finish importing before reviewing the models. Use test.gd to compare imported and runtime finishes on each of the five tiers. Use render_test.gd for breathing and tier transitions. Inspect the snout and jaw, the profile at tier 1 and the distant silhouette at tier 3 under the same lighting. An external GLB viewer displays vertex paint without the Godot texture bindings.
+
+### Animal textures in 0.9.0
+
+The existing nine 2048 px tiles now carry individually tapered guard hairs with banded tips, softer scale hinges with granular keratin and finer feather barbs. Pigment, relief and roughness follow the same features. The pelt brush has a separate deterministic seed. Regenerate all families with python3 tools/king_materials.py, reimport and run the existing material and tier tests. No changes to model sizes, rig or device limits.
