@@ -123,11 +123,18 @@ static func ear(s: SurfaceTool, root: Vector3, tip: Vector3, fur: Color):
 				s.add_vertex(points[k])
 
 # Tapered curved strand for mane locks, forelock and lashes.
-static func strand(s: SurfaceTool,start: Vector3,control: Vector3,end: Vector3,width: float,tint: Color):
-	if s.has_meta("recipe"): s.get_meta("recipe").append([strand, start, control, end, width, tint])
+static func strand(s: SurfaceTool,start: Vector3,control: Vector3,end: Vector3,width: float,tint: Color, coat_normal := Vector3.ZERO):
+	if s.has_meta("recipe"): s.get_meta("recipe").append([strand, start, control, end, width, tint, coat_normal])
 	var v := (end-start).normalized()
 	var side := v.cross(Vector3.RIGHT if absf(v.z)>0.95 else Vector3.BACK).normalized()
 	var n := v.cross(side)
+	# Blend a guard lock into the coat at its root. Free-standing hair
+	# keeps its own normal, while the two sides of a pelt face outwards.
+	if not coat_normal.is_zero_approx():
+		if n.dot(coat_normal)<0:
+			n = -n
+			side = -side
+		n = coat_normal.lerp(n,0.16).normalized()
 	s.set_normal(n)
 	s.set_color(tint.srgb_to_linear())
 	var last := start

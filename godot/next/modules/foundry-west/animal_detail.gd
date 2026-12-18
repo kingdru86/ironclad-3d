@@ -34,7 +34,10 @@ class GeometryJob extends RefCounted:
 				return 2*maxi(5,roundi(16*d))*(maxi(3,roundi(10*d))-1)
 			&"strand":
 				return 2*clampi(roundi(4*d),1,6)-1
-			_: return 1 # Fixed wing vanes.
+			&"_feather":
+				var sections := clampi(roundi(5*d),1,5)
+				return 21 if sections==5 else 4*sections-2
+			_: return 1 # Fixed triangles.
 
 	func run(commands: Array, density: float, target: int):
 		var high := 8.0

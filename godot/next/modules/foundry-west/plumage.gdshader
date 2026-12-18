@@ -11,6 +11,9 @@ void vertex() {
 }
 void fragment() {
 	vec2 uv = vec2(p.x+p.y*0.48,p.z+p.y*0.73);
+	// The outer wing grows laterally. Align the vane rows to the sweep.
+	float wing = smoothstep(0.14,0.42,abs(p.x));
+	uv = mix(uv,vec2(p.z-0.18*abs(p.x),abs(p.x)+0.29*p.z),wing);
 	float soft = texture(grain,uv*1.21).r;
 	float barbs = texture(grain,vec2(uv.x+0.51*uv.y,uv.y)*vec2(7.0,1.1)).r;
 	float fine = 1.0-smoothstep(1.0,7.0,length(VERTEX));
@@ -26,9 +29,11 @@ void fragment() {
 	layer += 0.11*sin(comb)*(1.0-smoothstep(1.0,3.1,fwidth(comb)));
 	float vane = texture(grain,vec2(uv.x*4.0,uv.y*21.0+abs(lateral)*0.8)).r;
 	layer += 0.24*(vane-0.5)*smoothstep(0.1,0.43,abs(lateral));
-	float relief = fine*feathered*(0.00085*layer+0.00036*soft);
+	float splits = smoothstep(0.60,0.79,vane)*smoothstep(0.18,0.46,abs(lateral));
+	layer += wing*(0.22*shaft-0.36*splits+0.16*(vane-0.5));
+	float relief = fine*feathered*(0.0011*layer+0.00036*soft);
 	NORMAL = fibre_normal(VERTEX,NORMAL,relief);
-	ALBEDO = COLOR.rgb*(0.88+0.22*soft+fine*(0.45*(barbs-0.5)+feathered*layer));
+	ALBEDO = (COLOR.rgb+0.041*sqrt(COLOR.rgb)*wing)*(0.88+0.22*soft+fine*(0.45*(barbs-0.5)+feathered*layer));
 	ROUGHNESS = clamp(0.57+0.19*soft-0.11*layer-0.09*shaft*fine,0.35,0.94);
 	RIM = 0.19;
 	RIM_TINT = 0.88;

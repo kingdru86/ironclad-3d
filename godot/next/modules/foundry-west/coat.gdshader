@@ -18,7 +18,10 @@ void fragment() {
 	float mottle = texture(grain,uv*0.32).r;
 	float detail = 1.0-smoothstep(2.0,12.0,length(VERTEX));
 	float curl = texture(grain,uv*1.63+0.11*mottle).r;
-	vec2 flow = vec2(uv.x,uv.y+0.083*sin(uv.x*3.1)+0.041*curl);
+	// Lay the coat downwards around the scapula, then back along the ribs.
+	float shoulder = exp(-12.0*(local_pos.x-0.48)*(local_pos.x-0.48));
+	float lay = torso ? 0.12*shoulder*(1.0-smoothstep(0.55,1.35,local_pos.y)) : 0.0;
+	vec2 flow = vec2(uv.x,uv.y+0.083*sin(uv.x*3.1)+0.041*curl-lay);
 	float hair = texture(grain,flow*vec2(1.52,8.6)).r;
 	vec3 tone = COLOR.rgb;
 	float tufts = texture(grain,flow*vec2(0.56,3.65)+0.04*curl).r;
@@ -34,7 +37,9 @@ void fragment() {
 	// Broken guard hairs and darker roots over a softer bed of down.
 	float root = texture(grain,flow*vec2(0.72,17.0)+vec2(mark_offset,0.03*tufts)).r;
 	float guard = smoothstep(0.53,0.75,root)*detail;
-	nap += 0.30*guard-0.07*detail;
+	float tips = smoothstep(0.45,0.76,hair+0.24*(curl-0.5));
+	nap += 0.31*guard-0.07*detail+0.2*(tips-0.31)*resolved;
+	tone *= mix(vec3(0.95,0.92,0.88),vec3(1.13,1.16,1.18),tips*detail);
 	float height = 0.0015*nap;
 	float sheen = 0.07;
 	if (torso) {
@@ -51,7 +56,15 @@ void fragment() {
 		vec2 cell = fract(uv*vec2(6.0,7.0)+mark_offset+0.42*vec2(mottle,curl))-0.5;
 		float radius = length(cell);
 		float mask = (1.0-smoothstep(0.19,0.25,radius))*smoothstep(0.53,0.76,local_pos.y);
-		if (pattern==7) mask *= smoothstep(0.08,0.15,radius);
+		if (pattern==7) {
+			// Open, uneven rosettes on the back become small spots on the limbs.
+			float flank = torso ? smoothstep(0.34,0.67,local_pos.y) : 0.0;
+			float r = radius+0.12*(tufts-0.5);
+			float patch = 1.0-smoothstep(0.18+0.13*flank,0.23+0.13*flank,r);
+			float inner = 1.0-smoothstep(0.095,0.19,r);
+			mask = patch*(1.0-0.88*inner*flank)*smoothstep(0.26,0.46,curl+0.13*cell.y);
+			mask *= torso ? 1.0 : 0.68;
+		}
 		tone = mix(tone,pattern==6 ? vec3(0.86,0.76,0.54) : vec3(0.025,0.016,0.01),mask);
 	}
 	if (pattern==1) {
@@ -67,9 +80,15 @@ void fragment() {
 		float stripe = sin(uv.x*23.0+2.1*mottle+0.8*sin(uv.y*5.0));
 		tone *= 1.0-0.64*smoothstep(0.36,0.82,stripe)*smoothstep(0.82,1.55,local_pos.y);
 	} else if (pattern==4) {
-		nap *= 0.28;
-		height *= 0.3;
-		sheen = 0.06;
+		// Bare hide with sparse bristles and shallow, soft folds.
+		float pores = texture(grain,uv*8.7).r-0.5;
+		float fold = 98.0*(uv.x+0.18*uv.y)+6.0*mottle+2.3*curl;
+		float crease = smoothstep(0.57,1.0,cos(fold))*(1.0-smoothstep(0.7,2.9,fwidth(fold)));
+		crease *= smoothstep(0.42,0.73,curl);
+		nap = 0.13*nap+0.31*pores+0.15*guard-0.16*crease;
+		tone *= vec3(0.87,1.17,1.24)*mix(vec3(1.03,0.88,0.83),vec3(1.0,1.16,1.12),mottle);
+		height = 0.0005*pores-0.0016*crease+0.00032*guard;
+		sheen = 0.035;
 	}
 	float face = abs(dot(VIEW,NORMAL));
 	float gloss = 1.0-smoothstep(0.002,0.012,max(tone.r,max(tone.g,tone.b)));

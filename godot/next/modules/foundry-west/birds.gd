@@ -171,15 +171,28 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 		wing.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var elbow := side*span*0.54+Vector3.UP*span*0.09
 		var tip: Vector3 = side*span+Vector3.BACK*span*(float(spec[3])+0.009*form)
-		var trailing := elbow+Vector3.BACK*length*0.38
+		var broad := id in [3,4,10,11,12,13,14]
+		var chord := length*(0.39 if broad else (0.22 if id in [0,1] else 0.32))
+		var trailing := elbow+Vector3.BACK*chord
 		_tri(wing,nose*0.46,elbow,trailing,base)
 		_tri(wing,nose*0.46,trailing,tail*0.61,base)
-		_tri(wing,elbow,tip,trailing,base.lightened(0.08))
+		# Stop the web at the wrist to expose separated outer vanes.
+		_tri(wing,elbow,elbow.lerp(tip,0.48) if close else tip,trailing,base.lightened(0.08))
+		if close:
+			for j in 10:
+				var f := (j+0.5)/10.0
+				var anchor := (nose*0.46).lerp(elbow,f)
+				var end := (tail*0.61).lerp(trailing,f)+Vector3.BACK*chord*(0.12+0.18*sin(f*PI))
+				end += side*span*0.092*f+Vector3.UP*length*0.012
+				_feather(wing,anchor,end,span*0.041,base.darkened(0.19+0.055*cos(j*2.7)))
+				_feather(wing,anchor,anchor.lerp(end,0.64)+Vector3.UP*length*0.027,span*0.039,base.lightened(0.04+0.03*sin(j)))
 		# Rounded fan of overlapping primaries, narrowing toward the wrist.
 		for j in (11 if close else 6):
 			var t := j/(11.0 if close else 6.0)
 			var base_point := elbow.lerp(trailing,t)
 			var point := tip.lerp(trailing,pow(t,1.45))+side*span*(0.018+0.047*sin(t*PI))
+			if close and broad:
+				point += Vector3.BACK*chord*0.34*sin(t*PI)+Vector3.UP*length*0.041*cos(t*PI)
 			var width := (Vector3.BACK+side*0.4)*length*(0.046 if close else 0.08)
 			var feather := base.darkened(0.11+0.21*t)
 			var mid := base_point.lerp(point,0.75)+Vector3.UP*length*0.009
@@ -210,29 +223,44 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 
 static func _tri(s: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,color: Color):
 	if s.has_meta("recipe"): s.get_meta("recipe").append([_tri, a, b, c, color])
+	_facet(s,a,b,c,color)
+
+static func _facet(s: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,color: Color, normal := Vector3.ZERO):
+	# Mirror the camber across the spine while keeping both upper faces lit.
+	if normal.is_zero_approx(): normal = (b-a).cross(c-a).normalized()
+	if normal.y<0.0: normal = -normal
+	normal = Vector3.UP.lerp(normal,0.68).normalized()
 	for p in [a,b,c]:
-		s.set_normal(Vector3.UP)
+		s.set_normal(normal)
 		s.set_color(color.srgb_to_linear())
 		s.add_vertex(p)
 
 # Cambered vanes with rounded ends and a narrow, lighter rachis.
 static func _feather(s: SurfaceTool,base: Vector3,tip: Vector3,width: float,tint: Color):
+	# Store one vane per recipe, so lower tiers can drop the shaft and
+	# round fewer sections without changing the planform or wing joints.
+	if s.has_meta("recipe"): s.get_meta("recipe").append([_feather,base,tip,width,tint])
+	var steps := clampi(roundi(5*MeshKit.density(s)),1,5)
 	var across := (tip-base).cross(Vector3.UP).normalized()*width
 	var prev := base
-	var half := across*0.34
-	for j in 5:
-		var t: float = [0.42,0.76,0.92,0.985,1.0][j]
-		var size: float = [0.89,1.0,0.83,0.42,0.0][j]
+	var half := across*(0.87 if steps==1 else 0.34)
+	for j in steps:
+		var sample_id := ceili((j+1)*5.0/steps)-1
+		var t: float = [0.42,0.76,0.92,0.985,1.0][sample_id]
+		var size: float = [0.89,1.0,0.83,0.42,0.0][sample_id]
 		var mid := base.lerp(tip,t)+Vector3.UP*(width*0.36*sin(t*PI))
 		var edge := across*size
 		for side in [-1,1]:
 			var c := tint.lightened(0.028) if side>0 else tint
 			var a: Vector3 = prev+side*half-Vector3.UP*half.length()*0.22
 			var b: Vector3 = mid+side*edge-Vector3.UP*edge.length()*0.22
-			_tri(s,prev,a,mid,c)
-			if j<4: _tri(s,a,b,mid,c)
-		if j<3:
+			# One normal for both triangles avoids a diagonal seam and
+			# lets SurfaceTool index the shared edge of this vane section.
+			var section := (a-prev).cross(mid-prev).normalized()
+			_facet(s,prev,a,mid,c,section)
+			if j+1<steps: _facet(s,a,b,mid,c,section)
+		if steps==5 and j<3:
 			var shaft := prev+Vector3.UP*width*0.019
-			_tri(s,shaft-across*0.044,shaft+across*0.044,mid+Vector3.UP*width*0.019,tint.lightened(0.14))
+			_facet(s,shaft-across*0.044,shaft+across*0.044,mid+Vector3.UP*width*0.019,tint.lightened(0.14))
 		prev=mid
 		half=edge

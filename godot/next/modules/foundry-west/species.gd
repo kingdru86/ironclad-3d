@@ -4,7 +4,7 @@ extends RefCounted
 # markings, warning (-1 flees, 0 hunts), trigger, speed, silhouette detail.
 const SPECIES := {
 	"BrownBear": ["bear",1.24,"795039",0.34,0.18,0.12,0,10,5,5.4,"hump"],
-	"RedFox": ["fox",0.43,"c65521",0.18,0.16,1.04,0,-1,10,5.4,"brush"],
+	"RedFox": ["fox",0.43,"ac602f",0.18,0.16,1.04,0,-1,10,5.4,"brush"],
 	"Elk": ["deer",1.48,"aa784b",0.23,0.57,0.13,0,10,5,6.2,"crown"],
 	"Badger": ["low",0.34,"787572",0.29,0.01,0.38,0,6,3,3.9,"mask"],
 	"RoeDeer": ["deer",0.76,"af693e",0.19,0.47,0.09,0,-1,13,6.6,"fork"],
@@ -29,7 +29,7 @@ const SPECIES := {
 	"GoldenJackal": ["dog",0.49,"ba8f51",0.19,0.17,0.64,0,-1,10,5.5,"saddle"],
 	"Pronghorn": ["goat",0.92,"be8043",0.18,0.51,0.19,0,-1,14,7,"fork"],
 	"BlackBackedJackal": ["dog",0.44,"b46738",0.17,0.2,0.79,0,-1,10,5.7,"mantle"],
-	"Leopard": ["cat",0.71,"d59a47",0.22,0.12,1.34,7,0,18,6.8,"plain"],
+	"Leopard": ["cat",0.71,"c59355",0.22,0.12,1.34,7,0,18,6.8,"plain"],
 	"MuskOx": ["ox",1.34,"46362b",0.41,0.04,0.14,0,10,5,5,"curl"],
 	"GreyFox": ["fox",0.39,"827974",0.19,0.17,0.92,0,-1,11,5.6,"saddle"],
 	"Caribou": ["deer",1.17,"887365",0.24,0.46,0.2,0,-1,12,6.3,"crown"],
