@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""World clock over real HTTP: signed-in players get the same shared time of day, it follows the
+server's real time, survives a restart without drifting, and the route is gone when the
+module is off. Requires `sh godot/build.sh server`."""
+import gzip
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / 'work'
+WORK.mkdir(exist_ok=True)
+directory = Path(tempfile.mkdtemp(prefix='clock-http-', dir=WORK))
+with socket.socket() as probe:
+    probe.bind(('127.0.0.1', 0))
+    port = probe.getsockname()[1]
+process = None
+
+
+def start(extra=None):
+    global process
+    env = dict(os.environ, DATA_DIR=str(directory), AUTH_STORAGE='json', HTTP_PORT=str(port),
+               PORT='0', **(extra or {}))
+    log = (directory / 'server.log').open('a')
+    process = subprocess.Popen(['godot', '--headless', '--path', str(ROOT / 'godot/build/server')],
+                               env=env, stdout=log, stderr=log)
+    for _ in range(100):
+        if process.poll() is not None:
+            raise RuntimeError((directory / 'server.log').read_text())
+        try:
+            with socket.create_connection(('127.0.0.1', port), timeout=.1):
+                return
+        except OSError:
+            time.sleep(.1)
+    raise RuntimeError('Server readiness timeout')
+
+
+def stop():
+    if process is not None and process.poll() is None:
+        process.terminate()
+        process.wait(timeout=15)
+
+
+def request(path, body=None, token=None, method=None):
+    headers = {'Content-Type': 'application/json'}
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(f'http://127.0.0.1:{port}' + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as response:
+            return response.status, json.load(response)
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.load(exc)
+
+
+
+def clock(token):
+    return request('/v1/world/clock', token=token)
+
+
+try:
+    start()
+    code, result = request('/v1/auth/register', {'username': 'ann', 'password': 'Clock-test-pass-1', 'device': 'a'})
+    token = result['token']
+    code, result = request('/v1/auth/register', {'username': 'bob', 'password': 'Clock-test-pass-1', 'device': 'b'})
+    other = result['token']
+    assert request('/v1/world/clock')[0] == 401, 'signed-out players cannot read it'
+    code, first = clock(token)
+    assert code == 200 and first['ok'] and first['cycle_seconds'] == 500 * 60, first
+    code, second = clock(other)
+    assert abs(second['hour'] - first['hour']) < 0.5 and second['day'] == first['day'], 'every player sees the same time'
+    expected = ((first['server_time'] - 1767225600) % first['cycle_seconds']) / first['cycle_seconds'] * 24
+    assert abs(expected - first['hour']) < 1e-3, (expected, first['hour'])
+    assert abs(first['server_time'] - time.time()) < 5, 'it follows real time'
+    assert first['period'] in ('dawn', 'day', 'dusk', 'night') and first['seconds_to_next'] > 0
+    assert request('/v1/world/clock', {'x': 1}, token)[0] == 404, 'only GET exists'
+    assert request('/v1/world/other', token=token)[0] == 404
+    stop()
+    start()
+    code, again = clock(token)
+    # A restart changes nothing: the clock keeps no state, so the elapsed time is just real time.
+    drift = (again['hour'] - first['hour']) % 24
+    elapsed = again['server_time'] - first['server_time']
+    assert abs(drift - (elapsed / first['cycle_seconds'] * 24) % 24) < 0.01, 'no drift across a restart'
+    stop()
+    catalog = directory / 'catalog.json'
+    catalog.write_text('[]')
+    start({'HTTP_MODULE_CATALOG': str(catalog)})
+    assert request('/v1/world/clock', token=token)[0] == 404, 'the route is gone when the module is off'
+    assert request('/v1/profile', token=token)[0] == 200, 'core still works with the module off'
+    print('PASS: shared world clock follows real time, same for every player, stateless across restart')
+finally:
+    stop()

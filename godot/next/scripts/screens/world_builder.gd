@@ -143,6 +143,7 @@ func build_world():
 	app.add_child(sun)
 	var environment = WorldEnvironment.new()
 	environment.environment = Environment.new()
+	environment.add_to_group("sky_environment")
 	environment.environment.background_mode = Environment.BG_COLOR
 	environment.environment.background_color = Color("#8db7c7")
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR

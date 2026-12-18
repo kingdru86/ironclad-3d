@@ -1,0 +1,29 @@
+{
+  "manifest_version": 2,
+  "id": "world-clock",
+  "name": "World Clock",
+  "version": "1.0.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {},
+  "entrypoint": "res://modules/world-clock/server.gd",
+  "routes": {
+    "prefix": "/v1/world/",
+    "max_request_bytes": 60000
+  },
+  "config": {
+    "defaults": {
+      "cycle_minutes": 500,
+      "daylight_percent": 50,
+      "epoch_unix": 1767225600
+    },
+    "schema": {
+      "cycle_minutes": "int",
+      "daylight_percent": "int",
+      "epoch_unix": "int"
+    }
+  },
+  "migration_namespace": "world-clock"
+}
