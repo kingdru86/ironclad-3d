@@ -19,6 +19,16 @@ parent under `requires`. Changing, replacing or adding a feature means touching 
 - **Tests:** each sub-module is tested on its own, with the parent alone, and with a sibling missing.
 - **Both sides:** a server module and its client module share an id, so a missing server module turns the client off.
 
+## Ask the owner before splitting or merging
+
+When reading code and a module looks like it should be broken into sub-modules, or several small ones should be
+bundled, **stop and ask the owner first**, naming the module, the proposed parts and what stays the same. The owner
+approves or denies. Do not split or merge on your own judgement. This applies to every assistant and to new and
+existing code.
+
+Already approved by the owner (18 Dec 2026): combat, profile, messenger and the rest of social, performance-guard,
+the profile and community bundles, and the realism family.
+
 ## Naming
 
 Parent `combat`, children `combat-critical`, `combat-attack-speed`, `combat-elements`. Realism follows the same

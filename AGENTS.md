@@ -5,7 +5,7 @@ Continue development only in kingdru86/ironclad-3d on `development`. The default
 Never modify the original Ironclad Robot Arena repository during 3D work.
 
 Read docs/MASTER-DEVELOPMENT.md and godot/next/AGENTS.md. Preserve the modular
-Every new system follows docs/MODULE-DESIGN.md: a small parent module with plug-in sub-modules that list the parent under requires.
+Before splitting or merging any module, ask the owner and wait for approval (docs/MODULE-DESIGN.md). Every new system follows docs/MODULE-DESIGN.md: a small parent module with plug-in sub-modules that list the parent under requires.
 architecture, approved Community Hub and supplied artwork. Keep optional modules
 removable and the client/server independent. Test before claiming completion.
 Documentation under docs/design-reference preserves older design context, not
