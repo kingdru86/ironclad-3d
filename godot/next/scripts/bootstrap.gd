@@ -280,8 +280,12 @@ func _show_required_update(version: String, _apk_url: String):
 	panel.add_child(content)
 	add_title("UPDATE REQUIRED", 28, appearance.color_for("#ffe2a0"))
 	add_title("Version %s is required to continue playing." % version, 15, appearance.color_for("#c6d5dc"))
-	add_title("Approve the Android installer, then reopen Ironclad.", 13, appearance.color_for("#75e5d5"))
-	add_button("UPDATE NOW", update_service.open_apk_update)
+	if OS.get_name() == "Windows":
+		add_title("Download the latest Windows launcher, then reopen Ironclad.", 13, appearance.color_for("#75e5d5"))
+		add_button("VIEW RELEASES", func(): OS.shell_open("https://github.com/kingdru86/ironclad-3d/releases"))
+	else:
+		add_title("Approve the Android installer, then reopen Ironclad.", 13, appearance.color_for("#75e5d5"))
+		add_button("UPDATE NOW", update_service.open_apk_update)
 	add_button("CHECK AGAIN", update_service.check_for_updates)
 
 

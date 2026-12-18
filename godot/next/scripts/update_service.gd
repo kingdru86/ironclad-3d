@@ -66,7 +66,7 @@ func _manifest_received(result:int, response_code:int, _headers:PackedStringArra
 	var version=str(manifest.version)
 	var minimum=str(manifest.get("minimum_client_version",CURRENT_VERSION))
 	if _is_newer(minimum,CURRENT_VERSION):
-		status_changed.emit("Required APK update %s is available." % version)
+		status_changed.emit("Required client update %s is available." % version)
 		mandatory_update.emit(version,str(manifest.get("apk_url","")))
 		return
 	if not _is_newer(version,installed_version):
