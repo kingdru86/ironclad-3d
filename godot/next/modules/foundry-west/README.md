@@ -1,4 +1,4 @@
-# Foundry West 1.10.0
+# Foundry West 1.11.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -232,3 +232,23 @@ The module scene test builds every nominal house plan and checks unique
 room arrangements, doors, corridor clearance, the live siding palette,
 plant form coverage and bird meshes. Use a rendered run to verify wind
 and reflections. Headless checks cannot validate their appearance.
+
+## 1.11.0 • Close-range material detail
+
+The Compatibility shaders reuse the existing mipmapped grain and grass
+textures. Timber grain bends around knots on siding, shutters, furniture
+and moving doors. Door grain uses local UVs so the pattern follows the
+hinge. Glass uses the reflected view direction to tint the panes. This
+does not sample the screen. Road grit, stone inclusions, irregular mortar,
+plaster, oxide and roof lips contribute to the surface response.
+
+Tree sprays store distance from the centre fold and position along the
+leaf in UV2. Keep both halves aligned when editing foliage.gd. The first
+UV still holds tint. Crops, grass, flowers and wheat use their existing
+coordinates. Fine lines fade with distance or projected size. Small wave
+normals and high cloud detail move with the existing weather. There are
+no new texture downloads, save formats or gameplay dependencies.
+
+Run the scene test and compare close and distant views in the Compatibility
+renderer. Extra fragment work, especially on dense vegetation, needs
+profiling on target phones.

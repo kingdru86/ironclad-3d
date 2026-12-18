@@ -16,5 +16,10 @@ void fragment(){
 	float vein = smoothstep(0.45,0.5,0.5-abs(UV.x-0.5));
 	float noise_value = texture(grain,(p.xy+p.zy)*0.84+form*0.193).r;
 	ALBEDO = COLOR.rgb*(0.52+0.36*UV.y+0.36*noise_value+vein*0.19)*vec3(0.8+0.044*form,1.0,1.12-0.026*form);
-	ROUGHNESS = 0.89;
+	float lateral = abs(UV.x-0.5);
+	float channels = (UV.y-0.53*lateral)*7.0;
+	float ribs = 1.0-smoothstep(0.01,0.15,abs(fract(channels)-0.5));
+	float sharp = 1.0-smoothstep(0.18,0.62,fwidth(channels));
+	ALBEDO *= 1.0+sharp*(0.3*ribs+0.24*vein+0.36*(noise_value-0.5));
+	ROUGHNESS = 0.89-0.16*vein;
 }

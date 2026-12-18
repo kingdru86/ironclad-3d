@@ -19,6 +19,9 @@ void earth_finish(vec2 metres, float zone, float grain, float grit, float rut, f
 	// Five soil families each transition between a dry and a damp finish.
 	float wet = smoothstep(0.19,0.82,0.5+0.34*sin(metres.x*0.103+metres.y*0.46)+0.48*(grain-0.5));
 	float stones = shingle(metres,grit);
+	float fines = shingle(metres.yx*2.9+0.31,grain)*(1.0-smoothstep(0.015,0.044,fwidth(metres.x)+fwidth(metres.y)));
+	float flakes_mask = smoothstep(0.52,0.76,grit)*smoothstep(0.38,0.61,grain);
+
 	float flakes = smoothstep(0.31,0.62,grain);
 	float crust = 1.0-smoothstep(0.01,0.06,abs(grain-0.4));
 	// Loam, red clay, packed ochre, sandy grit, gravel.
@@ -28,11 +31,14 @@ void earth_finish(vec2 metres, float zone, float grain, float grit, float rut, f
 	colour = mix(colour,vec3(0.282,0.236,0.187),weights.w);
 	float clay = weights.x-weights.y;
 	float aggregate = max(shoulder,0.12+0.26*weights.z+0.62*weights.w);
+	colour *= 1.0-0.27*flakes_mask+0.12*(grit-0.5);
+	colour += vec3(0.24,0.2,0.158)*fines*(0.65+aggregate);
 	colour *= 0.53+0.36*grain+0.36*grit-0.18*rut-0.12*clay*crust;
 	colour = mix(colour,vec3(0.45,0.398,0.33)*(0.5+0.7*grain),aggregate*stones);
 	relief = mix(0.012*flakes,0.009*grain,weights.x) - 0.003*clay*crust;
 	relief += 0.004*grit + 0.005*aggregate*stones - 0.022*rut;
 	colour *= mix(vec3(1.07,1.06,1.03),vec3(0.69,0.73,0.79),wet);
+	relief += 0.003*fines-0.002*flakes_mask;
 	relief *= 1.0-0.32*wet;
 	rough = 0.78-0.24*wet+0.15*weights.y+0.06*grit-0.12*rut;
 }
@@ -104,9 +110,17 @@ void paving_finish(vec2 uv, bool brick, int style, float grain, float grit,
 	float bevel = smoothstep(0.001,radius+wear*grit,distance_in);
 	float mortar = smoothstep(0.001,0.006+wear*grit,distance_in);
 	float chips = smoothstep(0.64,0.80,grit);
-	float pores = 0.64+0.32*grain+0.26*grit-0.15*chips;
+	float pit = smoothstep(0.63,0.81,grit+0.08*batch);
+	float inclusion = abs(0.66*grain+0.34*grit-0.38-0.18*batch);
+	float vein = 1.0-smoothstep(0.008,0.039,inclusion);
+	float broken = (1.0-smoothstep(0.003,0.026,distance_in))*pit;
+	mortar *= 1.0-0.82*broken;
+	float pores = 0.56+0.41*grain+0.33*grit-0.19*chips;
+	pores += (brick ? -0.13*pit : 0.18*vein)-0.18*broken;
+	relief += fade*(0.0006*vein-0.0012*pit-0.0025*broken);
 	vec3 block = colour*tint*pores*(0.81+0.37*batch);
 	vec3 joint = brick ? vec3(0.27,0.206,0.146) : vec3(0.108,0.098,0.082);
+	joint *= 0.68+0.57*grit;
 	colour = mix(colour*tint*0.88,mix(joint,block,mortar),fade);
 	relief += fade*((brick ? 0.004 : 0.008)*bevel+0.003*grain-0.002*chips);
 	rough = 0.97-0.12*bevel+0.035*grit;

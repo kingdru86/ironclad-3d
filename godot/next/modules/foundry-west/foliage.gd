@@ -32,18 +32,22 @@ static func build(species: int) -> ArrayMesh:
 			var mid := base.lerp(end, 0.48)
 			var value := rng.randf_range(0.35, 1.0)
 			_triangle(mesh, base, mid + width + fold, end, value)
-			_triangle(mesh, base, end, mid - width + fold, value * 0.82)
+			_triangle(mesh, base, end, mid - width + fold, value * 0.82,true)
 			if species == 1:
 				_triangle(mesh, base, mid + width * 1.5, mid - width * 1.5, value * 0.93)
 	return mesh.commit()
 
-static func _triangle(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tint: float):
+static func _triangle(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tint: float, reverse := false):
 	var normal := (b - a).cross(c - a).normalized()
 	if normal.y < 0:
 		normal = -normal
 	for v in [a, b, c]:
 		mesh.set_normal(normal.lerp(Vector3.UP, 0.50).normalized())
 		mesh.set_uv(Vector2(tint, 0))
+		# Encode the fold and distance along the leaf independently of tint.
+		var terminal := b if reverse else c
+		var edge := c if reverse else b
+		mesh.set_uv2(Vector2(1 if v==edge else 0,1.0 if v==terminal else (0.0 if v==a else 0.48)))
 		mesh.add_vertex(v)
 
 # A cluster of arching whips. Each leaflet is folded along its own midrib.
@@ -70,6 +74,6 @@ static func willow() -> ArrayMesh:
 					var across: Vector3 = (side+radial*sign_x)*0.012
 					var tone := rng.randf_range(0.48,1.0)
 					_triangle(mesh,tip,mid+across,end,tone)
-					_triangle(mesh,tip,end,mid-across+Vector3.UP*0.008,tone*0.78)
+					_triangle(mesh,tip,end,mid-across+Vector3.UP*0.008,tone*0.78,true)
 			last = tip
 	return mesh.commit()

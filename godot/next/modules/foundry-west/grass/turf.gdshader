@@ -15,6 +15,12 @@ void fragment() {
 	float patch_value = texture(variation, metres * 0.012).r;
 	ALBEDO = texture(albedo_tile, uv).rgb * mix(0.36, 0.58, patch_value);
 	ROUGHNESS = texture(roughness_tile, uv).r;
+	// A rotated, finer sample breaks repetition in the two-metre lawn.
+	float nearby = 1.0-smoothstep(3.0,15.0,length(VERTEX));
+	vec3 thatch = texture(albedo_tile,vec2(-uv.y,uv.x)*2.37+0.24).rgb;
+	float bleached = smoothstep(0.35,0.70,patch_value+0.25*(thatch.g-thatch.r));
+	ALBEDO *= mix(vec3(0.83,1.01,0.92),vec3(1.16,0.98,0.86),bleached);
+	ALBEDO = mix(ALBEDO,thatch*0.48,0.24*nearby);
 	// Project world +X and -Z into view space for the OpenGL +Y detail normal.
 	vec2 slope = texture(normal_tile, uv).rg * 2.0 - 1.0;
 	vec3 detail = mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, -slope.y);
@@ -48,7 +54,9 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS,0.83+0.09*grit,soil);
 		ALBEDO = mix(ALBEDO,earth,soil);
 		detail *= 1.0 - soil * 0.84;
-		relief += soil * (0.05 * furrow + 0.009 * grit);
+		float clods = smoothstep(0.46,0.71,grit+0.15*(dirt-0.5))*nearby;
+		ALBEDO *= 1.0+soil*(0.46*clods-0.13*nearby);
+		relief += soil * (0.05 * furrow + 0.009 * grit + 0.008*clods);
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 u = cross(dy, NORMAL);

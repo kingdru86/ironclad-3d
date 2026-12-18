@@ -17,6 +17,7 @@ func check(ok: bool, message: String):
 		printerr("FAIL: ", message)
 
 func verify():
+	check_materials()
 	check_catalog()
 	check_plant_forms()
 	var bare := Baseline.new()
@@ -248,3 +249,26 @@ func check_catalog():
 			bird.free()
 	check(signatures.size()==225,"distinct room layouts")
 	scene.free()
+
+func check_materials():
+	const Leaves = preload("res://modules/foundry-west/foliage.gd")
+	for species in 16:
+		var mesh := Leaves.willow() if species == 15 else Leaves.build(species)
+		var uv: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+		check(uv.size()==mesh.surface_get_array_len(0),"leaf detail UV count")
+		check(uv.has(Vector2.ZERO) and uv.has(Vector2.DOWN),"leaf midrib from root to tip")
+		check(uv.has(Vector2(1,0.48)),"leaf outer edge")
+	const Door = preload("res://modules/foundry-west/door.gd")
+	var room := Node3D.new()
+	var grain := NoiseTexture2D.new()
+	var door := Door.new()
+	door.install(room,Vector3.ZERO,1,Color.BROWN,grain)
+	var boards := 0
+	for piece in door.hinge.get_children():
+		var mat = piece.material_override
+		if mat is ShaderMaterial:
+			boards += 1
+			check(mat.get_shader_parameter("grain")==grain,"door reuses world grain")
+			check(mat.get_shader_parameter("extent")==Vector2(piece.mesh.size.x,piece.mesh.size.y),"board grain scale")
+	check(boards==9,"seven boards and two braces")
+	room.free()

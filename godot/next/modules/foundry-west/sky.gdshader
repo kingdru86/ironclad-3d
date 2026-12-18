@@ -10,6 +10,8 @@ void sky() {
 	skyblue += vec3(1.0,0.82,0.55)*(0.18*pow(angle,12.0)+1.35*pow(angle,520.0)+8.0*smoothstep(0.99977,0.99986,angle));
 	vec2 uv = ray.xz/(elevation+0.095)*0.055 - vec2(0.0014,0.00051)*TIME;
 	float cloud = texture(cloud_noise,uv).r*0.62 + texture(cloud_noise,uv*2.45+0.27).r*0.26 + texture(cloud_noise,uv*6.3).r*0.12;
+	float wisp = texture(cloud_noise,uv*vec2(7.4,16.3)+0.52).r-0.5;
+	cloud += 0.087*wisp*smoothstep(0.12,0.43,elevation);
 	float rim = texture(cloud_noise,uv+sun.xz*0.011).r;
 	float cover = smoothstep(0.48,0.68,cloud)*smoothstep(0.015,0.24,elevation);
 	vec3 light = mix(vec3(0.48,0.57,0.69),vec3(1.48,1.42,1.30),smoothstep(-0.28,0.23,cloud-rim));

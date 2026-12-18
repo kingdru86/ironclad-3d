@@ -13,5 +13,9 @@ void fragment() {
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	float ridge = 1.0 - smoothstep(0.0, 0.14, abs(UV.x - 0.5));
 	ALBEDO = COLOR.rgb * (0.26 + 0.46 * UV.y) * (0.88 + 0.15 * UV.x + 0.13 * ridge);
-	ROUGHNESS = 0.83;
+	float visible = 1.0-smoothstep(0.09,0.38,fwidth(UV.x));
+	float stripes = sin(UV.x*19.0+UV.y*0.83);
+	float straw = smoothstep(0.74,1.0,UV.y);
+	ALBEDO *= vec3(1.0+0.22*straw,1.0,1.0-0.18*straw)*(1.0+visible*(0.13*stripes+0.22*ridge));
+	ROUGHNESS = 0.84-0.15*ridge;
 }

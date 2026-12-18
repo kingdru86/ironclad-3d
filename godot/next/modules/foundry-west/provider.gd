@@ -132,7 +132,7 @@ func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := "", lay
 		Detail.barrel(g, face + Vector3(-2.37,0,front*1.08))
 	g.footprints.append(Rect2(Vector2(p.x, p.z) - Vector2(w, d) / 2, Vector2(w, d)))
 	if open:
-		preload("res://modules/foundry-west/door.gd").new().install(g.root,face,front,Timber)
+		preload("res://modules/foundry-west/door.gd").new().install(g.root,face,front,Timber,g.material.get_shader_parameter("grain"))
 		var door := WorldConfig.STANDARD_DOOR
 		var wing := (w - door.x) / 2
 		for side in [-1, 1]:

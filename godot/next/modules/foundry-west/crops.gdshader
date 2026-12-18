@@ -49,6 +49,8 @@ void fragment() {
 	vec3 rind_normal = NORMAL;
 	NORMAL = normalize(mix(up,face * sign(dot(up,face)),0.42));
 	float speck = texture(grain,pos.xy + pos.zy*0.81).r;
+	float pores = texture(grain,(pos.xy+pos.zy*0.51)*6.4).r-0.5;
+	float nearby = 1.0-smoothstep(2.0,9.0,length(VERTEX));
 	float rib = 1.0-smoothstep(0.0,0.095,abs(UV.x-0.5));
 	vec3 leaf = mix(vec3(0.068,0.192,0.035),vec3(0.174,0.249,0.041),corn);
 	if (species > 1.5) {
@@ -103,9 +105,13 @@ void fragment() {
 		float line = corn > 0.5 ? UV.x*13.0 : (axial-side*0.45)*8.0;
 		float vein = 1.0-smoothstep(0.015,0.105,abs(fract(line)-0.5));
 		ALBEDO *= vec3(1.0+tint_shift,1.0+0.48*tint_shift,1.0-tint_shift);
-		ALBEDO *= 0.88 + axial*0.17 + detail*(0.18*vein+0.2*rib);
+		ALBEDO *= 0.88 + axial*0.17 + detail*(0.31*vein+0.31*rib);
+		ALBEDO *= 1.0+nearby*(0.58*pores+0.26*side);
+		ROUGHNESS -= 0.16*rib;
 	} else if (UV.y > 1.5 && UV.y < 8.5) {
 		ALBEDO *= vec3(1.0+tint_shift,1.0-tint_shift*0.66,1.0);
+		ALBEDO *= 1.0+nearby*(0.53*pores+0.32*(speck-0.5));
+		ROUGHNESS += 0.17*nearby*pores;
 		if (species == 3.0) {
 			ALBEDO *= 0.84+texture(grain,pos.xy*7.0+pos.zy*4.0).r*0.3;
 		}

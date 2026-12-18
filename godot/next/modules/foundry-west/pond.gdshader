@@ -25,13 +25,18 @@ void vertex(){
 void fragment(){
 	vec2 drift = vec2(0.14,0.05)*TIME;
 	vec2 chop = vec2(texture(noise_map,position_xz*vec2(0.23,0.11)-drift).r,texture(noise_map,position_xz.yx*0.31-drift.yx*1.44).r)-0.5;
-	vec2 slope = gradient+chop*0.24*smoothstep(0.0,0.28,depth);
+	vec2 short_wave = vec2(texture(noise_map,position_xz*vec2(1.26,0.44)-drift*1.9).r,
+		texture(noise_map,position_xz.yx*vec2(1.1,0.51)-drift.yx*1.7).r)-0.5;
+	float nearby = 1.0-smoothstep(4.0,23.0,length(VERTEX));
+	vec2 slope = gradient+(chop*0.29+short_wave*0.27*nearby)*smoothstep(0.0,0.28,depth);
 	vec3 n = normalize(vec3(-slope.x,1.0,-slope.y));
 	NORMAL = mat3(VIEW_MATRIX)*n;
 	float fresnel = pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0);
 	vec3 water = mix(vec3(0.22,0.28,0.17),vec3(0.014,0.117,0.14),smoothstep(0.0,0.77,depth+chop.x*0.09));
 	float foam = 1.0-smoothstep(0.0,0.09,abs(depth-0.08+chop.y*0.17));
+	foam *= smoothstep(0.11,0.62,0.43+short_wave.x+chop.x);
 	ALBEDO = mix(water,vec3(0.16,0.31,0.39),fresnel)+vec3(foam*0.075);
-	ROUGHNESS = 0.24+0.09*chop.x;
+	ALBEDO *= 1.0+0.22*nearby*short_wave.y;
+	ROUGHNESS = 0.24+0.09*chop.x+0.1*short_wave.x*nearby;
 	SPECULAR = 0.62;
 }
