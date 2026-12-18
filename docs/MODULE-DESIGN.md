@@ -1,0 +1,55 @@
+# Module design standard: parent modules with plug-in sub-modules
+
+Decided by the owner on 18 Dec 2026 and binding for every new system.
+
+## The rule
+
+Every system is a **parent module** that owns the basics and a small, stable surface for others to plug into.
+Everything beyond the basics is a **sub-module**: its own folder, manifest, tests and on/off switch, listing the
+parent under `requires`. Changing, replacing or adding a feature means touching one sub-module, never the whole system.
+
+- **Parent:** small. Holds shared settings, the shared data shape and the extension points. It works alone.
+- **Sub-module:** one job. `requires` its parent (and nothing else it can avoid). Registers with the parent when
+  enabled and unregisters when disabled. Removing it loses no data that other modules need.
+- **Between sub-modules:** no direct calls. They talk through the parent's extension points, or through a named
+  service (`provides` / `uses`) that may be missing. A missing service means "do nothing", never an error.
+- **Switching off:** a parent cannot be switched off while a sub-module runs (the host refuses). Removing a parent
+  leaves its sub-modules off and the rest of the game running.
+- **Core files:** adding a sub-module never edits a core file or its parent.
+- **Tests:** each sub-module is tested on its own, with the parent alone, and with a sibling missing.
+- **Both sides:** a server module and its client module share an id, so a missing server module turns the client off.
+
+## Naming
+
+Parent `combat`, children `combat-critical`, `combat-attack-speed`, `combat-elements`. Realism follows the same
+pattern: `realism` with `realistic-time`, `realistic-spawns` (later weather, water, plants).
+
+## Worked example
+
+`realism` (parent) → `realistic-time` (provides the `realism.clock` service) → `realistic-spawns` (uses it).
+Remove the clock and spawns hide nothing; remove the parent and both stay off.
+
+## Plan to bring existing modules to the standard
+
+One module per commit, behaviour unchanged, its tests kept green, most valuable first.
+
+| Order | Module | Parent keeps | Sub-modules to split out |
+|---|---|---|---|
+| 1 | combat (on the combat branch, not yet merged here) | hit, damage, health, death, respawn | critical, attack-speed, stats, elements (per realm), mana-magic, classes, progression |
+| 2 | performance-guard (client) | profile detection, settings storage | fps-guard, graphics-presets, lod-tools, battle-test |
+| 3 | messenger (client 1,224 lines) | conversation list, send and read | chat-window, desktop-popout, reports, typing/receipts |
+| 4 | notifications | store and read state | bell UI, per-type rules, delivery |
+| 5 | activity-center | activity feed | posts, comments and reactions, feed filters |
+| 6 | chatrooms | rooms and members | moderation, history |
+| 7 | staff-console | permission gate | accounts, reports, modules, audit |
+| 8 | groups, events, library, showcase | core records | visibility rules, display modes |
+| 9 | profile-media, profile-avatars, presence | core records | uploads, portraits, status |
+
+Combat is first because the owner will add stats, elements, critical strikes, attack speed and mana next, but its code
+lives on another branch, so the new parent and children are built fresh here as `combat` modules and joined later by a
+small hookup, not a rewrite.
+
+## What not to do
+
+Do not split for its own sake: a 40-line module stays one module. A split is justified when a part can change,
+be switched off, or be replaced on its own.
