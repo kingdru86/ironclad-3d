@@ -57,6 +57,22 @@ then `time/` and `spawns/`. The catalog lists each manifest by its path (`res://
 so a part keeps its own id, switch, routes and stored data wherever its folder is. `tools/modules.py remove` finds a
 module by id, not by folder. Ten small font modules would sit as `modules/fonts/<name>/` under one `fonts` parent.
 
+## Profile: a parent that other modules add sections to
+
+`profile` is a parent module whose extension point is the **profile section**. A sub-module adds one section to
+every profile: a crown for a PvP champion, a mount, a 3D rendering of a crown, a seasonal badge, a holiday frame.
+Parts that ship with the family: avatars, media (uploads), presence.
+
+How a section works (design, not yet built):
+- The parent keeps the profile and its layout. A section sub-module registers `{id, label, slot, order}` with it and
+  supplies the data for a given account and the widget that draws it. The profile shows the sections that are on.
+- The server side of a section owns its own stored data (for example the crowns an account has won) and answers a
+  "what does this account show" question. The parent never reads a section's data directly.
+- Each section has its own switch, and an optional **schedule** in its config: `active_from` and `active_until`
+  dates, with `yearly: true` for holidays and seasons. Outside the schedule the section is hidden from every profile and
+  its data is kept, so it comes back next season with nothing lost.
+- Remove a section and profiles simply lose that box. The profile itself and every other section keep working.
+
 ## Bundling tiny modules (owner decision, 18 Dec 2026)
 
 A module too small to stand on its own is folded into a family parent instead of staying a lone file. A family parent
