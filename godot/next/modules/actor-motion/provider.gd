@@ -1,6 +1,6 @@
 extends RefCounted
 
-const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"RustHound"}
+const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"RustHound", "infected_RustHound":"RustHound", "undead_walker":"ScrapRaider"}
 const LOOPING := ["Idle", "Walk", "Run", "Fall"]
 var actors := {}
 var scenes := {}
@@ -41,6 +41,16 @@ func _install(anchor: Node3D, kind: String) -> void:
 		if part is MeshInstance3D and part.visible:
 			originals.append(part)
 			part.hide()
+	if kind in ["infected_RustHound","undead_walker"]:
+		for part in model.find_children("*","MeshInstance3D",true,false):
+			for i in part.mesh.get_surface_count():
+				var source = part.get_active_material(i)
+				if source is StandardMaterial3D:
+					var decay = source.duplicate()
+					decay.albedo_color = Color("859a78")
+					decay.emission_enabled = true
+					decay.emission = Color("381313")
+					part.set_surface_override_material(i,decay)
 	anchor.add_child(model)
 	var yaw := PI if kind == "player" else 0.0
 	model.rotation.y = yaw

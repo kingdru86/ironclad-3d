@@ -187,7 +187,8 @@ func _apply_snapshot(message: Dictionary) -> void:
 		if monsters.has(id) and monsters[id].kind != str(row.get("k", "")):
 			_remove_monster(id)
 		if not monsters.has(id):
-			var avatar := MonsterAvatar.new(id, str(row.get("k", "")), str(row.get("n", "Monster")).substr(0, 32))
+			var code := str(row.get("k", ""))
+			var avatar := MonsterAvatar.new(id, code, str(row.get("n", "Monster")).substr(0, 32), _visual(code,id))
 			_app.world_root.add_child(avatar)
 			monsters[id] = avatar
 			avatar.set_selected(id == target_id)
@@ -199,6 +200,17 @@ func _apply_snapshot(message: Dictionary) -> void:
 	for id in monsters.keys():
 		if not seen.has(id):
 			_remove_monster(id)
+
+
+# Only enabled trusted providers may resolve a network kind. Never load a network path.
+func _visual(code: String, id: int) -> Node3D:
+	for entry in _app.module_manager.list_modules():
+		if entry.state=="enabled" and "monster_visuals" in entry.capabilities:
+			var provider = _app.module_manager.modules[entry.id].provider
+			if provider != null and provider.has_method("monster_visual"):
+				var visual = provider.monster_visual(code,id)
+				if visual is Node3D: return visual
+	return null
 
 
 func _show_hit(message: Dictionary) -> void:
@@ -214,6 +226,8 @@ func _show_hit(message: Dictionary) -> void:
 		_float_text(where + Vector3(randf_range(-0.4, 0.4), 0, 0), str(int(message.get("amount", 0))) + ("!" if crit else ""), color, 34 if crit else 26, 2.2)
 	var source := str(message.get("src", ""))
 	var target := str(message.get("dst", ""))
+	if source.begins_with("m") and monsters.has(int(source.substr(1))):
+		monsters[int(source.substr(1))].confirmed_attack(where)
 	_visual_event(source, "Attack", where)
 	if not bool(message.get("dodged", false)) and int(message.get("amount", 0)) > 0:
 		_visual_event(target, "Hurt")

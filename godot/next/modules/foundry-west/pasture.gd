@@ -71,7 +71,7 @@ func _process(delta):
 		necks[i].rotation.z = -smoothstep(-0.62,0.78,sin(phase))*float(necks[i].get_meta("bend"))+0.035*sin(5.0*phase)
 		necks[i].rotation.y = 0.16*sin(phase*1.4)
 
-func _animal(kind: String, spec: Array):
+func _animal(kind: String, spec: Array, infected := false):
 	var horse := kind in ["horse","donkey"]
 	var fur := Color(spec[3])
 	var skin := Color("59463d") if kind=="sheep" else fur
@@ -250,7 +250,7 @@ func _animal(kind: String, spec: Array):
 		MeshKit._part(head,eye,Vector3(0.049,0.035,0.038),Color("19120e"),9)
 		MeshKit._part(head,eye+out*0.024,Vector3(0.03,0.027,0.022),iris)
 		var pupil := Vector3(0.009,0.022,0.01) if kind=="cat" else Vector3(0.024,0.013,0.014)
-		MeshKit._part(head,eye+out*0.037,pupil,Color("08070a"))
+		MeshKit._part(head,eye+out*0.037,pupil,Color.MAGENTA if infected else Color("08070a"))
 		MeshKit._part(head,eye+out*0.049+Vector3(0.004,0.011,0),Vector3.ONE*0.006,Color.WHITE)
 		for j in 6:
 			var root := eye+Vector3(-0.036+j*0.012,0.027,side*0.017)

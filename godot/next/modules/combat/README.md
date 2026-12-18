@@ -24,3 +24,15 @@ The 75-bone Carrion model faces +Z. Attack snapshots carry clip, serial, elapsed
 ## Combat 0.1.2
 
 The optional actor-motion module can animate the Raider, Hound and player figures. Combat supplies actor_visuals anchors and emits actor.action on the event bus for confirmed attacks, hurt reactions and the local player's defeat and recovery. Gameplay also works with the original figures.
+
+## 0.1.3 • Optional monster visuals
+
+An enabled client provider declaring monster_visuals can implement
+monster_visual(kind: String, id: int) -> Node3D. Accept only known IDs and
+return null to decline. The first returned node faces +Z. Combat owns it,
+turns it, positions it on the terrain, and frees it on replacement or removal.
+Optional bar_height metadata raises the UI. Optional drive(delta, speed)
+receives visual speed in m/s. strike() plays on confirmed attacks, including
+dodges. Neither method decides hits. Unknown kinds retain the placeholder.
+The server needs no model files. Use a matching Foundry West map for the
+shipped server positions.

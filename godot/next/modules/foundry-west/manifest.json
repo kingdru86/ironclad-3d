@@ -1,10 +1,10 @@
 {
   "id": "foundry-west",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "core_api_min": 1,
   "core_api_max": 1,
   "dependencies": ["core-world"],
-  "capabilities": ["world_environment"],
+  "capabilities": ["world_environment","monster_visuals"],
   "client_entrypoint": "res://modules/foundry-west/provider.gd",
   "server_entrypoint": "",
   "migration_namespace": "foundry_west"

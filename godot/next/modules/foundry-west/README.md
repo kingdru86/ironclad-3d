@@ -1,4 +1,4 @@
-# Foundry West 1.18.0
+# Foundry West 1.19.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -415,3 +415,20 @@ reference, not a runtime distance switch. Run both tests from godot/next:
 
 The latter compares all 240 mesh pairs, exercises encounter responses,
 and checks streaming. Device-specific frame times remain unmeasured.
+
+## 1.19.0 • Infected animals
+
+In online play the monster_visuals provider builds 40 wild mammal,
+10 stock and 15 bird counterparts. Actor Motion supplies one extra
+infected Rust Hound. Carrion already has its own combat model. The
+server chooses each encounter. Healthy scenery, pasture routines and
+local exploration remain independent of combat and work offline.
+Animals do not transform or move into the city paddock.
+
+The infection shader uses local-space mottling, cuts, and surface relief.
+Wild animals reuse the six body builds, selected by stable spawn ID, and
+animate from replicated displacement. Local AI never drives a combat body.
+Bird wings and dives are visual. The horse uses its imported skeleton.
+Other stock use a simple neck lunge and body bounce. All animal kinds
+use existing hit, XP, death and respawn handling. No new loot tables.
+Run tests/combat_client_test.gd from a full checkout for the snapshot test.

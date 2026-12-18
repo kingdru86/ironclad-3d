@@ -13,3 +13,9 @@ The actor.action event carries key, action and optional focus in world coordinat
 ## Verification
 
 From godot/next after import, run Godot with --headless --script modules/actor-motion/test.gd. It checks all four local and replicated slots, skeleton counts, clips, combat cues, movement transitions and disable/re-enable behavior.
+
+## 1.0.1 • Undead actors
+
+The infected Rust Hound and ordinary walker reuse the Rust Hound and
+Scrap Raider rigs with per-instance discolored materials. Disabling this
+module restores the default combat shapes. Tests include both new aliases.

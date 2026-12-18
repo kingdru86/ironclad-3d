@@ -116,6 +116,9 @@ func advance(dt: float, target: Vector2):
 	position = Vector3(point.x,0.025,point.y)
 	if not visible:
 		return
+	pose(dt,travel,pace)
+
+func pose(dt: float, travel: float, pace: float):
 	var reverse := state == State.RECOVER
 	var running := smoothstep(1.6,5.0,pace)
 	var cycle := lerpf(1.06,2.35 if heavy_build else 2.95,running)

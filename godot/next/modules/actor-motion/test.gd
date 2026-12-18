@@ -27,10 +27,12 @@ func _verify() -> void:
 	var remote := Remote.new("Peer", "Warrior", 9)
 	var hound := Monster.new(2,"rust_hound","Hound")
 	var raider := Monster.new(3,"scrap_raider","Raider")
-	for actor in [remote, hound, raider]:
+	var infected := Monster.new(4,"infected_RustHound","Zombie Rust Hound")
+	var walker := Monster.new(5,"undead_walker","Zombie")
+	for actor in [remote, hound, raider, infected, walker]:
 		root.add_child(actor)
 	provider.app_tick(0.1,self)
-	check(provider.actors.size() == 4, "local, remote, hound and raider")
+	check(provider.actors.size() == 6, "local, remote, hound and raider")
 	for item in provider.actors.values():
 		var rig: Skeleton3D = item.model.find_children("*","Skeleton3D",true,false)[0]
 		check(rig.get_bone_count() == 75, "bone count")
@@ -66,7 +68,7 @@ func _verify() -> void:
 	manager.modules["actor-motion"].provider.app_tick(0.1,self)
 	check(not player.model.get_child(0).visible,"restore rig")
 	manager.disable("actor-motion")
-	for actor in [remote,hound,raider,player]:
+	for actor in [remote,hound,raider,infected,walker,player]:
 		actor.free()
 	print("Actor motion failures: ", failures)
 	quit(1 if failures else 0)

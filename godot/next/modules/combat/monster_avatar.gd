@@ -29,7 +29,9 @@ var _bar := Label3D.new()
 var _ring := MeshInstance3D.new()
 
 
-func _init(monster_id: int, kind_id: String, shown_name: String) -> void:
+var visual: Node3D
+
+func _init(monster_id: int, kind_id: String, shown_name: String, custom: Node3D = null) -> void:
 	id = monster_id
 	kind = kind_id
 	name = "Monster%d" % monster_id
@@ -37,7 +39,11 @@ func _init(monster_id: int, kind_id: String, shown_name: String) -> void:
 	_body.set_meta("actor_kind", kind_id)
 	_body.add_to_group("actor_visuals")
 	add_child(_body)
-	_build_body(kind_id)
+	visual = custom
+	if visual:
+		_body.add_child(visual)
+	else:
+		_build_body(kind_id)
 	for label in [_name, _bar]:
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.pixel_size = 0.005
@@ -59,7 +65,18 @@ func _init(monster_id: int, kind_id: String, shown_name: String) -> void:
 	_ring.position.y = 0.05
 	_ring.visible = false
 	add_child(_ring)
+	if visual:
+		_bar.position.y = float(visual.get_meta("bar_height",2.0))
+		_name.position.y = _bar.position.y+0.25
 	set_life(1, 1)
+
+
+func confirmed_attack(where: Vector3):
+	if visual and visual.has_method("strike"):
+		var offset := where-global_position
+		if Vector2(offset.x,offset.z).length()>0.01:
+			_body.rotation.y = atan2(offset.x,offset.z)
+		visual.strike()
 
 
 func set_target(where: Vector3) -> void:
@@ -92,6 +109,8 @@ func _process(delta: float) -> void:
 	else:
 		position = position.lerp(goal, 1.0 - exp(-FOLLOW_RATE * delta))
 	var heading := Vector2(goal.x - position.x, goal.z - position.z)
+	if visual and visual.has_method("drive"):
+		visual.drive(delta,minf(8.0,position.distance_to(before)/maxf(delta,0.001)))
 	if _anim:
 		_move_carrion(delta, before, heading)
 	elif heading.length() > 0.02:

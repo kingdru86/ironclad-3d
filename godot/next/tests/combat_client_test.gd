@@ -174,6 +174,25 @@ func verify() -> void:
 	world.session = 2
 	combat.app_tick(0.016, app)
 	check(world.ops("join").size() == 2, "a new world session joins combat again")
+	# Exercise the server's actual type ids and same-slot replacements.
+	var server_path := ProjectSettings.globalize_path("res://../server/modules/combat/manifest.json")
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(server_path)).config.defaults
+	var count := 0
+	for group in cfg.spawns:
+		for code in group.get("variants",{}):
+			if code=="infected_RustHound": continue # actor-motion rig
+			world.deliver({"op":"snap","mobs":[{"id":8,"k":code,"n":group.variants[code],"p":[-245,0,0],"hp":45,"max":45}]})
+			var mob = combat.monsters[8]
+			check(mob.kind==code and mob.visual!=null,"mapped "+code)
+			if mob.visual:
+				mob.confirmed_attack(Vector3(-244,0,0))
+				mob.visual.drive(0.12,3.0)
+				check(mob.visual.attack>0 and mob.visual.find_children("*","MeshInstance3D",true,false).size()>0,"attack "+code)
+			count += 1
+	check(count==65,"all wildlife, birds and paddock species")
+	check(combat._visual("infected_../unknown",1)==null,"unknown kinds never load paths")
+	world.deliver({"op":"snap","mobs":[]})
+	await process_frame
 	if failures == 0:
 		print("PASS: combat client targeting, attacks, hits, life, death and respawn")
 	quit(0 if failures == 0 else 1)
