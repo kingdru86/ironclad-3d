@@ -39,7 +39,7 @@ func verify() -> void:
 
 	check(guard.profile_for(2048, 6, "Apple A11 GPU", true) == "LOW", "an iPhone 8 is a legacy phone")
 	check(guard.profile_for(5600, 8, "Adreno (TM) 640", true) == "MID", "a Galaxy S10 is mid range")
-	check(guard.profile_for(7400, 8, "Mali-G76", true) == "MID", "an 8 GB Galaxy S10+ is mid range")
+	check(guard.profile_for(7400, 8, "Adreno (TM) 740", true) == "ULTRA", "an 8 GB Galaxy S23+ (about 7.4 GB reported) is ultra")
 	check(guard.profile_for(3000, 8, "Mali-G52", true) == "LOW", "a low-end GPU is a legacy phone")
 	check(guard.profile_for(8000, 8, "Apple M1", true) == "ULTRA", "a high-memory tablet scales up")
 	check(guard.profile_for(16000, 4, "NVIDIA", false) == "ULTRA", "a PC with 4 cores scales up")

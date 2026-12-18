@@ -33,7 +33,7 @@ signal quality_tier_changed(new_tier: String, current_threshold: float)
 @export var max_lod_threshold: float = 5.0
 
 @export_group("Hardware Detection Baselines")
-@export var ultra_ram_mb: int = 7500
+@export var ultra_ram_mb: int = 7000
 @export var mid_ram_mb: int = 4500
 @export var min_cpu_cores_for_ultra: int = 6
 

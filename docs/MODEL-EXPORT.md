@@ -7,7 +7,7 @@ The `performance-guard` module lets one model file serve phones, tablets and PCs
 |---|---|---|---|
 | LOW | iPhone 8 and older, any phone with under 4.5 GB RAM or a low-end GPU | coarse (threshold 2.5) | balanced (1.25) |
 | MID | Galaxy S10 class phones, most tablets | balanced (1.25) | high (0.65) |
-| ULTRA | tablets and PCs with 7.5 GB+ RAM (PCs need 4 cores, phones 6) | high (0.65) | ultra (0.25) |
+| ULTRA | phones, tablets and PCs with about 8 GB of RAM or more (7 GB reported) (PCs need 4 cores, phones 6) | high (0.65) | ultra (0.25) |
 
 The iPhone 8 and Galaxy S10 are the oldest phones the game targets. Thresholds are the supplied starting values and are untuned until tested on real devices.
 
