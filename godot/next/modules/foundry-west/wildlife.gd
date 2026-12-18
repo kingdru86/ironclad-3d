@@ -1,25 +1,59 @@
 extends Node3D
 
 const Beast = preload("res://modules/foundry-west/beast.gd")
-# Home, defensive warning distance (zero for hunters), pursuit radius, speed, shoulder height, coat
-const HABITATS := {
-	"BrownBear": [Vector2(-362,-122), 10.0, 5.0, 5.4, 1.24, "795039"],
-	"WildBoar": [Vector2(-362,108), 8.0, 4.0, 5.8, 0.86, "594439"],
-	"TimberWolf": [Vector2(-622,115), 0.0, 17.0, 6.1, 0.81, "827e75"],
-	"Cougar": [Vector2(-622,-110), 0.0, 20.0, 6.7, 0.73, "bf844f"]
-}
+const Catalog = preload("res://modules/foundry-west/species.gd")
 var player: CharacterBody3D
+var habitats := {}
+var forms := {}
+var active := {}
+var texture: Texture2D
 
 func populate(grain: Texture2D):
-	for species in HABITATS:
-		var actor := Beast.new()
-		actor.name = species
-		add_child(actor)
-		actor.setup(species,HABITATS[species],grain)
+	texture = grain
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	# Ten clearings per lane. Keep original encounters in their old homes.
+	var i := 0
+	for x in [-362,-622,-482,-738]:
+		for z in [-134,-108,-82,-56,-30,30,56,82,108,134]:
+			var kind: String = Catalog.SPECIES.keys()[i]
+			var location := Vector2(x,z)
+			if kind=="BrownBear": location.y = -122
+			if kind=="TimberWolf": location.y = 115
+			if kind=="Cougar": location.y = -110
+			if x==-482 and abs(z)==30: location.x = -477
+			habitats[kind] = location
+			forms[kind] = rng.randi_range(0,5)
+			i += 1
+
+func spawn(kind: String):
+	if active.has(kind): return active[kind]
+	var actor := Beast.new()
+	actor.name = kind
+	add_child(actor)
+	actor.setup(kind,habitats[kind],texture,forms[kind])
+	active[kind] = actor
+	return actor
+
+func stream(target: Vector2):
+	var nearest := ""
+	var best := 75.0
+	for kind in habitats:
+		var d := target.distance_to(habitats[kind])
+		if active.has(kind):
+			if d>95:
+				active[kind].queue_free()
+				active.erase(kind)
+		elif d<best:
+			best = d
+			nearest = kind
+	if nearest!="":
+		spawn(nearest)
 
 func _physics_process(delta):
 	if not is_instance_valid(player) or not player.enabled:
 		return
 	var target := Vector2(player.position.x,player.position.z)
-	for actor in get_children():
+	stream(target)
+	for actor in active.values():
 		actor.advance(delta,target)

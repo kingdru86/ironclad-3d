@@ -7,10 +7,10 @@ static func _part(s: SurfaceTool,p: Vector3,r: Vector3,c: Color, steps := 6):
 		var b := PI*(j+1)/steps
 		_ring(s,p+Vector3.UP*r.y*cos(a),p+Vector3.UP*r.y*cos(b),Vector3.RIGHT*r.x,Vector3.BACK*r.z,sin(a),sin(b),c,p,r,steps*2-2)
 
-static func _link(s: SurfaceTool,a: Vector3,b: Vector3,r: float,t: float,c: Color):
+static func _link(s: SurfaceTool,a: Vector3,b: Vector3,r: float,t: float,c: Color, sides := 10):
 	var axis := (b-a).normalized()
 	var u := axis.cross(Vector3.UP if absf(axis.z)>0.95 else Vector3.BACK).normalized()
-	_ring(s,a,b,u,axis.cross(u),r,t,c,Vector3.ZERO,Vector3.ZERO)
+	_ring(s,a,b,u,axis.cross(u),r,t,c,Vector3.ZERO,Vector3.ZERO,sides)
 
 static func _ring(s: SurfaceTool,a: Vector3,b: Vector3,u: Vector3,v: Vector3,r: float,t: float,c: Color,center: Vector3,radii: Vector3, count := 10):
 	s.set_color(c.srgb_to_linear())

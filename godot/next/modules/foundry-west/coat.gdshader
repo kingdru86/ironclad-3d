@@ -5,6 +5,7 @@ uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform bool torso = false;
 uniform bool dark_legs = false;
 uniform int pattern = 0;
+uniform float mark_offset = 0.0;
 varying vec3 local_pos;
 void vertex() {
 	local_pos = VERTEX;
@@ -30,6 +31,18 @@ void fragment() {
 		// Countershading and darker fetlocks follow the animal, not the sun.
 		tone *= mix(vec3(1.26,1.19,1.11),vec3(0.92,0.94,0.98),smoothstep(0.74,1.4,local_pos.y));
 		if (dark_legs) tone *= 0.23+0.77*smoothstep(0.35,0.84,local_pos.y+0.14*(curl-0.5));
+	}
+	if (pattern==8) {
+		float mantle = smoothstep(0.75,0.91,local_pos.y+0.08*(curl-0.5)-0.20*local_pos.x*local_pos.x);
+		tone *= 1.0-0.80*mantle;
+	} else if (pattern==9) {
+		tone *= 1.0-0.83*smoothstep(-0.25,0.25,sin(31.0*local_pos.x+0.5*curl));
+	} else if (pattern>=5) {
+		vec2 cell = fract(uv*vec2(6.0,7.0)+mark_offset+0.42*vec2(mottle,curl))-0.5;
+		float radius = length(cell);
+		float mask = (1.0-smoothstep(0.19,0.25,radius))*smoothstep(0.53,0.76,local_pos.y);
+		if (pattern==7) mask *= smoothstep(0.08,0.15,radius);
+		tone = mix(tone,pattern==6 ? vec3(0.86,0.76,0.54) : vec3(0.025,0.016,0.01),mask);
 	}
 	if (pattern==1) {
 		// Fleece has irregular curls rather than parallel guard hairs.

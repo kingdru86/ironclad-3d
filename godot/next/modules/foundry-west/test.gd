@@ -394,8 +394,9 @@ func check_light(clock):
 
 func check_wildlife(pack, player):
 	const Beast = preload("res://modules/foundry-west/beast.gd")
-	check(pack.player==player and pack.get_child_count()==4,"wildlife bound on world entry")
-	for animal in pack.get_children():
+	check(pack.player==player and pack.habitats.size()==40,"wildlife bound on world entry")
+	for species in ["BrownBear","WildBoar","TimberWolf","Cougar"]:
+		var animal = pack.spawn(species)
 		var defensive: bool = animal.name in ["BrownBear","WildBoar"]
 		var approach: Vector2 = animal.home + Vector2.DOWN*(7 if defensive else 15)
 		animal.advance(0.05,approach)

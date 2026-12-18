@@ -386,3 +386,32 @@ warning, then approach again and watch the transition into pursuit.
 ## 1.18.0 • South Paddock horse
 
 The bay horse uses a 75-joint skeleton with a short walking circuit, grazing, pawing, alert poses, idle breathing and tail swishes. Visit the fenced paddock at X -24, Z 56. Trot and Gallop remain available in the GLB for open spaces. This decorative animal pauses when the camera is more than 70 m away. The other nine stock species retain their procedural animation.
+## 1.18.0 • Wildlife roster
+
+The four original encounters are part of 40 wild mammal species in species.gd.
+Each has six procedural forms sharing a body profile and animation rig.
+The builds vary in height, girth, neck reach, coat tint, ear or horn size,
+tail length and seeded shoulder hair. Some species share silhouettes.
+The count excludes livestock and birds. Negative warning distance selects
+flight, zero selects pursuit and a positive value selects defensive behavior.
+These remain visual encounters without networked damage or rewards.
+
+The order of SPECIES maps to ten sites per lane, from north to south,
+at local X -362, -622, -482 and -738. Keep this order when editing existing
+sites. Two sites near the mill shift east five metres. Each site rolls one
+form at world construction and retains it when revisited in the same world.
+The pack creates at most one nearby animal per physics tick within 75 m
+of home and releases it beyond 95 m. Movement stays within 7 m laterally
+and up to 29 m along each lane, clipped to the clear banks at |Z| 19–149.
+The original 1.16.0 bounds and always-resident roster are superseded.
+
+Refinement increases the six-interval torso loft from 18 sides and three
+steps to 36 sides and six steps (+1,908 triangles). Neck and muzzle each
+gain 46 triangles. The lower-resolution option in Beast.setup is a test
+reference, not a runtime distance switch. Run both tests from godot/next:
+
+    godot --headless --fixed-fps 60 --script modules/foundry-west/test.gd
+    godot --headless --fixed-fps 60 --script modules/foundry-west/test_species.gd
+
+The latter compares all 240 mesh pairs, exercises encounter responses,
+and checks streaming. Device-specific frame times remain unmeasured.

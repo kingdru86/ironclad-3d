@@ -1,7 +1,10 @@
 extends Node3D
 
 const Kit = preload("res://modules/foundry-west/animal_mesh.gd")
-enum State { ROAM, WARN, HUNT, STRIKE, RECOVER, RETURN }
+const Catalog = preload("res://modules/foundry-west/species.gd")
+var form_id: int
+var refined: bool
+enum State { FLEE, ROAM, WARN, HUNT, STRIKE, RECOVER, RETURN }
 var state := State.ROAM
 var home: Vector2
 var point: Vector2
@@ -27,19 +30,26 @@ var heavy_build := false
 var head := Node3D.new()
 var coat := ShaderMaterial.new()
 
-func setup(kind: String, data: Array, grain: Texture2D):
-	home = data[0]
+func setup(kind: String, location: Vector2, grain: Texture2D, variation := 0, smooth_mesh := true):
+	var data: Array = Catalog.SPECIES[kind]
+	form_id = variation
+	refined = smooth_mesh
+	var form: Array = Catalog.FORMS[variation]
+	home = location
 	point = home
 	position = Vector3(home.x,0,home.y)
-	warning = data[1]
-	trigger = data[2]
-	speed = data[3]
-	phase = absf(home.y)
+	warning = data[7]
+	trigger = data[8]
+	speed = data[9]
+	phase = absf(home.y)+variation
 	add_child(rig)
-	rig.scale = Vector3.ONE * float(data[4])
+	rig.scale = Vector3.ONE * float(data[1]) * float(form[0])
 	coat.shader = preload("res://modules/foundry-west/coat.gdshader")
 	coat.set_shader_parameter("grain",grain)
-	_model(kind,Color(data[5]))
+	coat.set_shader_parameter("mark_offset",variation*0.23)
+	var fur := Color(data[2])
+	if variation>0: fur = fur.lerp(Color(form[3]),0.32)
+	_model(kind,fur,data,form)
 
 func advance(dt: float, target: Vector2):
 	var distance := point.distance_to(target)
@@ -51,17 +61,26 @@ func advance(dt: float, target: Vector2):
 	var goal := point
 	var pace := 0.0
 	# Keep each encounter within its open lane, off the road and out of town.
-	var within := absf(target.x-home.x)<10 and absf(target.y-home.y)<29
+	var extent := Vector2(7,clampf(minf(absf(home.y)-19,149-absf(home.y)),5,29))
+	var within := absf(target.x-home.x)<extent.x and absf(target.y-home.y)<extent.y
 	if state != State.ROAM and (not within or distance>trigger+9):
 		state = State.RETURN
 	match state:
 		State.ROAM:
 			if within and distance <= maxf(warning,trigger):
-				state = State.WARN if warning>0 else State.HUNT
+				state = State.FLEE if warning<0 else (State.WARN if warning>0 else State.HUNT)
 				timer = 1.2
 			else:
 				goal = home + Vector2(2*sin(phase*0.3),5*cos(phase*0.2))
 				pace = 1.1
+		State.FLEE:
+			if distance>trigger+3:
+				state = State.RETURN
+			else:
+				var away := (point-target).normalized()
+				if away.is_zero_approx(): away = Vector2.DOWN
+				goal = point+away*3
+				pace = speed
 		State.WARN:
 			if distance > warning:
 				state = State.RETURN
@@ -88,10 +107,10 @@ func advance(dt: float, target: Vector2):
 			pace = 2.6
 			if point.distance_to(home)<0.1:
 				state = State.ROAM
-	var facing := goal-point if state in [State.ROAM,State.RETURN] else target-point
+	var facing := goal-point if state in [State.ROAM,State.RETURN,State.FLEE] else target-point
 	if facing.length_squared()>0.001:
 		rotation.y = rotate_toward(rotation.y,-facing.angle(),dt*6)
-	var next := point.move_toward(goal,pace*dt).clamp(home-Vector2(10,29),home+Vector2(10,29))
+	var next := point.move_toward(goal,pace*dt).clamp(home-extent,home+extent)
 	var travel := next.distance_to(point)/rig.scale.x
 	point = next
 	position = Vector3(point.x,0.025,point.y)
@@ -161,16 +180,22 @@ func _finish(s: SurfaceTool, parent: Node3D):
 		m.material_override.set_shader_parameter("torso",true)
 	parent.add_child(m)
 
-func _model(kind: String, fur: Color):
-	var bear := kind=="BrownBear"
-	var pig := kind=="WildBoar"
-	var cat := kind=="Cougar"
-	var heavy := bear or pig
+func _model(kind: String, fur: Color, data: Array, form: Array):
+	var family: String = data[0]
+	var detail: String = data[10]
+	var bear := family=="bear"
+	var pig := family=="pig"
+	var cat := family=="cat"
+	var hoof := family in ["deer","goat","ox"]
+	var heavy := bear or pig or family=="ox"
+	var horn_scale: float = form[4]
+	var tail_size: float = data[5]*form[5]
+	if family=="low": rig.scale.x *= 1.38
 	heavy_build = heavy
 	respiration = 2.7/rig.scale.x
 	rig.add_child(tail)
 	head.add_child(jaw)
-	var girth := 0.34 if heavy else 0.205
+	var girth: float = data[3]*form[1]
 	var dark := Color("201919")
 	var cream := Color("eddbbb")
 	var s := _surface()
@@ -178,25 +203,28 @@ func _model(kind: String, fur: Color):
 		Vector4(-0.94,0,0,0),Vector4(-0.76,0.02,girth*0.86,girth*0.85),
 		Vector4(-0.55,0,girth,girth),Vector4(-0.1,0,girth*0.94,girth*0.9),
 		Vector4(0.36,0,girth*1.15,girth),Vector4(0.58,0.05,girth*1.05,girth*0.93),
-		Vector4(0.82,0.02,0,0)],fur)
+		Vector4(0.82,0.02,0,0)],fur,36 if refined else 18,6 if refined else 3)
 	if kind=="TimberWolf":
 		Kit._part(s,Vector3(0.54,0.87,0),Vector3(0.32,0.31,0.24),fur.lightened(0.12))
 		for side in [-1,1]:
 			for i in 13:
 				var root := Vector3(0.60,1.08-0.021*i,side*0.17)
 				Kit._link(s,root,root+Vector3(-0.22,-0.14,side*0.087),0.065,0.001,fur)
-	if bear:
+	if detail=="hump":
 		Kit._part(s,Vector3(0.37,0.99,0),Vector3(0.34,0.24,0.28),fur)
-	if pig:
+	if detail=="crest":
 		for i in 24:
-			var p := Vector3(0.6-i*0.035,1.125-i*0.003,0)
-			Kit._link(s,p,p+Vector3(-0.13,0.10,0),0.043,0.002,fur.darkened(0.29))
+			var p := Vector3(0.6-i*0.035,0.75+girth*(0.99-i*0.009),0)
+			Kit._link(s,p,p+Vector3(-0.13,0.14,0),0.043,0.002,fur.darkened(0.29))
+	if detail in ["bib","ruff"] or family=="goat":
+		Kit._part(s,Vector3(0.63,0.77,0),Vector3(0.21,0.25,0.17),cream.darkened(0.19))
 	_finish(s,rig)
+	rig.get_child(-1).material_override.set_shader_parameter("pattern",8 if detail in ["saddle","mantle"] else data[6])
 	# Overlapping tapered locks follow the shoulders as the animal breathes.
 	rig.add_child(guard_hairs)
 	guard_hairs.position = Vector3(0.36,0.75,0)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = kind.hash()
+	rng.seed = kind.hash()+form_id
 	s = _surface()
 	for i in 140:
 		var angle := rng.randf_range(-1.65,1.65)
@@ -208,28 +236,34 @@ func _model(kind: String, fur: Color):
 	_finish(s,guard_hairs)
 	tail.position = Vector3(-0.77,0.86,0)
 	s = _surface()
-	if heavy:
-		Kit._part(s,Vector3(-0.145,0,0),Vector3(0.11,0.075,0.072),fur)
+	if tail_size<0.3:
+		Kit._part(s,Vector3(-0.13,0,0),Vector3(tail_size*0.73,0.075,0.072),cream if hoof else fur)
 	else:
 		var rings := []
 		for j in 17:
 			var t := j/16.0
-			var radius := 0.051 if cat else 0.061+0.061*sin(t*PI)
+			var radius := 0.043 if hoof or (cat and detail!="brush") else 0.061+0.075*sin(t*PI)
 			if j==16: radius = 0
-			rings.append(Vector4(t*(1.25 if cat else 0.73),0.6*sin(t*2.1),radius,radius))
+			rings.append(Vector4(t*tail_size,0.6*sin(t*2.1),radius,radius))
 		Kit.loft(s,Vector3.ZERO,Vector3.LEFT,rings,fur,12,2)
-		Kit._part(s,Vector3(-1.21 if cat else -0.71,-0.535,0),Vector3(0.078,0.064,0.054),dark)
+		Kit._part(s,Vector3(-tail_size*0.97,-0.535,0),Vector3(0.078,0.064,0.054),cream if family=="fox" else dark)
 	_finish(s,tail)
+	if detail=="rings":
+		var striped := coat.duplicate()
+		striped.set_shader_parameter("pattern",9)
+		tail.get_child(0).material_override = striped
 	rig.add_child(head)
 	head.position = Vector3(0.52,0.84,0)
 	s = _surface()
-	var skull := Vector3(0.52,-0.06 if pig else 0.18,0)
-	var muzzle := skull+Vector3(0.23 if cat else 0.33,-0.09,0)
-	Kit._link(s,Vector3(-0.1,0,0),skull,girth,0.18,fur)
-	Kit._part(s,skull,Vector3(0.255,0.237,0.219),fur,9)
-	Kit._link(s,skull,muzzle,0.178,0.092,fur.lightened(0.18))
-	Kit._part(s,muzzle,Vector3(0.055,0.081 if pig else 0.046,0.09),dark)
-	jaw.position = skull+Vector3(0.05,-0.142,0)
+	var skull := Vector3(0.43 if hoof else 0.52,data[4]*form[2],0)
+	var muzzle := skull+Vector3(0.23 if cat else 0.33,-0.17 if hoof else -0.09,0)
+	# 1,908 more torso triangles and 46 on each of the two tapered sections.
+	var sides := 33 if refined else 10
+	Kit._link(s,Vector3(-0.1,0,0),skull,girth,0.18,fur,sides)
+	Kit._part(s,skull,Vector3(0.235,0.182,0.16) if hoof else Vector3(0.255,0.237,0.219),fur,9)
+	Kit._link(s,skull,muzzle,0.145 if hoof else 0.178,0.092,fur.lightened(0.18),sides)
+	Kit._part(s,muzzle,Vector3(0.055,0.081 if pig or hoof else 0.046,0.09),dark)
+	jaw.position = skull+Vector3(0.05,-0.173 if hoof else -0.142,0)
 	var chin := _surface()
 	var length := 0.16 if cat else 0.25
 	Kit._link(chin,Vector3.ZERO,Vector3(length,-0.046,0),0.096,0.054,fur.lightened(0.16))
@@ -240,16 +274,25 @@ func _model(kind: String, fur: Color):
 		ears.append(ear)
 		ear.position = skull+Vector3(-0.067,0.16,side*0.14)
 		var shell := _surface()
-		if bear or cat:
+		if bear or (cat and detail!="tuft") or family in ["low","ox"]:
 			Kit._part(shell,Vector3.ZERO,Vector3(0.06,0.108,0.077),fur.darkened(0.24))
 			Kit._part(shell,Vector3(0.036,0.015,0),Vector3(0.031,0.076,0.05),Color("633c36"))
 		else:
 			Kit.ear(shell,Vector3.ZERO,Vector3(-0.08,0.21,0.053*side),fur)
+		ear.scale = Vector3.ONE*horn_scale
+		if hoof:
+			ear.rotation.x = side*0.92
+			_crown(s,skull,side,detail,horn_scale,family)
+		if detail=="tuft":
+			for j in 5:
+				Kit._link(shell,Vector3(-0.06,0.15,side*0.04),Vector3(-0.13+j*0.011,0.32,side*0.065),0.013,0.001,dark)
 		_finish(shell,ear)
 		var eye := Node3D.new()
 		eyes.append(eye)
 		head.add_child(eye)
-		eye.position = skull+Vector3(0.178,0.041,side*0.148)
+		eye.position = skull+(Vector3(0.122,0.038,side*0.122) if hoof else Vector3(0.178,0.041,side*0.148))
+		if detail in ["rings","mask","spectacles"]:
+			Kit._part(s,eye.position-Vector3(0.033,0,0),Vector3(0.057,0.072,0.065),cream if detail=="spectacles" else dark)
 		var iris := _surface()
 		Kit._part(iris,Vector3.ZERO,Vector3(0.036,0.029,0.036),dark)
 		Kit._part(iris,Vector3(0.024,0,side*0.017),Vector3.ONE*0.019,Color("cf9743"))
@@ -258,7 +301,7 @@ func _model(kind: String, fur: Color):
 		_finish(iris,eye)
 		Kit._part(s,eye.position+Vector3(-0.022,0.035,0),Vector3(0.069,0.023,0.032),fur.darkened(0.15))
 		Kit._part(s,muzzle+Vector3(0.049,0,side*0.034),Vector3(0.009,0.017,0.014),Color("080605"),4)
-		if not pig:
+		if not pig and not hoof:
 			Kit._link(chin,Vector3(length,-0.04,side*0.045),Vector3(length+0.01,0.04,side*0.055),0.015,0.001,cream)
 			for k in 5:
 				var start := muzzle+Vector3(-0.06,-0.042+k*0.009,side*0.103)
@@ -291,12 +334,35 @@ func _model(kind: String, fur: Color):
 			paws.append(paw)
 			paw.position.y = -0.4
 			limb = _surface()
-			var pad := dark if pig else fur.darkened(0.2)
+			var pad := dark if pig or hoof else fur.darkened(0.2)
 			Kit._part(limb,Vector3.ZERO,Vector3(0.091,0.065,0.075),pad)
-			var toes := 2 if pig else 4
+			var toes := 2 if pig or hoof else 4
 			for n in toes:
-				var z := (n-(toes-1)*0.5)*(0.063 if pig else 0.04)
-				Kit._part(limb,Vector3(0.079,-0.022,z),Vector3(0.064-absf(z)*0.28,0.043,0.034 if pig else 0.024),pad,4)
+				var z := (n-(toes-1)*0.5)*(0.063 if pig or hoof else 0.04)
+				Kit._part(limb,Vector3(0.079,-0.022,z),Vector3(0.064-absf(z)*0.28,0.043,0.034 if pig or hoof else 0.024),pad,4)
 			_finish(limb,paw)
 	_finish(chin,jaw)
 	_finish(s,head)
+
+func _crown(s: SurfaceTool, skull: Vector3, side: int, style: String, size_factor: float, family: String):
+	var base := skull+Vector3(-0.08,0.17,side*0.09)
+	var bone := Color("c4a17a") if family=="deer" else Color("544137")
+	var width := 0.045 if family=="deer" else 0.082
+	var last := base
+	for j in range(1,13):
+		var t := j/12.0
+		var path := Vector3(-0.23*t,0.45*t,side*0.24*t)
+		match style:
+			"curl": path = Vector3(-0.21*sin(5*t),0.20*(cos(5*t)-1),side*(0.22*t+0.12*sin(PI*t)))
+			"sabre": path = Vector3(-0.59*t*t,0.59*sin(t*1.7),side*t*0.18)
+			"hook": path = Vector3(-0.12*pow(t,5),0.35*sin(2*t),side*t*0.09)
+			"palm": path = Vector3(-0.21*t,0.42*t*t,side*t*0.66)
+			"lyre","hump": path = Vector3(-0.06*t,0.46*t*t,side*0.38*sin(2.0*t))
+			"crown": path = Vector3(-0.49*sin(2*t),0.79*t,side*t*0.49)
+		var tip := base+path*size_factor
+		var radius := width*(1.0-0.92*t)
+		if style=="palm": radius += 0.09*sin(t*PI)
+		Kit._link(s,last,tip,radius+0.007,radius,bone)
+		if (family=="deer" and j in [4,7,10]) or (style=="fork" and j==6):
+			Kit._link(s,tip,tip+Vector3(0.14,0.23,side*0.035)*size_factor,0.026,0.002,bone)
+		last = tip
