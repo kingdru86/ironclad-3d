@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "combat",
   "name": "Combat",
-  "version":"0.1.1",
+  "version": "0.2.0",
   "core_api": {
     "min": 1,
     "max": 1
@@ -11,6 +11,7 @@
     "world-network": "^0.1.0"
   },
   "uses": ["core.realtime", "world.players"],
+  "provides": ["combat.core"],
   "entrypoint": "res://modules/combat/server.gd",
   "config": {
     "defaults": {
@@ -22,10 +23,7 @@
       "regen_per_second": 0.04,
       "interest_radius": 60.0,
       "snapshot_hz": 10.0,
-      "xp_base": 100.0,
-      "xp_exponent": 1.5,
-      "kill_xp_share": 0.25,
-      "save_seconds": 20.0,
+      "base_swing_seconds": 1.2,
       "monsters": {
         "scrap_raider": {"name": "Scrap Raider", "life": 140, "armor": 80, "resistance": 40, "damage": [8, 12],
           "type": "physical", "range": 2.2, "interval": 1.6, "crit": 0.05, "dodge": 0.05, "aggro": 6.0,
@@ -51,10 +49,7 @@
       "regen_per_second": "float",
       "interest_radius": "float",
       "snapshot_hz": "float",
-      "xp_base": "float",
-      "xp_exponent": "float",
-      "kill_xp_share": "float",
-      "save_seconds": "float",
+      "base_swing_seconds": "float",
       "monsters": "dictionary",
       "spawns": "array"
     }

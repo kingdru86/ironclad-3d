@@ -1,16 +1,27 @@
 extends SceneTree
 
-# Combat rules and the combat module, with stand-ins for the realtime transport and the
-# world-network "world.players" service so time and positions are exact:
-# formulas, attack checks (safe zone, range, cooldown, bad input), monster aggro, chase,
-# leash and respawn, player death and respawn, regeneration, snapshots, leaving, and
-# progression (XP curve, kill rewards split by damage, level-ups, saving and loading).
+# The combat family (the `combat` parent and its sub-modules classes, critical, attack-speed
+# and progression), with stand-ins for the realtime transport and the world-network
+# "world.players" service so time and positions are exact: formulas, attack checks (safe
+# zone, range, cooldown, bad input), monster aggro, chase, leash and respawn, player death
+# and respawn, regeneration, snapshots, leaving, progression (XP curve, kill rewards split by
+# damage, level-ups, saving and loading), and the parent alone, each part alone, a sibling
+# missing and a part removed while running.
 # Run: godot --headless --path godot/server --script tests/combat_test.gd
 
 const Rules := preload("res://modules/combat/rules.gd")
 const Combat := preload("res://modules/combat/server.gd")
+const Classes := preload("res://modules/combat/classes/server.gd")
+const Critical := preload("res://modules/combat/critical/server.gd")
+const AttackSpeed := preload("res://modules/combat/attack-speed/server.gd")
+const Progression := preload("res://modules/combat/progression/server.gd")
+const Progress := preload("res://modules/combat/progression/rules.gd")
+const ALL_PARTS := ["classes", "critical", "attack-speed", "progression"]
+const PART_SCRIPTS := {"classes": Classes, "critical": Critical, "attack-speed": AttackSpeed, "progression": Progression}
 
 var failures := 0
+## The parts the last start_module call started, by folder name.
+var parts := {}
 
 
 class FakeWorld:
@@ -86,6 +97,12 @@ class FakeServices:
 	func get_service(name: String) -> Object:
 		return services.get(name)
 
+	func register(_owner: String, name: String, service: Object) -> bool:
+		if services.has(name):
+			return false
+		services[name] = service
+		return true
+
 
 func check(condition: bool, message: String) -> void:
 	if not condition:
@@ -98,32 +115,47 @@ func _initialize() -> void:
 	test_module()
 	test_carrion()
 	test_progression()
+	test_parts()
 	if failures == 0:
-		print("PASS: combat rules, attacks, monsters, death, respawn, regeneration, snapshots and progression")
+		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, parts alone and missing")
 	quit(0 if failures == 0 else 1)
+
+
+## A class stat block from combat-classes, scaled to `level`.
+func class_stats(class_id: String, level: int = 1) -> Dictionary:
+	return Rules.scaled(Classes.new().combat_class(class_id)["stats"], level)
 
 
 func test_rules() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	check(Rules.CLASSES.keys() == ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin"], "the six master-plan classes")
-	check(Rules.class_stats("Nobody")["armor"] == Rules.CLASSES["Warrior"]["armor"], "unknown classes fight as Warriors")
+	check(Classes.CLASSES.keys() == ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin"], "the six master-plan classes")
+	check(class_stats("Nobody")["armor"] == Classes.CLASSES["Warrior"]["armor"], "unknown classes fight as Warriors")
+	check(Classes.new().combat_class("Nobody")["id"] == "Warrior", "unknown classes are reported as Warriors")
 	check(is_equal_approx(Rules.level_multiplier(1), 1.0) and is_equal_approx(Rules.level_multiplier(11), 1.04), "level multiplier")
-	check(Rules.class_stats("Warrior", 11)["life"] == int(round(260 * 1.04)), "life scales with level")
+	check(class_stats("Warrior", 11)["life"] == int(round(260 * 1.04)), "life scales with level")
 	check(is_equal_approx(Rules.mitigation({"armor": 600.0}, "physical", 1), 600.0 / 1210.0), "armor mitigation formula")
 	check(is_equal_approx(Rules.mitigation({"armor": 0.0, "resistance": 600.0}, "magic", 1), 600.0 / 1210.0), "magic uses resistance")
 	check(Rules.mitigation({"armor": 1e9}, "physical", 1) == Rules.MAX_MITIGATION, "mitigation is capped")
-	var trojan := Rules.class_stats("Trojan")
+	var trojan := class_stats("Trojan")
 	check(Rules.resolve(trojan, {"armor": 0.0}, rng)["hits"].size() == 2, "Trojans strike twice per swing")
 	var always_crit := {"damage": [10.0, 10.0], "crit": 5.0, "hits": 1, "level": 1, "type": "physical"}
+	var critical := [Critical.new()]
 	var crit_count := 0
 	for _attempt in 400:
-		if Rules.resolve(always_crit, {}, rng)["hits"][0]["crit"]:
+		if Rules.resolve(always_crit, {}, rng, critical)["hits"][0]["crit"]:
 			crit_count += 1
 	check(crit_count > 240 and crit_count < 360, "critical chance is capped at 75%% (got %d/400)" % crit_count)
+	var crit_hit: Array = Rules.resolve(always_crit, {}, rng, critical)["hits"]
+	check(crit_hit[0]["amount"] in [10, 15], "a critical hit deals 1.5 times the damage")
+	var plain := 0
+	for _attempt in 100:
+		if Rules.resolve(always_crit, {}, rng)["hits"][0]["crit"]:
+			plain += 1
+	check(plain == 0, "without combat-critical no hit is critical")
 	var dodges := 0
 	for _attempt in 400:
-		if Rules.resolve(always_crit, {"dodge": 9.0}, rng)["hits"][0]["dodged"]:
+		if Rules.resolve(always_crit, {"dodge": 9.0}, rng, critical)["hits"][0]["dodged"]:
 			dodges += 1
 	check(dodges > 150 and dodges < 250, "dodge is capped at 50%% (got %d/400)" % dodges)
 	var feeble := {"damage": [0.1, 0.1], "crit": 0.0, "hits": 1, "level": 1}
@@ -145,15 +177,39 @@ func check_training_yard(config: Dictionary) -> void:
 		check(absf(home.x) <= 14.0 and absf(home.z) <= 14.0, "monster %d stands on the plaza" % mob["id"])
 		check(not combat.in_safe_zone(home), "monster %d stands outside the safe zone" % mob["id"])
 		check(float(mob["kind"]["leash"]) <= 12.0, "monster %d stays near its post" % mob["id"])
+	combat.module_stop({})
 
 
-func start_module(world: FakeWorld, realtime: FakeRealtime, config: Dictionary) -> Combat:
+## Starts the parent with `config`, then the parts named in `with_parts` in that order, the way
+## the module host does. Settings in `config` that belong to a part's manifest go to that part
+## instead of the parent. The started parts are kept in `parts`.
+func start_module(world: FakeWorld, realtime: FakeRealtime, config: Dictionary, with_parts: Array = ALL_PARTS,
+		documents: Variant = null, seed_value: int = 11) -> Combat:
 	var services := FakeServices.new()
 	services.services = {"core.realtime": realtime, "world.players": world}
+	var parent_config := config.duplicate(true)
+	var part_configs := {}
+	for part_name in ALL_PARTS:
+		var part_manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/%s/manifest.json" % part_name))
+		var part_config: Dictionary = part_manifest["config"]["defaults"].duplicate(true)
+		for key in part_manifest["config"]["schema"]:
+			if parent_config.has(key):
+				part_config[key] = parent_config[key]
+				parent_config.erase(key)
+		part_configs[part_name] = part_config
 	var combat := Combat.new()
-	combat.rng.seed = 11
-	var result: Variant = combat.module_start({"id": "combat", "services": services, "config": config})
+	combat.rng.seed = seed_value
+	var context := {"id": "combat", "services": services, "config": parent_config}
+	if documents != null:
+		context["documents"] = documents
+	var result: Variant = combat.module_start(context)
 	check(typeof(result) == TYPE_BOOL and result, "combat starts: %s" % str(result))
+	parts = {}
+	for part_name in with_parts:
+		var part: Object = PART_SCRIPTS[part_name].new()
+		var started: Variant = part.module_start({"id": "combat-" + part_name, "services": services, "config": part_configs[part_name]})
+		check(typeof(started) == TYPE_BOOL and started, "combat-%s starts: %s" % [part_name, str(started)])
+		parts[part_name] = part
 	return combat
 
 
@@ -328,22 +384,22 @@ func test_module() -> void:
 
 func test_progression() -> void:
 	# The curve: placeholder costs to 69, 6% growth after, nothing at the cap.
-	check(Rules.xp_to_next(1, 100.0, 1.5) == 100 and Rules.xp_to_next(4, 100.0, 1.5) == 800, "early costs follow base * level ^ exponent")
-	var cost69 := Rules.xp_to_next(69, 100.0, 1.5)
-	check(Rules.xp_to_next(70, 100.0, 1.5) == int(round(100.0 * pow(69.0, 1.5) * 1.06)), "level 70 costs 6% more than level 69")
-	check(Rules.xp_to_next(139, 100.0, 1.5) > cost69 * 50 and Rules.xp_to_next(140, 100.0, 1.5) == 0, "late levels grow; the cap has no next level")
+	check(Progress.xp_to_next(1, 100.0, 1.5) == 100 and Progress.xp_to_next(4, 100.0, 1.5) == 800, "early costs follow base * level ^ exponent")
+	var cost69 := Progress.xp_to_next(69, 100.0, 1.5)
+	check(Progress.xp_to_next(70, 100.0, 1.5) == int(round(100.0 * pow(69.0, 1.5) * 1.06)), "level 70 costs 6% more than level 69")
+	check(Progress.xp_to_next(139, 100.0, 1.5) > cost69 * 50 and Progress.xp_to_next(140, 100.0, 1.5) == 0, "late levels grow; the cap has no next level")
 	# Rewards: 20% of a level at level 1, tier multipliers, falloff on weak monsters, none at the cap.
-	check(is_equal_approx(Rules.kill_xp(1, 1, "regular", 1.0, 100.0, 1.5), 20.0), "a level-1 kill is 20% of the next level")
-	check(is_equal_approx(Rules.kill_xp(1, 1, "boss", 1.0, 100.0, 1.5), 40.0), "bosses give twice as much")
-	check(is_equal_approx(Rules.kill_xp(140, 140, "world", 1.0, 100.0, 1.5), 0.0), "no XP at the cap")
-	var fair := Rules.kill_xp(20, 20, "regular", 1.0, 100.0, 1.5)
-	check(is_equal_approx(Rules.kill_xp(20, 13, "regular", 1.0, 100.0, 1.5), fair * 0.8), "monsters 7 levels below give 20% less")
-	check(is_equal_approx(Rules.kill_xp(60, 1, "regular", 1.0, 100.0, 1.5), Rules.kill_xp(60, 60, "regular", 1.0, 100.0, 1.5) * 0.1), "falloff stops at 10%")
+	check(is_equal_approx(Progress.kill_xp(1, 1, "regular", 1.0, 100.0, 1.5), 20.0), "a level-1 kill is 20% of the next level")
+	check(is_equal_approx(Progress.kill_xp(1, 1, "boss", 1.0, 100.0, 1.5), 40.0), "bosses give twice as much")
+	check(is_equal_approx(Progress.kill_xp(140, 140, "world", 1.0, 100.0, 1.5), 0.0), "no XP at the cap")
+	var fair := Progress.kill_xp(20, 20, "regular", 1.0, 100.0, 1.5)
+	check(is_equal_approx(Progress.kill_xp(20, 13, "regular", 1.0, 100.0, 1.5), fair * 0.8), "monsters 7 levels below give 20% less")
+	check(is_equal_approx(Progress.kill_xp(60, 1, "regular", 1.0, 100.0, 1.5), Progress.kill_xp(60, 60, "regular", 1.0, 100.0, 1.5) * 0.1), "falloff stops at 10%")
 	check(Rules.monster_kind({"damage": [1, 2], "tier": "dragon"})["tier"] == "regular", "unknown tiers are regular")
 	# Adding XP: overflow crosses several levels; the cap discards the rest.
-	check(Rules.add_xp(1, 0, 99, 100.0, 1.5) == {"level": 1, "xp": 99}, "below the cost stays at the level")
-	check(Rules.add_xp(1, 50, 100 + 283 + 10 - 50, 100.0, 1.5) == {"level": 3, "xp": 10}, "overflow advances several levels")
-	check(Rules.add_xp(139, 0, 1 << 40, 100.0, 1.5) == {"level": 140, "xp": 0}, "XP beyond the cap is discarded")
+	check(Progress.add_xp(1, 0, 99, 100.0, 1.5) == {"level": 1, "xp": 99}, "below the cost stays at the level")
+	check(Progress.add_xp(1, 50, 100 + 283 + 10 - 50, 100.0, 1.5) == {"level": 3, "xp": 10}, "overflow advances several levels")
+	check(Progress.add_xp(139, 0, 1 << 40, 100.0, 1.5) == {"level": 140, "xp": 0}, "XP beyond the cap is discarded")
 
 	# The module: two players share a kill by damage, level up, and their progress is saved.
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
@@ -355,11 +411,7 @@ func test_progression() -> void:
 	var realtime := FakeRealtime.new()
 	var documents := FakeDocuments.new()
 	documents.docs["p_char102"] = {"level": 3, "xp": 7}
-	var services := FakeServices.new()
-	services.services = {"core.realtime": realtime, "world.players": world}
-	var combat := Combat.new()
-	combat.rng.seed = 5
-	check(combat.module_start({"id": "combat", "services": services, "config": config, "documents": documents}) == true, "starts with a document store")
+	var combat := start_module(world, realtime, config, ALL_PARTS, documents, 5)
 	world.places[1] = Vector3(0, 0.1, -48)
 	world.places[2] = Vector3(1, 0.1, -48)
 	world.classes[1] = "Warrior"
@@ -367,8 +419,8 @@ func test_progression() -> void:
 	combat.realtime_join(1, "ann", {"op": "join"})
 	combat.realtime_join(2, "bob", {"op": "join"})
 	check(combat.fighters[1]["level"] == 1 and combat.fighters[2]["level"] == 3 and combat.fighters[2]["xp"] == 7, "saved progress is loaded")
-	check(realtime.ops(2, "ready")[0]["msg"]["level"] == 3 and realtime.ops(2, "ready")[0]["msg"]["next"] == Rules.xp_to_next(3, 100.0, 1.5), "ready carries level and the next cost")
-	check(combat.fighters[2]["stats"]["life"] == Rules.class_stats("Warrior", 3)["life"], "stats follow the saved level")
+	check(realtime.ops(2, "ready")[0]["msg"]["level"] == 3 and realtime.ops(2, "ready")[0]["msg"]["next"] == Progress.xp_to_next(3, 100.0, 1.5), "ready carries level and the next cost")
+	check(combat.fighters[2]["stats"]["life"] == class_stats("Warrior", 3)["life"], "stats follow the saved level")
 	check(combat.snapshot_for(1)["players"][0]["lvl"] == 3 and combat.snapshot_for(1)["me"]["lvl"] == 1, "snapshots carry levels")
 
 	var raider: Dictionary = combat.mobs[0]
@@ -386,13 +438,13 @@ func test_progression() -> void:
 	var ann_gain: Array = realtime.ops(1, "xp")
 	var bob_gain: Array = realtime.ops(2, "xp")
 	check(ann_gain.size() == 1 and bob_gain.size() == 1, "both attackers earn XP")
-	var ann_full := Rules.kill_xp(1, 1, "regular", 10.0, 100.0, 1.5)
-	var bob_full := Rules.kill_xp(3, 1, "regular", 10.0, 100.0, 1.5)
+	var ann_full := Progress.kill_xp(1, 1, "regular", 10.0, 100.0, 1.5)
+	var bob_full := Progress.kill_xp(3, 1, "regular", 10.0, 100.0, 1.5)
 	check(ann_gain[0]["msg"]["gain"] / ann_full > 1.2 * bob_gain[0]["msg"]["gain"] / bob_full, "the bigger share of damage earns more")
 	check(absf(ann_gain[0]["msg"]["gain"] / ann_full + bob_gain[0]["msg"]["gain"] / bob_full - 1.0) < 0.02, "the shares add up to one kill")
 	check(combat.fighters[1]["level"] == 2 and realtime.ops(1, "level").size() == 1, "ann levels up and it is announced")
 	check(realtime.ops(2, "level").any(func(entry): return entry["msg"]["who"] == "p1"), "players nearby see the level-up")
-	check(combat.fighters[1]["stats"]["life"] == Rules.class_stats("Warrior", 2)["life"] and combat.fighters[1]["hp"] == float(combat.fighters[1]["stats"]["life"]), "a level-up rescales stats and refills life")
+	check(combat.fighters[1]["stats"]["life"] == class_stats("Warrior", 2)["life"] and combat.fighters[1]["hp"] == float(combat.fighters[1]["stats"]["life"]), "a level-up rescales stats and refills life")
 	check(raider["hurt_by"].is_empty(), "credit is cleared after the reward")
 
 	# Saving: while changed, at most every save_seconds; never for nothing; failures retry.
@@ -402,27 +454,27 @@ func test_progression() -> void:
 	check(documents.writes == writes + 2 and documents.docs["p_char101"]["level"] == 2, "changed progress is saved")
 	combat.step(0.1, now + 25000)
 	check(documents.writes == writes + 2, "unchanged progress is not written again")
-	combat.grant_xp(2, 3)
+	parts["progression"].grant_xp(2, 3)
 	documents.fail = true
 	combat.step(0.1, now + 25000)
 	check(combat.fighters[2]["dirty"], "a failed save stays pending")
 	documents.fail = false
 	combat.step(0.1, now + 50000)
 	check(not combat.fighters[2]["dirty"] and documents.docs["p_char102"]["xp"] == combat.fighters[2]["xp"], "the next save succeeds")
-	combat.grant_xp(1, 5)
+	parts["progression"].grant_xp(1, 5)
 	combat.realtime_leave(1, "ann")
 	check(not combat.fighters.has(1) and documents.docs["p_char101"]["xp"] == ann_gain[0]["msg"]["xp"] + 5, "leaving saves")
 
 	# The same character rejoining under a new peer id before the old one is dropped keeps
 	# the newest progress instead of an older save.
-	combat.grant_xp(2, 4)
+	parts["progression"].grant_xp(2, 4)
 	var bob_xp: int = combat.fighters[2]["xp"]
 	world.places[9] = world.places[2]
 	world.classes[9] = "Warrior"
 	world.keys[9] = "p_char102"
 	combat.realtime_join(9, "bob", {"op": "join"})
 	check(not combat.fighters.has(2) and combat.fighters[9]["level"] == 3 and combat.fighters[9]["xp"] == bob_xp, "a rejoin takes over the live progress")
-	combat.grant_xp(9, 2)
+	parts["progression"].grant_xp(9, 2)
 	combat.module_stop({})
 	check(documents.docs["p_char102"]["xp"] == bob_xp + 2, "stopping saves unsaved progress")
 
@@ -457,3 +509,145 @@ func test_carrion() -> void:
 	combat.step(0.05, 16000)
 	check(mob.k == "rust_hound" and mob.hp == 90 and mob.motion.is_empty(), "respawn rerolls species")
 	combat.module_stop({})
+
+
+## A wilderness layout with one raider far from a small safe zone, for the parts tests.
+func parts_config() -> Dictionary:
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
+	var config: Dictionary = manifest["config"]["defaults"].duplicate(true)
+	config["safe_center"] = [0.0, 0.0]
+	config["safe_half_extent"] = 1.0
+	config["base_swing_seconds"] = 3.0
+	config["spawns"] = [{"kind": "scrap_raider", "p": [0.0, 0.1, -50.0], "count": 1, "radius": 0.0}]
+	return config
+
+
+## Swings at the raider until it dies (life kept topped up), starting at `now`. Returns the time after.
+func kill_raider(combat: Combat, peer_id: int, now: int) -> int:
+	var raider: Dictionary = combat.mobs[0]
+	var swings := 0
+	while raider["dead_ms"] == 0 and swings < 200:
+		combat.fighters[peer_id]["swing_ms"] = 0
+		combat.fighters[peer_id]["hp"] = 10000.0
+		combat.attack(peer_id, raider["id"], now)
+		now += 4000
+		swings += 1
+	check(raider["dead_ms"] != 0, "the raider died")
+	return now
+
+
+func join(world: FakeWorld, combat: Combat, peer_id: int, class_id: String) -> void:
+	world.places[peer_id] = Vector3(0, 0.1, -48)
+	world.classes[peer_id] = class_id
+	check(combat.realtime_join(peer_id, "p%d" % peer_id, {"op": "join"}) == true, "player %d joins" % peer_id)
+
+
+func test_parts() -> void:
+	# The parent alone: one fallback fighter block, the base swing interval with no grace,
+	# no critical hits, no XP, everyone level 1, and the same message shapes.
+	var world := FakeWorld.new()
+	var realtime := FakeRealtime.new()
+	var documents := FakeDocuments.new()
+	var combat := start_module(world, realtime, parts_config(), [], documents)
+	check(combat.parts.is_empty(), "no parts are plugged in")
+	join(world, combat, 1, "Mage")
+	var ready: Dictionary = realtime.ops(1, "ready")[0]["msg"]
+	check(ready["class"] == "Fighter" and ready["life"] == 260 and ready["range"] == 2.5, "without classes every player is a Fighter")
+	check(ready["level"] == 1 and ready["xp"] == 0 and ready["next"] == 0 and ready["interval"] == 3.0, "ready keeps its shape: level 1, no XP, base interval")
+	var raider: Dictionary = combat.mobs[0]
+	check(combat.attack(1, raider["id"], 1000) == "", "the parent alone resolves attacks")
+	check(combat.attack(1, raider["id"], 1000 + 3000 - 50) == "cooldown", "without attack-speed there is no grace")
+	check(combat.attack(1, raider["id"], 1000 + 3000) == "", "the base interval paces swings")
+	combat.fighters[1]["stats"]["crit"] = 1.0
+	var now := kill_raider(combat, 1, 8000)
+	check(not realtime.ops(1, "hit").any(func(entry): return entry["msg"]["crit"]), "without critical no hit is critical")
+	check(realtime.ops(1, "xp").is_empty() and combat.fighters[1]["level"] == 1, "without progression a kill gives no XP")
+	combat.realtime_leave(1, "p1")
+	combat.module_stop({})
+	check(documents.writes == 0, "without progression nothing is saved")
+
+	# combat-classes alone: the chosen class, but the parent still paces swings.
+	world = FakeWorld.new()
+	realtime = FakeRealtime.new()
+	combat = start_module(world, realtime, parts_config(), ["classes"])
+	join(world, combat, 1, "Mage")
+	ready = realtime.ops(1, "ready")[0]["msg"]
+	check(ready["class"] == "Mage" and ready["range"] == 18.0 and ready["life"] == 150, "classes alone gives the class block")
+	check(ready["interval"] == 3.0, "without attack-speed the Mage swings at the base interval")
+	combat.module_stop({})
+
+	# combat-attack-speed alone: the stat block's interval and the 100 ms grace.
+	world = FakeWorld.new()
+	realtime = FakeRealtime.new()
+	combat = start_module(world, realtime, parts_config(), ["attack-speed"])
+	join(world, combat, 1, "Mage")
+	check(realtime.ops(1, "ready")[0]["msg"]["interval"] == 1.2, "attack-speed reads the fallback block's interval")
+	raider = combat.mobs[0]
+	check(combat.attack(1, raider["id"], 1000) == "", "first swing lands")
+	check(combat.attack(1, raider["id"], 1000 + 1200 - 150) == "cooldown", "too early is refused")
+	check(combat.attack(1, raider["id"], 1000 + 1200 - 50) == "", "within the grace is accepted")
+	combat.module_stop({})
+
+	# combat-critical alone: a fighter whose block says crit 1.0 is capped at 75% critical.
+	world = FakeWorld.new()
+	realtime = FakeRealtime.new()
+	combat = start_module(world, realtime, parts_config(), ["critical"])
+	join(world, combat, 1, "Mage")
+	combat.mobs[0]["kind"]["life"] = 1000000
+	combat.mobs[0]["hp"] = 1000000.0
+	combat.fighters[1]["stats"]["crit"] = 1.0
+	for swing in 200:
+		combat.fighters[1]["swing_ms"] = 0
+		combat.attack(1, combat.mobs[0]["id"], 1000 + swing)
+	var crits: int = realtime.ops(1, "hit").filter(func(entry): return entry["msg"]["src"] == "p1" and entry["msg"]["crit"]).size()
+	check(crits > 110 and crits < 190, "critical alone caps the chance at 75%% (got %d/200)" % crits)
+	combat.module_stop({})
+
+	# combat-progression with classes missing: the Fighter earns XP, levels up and is saved.
+	world = FakeWorld.new()
+	realtime = FakeRealtime.new()
+	documents = FakeDocuments.new()
+	var config := parts_config()
+	config["kill_xp_share"] = 10.0
+	combat = start_module(world, realtime, config, ["progression"], documents)
+	join(world, combat, 1, "Mage")
+	check(realtime.ops(1, "ready")[0]["msg"]["next"] == 100, "progression adds the next-level cost to ready")
+	now = kill_raider(combat, 1, 1000)
+	check(realtime.ops(1, "xp").size() == 1 and combat.fighters[1]["level"] == 2, "a kill levels the Fighter up")
+	check(combat.fighters[1]["class"] == "Fighter" and combat.fighters[1]["stats"]["life"] == int(round(260 * 1.004)), "the fallback block is rescaled")
+	combat.realtime_leave(1, "p1")
+	check(documents.docs["p_char101"]["level"] == 2, "leaving saves in the parent's store")
+	combat.module_stop({})
+
+	# Switching a part off while combat runs: the parent's default takes over at once.
+	world = FakeWorld.new()
+	realtime = FakeRealtime.new()
+	documents = FakeDocuments.new()
+	combat = start_module(world, realtime, config, ALL_PARTS, documents)
+	join(world, combat, 1, "Trojan")
+	parts["critical"].module_stop({})
+	parts["attack-speed"].module_stop({})
+	check(not combat.parts.has("combat-critical") and combat.swing_seconds(combat.fighters[1]) == 3.0, "removed parts unplug from the parent")
+	combat.fighters[1]["stats"]["crit"] = 1.0
+	realtime.sent.clear()
+	now = kill_raider(combat, 1, 1000)
+	check(not realtime.ops(1, "hit").any(func(entry): return entry["msg"]["crit"]), "no critical hits once critical is off")
+	parts["progression"].grant_xp(1, 3)
+	parts["progression"].module_stop({})
+	check(documents.docs["p_char101"]["xp"] == combat.fighters[1]["xp"], "switching progression off saves first")
+	var xp_messages: int = realtime.ops(1, "xp").size()
+	combat.mobs[0]["dead_ms"] = 0
+	combat.mobs[0]["hp"] = float(combat.mobs[0]["kind"]["life"])
+	kill_raider(combat, 1, now)
+	check(realtime.ops(1, "xp").size() == xp_messages, "no XP once progression is off")
+	parts["critical"].module_start({"id": "combat-critical", "services": _services_of(combat, world, realtime), "config": {}})
+	check(combat.parts.has("combat-critical"), "a part can be switched back on")
+	combat.module_stop({})
+	parts = {}
+
+
+## A services stand-in that already offers the running parent, for restarting a part.
+func _services_of(combat: Combat, world: FakeWorld, realtime: FakeRealtime) -> FakeServices:
+	var services := FakeServices.new()
+	services.services = {"core.realtime": realtime, "world.players": world, "combat.core": combat}
+	return services
