@@ -6,10 +6,20 @@ from scipy.spatial import cKDTree
 def komodo_leg(s, fore):
     """Shared shoulder/hip, elbow/knee, wrist/ankle and palm centres."""
     if fore:
-        return np.array([(6.55,7.15,3.51*s), (4.63+.76*s,4.52,7.26*s),
-                         (7.94+1.42*s,1.44,8.29*s), (8.97+1.42*s,.76,8.61*s)])
-    return np.array([(-7.06,5.72,3.3*s), (-4.34-.67*s,3.94,7.14*s),
-                     (-7.66-1.13*s,1.55,8.01*s), (-6.96-1.13*s,.77,8.83*s)])
+        return np.array([(9.4,5.38,2.41*s), (7.86+.79*s,3.19,5.27*s),
+                         (10.46+1.73*s,1.13,6.28*s), (11.37+1.73*s,.53,6.57*s)])
+    return np.array([(-6.84,4.56,2.23*s), (-4.59-.79*s,3.16,5.25*s),
+                     (-7.39-1.62*s,1.23,5.94*s), (-6.89-1.62*s,.56,6.48*s)])
+
+
+# Tail base at the vent, followed by section centres and vertical/lateral
+# radii. The skin and tail chain must follow the same curved centreline.
+KOMODO_TAIL = [
+    (-9,4.32,-.13,2.29,1.99), (-12,3.5,-.49,2.02,1.76),
+    (-17,2.52,-1.66,1.81,1.52), (-21,1.94,-2.26,1.64,1.35),
+    (-25,1.50,-2.03,1.44,1.12), (-29,1.16,-.66,1.09,.86),
+    (-33,.84,1.61,.79,.62), (-37,.5,3.68,.46,.35), (-40.4,.18,5,.154,.13)
+]
 
 
 class Rig:
@@ -66,11 +76,10 @@ class Rig:
                     for i in range(-1,2):
                         self.add('Talon'+side+str(i+1),(6,1,s*5+i*2),leg[-1])
             elif name=='ElderKomodo':
-                spine = self.chain('Spine', [(-7,6,0),(-2.6,6.18,0),(2.3,6.3,0),(6.6,7.45,0),
-                                            (9,8.63,0),(11,9.67,0),(13.3,10.38,0)],-1,7)
-                self.chain('Tail',[(-9,5.6,0),(-17,3.5,-1.7),(-26,1.99,-2.5),
-                                   (-34,1,1.25),(-40.4,.42,5)],0,8)
-                head=(14.42,10.54,0)
+                spine = self.chain('Spine', [(-6.8,4.63,0),(-1.4,4.75,0),(4.2,4.87,0),(9.4,5.56,0),
+                                            (11.72,6.18,0),(14,6.97,0),(15.8,7.45,0)],-1,7)
+                self.chain('Tail',[p[:3] for p in KOMODO_TAIL],0,8)
+                head=(16.74,7.63,0)
                 for s,side in [(-1,'R'),(1,'L')]:
                     for fore,label in [(False,'Hind'),(True,'Fore')]:
                         self.chain(label+side,komodo_leg(s,fore),spine[3 if fore else 0],4)
@@ -90,10 +99,11 @@ class Rig:
                     self.chain('Fore'+side,fore,spine[5],5)
                     self.add('Ear'+side,np.array(head)+[-1,4,3.5*s],spine[-1])
             skull=self.add('Skull',head,spine[-1])
-            self.chain('Muzzle',[np.array(head)+[2,0,0],np.array(head)+[7,0,0]],skull,2)
             if self.monitor:
-                self.chain('Jaw',[(14.74,9.85,0),(20.1,9.61,0)],skull,2)
+                self.chain('Muzzle',[(18.95,7.92,0),(21.85,7.78,0)],skull,2)
+                self.chain('Jaw',[(17.25,7.18,0),(21.1,7.05,0)],skull,2)
             else:
+                self.chain('Muzzle',[np.array(head)+[2,0,0],np.array(head)+[7,0,0]],skull,2)
                 self.chain('Jaw',[np.array(head)+[2,-2,0],np.array(head)+[6,-2,0]],skull,2)
             # Secondary rib, shoulder and haunch controls. Place each on a distinct
             # patch of the sculpt, parented to its nearest anatomical driver.
@@ -101,8 +111,8 @@ class Rig:
             # Paired sliding anchors share the existing secondary joint budget.
             zones = {
                 'Roc': [('Keel',(5,16,3),(.19,-.16,.32)),('Pectoral',(2,20,6),(.11,.14,.31))],
-                'ElderKomodo': [('Rib',(1,6.4,5.54),(0,-.05,.24)),('Shoulder',(6.65,7.35,4.6),(.13,.09,.17)),
-                                ('Thigh',(-5.6,4.65,5.87),(-.08,.08,.13))],
+                'ElderKomodo': [('Rib',(2,4.84,3.91),(0,-.04,.16)),('Shoulder',(9.46,5.41,3.07),(.09,.06,.12)),
+                                ('Thigh',(-5.5,3.54,4.21),(-.06,.06,.1))],
                 'GreatBearReared': [('Rib',(-3,31,8),(.24,0,.38)),('Shoulder',(-4,37,10),(.13,.24,.24)),
                                     ('Thigh',(-10,14,9),(-.1,.08,.16))]
             }.get(name,[('Rib',(2,16,6),(.06,-.19,.32)),('Shoulder',(7,17,8),(.22,.19,.24)),

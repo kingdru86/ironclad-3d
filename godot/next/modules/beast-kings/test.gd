@@ -87,7 +87,7 @@ func run():
 					gaze += point
 					left = left or point.z < 0
 					right = right or point.z > 0
-				var expected_y := {"great_bear":2.38,"great_bear_reared":4.47,"dire_wolf":2.45,"elder_komodo":1.42}
+				var expected_y := {"great_bear":2.38,"great_bear_reared":4.47,"dire_wolf":2.45,"elder_komodo":1.01}
 				check(left and right and absf(gaze.y/eyes.size()-expected_y[key])<.02,key+" eye line "+str(tier))
 			if key=="roc":
 				# Sample the crown, excluding the swept primary feathers.
@@ -108,24 +108,46 @@ func run():
 				var throat := INF
 				var chin := INF
 				var crown := -INF
+				var snout := -INF
+				var tip := INF
+				var chest_width := 0.0
+				var head_width := 0.0
+				var tail_height := Vector3.ZERO
 				var feet := [INF,INF,INF,INF]
 				for point in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					# Hide bounds exclude the free tongue on the enamel surface.
+					snout = maxf(snout,point.x)
+					tip = minf(tip,point.x)
+					if absf(point.x)<.11: chest_width = maxf(chest_width,2*absf(point.z))
+					if point.x>2.07 and point.x<2.31: head_width = maxf(head_width,2*absf(point.z))
+					# Dorsal heights along the taper, measured from the floor.
+					if point.x>-1.65 and point.x< -1.39: tail_height.x = maxf(tail_height.x,point.y)
+					if point.x>-3.09 and point.x< -2.82: tail_height.y = maxf(tail_height.y,point.y)
+					if point.x>-4.42 and point.x< -4.17: tail_height.z = maxf(tail_height.z,point.y)
 					if absf(point.z)<.16:
 						if point.x>0 and point.x<.24: belly = minf(belly,point.y)
-						if point.x>.71 and point.x<.89: shoulder = maxf(shoulder,point.y)
-						if point.x>1.11 and point.x<1.30: throat = minf(throat,point.y)
+						if point.x>.95 and point.x<1.12: shoulder = maxf(shoulder,point.y)
+						if point.x>1.37 and point.x<1.53: throat = minf(throat,point.y)
 						if point.x>1.47: crown = maxf(crown,point.y)
-						if point.x>2.22 and point.x<2.37: chin = minf(chin,point.y)
-					if absf(point.z)>.88:
+						if point.x>2.36 and point.x<2.51: chin = minf(chin,point.y)
+					if absf(point.z)>.62:
 						var foot := int(point.x>0)*2+int(point.z>0)
 						feet[foot] = minf(feet[foot],point.y)
 				var skull := rig.get_bone_global_rest(rig.find_bone("Skull")).origin
 				var girdle := rig.get_bone_global_rest(rig.find_bone("Spine3")).origin
+				var vent := rig.get_bone_global_rest(rig.find_bone("Tail0")).origin.x
+				var svl := snout-vent
+				check(absf((snout-skull.x)/svl-.18)<.01,key+" head proportion "+str(tier))
+				check(absf((vent-tip)/svl-1.0)<.02,key+" tail proportion "+str(tier))
+				check(chest_width>.9 and chest_width<1.01 and absf(head_width/chest_width-.48)<.035,
+					key+" cheek to trunk width "+str(tier))
+				check(tail_height.x>tail_height.y and tail_height.y>tail_height.z and tail_height.z<.16,
+					key+" tail taper "+str(tier))
 				check(skull.distance_to(girdle)<1.05,key+" compact neck "+str(tier))
-				check(belly>.05 and belly<.15 and throat>.52 and throat<.70,key+" belly and throat "+str(tier))
+				check(belly>.05 and belly<.15 and throat>.39 and throat<.51,key+" belly and throat "+str(tier))
 				check(crown>shoulder and crown-shoulder<.20,key+" low head carriage "+str(tier))
 				check(feet.max()<.04,key+" four grounded feet "+str(tier))
-				check(absf(chin-1.05)<.02,key+" resting lower jaw "+str(tier))
+				check(absf(chin-.76)<.02,key+" resting lower jaw "+str(tier))
 			var count := 0
 			var active := {}
 			for surface in part.mesh.get_surface_count():

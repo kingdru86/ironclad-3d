@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.11.2
+# The Five Beast Kings • 0.11.3
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -6,13 +6,13 @@ Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. 
 |---|---|---|---|
 | great_bear | The Hollow Peak | Earth / Tectonic | 2.86 m high on all fours, 4.95 m upright |
 | dire_wolf | The Frozen Maw | Ice / Frost | 3.39 m overall height, 5.68 m length |
-| elder_komodo | The Ashen Crucible | Fire & Venom | 1.55 m high, 7.80 m long |
+| elder_komodo | The Ashen Crucible | Fire & Venom | 1.10 m high, 7.80 m long |
 | roc | The Eye of the Tempest | Lightning & Wind | 2.30 m foot to crown, 6.40 m wingspan |
 | world_serpent | The Sunken Trench | Water / Abyssal Tide | 2.26 m high, 4.25 × 4.80 m coiled footprint |
 
 These are rest-pose mesh bounds at LOD0 in metres, including the Komodo’s tongue.
 For a 1.80 m observer use a 1.66 m eye line. The Komodo dragon
-carries its jaw at 1.05 m and its eyes at 1.42 m. The wolf
+carries its jaw at 0.76 m and its eyes at 1.01 m. The wolf
 looks out from 2.45 m and the bear from 2.38 m on all fours or 4.47 m upright.
 The alert posture moves the neck and skull together with their bind joints,
 leaving the feet planted. The generator’s wolf height input precedes the neck lift.
@@ -28,10 +28,23 @@ Do not apply the old preview multipliers to the new files.
 ### Elder Komodo anatomy
 
 Follow the proportions of a Komodo dragon (*Varanus komodoensis*).
-Judge its size by overall length and girth. In the resting stance, the
-shoulder girdle to skull joint span is about 0.99 m. The crown is about
-13 cm above the shoulders. The belly hangs just clear of the ground.
-The tail tapers from the pelvis over about half the animal’s length.
+Use the side and overhead views together. The art targets below are
+projected rest-pose dimensions along +X. They are estimates for a
+scaled-up animal, not measurements taken along a live animal’s spine.
+
+| Landmark | Target |
+|---|---:|
+| Tail tip to vent (Tail0) | 3.69 m |
+| Vent to snout | 3.69 m |
+| Skull joint to snout, included in the preceding span | 0.67 m |
+| Free forked tongue | 0.42 m |
+| Cheek and trunk widths | 0.46 m and 0.97 m |
+
+The relative lengths use the [adult sample in Table 1](https://api.jomardpublishing.com/api/main/articles/view?source=storage%2Fjournals%2Fadvances-in-biology-earth-sciences%2Fissues%2Fpdf%2F2025%2Fmorphometric-and-nutritional-assessment-of-komodo-dragons-varanus-komodoensis-ouwens-1912-on-komodo-island-implications-for-size-variation-and-conservation.pdf)
+and [individual tail measurements](https://www.mdpi.com/2076-2615/14/15/2142)
+as guides. Head length is about 18% of snout-to-vent length. Use the same
+tail stations for skin and joints. The shoulder to skull joint span is
+about 0.90 m and the crown sits about 10 cm above the shoulders.
 Keep the forelimbs bowed, elbows back and hind knees forward. The limb
 contours and rig share the same joint centres. Keep the upper jaw as the
 second contour for its radial UV mapping. Avoid lifting the head to the
@@ -57,7 +70,7 @@ These are visual studies only. They do not add collision, AI, drops, quests or l
 | Bear | 199,998 | 40 |
 | Reared Bear | 199,978 | 40 |
 | Wolf | 199,992 | 45 |
-| Komodo | 199,946 | 42 |
+| Komodo | 199,956 | 42 |
 | Roc | 199,984 | 44 |
 | Serpent | 199,976 | 44 |
 

@@ -1,6 +1,6 @@
 """Build original, metre-scale Y-up GLBs. Requires numpy and scipy."""
 from pathlib import Path
-from king_rigs import Rig, komodo_leg
+from king_rigs import KOMODO_TAIL, Rig, komodo_leg
 from king_detail import budgets, refine, groom
 from math import sin, cos, pi
 import struct
@@ -477,7 +477,7 @@ def komodo_head():
     # Swept brow, flat crown, deep jaw hinge and blunt, narrowing snout.
     # The eyelids and lips are separate contours so that the jaw can flex.
     skin='786d59/a29479'
-    sweep([(13,8.55,0,2.35,2.6),(16,9.2,0,3.22,3.69),(18,9.57,0,2.91,3.84),
+    sweep([(13,8.3,0,1.14,1.71),(16,9.2,0,3.22,3.69),(18,9.57,0,2.91,3.84),
            (20,9.71,0,2.44,3.51),(22,9.44,0,1.87,2.9),(24.5,9.22,0,1.55,2.42),
            (25.8,9.06,0,1.18,1.89),(26.36,8.96,0,.77,1.07),
            (26.57,8.92,0,.28,.22)],skin,28,4,grain=.018,skull=True)
@@ -519,8 +519,12 @@ def komodo_head():
         spike((29,7.4,0),(31.03,7.01,s*.74),.091,'@c99a93',bend=(0,-.13,s*.05),flat=.7)
     # The Komodo has a broad, low wedge-shaped skull. Keep the tongue, lips,
     # eyelids and mandible on the same local transform as the cranium.
+    # Scale the cranium and the free tip of the tongue independently.
+    # The tongue is outside the snout-to-vent measurement.
     for points, *_ in parts[start:]:
-        points[:] = (points-[26.57,6.3,0])*[.79,.74,.82]+[22.4,9.02,0]
+        extension = np.maximum(points[:,0]-26.57,0)
+        points[:] = (points-[26.57,6.3,0])*[.529,.493,.471]+[22.4,6.54,0]
+        points[:,0] += extension*(.79-.529)
 
 
 def komodo_limb(s, fore, skin):
@@ -529,22 +533,22 @@ def komodo_limb(s, fore, skin):
     # forwards and the hind ankle folds back against the long metatarsus.
     upper = .5*(base+bend)+[.1,.34,.24*s]
     lower = .57*bend+.43*wrist+[.03,.08,.28*s]
-    bulk = .97 if fore else 1.14
-    sweep([(*base,1.31*bulk,1.17*bulk), (*upper,1.99*bulk,1.82*bulk),
-           (*bend,1.66,1.59), (*lower,1.64,1.49), (*wrist,1.02,.93),
-           (*palm,.56,.68)],skin,16,4,axis=(1,0,0))
-    oval(*palm,1.35,.59,1.24,skin,14)
+    bulk = 1 if fore else 1.18
+    sweep([(*base,.98*bulk,.92*bulk), (*upper,1.46*bulk,1.34*bulk),
+           (*bend,1.06,1.11), (*lower,1.15,1.08), (*wrist,.69,.65),
+           (*palm,.4,.48)],skin,16,4,axis=(1,0,0))
+    oval(*palm,.96,.42,.86,skin,14)
     # Digit IV is longest. A wider fan on the rear foot carries the weight.
     for toe, length in enumerate([1.54,2.12,2.59,2.84,1.84]):
         a = (toe-2)*.31+(.16 if fore else .66)
         d = A([cos(a),0,s*sin(a)])
-        root = palm+[.49,-.12,(toe-2)*.37*s]
-        tip = root+length*d
-        tip[1] = .362
+        root = palm+[.36,-.08,(toe-2)*.27*s]
+        tip = root+.735*length*d
+        tip[1] = .26
         knuckle = root*.41+tip*.59
-        knuckle[1] = .46
-        sweep([(*root,.38),(*knuckle,.293),(*tip,.199)], skin,9,3,axis=(0,1,0))
-        spike(tip-d*.08,tip+d*.59-[0,.31,0],.20,'@483b2d/201f1b',(0,.14,0))
+        knuckle[1] = .33
+        sweep([(*root,.28),(*knuckle,.211),(*tip,.142)], skin,9,3,axis=(0,1,0))
+        spike(tip-d*.064,tip+d*.44-[0,.22,0],.145,'@483b2d/201f1b',(0,.14,0))
 
 
 def komodo():
@@ -552,14 +556,13 @@ def komodo():
     skin='635a4c/8a7a63'
     # Varanus komodoensis. The pelvis feeds into a muscular, laterally
     # compressed tail. A low rib cage hangs between the splayed limbs.
-    sweep([(-40.4,.42,5,.08),(-35,.96,1.85,.84,.61),(-28,1.78,-1.94,1.66,1.28),
-           (-21,2.85,-2.61,2.69,2.17),(-15,4,-1.28,3.41,3.04),
-           (-10,5.31,-.19,3.93,3.98),(-7.1,5.97,0,4.15,4.62),
-           (-3.2,6.15,0,4.91,5.51),(.64,6.2,0,5.36,5.83),
-           (3.86,6.64,0,5.13,5.45),(6.6,7.45,0,4.61,4.89),
-           (8.9,8.55,0,3.88,3.95),(11.2,9.72,0,3.16,3.26),
-           (13.9,10.54,0,2.57,2.9),(15.8,10.66,0,1.94,2.35)],
-           skin,40,8,grain=.021,skull=True)
+    sweep([*reversed(KOMODO_TAIL),
+           (-6.9,4.57,0,2.75,2.84),(-4.6,4.75,0,3.21,3.12),
+           (-1,4.73,0,3.74,3.97),(2,4.72,0,3.88,4.12),
+           (5.4,4.91,0,3.67,3.94),(7.48,5.18,0,3.36,3.57),
+           (9.4,5.53,0,3.04,3.14),(11.5,6.16,0,2.41,2.43),
+           (14,7.06,0,2.09,1.91),(16.2,7.61,0,1.92,1.68),
+           (17.83,7.75,0,1.25,1.32)],skin,40,8,grain=.021,skull=True)
     body=parts[0][0].reshape(-1,40,3)
     rgb=parts[0][2].reshape(body.shape)
     x,y,z=body.transpose(2,0,1)
@@ -568,19 +571,22 @@ def komodo():
     dorsal=-np.cos(np.arange(40)*pi/20)
     bands=np.sin(x*1.32+1.43*np.sin(z*.68)+.38*y)
     rgb*=np.clip(1-.31*dorsal+.11*bands+.09*np.sin(4*x+y*3+z),.55,1.56)[:,:,None]
-    neck=np.exp(-((x-10.86)/2.85)**2)
+    neck=np.exp(-((x-13.06)/2.55)**2)
     fold=np.sin(3.25*x+1.4*y+.38*np.cos(2*y)+.34*z)
     # Two curved creases under the jaw blend into the throat sac.
-    throat=np.exp(-((x-12.54)/2.18)**2)
+    throat=np.exp(-((x-14.96)/1.84)**2)
     ventral=np.clip(-dorsal,0,1)
     z*=1+.039*neck*fold+.065*throat*np.sin(4.8*y-2.3*x)*ventral
-    y-=throat*ventral**3*(.75+.15*np.cos(z*4.8))
-    y-=np.clip(-dorsal,0,1)**2*neck*(.48+.13*fold)
+    y-=throat*ventral**3*(.6+.11*np.cos(z*5.4))
+    y-=np.clip(-dorsal,0,1)**2*neck*(.32+.094*fold)
     rgb*=1+(.082*neck*fold-.18*throat)[:,:,None]
-    flank=np.exp(-((x+.6)/8.1)**2-((y-5.33)/1.2)**2)
+    flank=np.exp(-((x+.6)/8.1)**2-((y-4.3)/.98)**2)
     z*=1+.031*flank*np.sin(y*5.14+.45*x)
+    # Round the haunches and shoulder girdle into the upper limb roots.
+    for at, high in [(-6.84,4.6),(9.4,5.3)]:
+        z*=1+.072*np.exp(-((x-at)/1.68)**2-((y-high)/1.65)**2)
     # Let the rib cage narrow between the two girdles.
-    z*=1-.085*np.exp(-((x+4.62)/2.6)**2)
+    z*=1-.085*np.exp(-((x+4.62)/1.7)**2)
     komodo_head()
     for side in [-1,1]:
         for fore in (False,True):
