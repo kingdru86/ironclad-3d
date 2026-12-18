@@ -1,4 +1,4 @@
-# Foundry West 1.13.0
+# Foundry West 1.14.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -301,3 +301,22 @@ Fence tests sweep 27 head poses per animal against the inside rail limits.
 The shared grain sampler supplies short guard hairs, fleece curls, hide
 mottling and tabby markings. Resident birds have feather detail and
 overlapping coverts. Distant flyovers retain vertex-colour materials.
+
+## 1.14.0 • Coat, fleece and plumage
+
+The paddock uses smooth cross sections along the torso, legs, neck and
+muzzle. Sheep and alpaca fleece varies the outline of the same surface.
+Each profile starts and ends with a zero-radius station. The mesh builder
+interpolates neighbouring stations, computes smooth normals and shares
+vertices within each animated part.
+
+Coats use directional guard hairs, curls, countershading and a soft rim.
+The shared fibre shader perturbs the surface normal with small-scale
+relief. Fine patterns fade over distance. Resident birds add rounded
+necks, overlapping primaries, feather shafts and species-specific bills.
+Overhead flights use simpler geometry. There are no strand particles,
+extra paint maps, screen-space passes or changes to movement timing.
+
+Check with the module scene test for mesh and gameplay regressions.
+Verify detail with a rendered Compatibility run. Profile actual mobile
+devices separately before changing draw ranges.

@@ -20,7 +20,7 @@ func populate(terrain: Land, grain: Texture2D):
 					anchor.z+=0.05
 				anchor.y=terrain._ground_y(anchor.x,anchor.z)
 		anchors.append(anchor)
-		var bird := Birds.model(id,4)
+		var bird := Birds.model(id,4,true)
 		var plumage := ShaderMaterial.new()
 		plumage.shader = preload("res://modules/foundry-west/plumage.gdshader")
 		plumage.set_shader_parameter("grain",grain)

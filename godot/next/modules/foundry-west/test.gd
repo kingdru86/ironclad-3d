@@ -282,6 +282,8 @@ func check_stockyard(app, space: PhysicsDirectSpaceState3D):
 		species[kind] = species.get(kind,0)+1
 		var neck: Node3D = animal.get_child(1)
 		var body: MeshInstance3D = animal.get_child(0)
+		check_surface(body)
+		check_surface(neck.get_child(0))
 		var bounds: AABB = animal.transform*body.get_aabb()
 		var heights := {"horse":[1.45,1.8],"donkey":[1.1,1.5],"cow":[1.35,1.7],"pig":[0.55,0.86],"goat":[0.75,1.01],"alpaca":[0.9,1.18],"dog":[0.5,0.78],"cat":[0.22,0.34],"rabbit":[0.17,0.31],"sheep":[0.72,0.95]}
 		# The tail can stand above the withers. Sample the front shoulder only.
@@ -318,6 +320,9 @@ func check_bird_routes(residents):
 	check(residents.get_child_count()==15,"fifteen resident species")
 	for id in residents.get_child_count():
 		var bird = residents.get_child(id)
+		check_surface(bird)
+		check_surface(bird.get_child(0))
+		check_surface(bird.get_child(1))
 		var previous := Vector3.ZERO
 		var seen := {}
 		for tick in 561:
@@ -342,3 +347,15 @@ func check_bird_routes(residents):
 		elif id in [0,1,2,3,6,7]: rest="perching"
 		check(seen.has_all([rest,"takeoff","flight","landing"]),bird.name+" cycle")
 	ground.grass.free()
+
+func check_surface(part: MeshInstance3D):
+	var arrays := part.mesh.surface_get_arrays(0)
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	check(indices.size()>vertices.size(),"shared animal vertices")
+	check(part.material_override.get_shader_parameter("grain") is Texture2D,"animal detail sampler")
+	for i in vertices.size():
+		if not vertices[i].is_finite() or not normals[i].is_normalized():
+			check(false,"invalid animal vertex or normal in "+part.get_parent().name)
+			break

@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://modules/foundry-west/fibres.gdshaderinc"
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+uniform bool torso = false;
+uniform bool dark_legs = false;
 uniform int pattern = 0;
 varying vec3 local_pos;
 void vertex() {
@@ -15,10 +18,21 @@ void fragment() {
 	vec2 flow = vec2(uv.x,uv.y+0.083*sin(uv.x*3.1)+0.041*curl);
 	float hair = texture(grain,flow*vec2(1.52,8.6)).r;
 	vec3 tone = COLOR.rgb;
-	float nap = 0.29*(hair-0.5)+0.22*(curl-0.5);
+	float tufts = texture(grain,flow*vec2(0.56,3.65)+0.04*curl).r;
+	float nap = 0.58*(hair-0.5)+0.28*(curl-0.5)+0.43*(tufts-0.5);
+	float height = 0.0012*nap;
+	float sheen = 0.07;
+	if (torso) {
+		// Countershading and darker fetlocks follow the animal, not the sun.
+		tone *= mix(vec3(1.26,1.19,1.11),vec3(0.92,0.94,0.98),smoothstep(0.74,1.4,local_pos.y));
+		if (dark_legs) tone *= 0.23+0.77*smoothstep(0.35,0.84,local_pos.y+0.14*(curl-0.5));
+	}
 	if (pattern==1) {
 		// Fleece has irregular curls rather than parallel guard hairs.
-		nap = 0.59*(curl-0.5)+0.37*(hair-0.5);
+		float lock = texture(grain,uv*0.73+0.069*curl).r;
+		nap = 0.76*(curl-0.5)+0.38*(hair-0.5)+0.72*(lock-0.5);
+		height = 0.0032*lock+0.0012*curl;
+		sheen = 0.12;
 	} else if (pattern==2) {
 		float spot = texture(grain,uv*0.098+0.019*curl).r+0.09*(mottle-0.5);
 		tone = mix(tone,vec3(0.037,0.028,0.023),smoothstep(0.51,0.54,spot));
@@ -27,9 +41,17 @@ void fragment() {
 		tone *= 1.0-0.64*smoothstep(0.36,0.82,stripe)*smoothstep(0.82,1.55,local_pos.y);
 	} else if (pattern==4) {
 		nap *= 0.28;
+		height *= 0.3;
+		sheen = 0.06;
 	}
-	float rim = pow(1.0-clamp(abs(dot(VIEW,NORMAL)),0.0,1.0),3.0);
-	ALBEDO = tone*(0.77+0.36*mottle+detail*nap);
-	ROUGHNESS = clamp(0.73+0.12*mottle-0.17*nap,0.55,1.0);
-	EMISSION = tone*rim*(pattern==1 ? 0.13 : 0.052);
+	float face = abs(dot(VIEW,NORMAL));
+	float gloss = 1.0-smoothstep(0.002,0.012,max(tone.r,max(tone.g,tone.b)));
+	NORMAL = fibre_normal(VERTEX,NORMAL,height*detail*(1.0-gloss));
+	float pale = smoothstep(0.28,0.9,max(tone.r,max(tone.g,tone.b)));
+	ALBEDO = mix(tone,vec3(dot(tone,vec3(0.3,0.57,0.13))),0.085)*(0.94+0.35*mottle+detail*nap*0.82)*(1.0-0.37*pale);
+	ALBEDO += 0.022*sqrt(tone);
+	ROUGHNESS = mix(clamp(0.63+0.16*mottle-0.22*nap,0.44,0.96),0.23,gloss);
+	SPECULAR = mix(0.26,0.69,gloss);
+	RIM = sheen*(1.0-gloss)*(1.0-face*0.45);
+	RIM_TINT = 0.84;
 }

@@ -66,7 +66,7 @@ func start(at: Vector3,forward: Vector3):
 	active = true
 	elapsed = 0
 
-static func model(id: int, form: int) -> MeshInstance3D:
+static func model(id: int, form: int, close := false) -> MeshInstance3D:
 	var spec: Array = TYPES[id]
 	var span: float = spec[1]*(0.44+0.013*form)
 	var length: float = spec[2]*(0.89+0.023*((form*3)%10))
@@ -86,17 +86,41 @@ static func model(id: int, form: int) -> MeshInstance3D:
 	var neck: float = 0.52 if id==10 else (0.36 if id==9 else 0.16)
 	var head := Vector3(0,neck,-0.34)*length
 	var bill := Color("e89d2e") if id in [2,5,8,10,11,12,13,14] else Color("342f31")
-	MeshKit._part(body,Vector3.ZERO,Vector3(0.16,0.144,0.35)*length,base)
+	MeshKit._part(body,Vector3.ZERO,Vector3(0.16,0.144,0.35)*length,base,10 if close else 6)
 	MeshKit._part(body,Vector3(0,-0.063,-0.09)*length,Vector3(0.137,0.093,0.235)*length,Color("89462b") if id==8 else base.lightened(0.24))
-	MeshKit._link(body,Vector3(0,0,-0.215)*length,head,0.094*length,0.055*length,crown)
-	MeshKit._part(body,head,Vector3(0.094,0.099,0.119)*length,crown)
+	var base_neck := Vector3(0,0,-0.215)*length
+	if close:
+		var neck_line := head-base_neck
+		var reach := neck_line.length()
+		MeshKit.loft(body,base_neck,neck_line.normalized(),[
+			Vector4(-0.06*length,0,0,0),Vector4(0,0,0.105*length,0.103*length),
+			Vector4(reach*0.51,0.014*length,0.073*length,0.068*length),
+			Vector4(reach*0.86,0,0.062*length,0.067*length),Vector4(reach,0,0,0)],crown,14,3)
+	else:
+		MeshKit._link(body,base_neck,head,0.094*length,0.055*length,crown)
+	MeshKit._part(body,head,Vector3(0.094,0.099,0.119)*length,crown,10 if close else 6)
 	var beak_tip := head+Vector3(0,-0.035,-0.37 if id==10 else -0.21)*length
-	MeshKit._link(body,head+Vector3.FORWARD*0.076*length,beak_tip,length*0.046,length*(0.023 if id in [8,9] else 0.003),bill)
+	if close and id in [8,9]:
+		MeshKit.loft(body,head,Vector3.FORWARD,[
+			Vector4(0.065,0,0,0)*length,Vector4(0.097,-0.015,0.038,0.049)*length,
+			Vector4(0.151,-0.029,0.021,0.046)*length,Vector4(0.195,-0.032,0.016,0.047)*length,
+			Vector4(0.22,-0.033,0,0)*length],bill,12,2)
+	elif close and id in [2,11,12,13,14]:
+		MeshKit.loft(body,head,Vector3.FORWARD,[
+			Vector4(0.07,0,0,0)*length,Vector4(0.105,0,0.044,0.042)*length,
+			Vector4(0.16,-0.005,0.024,0.021)*length,Vector4(0.18,-0.035,0.012,0.01)*length,
+			Vector4(0.182,-0.063,0,0)*length],bill,12,2)
+	else:
+		MeshKit._link(body,head+Vector3.FORWARD*0.076*length,beak_tip,length*0.046,length*(0.023 if id in [8,9] else 0.003),bill)
 	var feet := SurfaceTool.new()
 	feet.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for sign_x in [-1.0,1.0]:
 		var side: Vector3 = Vector3.RIGHT*sign_x
 		MeshKit._part(body,head+(side*0.086+Vector3.FORWARD*0.04)*length,Vector3.ONE*length*0.018,Color("090804"))
+		if close:
+			MeshKit._part(body,head+(side*0.1+Vector3.FORWARD*0.045+Vector3.UP*0.006)*length,Vector3.ONE*length*0.004,Color("ded9c3"))
+			if id in [8,9]:
+				MeshKit._part(body,head+(side*0.026+Vector3.FORWARD*0.139)*length,Vector3(0.006,0.006,0.012)*length,Color("70472a"))
 		# Overlapping coverts remain against the breast when the flight feathers open.
 		for row in 3:
 			var patch := (side*(0.136-0.013*row)+Vector3.UP*(0.048-0.04*row)+Vector3.BACK*0.046*row)*length
@@ -120,13 +144,20 @@ static func model(id: int, form: int) -> MeshInstance3D:
 		_tri(wing,nose*0.46,elbow,trailing,base)
 		_tri(wing,nose*0.46,trailing,tail*0.61,base)
 		_tri(wing,elbow,tip,trailing,base.lightened(0.08))
-		for j in 6:
-			var shaft := tip.lerp(trailing,j/6.0)
-			_tri(wing,shaft,shaft+Vector3.BACK*length*0.13+side*span*0.06,tip.lerp(trailing,(j+1)/6.0),base.darkened(0.24))
-		for j in 7:
-			var root := elbow.lerp(trailing,j/8.0)
-			var point := tip.lerp(trailing,j/8.0)+side*span*0.075
-			_tri(wing,root+Vector3.UP*0.002,point,point+Vector3.BACK*length*0.046,base.darkened(0.09+0.027*j))
+		# Rounded fan of overlapping primaries, narrowing toward the wrist.
+		for j in (11 if close else 6):
+			var t := j/(11.0 if close else 6.0)
+			var base_point := elbow.lerp(trailing,t)
+			var point := tip.lerp(trailing,pow(t,1.45))+side*span*(0.018+0.047*sin(t*PI))
+			var width := (Vector3.BACK+side*0.4)*length*(0.046 if close else 0.08)
+			var feather := base.darkened(0.11+0.21*t)
+			var mid := base_point.lerp(point,0.75)+Vector3.UP*length*0.009
+			_tri(wing,base_point,mid-width,mid+width,feather)
+			_tri(wing,mid-width,point,mid+width,feather.lightened(0.035))
+			if close:
+				var shaft := mid+Vector3.UP*length*0.004
+				_tri(wing,base_point,shaft-width*0.08,shaft+width*0.08,feather.lightened(0.18))
+		wing.index()
 		var part := MeshInstance3D.new()
 		part.mesh = wing.commit()
 		part.material_override = mat
@@ -136,6 +167,7 @@ static func model(id: int, form: int) -> MeshInstance3D:
 	legs.mesh = feet.commit()
 	legs.material_override = mat
 	bird.add_child(legs)
+	body.index()
 	bird.mesh = body.commit()
 	return bird
 
