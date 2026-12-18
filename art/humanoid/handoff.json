@@ -1,0 +1,274 @@
+{
+  "triangles": {
+    "Cap_Humerus_L": 360,
+    "Cap_Forearm_L": 360,
+    "Cap_Wrist_L": 360,
+    "Cap_Femur_L": 360,
+    "Cap_Tibia_L": 360,
+    "Cap_Ankle_L": 360,
+    "Cap_Humerus_R": 360,
+    "Cap_Forearm_R": 360,
+    "Cap_Wrist_R": 360,
+    "Cap_Femur_R": 360,
+    "Cap_Tibia_R": 360,
+    "Cap_Ankle_R": 360,
+    "Body": 19088,
+    "Overshirt": 2644,
+    "Trousers": 1540
+  },
+  "bones": 62,
+  "cuts": [
+    {
+      "cap": "Cap_Humerus_L",
+      "parent": "Arm_L",
+      "limb": 1,
+      "remove_from": 1,
+      "center_m": [
+        -0.241,
+        1.299,
+        -0.004
+      ],
+      "radii_m": [
+        0.058,
+        0.067
+      ]
+    },
+    {
+      "cap": "Cap_Forearm_L",
+      "parent": "forearm_twist_L",
+      "limb": 1,
+      "remove_from": 2,
+      "center_m": [
+        -0.28,
+        0.994,
+        -0.027
+      ],
+      "radii_m": [
+        0.04,
+        0.045
+      ]
+    },
+    {
+      "cap": "Cap_Wrist_L",
+      "parent": "forearm_twist_L",
+      "limb": 1,
+      "remove_from": 3,
+      "center_m": [
+        -0.283,
+        0.884,
+        -0.058
+      ],
+      "radii_m": [
+        0.031,
+        0.031
+      ]
+    },
+    {
+      "cap": "Cap_Femur_L",
+      "parent": "Thigh_L",
+      "limb": 3,
+      "remove_from": 1,
+      "center_m": [
+        -0.103,
+        0.702,
+        -0.009
+      ],
+      "radii_m": [
+        0.087,
+        0.098
+      ]
+    },
+    {
+      "cap": "Cap_Tibia_L",
+      "parent": "calf_twist_L",
+      "limb": 3,
+      "remove_from": 2,
+      "center_m": [
+        -0.109,
+        0.291,
+        0.024
+      ],
+      "radii_m": [
+        0.057,
+        0.064
+      ]
+    },
+    {
+      "cap": "Cap_Ankle_L",
+      "parent": "calf_twist_L",
+      "limb": 3,
+      "remove_from": 3,
+      "center_m": [
+        -0.11,
+        0.122,
+        0.0
+      ],
+      "radii_m": [
+        0.042,
+        0.043
+      ]
+    },
+    {
+      "cap": "Cap_Humerus_R",
+      "parent": "Arm_R",
+      "limb": 2,
+      "remove_from": 1,
+      "center_m": [
+        0.241,
+        1.299,
+        -0.004
+      ],
+      "radii_m": [
+        0.058,
+        0.067
+      ]
+    },
+    {
+      "cap": "Cap_Forearm_R",
+      "parent": "forearm_twist_R",
+      "limb": 2,
+      "remove_from": 2,
+      "center_m": [
+        0.28,
+        0.994,
+        -0.027
+      ],
+      "radii_m": [
+        0.04,
+        0.045
+      ]
+    },
+    {
+      "cap": "Cap_Wrist_R",
+      "parent": "forearm_twist_R",
+      "limb": 2,
+      "remove_from": 3,
+      "center_m": [
+        0.283,
+        0.884,
+        -0.058
+      ],
+      "radii_m": [
+        0.031,
+        0.031
+      ]
+    },
+    {
+      "cap": "Cap_Femur_R",
+      "parent": "Thigh_R",
+      "limb": 4,
+      "remove_from": 1,
+      "center_m": [
+        0.103,
+        0.702,
+        -0.009
+      ],
+      "radii_m": [
+        0.087,
+        0.098
+      ]
+    },
+    {
+      "cap": "Cap_Tibia_R",
+      "parent": "calf_twist_R",
+      "limb": 4,
+      "remove_from": 2,
+      "center_m": [
+        0.109,
+        0.291,
+        0.024
+      ],
+      "radii_m": [
+        0.057,
+        0.064
+      ]
+    },
+    {
+      "cap": "Cap_Ankle_R",
+      "parent": "calf_twist_R",
+      "limb": 4,
+      "remove_from": 3,
+      "center_m": [
+        0.11,
+        0.122,
+        0.0
+      ],
+      "radii_m": [
+        0.042,
+        0.043
+      ]
+    }
+  ],
+  "clips": {
+    "Idle": {
+      "duration_s": 3.2,
+      "speed_m_s": 0,
+      "stride_m": 0.0,
+      "stance_fraction": 1,
+      "phase_offset": {
+        "L": 0.0,
+        "R": 0.5
+      }
+    },
+    "Walk": {
+      "duration_s": 0.96,
+      "speed_m_s": 1.4,
+      "stride_m": 1.344,
+      "stance_fraction": 0.55,
+      "phase_offset": {
+        "L": 0.0,
+        "R": 0.5
+      }
+    },
+    "Jog": {
+      "duration_s": 0.68,
+      "speed_m_s": 3.1,
+      "stride_m": 2.108,
+      "stance_fraction": 0.34,
+      "phase_offset": {
+        "L": 0.0,
+        "R": 0.5
+      }
+    },
+    "Sprint": {
+      "duration_s": 0.54,
+      "speed_m_s": 6.8,
+      "stride_m": 3.672,
+      "stance_fraction": 0.21,
+      "phase_offset": {
+        "L": 0.0,
+        "R": 0.5
+      }
+    },
+    "Limp": {
+      "duration_s": 1.16,
+      "speed_m_s": 0.75,
+      "stride_m": 0.87,
+      "stance_fraction": 0.61,
+      "phase_offset": {
+        "L": 0.0,
+        "R": 0.5
+      }
+    },
+    "Drag": {
+      "duration_s": 1.42,
+      "speed_m_s": 0.4,
+      "stride_m": 0.568,
+      "stance_fraction": 0.78,
+      "phase_offset": {
+        "L": 0.0,
+        "R": 0.5
+      }
+    },
+    "Crawl": {
+      "duration_s": 1.52,
+      "speed_m_s": 0.32,
+      "stride_m": 0.4864,
+      "stance_fraction": 0.53,
+      "phase_offset": {
+        "L": 0.0,
+        "R": 0.5
+      }
+    }
+  }
+}
