@@ -1,4 +1,4 @@
-# Foundry West 1.5.0
+# Foundry West 1.6.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -64,11 +64,14 @@ are part of the scene material, not separate production texture packs.
 
 ## Tree library
 
-trees.gd combines oak, maple, birch, pine and spruce with spiral, forked,
+trees.gd combines nine broadleaves (oak, maple, birch, willow, poplar,
+elm, cherry, beech and aspen) and six conifers (pine, spruce, cedar, fir,
+larch and cypress) with spiral, forked,
 windswept, low spreading, upright, umbrella, twin leaders, pendant,
-storm pruned and old growth branching. Each of the 50 recipes
+storm pruned and old growth branching. Each of the 150 recipes
 controls limb count, pitch, distribution and colour. Each form has a stable
-one-based code on the collider and in the green instance data channel.
+one-based code on the collider. Geometry maps it to a shared material family
+and form in the green instance channel.
 The trunk mesh flares over its roots. Collision is a simple cylinder.
 
 The original 512² canopy.png packs four seamless linear detail masks in
@@ -111,8 +114,8 @@ iron detail is procedural and does not require screen-space reflections.
 
 ## 1.4.0 • Woodland and crops
 
-The two sectors now contain 201 oaks, 201 maples, 198 birches, 489 pines
-and 489 spruces. Form IDs 1–25 keep the original meaning. IDs 26–50
+Version 1.4.0 placed 201 oaks, 201 maples, 198 birches, 489 pines
+and 489 spruces. Version 1.6.0 supersedes these counts. Form IDs 1–25 keep the original meaning. IDs 26–50
 repeat the species order for the five new forms. Western groves use
 seeded placement on the terrain triangles. Check the main road, mill
 drive and field entrances after changing the layout.
@@ -143,3 +146,13 @@ low leaves (0.56 m). Tubers remain underground and are not modeled.
 These are visual crops only. All three use the existing wind and distance
 limits. Keep PLANTS indices and HEIGHTS aligned with the vertex shader.
 The UV.y tags 3, 4 and 5 identify fruit, cotton and blossoms in both meshes.
+
+## 1.6.0 • Fifteen tree types
+
+The original population of 526 is distributed across 280 broadleaves and
+246 conifers. The later spacing and hillside placement checks remain active.
+Each type has ten forms, with the first 50 IDs unchanged. Each block of
+50 IDs encodes five species in two passes of five forms. Use
+Geometry.tree_species(code) to decode the collider. Keep LEAF_FAMILY
+and the foliage widths aligned with the order of Trees.SPECIES.
+The module test checks all 150 IDs in the live scene and 15 foliage meshes.

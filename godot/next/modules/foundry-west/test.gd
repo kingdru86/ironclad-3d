@@ -36,14 +36,17 @@ func verify():
 	var sprays := {}
 	var patches := 0
 	var rows := {}
-	var totals := [0,0,0,0,0]
+	var totals := {}
+	var population := 0
 	for node in app.world_root.get_children():
 		if node is MultiMeshInstance3D and node.visibility_range_end == 34:
 			sprays[node.multimesh.mesh] = true
 		if node.has_meta("tree_form"):
 			var code: int = node.get_meta("tree_form")
 			forms[code] = true
-			totals[floori(float((code-1)%25)/5.0)] += 1
+			var species := preload("res://modules/foundry-west/geometry.gd").tree_species(code)
+			totals[species] = totals.get(species,0) + 1
+			population += 1
 			var pos: Vector3 = node.position
 			check(absf(pos.x)>5 and absf(pos.z)>5, "road and gate approaches clear")
 			if absf(pos.z) < 151 and pos.x < -250:
@@ -73,9 +76,10 @@ func verify():
 			for uv in model.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
 				tags[int(uv.y)] = true
 			check(tags.has(1) and tags.has(Crops.PLANTS[kind]+1),kind+" foliage and identifying detail")
-	check(totals == [201,201,198,489,489], "three times each original species population")
-	check(sprays.size() == 5, "one shared foliage mesh per species")
-	for id in range(1,51):
+	check(population == 526, "original tree population")
+	check(totals.size() == 15 and forms.size() == 150, "15 tree types with ten forms each")
+	check(sprays.size() == 15, "one shared foliage mesh per species")
+	for id in range(1,151):
 		check(forms.has(id), "tree species and form %d" % id)
 	check(patches > 3, "ground, lawns and hills use grass")
 	var survey = app.ui.get_child(-1).get_children().filter(func(node): return node.get_script() == preload("res://modules/foundry-west/map.gd"))

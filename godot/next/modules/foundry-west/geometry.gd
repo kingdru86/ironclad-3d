@@ -60,7 +60,7 @@ func _init(parent: Node3D):
 	limb.bottom_radius = 0.5
 	limb.top_radius = 0.16
 	shapes["limb"] = limb
-	for species in 5:
+	for species in LEAF_FAMILY.size():
 		shapes["spray%d" % species] = preload("res://modules/foundry-west/foliage.gd").build(species)
 
 # Scalloped, drooping branch tips around a raised centre.
@@ -109,11 +109,21 @@ func _trunk() -> ArrayMesh:
 					mesh.add_index(idx)
 	return mesh.commit()
 
+# Index the shared detail masks separately from the 15 species meshes.
+const LEAF_FAMILY := [0,1,2,3,4, 2,2,0,1,0, 2,4,3,3,4]
+
+static func tree_species(code: int) -> int:
+	return 5 * floori((code-1)/50.0) + floori(float((code-1)%25)/5.0)
+
 func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := Surface.PLASTER, rotation := Basis.IDENTITY, code := 0):
 	var cell := 14 if surface == Surface.SPRAY else (24 if surface == Surface.CROP else 100)
 	if surface == Surface.CROWN:
-		var species := floori(float((code - 1) % 25) / 5.0)
+		var species := tree_species(code)
 		part(pos, size, color, "spray%d" % species, Surface.SPRAY, rotation, code)
+	if code > 0 and surface in [Surface.BARK, Surface.CROWN, Surface.SPRAY]:
+		# The shader accepts five families with ten bark/leaf variations.
+		var family: int = LEAF_FAMILY[tree_species(code)]
+		code = 1 + family*5 + (code-1)%5 + (25 if (code-1)%50 >= 25 else 0)
 	var key := Vector4i(floori(pos.x / cell), floori(pos.z / cell), shapes.keys().find(kind), int(surface == Surface.GRASS))
 	if color == Color("737580"):
 		surface = Surface.MASONRY

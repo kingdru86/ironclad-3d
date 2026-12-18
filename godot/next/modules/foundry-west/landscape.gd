@@ -36,10 +36,10 @@ func plant(g: Geometry):
 	# Leave sight lines through the four gates. Scatter extra trees in the
 	# green belt, road margins and two woodland banks, away from plots.
 	for side in [-1, 1]:
-		_grove(g, side, 60, -186, 186, 211, 243, false)
-		_grove(g, side, 50, -744, -264, 10, 16, false)
-		_grove(g, side, 112, -744, -264, 156, 193, false)
-		_grove(g, side, 489, -744, -264, 157, 246, true)
+		_grove(g, side, 12, -186, 186, 211, 243, false)
+		_grove(g, side, 22, -744, -264, 10, 16, false)
+		_grove(g, side, 28, -744, -264, 156, 193, false)
+		_grove(g, side, 123, -744, -264, 157, 246, true)
 
 var occupied := {}
 const MIN_SPACE := 5.0
@@ -92,11 +92,11 @@ func _tree(g: Geometry, p: Vector3, pine: bool):
 	var group := int(pine)
 	var index: int = counts[group]
 	counts[group] += 1
-	var species := 3 + index % 2 if pine else index % 3
-	# The previous broadleaf totals were 67/67/66. Keep the exact ratio.
-	if not pine and index >= 594:
-		species = index % 2
-	var variant := floori(float(index) / (2 if pine else 3)) % Trees.FORMS.size()
+	const BROADLEAVES := [0,1,2,5,6,7,8,9,10]
+	const CONIFERS := [3,4,11,12,13,14]
+	var pool := CONIFERS if pine else BROADLEAVES
+	var species: int = pool[index % pool.size()]
+	var variant := (floori(float(index) / pool.size()) + species*3) % Trees.FORMS.size()
 	Trees.plant(g, p, species, variant, rng.randf_range(0.88, 1.09), rng.randf_range(0, TAU))
 
 func _height(x: float, z: float) -> float:

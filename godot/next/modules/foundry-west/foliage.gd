@@ -5,7 +5,7 @@ static func build(species: int) -> ArrayMesh:
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 551 + species
-	var needle := species >= 3
+	var needle := species in [3,4,11,12,13,14]
 	for i in range(36 if needle else 96):
 		var a := TAU * i / 36.0 if needle else i * 2.39996
 		var y := -0.52 if needle else 1.0 - (i + 0.5) / 48.0
@@ -24,9 +24,10 @@ static func build(species: int) -> ArrayMesh:
 			var base := root.lerp(tip, 0.27 + 0.7 * j / (11 if needle else 6))
 			var length := rng.randf_range(0.042, 0.081)
 			var direction := (axis + side * sign_side * rng.randf_range(0.48, 1.25) + across * rng.randf_range(-0.5, 0.5)).normalized()
-			var end := base + direction * length + Vector3.DOWN * 0.014
+			var end := base + direction * length + Vector3.DOWN * (0.105 if species == 5 else 0.014)
 			var wide := direction.cross(across).normalized() * length
-			var width: Vector3 = wide * [0.29, 0.39, 0.23, 0.055, 0.08][species]
+			var width: Vector3 = wide * [0.29, 0.39, 0.23, 0.055, 0.08,
+				0.11, 0.31, 0.24, 0.36, 0.26, 0.42, 0.065, 0.09, 0.045, 0.10][species]
 			var fold := across * length * 0.09
 			var mid := base.lerp(end, 0.48)
 			var value := rng.randf_range(0.35, 1.0)
