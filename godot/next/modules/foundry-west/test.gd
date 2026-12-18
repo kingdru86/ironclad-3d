@@ -36,7 +36,7 @@ func verify():
 	var player: CharacterBody3D = app.player
 	check(app.world_root.get_meta("flora_forms")==600,"ten forms for each of 60 plants")
 	var plans = app.world_builder.environment_provider.plans
-	check(plans.size()==18,"furnished residences")
+	check(plans.size()==24,"furnished residences")
 	var finishes := {}
 	for layout in plans: finishes[layout.finish]=true
 	check(finishes.size()==10,"siding variety")
@@ -100,7 +100,7 @@ func verify():
 		for vertex in map.disc:
 			check(is_equal_approx(vertex.distance_to(map.CENTER), map.RADIUS), "rim is circular")
 	check(player.bounds.size == Vector2(998, 498), "two sectors with safety margin")
-	check(app.world_builder.environment_provider.footprints.size() == 50, "48 city and two farm buildings")
+	check(app.world_builder.environment_provider.footprints.size() == 56, "54 city and two farm buildings")
 	player.use_input_actions = false
 	player.sprint_input = true
 	player.teleport(Vector3(0, 0.05, 0))
@@ -121,6 +121,7 @@ func verify():
 		var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
 		check(not hit.is_empty() and hit.position.y > 5, "hill supports physics on both banks")
 	var space := player.get_world_3d().direct_space_state
+	check_stockyard(app,space)
 	for offset in [0, 9]:
 		var edge := Vector3(-420 + offset, 0.65, -18)
 		var fence := space.intersect_ray(PhysicsRayQueryParameters3D.create(edge,edge+Vector3.FORWARD*4,1))
@@ -272,3 +273,24 @@ func check_materials():
 			check(mat.get_shader_parameter("extent")==Vector2(piece.mesh.size.x,piece.mesh.size.y),"board grain scale")
 	check(boards==9,"seven boards and two braces")
 	room.free()
+
+func check_stockyard(app, space: PhysicsDirectSpaceState3D):
+	var yard = app.world_root.get_node("Stockyard")
+	var species := {}
+	for animal in yard.get_children():
+		var kind = animal.get_meta("stock")
+		species[kind] = species.get(kind,0)+1
+		check(absf(animal.position.x)<6 and absf(animal.position.z)<4,"stock inside rails")
+	check(species=={"horse":2,"sheep":4},"passive livestock")
+	var gate: Vector3 = yard.position+Vector3(3,1.08,-7)
+	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(gate,gate+Vector3.BACK*2,1)).is_empty(),"solid paddock fence")
+	var lots = app.world_builder.environment_provider.footprints
+	for i in range(48,54):
+		var lot: Rect2 = lots[i]
+		for j in i:
+			check(not lot.grow(3).intersects(lots[j]),"new lot clears neighbours")
+		check(not lot.intersects(Rect2(-32,50,16,12)),"no paddock overlap")
+		var p := lot.get_center()
+		var front := Vector3.FORWARD*signf(p.y)
+		var door := Vector3(p.x,1.3,p.y)+front*lot.size.y*0.5
+		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(door+front*3,door-front*3,1)).is_empty(),"cottage doorway open")

@@ -23,6 +23,8 @@ func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	g.part(Vector3(0, -0.025, 0), Vector3(10, 0.1, 400), Color("ae9c85"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 1)
 	g.part(Vector3(0, -0.01, 0), Vector3(15.4, 0.1, 18), Color("9e978e"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 3)
 	_city(g)
+	_cottage_rows(g)
+	preload("res://modules/foundry-west/pasture.gd").new().install(g)
 	_farms(g)
 	preload("res://modules/foundry-west/landscape.gd").new().plant(g)
 	g.finish()
@@ -200,3 +202,19 @@ func _farms(g: Geometry):
 	for x in Geometry.FIELDS:
 		for side in [-1, 1]:
 			Detail.field(g, x, side)
+
+func _cottage_rows(g: Geometry):
+	var names := ["Wren Cottage","Orchard House","Flax House","Hearth Cottage","Willow House","Millstone House"]
+	for i in 6:
+		var front := 1 if i<3 else -1
+		var center := Vector3([-117,-67,67][i%3],0,-57*front)
+		var layout := Housing.plan(i%4,8+i)
+		var size := Vector3(layout.size.x,6.4+0.31*(i%3),layout.size.y)
+		plans.append(layout)
+		_house(g,center,size,true,names[i],layout)
+		var apron := center+Vector3(0,0.006,front*(size.z/2+1.45))
+		g.part(apron,Vector3(8.6,0.022,2.9),Color("97624b"),"box",Geometry.Surface.BRICK,Basis.IDENTITY,3+i)
+		Detail.barrel(g,apron+Vector3(2.78,0,front*0.66))
+		var stack := center+Vector3(2.15,size.y-1.0,-front*2)
+		g.part(stack,Vector3(0.84,3.0,0.78),Color("955442"),"box",Geometry.Surface.BRICK)
+		g.part(stack+Vector3.UP*1.49,Vector3(1.02,0.16,0.96),Stone)

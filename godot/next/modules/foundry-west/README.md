@@ -1,4 +1,4 @@
-# Foundry West 1.11.0
+# Foundry West 1.12.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -20,8 +20,8 @@ Spawn at Foundry City center. Travel west along the main road through the
 gate at local x = -197. Cross into sector_2_3 at x < -250 and turn north
 at x = -500 to enter the mill. North is negative local Z. The circular map
 stays north up, showing the camera bearing and sector pair above island
-coordinates referenced to the southwest corner. The city contains 48 lots,
-36 with accessible ground floors including six guildhalls. The mill and
+coordinates referenced to the southwest corner. The city contains 54 lots,
+42 with accessible ground floors including six guildhalls. The mill and
 granary are additional buildings. Residential ground floors use procedural furnishing. The cellar
 dungeon, gameplay services and server enforcement of safe areas are pending.
 
@@ -208,7 +208,7 @@ and measure frame times on a phone before increasing geometry further.
 Housing.plan(kind, form) generates 15 families with 15 ground plans each.
 The room list uses metres from the front face. Each wing opens onto the
 central hall. Housing.furnish builds partitions, door openings, rugs and
-room-specific fixtures. The city selects 18 plans and adapts their wings
+room-specific fixtures. The city selects 24 plans and adapts their wings
 to the existing lot dimensions. Upper levels remain facades. Doors at
 accessible entrances swing automatically for nearby players. These are
 visual triggers without locks, access control or collision on the panel.
@@ -252,3 +252,22 @@ no new texture downloads, save formats or gameplay dependencies.
 Run the scene test and compare close and distant views in the Compatibility
 renderer. Extra fragment work, especially on dense vegetation, needs
 profiling on target phones.
+
+## 1.12.0 • Cottage rows, South Paddock and sun glints
+
+Six named, furnished houses face inward from local z = ±57 at
+x = -117, -67 and 67. Their entrances have brick courts, stave barrels,
+signage and capped chimneys. The two western farm buildings remain
+outside the city count. All new footprints feed the existing survey.
+
+From spawn go south to z = 46, then west to x = -24 for South Paddock.
+Two horses and four sheep graze in a fenced lawn. Bodies and necks use
+separate procedural meshes with a shared coat shader. Animation pauses
+beyond 70 m. The fence has collision. Animals are passive scenery without
+AI navigation, damage, loot, mounts or persistent state.
+
+At the pond, look southwest from the northeast bank toward the reflected
+sun. Four gravity waves contribute to signed height and surface slope.
+The light shader uses the half vector, actual sun attenuation and crest
+height to concentrate reflection on raised facets. Other viewing angles
+can show very little glare. Rendering is visual only.

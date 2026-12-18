@@ -33,6 +33,7 @@ func plant(g: Geometry):
 		_meadow(g, Vector3(-500, 0, side * 12), Vector2(500, 13))
 		_meadow(g, Vector3(-500, 0, side * 86), Vector2(500, 135))
 		_hills(g, side)
+	_meadow(g,preload("res://modules/foundry-west/pasture.gd").CENTER,Vector2(16,12))
 	_pond(g)
 	preload("res://modules/foundry-west/flora.gd").new().populate(g,self)
 	# Leave sight lines through the four gates. Scatter extra trees in the

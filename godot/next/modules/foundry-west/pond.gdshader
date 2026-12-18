@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,world_vertex_coords;
 varying vec2 position_xz;
 varying float depth;
+varying float rise;
 varying vec2 gradient;
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 // Finite-depth gravity waves. The two components travel with and across the gust.
@@ -17,9 +18,12 @@ void vertex(){
 	depth = UV.x;
 	float strength = smoothstep(0.0,0.65,depth)*(0.78+0.22*sin(dot(VERTEX.xz,vec2(0.17,0.095))-1.8*TIME));
 	vec2 slope = vec2(0.0);
-	float wave = swell(VERTEX.xz,normalize(vec2(1.0,0.36)),3.3,0.053,0.85,slope);
+	float wave = swell(VERTEX.xz,normalize(vec2(1.0,0.36)),3.3,0.034,0.85,slope);
 	wave += swell(VERTEX.xz,normalize(vec2(0.7,-0.48)),1.7,0.024,0.85,slope);
-	VERTEX.y += wave*strength;
+	wave += swell(VERTEX.xz,normalize(vec2(0.35,0.88)),2.54,0.023,0.85,slope);
+	wave += swell(VERTEX.xz,normalize(vec2(1.0,-0.16)),4.72,0.020,0.85,slope);
+	rise = wave*strength;
+	VERTEX.y += rise;
 	gradient = slope*strength;
 }
 void fragment(){
@@ -38,5 +42,20 @@ void fragment(){
 	ALBEDO = mix(water,vec3(0.16,0.31,0.39),fresnel)+vec3(foam*0.075);
 	ALBEDO *= 1.0+0.22*nearby*short_wave.y;
 	ROUGHNESS = 0.24+0.09*chop.x+0.1*short_wave.x*nearby;
-	SPECULAR = 0.62;
+	float crest = smoothstep(0.0,0.05,rise+0.026*chop.x);
+	ROUGHNESS = mix(ROUGHNESS,0.105,crest);
+	SPECULAR = 0.45+0.48*crest;
+}
+
+// The displaced height controls exposure. Only sunlit facets facing
+// the eye glint, with a broader sheen on the sides of the ripples.
+void light() {
+	float facing = max(dot(NORMAL,LIGHT),0.0);
+	vec3 halfway = normalize(LIGHT+VIEW);
+	float alignment = max(dot(NORMAL,halfway),0.0);
+	float peak = smoothstep(-0.006,0.046,rise);
+	float sheen = pow(alignment,34.0)*0.055;
+	float sparkle = pow(alignment,455.0)*1.48;
+	DIFFUSE_LIGHT += LIGHT_COLOR*ATTENUATION*facing/PI;
+	SPECULAR_LIGHT += LIGHT_COLOR*ATTENUATION*facing*(sheen+sparkle)*(0.028+peak);
 }
