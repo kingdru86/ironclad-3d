@@ -1,6 +1,8 @@
-# World clock and day/night cycle
+# Realistic Time: world clock and day/night cycle
 
-One shared clock for the whole server, owned by the server module `world-clock`; the client module `sky` only reads it and sets the lighting. Every player sees the same sky.
+A plug-in module pair. The server module `realistic-time` owns one shared clock for the whole server; the client module `realistic-time` only reads it and sets the lighting. Both are optional: without them the game runs with fixed lighting, and nothing is stored, so removing or switching them off loses no data.
+
+**Two modes** (server config `mode`): `accelerated` (default, the 8 h 20 min day below) and `real_time` (the in-game time is the real 24-hour clock, shifted by `utc_offset_hours`, for a plain 24-hour time system). Every player sees the same sky.
 
 - **Length:** one in-game day (24 in-game hours) is `cycle_minutes` of real time, default **500 (8 h 20 min)**, half daylight (`daylight_percent` 50: sun up 06:00 to 18:00 in-game, dawn the hour before and dusk the hour after). One in-game hour is about 20.8 real minutes.
 - **Why 8 h 20 min and not 8 h:** 8 hours divides a real day exactly, so the same real time would always show the same sky. 500 minutes shifts the sky about an hour earlier each real day, so a player who logs in at the same time every day sees dawn, day, dusk and night in turn. Simulated for a 2-hour session starting at 08:00, 12:00 or 19:00, a night or twilight appears on most days of a fortnight and never more than two day-only days in a row. Change the length in the module's config (60 to 2,880 minutes).
@@ -15,7 +17,21 @@ These fit `docs/MASTER-DEVELOPMENT.md` (Battle Pets as an independent capture/co
 - **Stamp at creation:** when a night-only creature is caught or an item drops, record the phase (and world day) on the new record from the server's own clock. Trades and the market then read that stamp and cannot be forged by the client.
 - **Day and night variants of a weapon:** the item stores the phase it dropped in and the variant follows from it (for example a Fire-realm form from daylight and an Ice-realm form from night, matching the ten realms in the pantheon design). Any further form is a separate upgrade.
 - **Battle Pets must stay optional:** the pet module reads the clock only through the route or `state_at()`, never edits it, and works with the clock module off (everything counts as "any").
-- **HUD:** the Conquer-style clock (top right) should show the in-game time and phase from the `sky` module's `current_hour()`.
+- **HUD:** the Conquer-style clock (top right) should show the in-game time and phase from the client `realistic-time` module's `current_hour()`.
 - **Weather, wind and tides** (water rougher at night) later read the same phase; they need their own modules.
 - **Seasonal and Blitz are separate:** those are 8-month and 5-month world rounds. The day cycle has no calendar year yet. If one is added (a 365-day in-game year is 365 x 8 h 20 min of real time, about 127 real days) it should be its own module reading the same clock.
 - **Not built yet:** an in-game clock display, time-of-day rules for spawns and shops, and a moon with phases.
+
+
+## Part of Realistic Adaptations
+
+Realistic Time is a sub-module of **Realistic Adaptations** (module id `realism`, server and client). The parent holds
+the settings every realism feature shares (`strength`, 0 to 100, served at `GET /v1/realism/status`) and a hub on the
+client where running features register themselves. Realistic Time lists `realism` under `requires`, so:
+
+- the parent loads first, and a sub-module is not started without it;
+- the parent cannot be switched off while a sub-module is running, so nothing is left half working;
+- remove the parent and every realism sub-module stays off, but the rest of the game runs as before.
+
+Future realism features (weather, water, nature, animals, pathing) follow the same pattern: their own module folder,
+`requires: {"realism": "^1.0.0"}`, and `register(id, label)` on the hub in `module_enable`.

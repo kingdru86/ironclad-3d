@@ -81,9 +81,14 @@ try:
     assert abs(first['server_time'] - time.time()) < 5, 'it follows real time'
     assert first['phase'] in ('morning', 'mid_morning', 'afternoon', 'late_afternoon', 'evening', 'late_evening', 'midnight', 'pre_dawn')
     assert first['is_night'] == (first['phase_index'] >= 4) and 0 <= first['phase_progress'] < 1 and first['seconds_to_next_phase'] > 0
+    assert first['mode'] == 'accelerated'
     assert first['period'] in ('dawn', 'day', 'dusk', 'night') and first['seconds_to_next'] > 0
     assert request('/v1/world/clock', {'x': 1}, token)[0] == 404, 'only GET exists'
     assert request('/v1/world/other', token=token)[0] == 404
+    # The parent Realistic Adaptations module answers too, with its shared settings.
+    code, hub = request('/v1/realism/status', token=token)
+    assert code == 200 and hub['strength'] == 100, hub
+    assert request('/v1/realism/status')[0] == 401 and request('/v1/realism/other', token=token)[0] == 404
     stop()
     start()
     code, again = clock(token)
@@ -92,7 +97,29 @@ try:
     elapsed = again['server_time'] - first['server_time']
     assert abs(drift - (elapsed / first['cycle_seconds'] * 24) % 24) < 0.01, 'no drift across a restart'
     stop()
+    # Real-time mode: the in-game hour is the real hour of the day (UTC plus the offset).
+    config = directory / 'modules.json'
+    config.write_text(json.dumps({'realistic-time': {'mode': 'real_time', 'utc_offset_hours': -5}}))
+    start({'MODULE_CONFIG': str(config)})
+    code, real = clock(token)
+    now = time.gmtime(real['server_time'])
+    expected_hour = ((now.tm_hour - 5) % 24) + now.tm_min / 60 + now.tm_sec / 3600
+    assert real['mode'] == 'real_time' and real['cycle_seconds'] == 86400, real
+    assert abs(real['hour'] - expected_hour) < 0.05 or abs(abs(real['hour'] - expected_hour) - 24) < 0.05, (real['hour'], expected_hour)
+    stop()
+    # A bad setting stops only this module: the server still runs.
+    config.write_text(json.dumps({'realistic-time': {'mode': 'sideways'}}))
+    start({'MODULE_CONFIG': str(config)})
+    assert request('/v1/world/clock', token=token)[0] in (404, 503), 'a misconfigured module is not served'
+    assert request('/v1/profile', token=token)[0] == 200, 'core still works'
+    stop()
+    # A sub-module cannot run without its parent: with only Realistic Time installed it is not served.
     catalog = directory / 'catalog.json'
+    catalog.write_text('["res://modules/realistic-time/manifest.json"]')
+    start({'HTTP_MODULE_CATALOG': str(catalog)})
+    assert request('/v1/world/clock', token=token)[0] in (404, 503), 'no parent, no sub-module'
+    assert request('/v1/profile', token=token)[0] == 200, 'core still works without the parent'
+    stop()
     catalog.write_text('[]')
     start({'HTTP_MODULE_CATALOG': str(catalog)})
     assert request('/v1/world/clock', token=token)[0] == 404, 'the route is gone when the module is off'

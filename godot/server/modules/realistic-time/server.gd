@@ -1,11 +1,19 @@
 extends RefCounted
-## The shared world clock of Ironclad 3D: one in-game day (24 in-game hours) lasts
+## Realistic Time: the shared world clock of Ironclad 3D. One in-game day (24 in-game hours) lasts
 ## `cycle_minutes` of real time for every player on the server.
 ##
 ## The clock keeps no state. The time of day is worked out from the server's real time and a
 ## fixed `epoch_unix` (the moment it was midnight in the game), so it survives restarts, cannot
 ## drift and cannot differ between players. Clients ask for the current time of day now and then
 ## and keep time themselves in between.
+##
+## Two modes (config `mode`):
+##   "accelerated" (default): a day lasts `cycle_minutes` of real time, as above.
+##   "real_time": the in-game time is the real 24-hour time of day, shifted by `utc_offset_hours`
+##                (a day is 1,440 real minutes and `cycle_minutes` is ignored).
+## This is a plug-in module. Remove it, or switch it off in the staff console, and the world has
+## no time of day: the client leaves the lighting as the game set it and other modules treat
+## every time as "any". Its data is never stored, so switching it off and on loses nothing.
 ##
 ## Defaults: 500 real minutes (8 h 20 min) per in-game day, half of it daylight. Because 500
 ## minutes does not divide a real day (1,440 minutes) evenly, the night slides about an hour earlier
@@ -26,14 +34,22 @@ const READS_PER_MINUTE := 120
 ## settings every phase lasts about an hour of real time (62.5 minutes).
 const PHASES := ["morning", "mid_morning", "afternoon", "late_afternoon", "evening", "late_evening", "midnight", "pre_dawn"]
 
+var mode := "accelerated"
 var cycle_minutes := 500
 var daylight_percent := 50
 var epoch_unix := 1767225600
+var utc_offset_hours := 0
 
 
 ## Checks the configuration. Returns a message instead of true when a value is out of range.
 func module_start(context: Dictionary) -> Variant:
 	var config: Dictionary = context["config"]
+	mode = str(config.get("mode", "accelerated"))
+	if mode not in ["accelerated", "real_time"]:
+		return "mode must be accelerated or real_time"
+	utc_offset_hours = int(config.get("utc_offset_hours", 0))
+	if utc_offset_hours < -12 or utc_offset_hours > 14:
+		return "utc_offset_hours must be between -12 and 14"
 	cycle_minutes = int(config.get("cycle_minutes", 500))
 	daylight_percent = int(config.get("daylight_percent", 50))
 	epoch_unix = int(config.get("epoch_unix", 1767225600))
@@ -56,6 +72,10 @@ func handle(method: String, endpoint: String, _body: Dictionary, context: Dictio
 		return {"code": 429, "body": {"ok": false, "error": "You are refreshing too fast."}}
 	var now := Time.get_unix_time_from_system()
 	var state := state_at(now, cycle_minutes, daylight_percent, epoch_unix)
+	if mode == "real_time":
+		# Midnight of the real day (shifted by the offset) is the start of an in-game day of 1,440 minutes.
+		state = state_at(now, 1440, daylight_percent, -utc_offset_hours * 3600)
+	state["mode"] = mode
 	state["ok"] = true
 	return {"code": 200, "body": state}
 
