@@ -8,8 +8,11 @@ extends Node
 ##     the lowest value this device is allowed (`min_allowed_threshold`, chosen from RAM, CPU
 ##     cores and GPU name at start);
 ##   - in between: nothing changes, so the setting does not flip back and forth.
-## At the "SAFETY_FLOOR" tier, nodes in the non-essential group are hidden and particles in the
-## particles group are cut to 45%. `shutdown()` undoes all of it.
+## At the "SAFETY_FLOOR" tier, nodes in the non-essential group are hidden, particles in the
+## particles group are cut to 45%, and the 3D resolution drops to `safety_resolution_scale`.
+## Nodes in the hero group keep finer detail longer (`hero_lod_bias`). When the GPU is driven
+## through a modern graphics API (a RenderingDevice exists) the guard also turns on occlusion
+## culling and, on ULTRA devices, multisample anti-aliasing. `shutdown()` undoes all of it.
 
 ## Emitted when the quality tier changes: "ULTRA", "HIGH", "BALANCED" or "SAFETY_FLOOR".
 signal quality_tier_changed(new_tier: String, current_threshold: float)
@@ -37,9 +40,20 @@ signal quality_tier_changed(new_tier: String, current_threshold: float)
 @export var drop_step: float = 0.65
 @export var recovery_step: float = 0.12
 
+@export_group("GPU features")
+## Use what the graphics hardware offers: occlusion culling, MSAA on ULTRA devices and a
+## sharper upscaler for the safety floor. Only takes effect with the Forward+ or Mobile
+## renderers; the Compatibility renderer has none of them, so nothing changes there.
+@export var use_gpu_features: bool = true
+## 3D resolution used at the safety floor (1.0 is full resolution).
+@export var safety_resolution_scale: float = 0.75
+## Lower values keep more detail on hero meshes (bosses). 1.0 is the engine default.
+@export var hero_lod_bias: float = 0.7
+
 @export_group("Optional Node Group Hooks")
 @export var non_essential_group: StringName = &"fps_guard_non_essential"
 @export var scalable_particles_group: StringName = &"fps_guard_particles"
+@export var hero_group: StringName = &"fps_guard_hero"
 
 var current_threshold: float = 1.0
 var min_allowed_threshold: float = 0.25
@@ -53,6 +67,11 @@ var _previous_threshold := 1.0
 ## Nodes this guard hid or reduced, so only those are restored.
 var _hidden: Array = []
 var _reduced: Array = []
+## Hero meshes and the bias each had before the guard changed it.
+var _hero_bias := {}
+## True when the graphics hardware is driven through a modern API (a RenderingDevice exists).
+var gpu_accelerated := false
+var _previous_viewport := {}
 
 
 func _ready() -> void:
@@ -64,35 +83,60 @@ func _ready() -> void:
 	if unlock_max_fps:
 		Engine.max_fps = 0
 	_detect_system_resources()
+	_apply_gpu_features()
+	_apply_hero_bias()
 	is_active = true
 
 
-## Picks the starting threshold and the lowest allowed one from the device's hardware.
+## Reads this device's memory, processor count and GPU name and applies its profile.
 ## When the platform does not report its memory, the device is treated as mid range
 ## instead of low end.
 func _detect_system_resources() -> void:
 	var memory: Dictionary = OS.get_memory_info()
 	var physical_bytes := int(memory.get("physical", -1))
-	var physical_ram_mb := physical_bytes / (1024 * 1024) if physical_bytes > 0 else mid_ram_mb
-	var cpu_cores := OS.get_processor_count()
-	var gpu_name := RenderingServer.get_video_adapter_name().to_lower()
+	var physical_ram_mb := physical_bytes / (1024 * 1024) if physical_bytes > 0 else -1
+	apply_profile(profile_for(physical_ram_mb, OS.get_processor_count(), RenderingServer.get_video_adapter_name(), OS.has_feature("mobile")))
+
+
+## Which profile a device gets. `ram_mb` is -1 when unknown.
+##   LOW   - legacy phones (an iPhone 8 or older, and anything with less than `mid_ram_mb` of
+##           memory or a low-end GPU). The oldest phones the game supports. Starts at low detail
+##           and may climb to "balanced" if the frame rate allows.
+##   MID   - phones such as the Galaxy S10 and most tablets. Starts at balanced detail and may
+##           climb to high detail.
+##   ULTRA - high-memory tablets and PCs. Starts at high detail and may climb to ultra detail.
+## PCs and tablets need only 4 cores for ULTRA; phones need `min_cpu_cores_for_ultra`.
+func profile_for(ram_mb: int, cpu_cores: int, gpu: String, is_mobile: bool) -> String:
+	var gpu_name := gpu.to_lower()
 	var low_end_gpu := (
 		"mali-g5" in gpu_name or "mali-g3" in gpu_name
 		or "adreno 5" in gpu_name or "adreno 61" in gpu_name
 		or "powervr" in gpu_name
 	)
-	if low_end_gpu or physical_ram_mb < mid_ram_mb:
-		hardware_profile = "LOW"
-		min_allowed_threshold = balanced_lod_threshold
-		_set_threshold(2.5)
-	elif physical_ram_mb >= ultra_ram_mb and cpu_cores >= min_cpu_cores_for_ultra:
-		hardware_profile = "ULTRA"
-		min_allowed_threshold = ultra_lod_threshold
-		_set_threshold(ultra_lod_threshold)
-	else:
-		hardware_profile = "MID"
-		min_allowed_threshold = high_lod_threshold
-		_set_threshold(high_lod_threshold)
+	if ram_mb < 0:
+		return "LOW" if low_end_gpu else "MID"
+	if low_end_gpu or ram_mb < mid_ram_mb:
+		return "LOW"
+	var needed_cores := min_cpu_cores_for_ultra if is_mobile else 4
+	if ram_mb >= ultra_ram_mb and cpu_cores >= needed_cores:
+		return "ULTRA"
+	return "MID"
+
+
+## Sets the starting threshold and the finest detail this profile may reach. Every profile
+## starts one step more conservative than its best, so the first seconds do not stutter.
+func apply_profile(profile: String) -> void:
+	hardware_profile = profile
+	match profile:
+		"LOW":
+			min_allowed_threshold = balanced_lod_threshold
+			_set_threshold(2.5)
+		"ULTRA":
+			min_allowed_threshold = ultra_lod_threshold
+			_set_threshold(high_lod_threshold)
+		_:
+			min_allowed_threshold = high_lod_threshold
+			_set_threshold(balanced_lod_threshold)
 
 
 func _process(delta: float) -> void:
@@ -102,6 +146,7 @@ func _process(delta: float) -> void:
 	if _timer < check_interval:
 		return
 	_timer = 0.0
+	_apply_hero_bias()
 	react_to_fps(Engine.get_frames_per_second())
 
 
@@ -123,6 +168,8 @@ func shutdown() -> void:
 	if viewport != null:
 		viewport.mesh_lod_threshold = _previous_threshold
 	_restore_hooks()
+	_restore_hero_bias()
+	_restore_gpu_features()
 	current_threshold = _previous_threshold
 
 
@@ -147,7 +194,72 @@ func _evaluate_quality_tier() -> void:
 	if new_tier != current_tier:
 		current_tier = new_tier
 		_apply_group_hooks(current_tier == "SAFETY_FLOOR")
+		_apply_resolution(current_tier == "SAFETY_FLOOR")
 		quality_tier_changed.emit(current_tier, current_threshold)
+
+
+## Turns on what the graphics hardware offers and remembers the old settings. Does nothing
+## without a RenderingDevice (the Compatibility renderer) or when `use_gpu_features` is false.
+func _apply_gpu_features() -> void:
+	gpu_accelerated = RenderingServer.get_rendering_device() != null
+	var viewport := get_viewport()
+	if viewport == null or not use_gpu_features or not gpu_accelerated:
+		return
+	_previous_viewport = {
+		"occlusion": viewport.use_occlusion_culling, "msaa": viewport.msaa_3d,
+		"mode": viewport.scaling_3d_mode, "scale": viewport.scaling_3d_scale,
+	}
+	viewport.use_occlusion_culling = true
+	if hardware_profile == "ULTRA":
+		viewport.msaa_3d = Viewport.MSAA_2X if OS.has_feature("mobile") else Viewport.MSAA_4X
+
+
+## Puts the viewport settings back as they were before `_apply_gpu_features`.
+func _restore_gpu_features() -> void:
+	var viewport := get_viewport()
+	if viewport == null or _previous_viewport.is_empty():
+		return
+	viewport.use_occlusion_culling = _previous_viewport["occlusion"]
+	viewport.msaa_3d = _previous_viewport["msaa"]
+	viewport.scaling_3d_mode = _previous_viewport["mode"]
+	viewport.scaling_3d_scale = _previous_viewport["scale"]
+	_previous_viewport = {}
+
+
+## At the safety floor lowers the 3D resolution (FSR upscaling when the GPU supports it, plain
+## bilinear otherwise); at any other tier returns to the resolution from before the guard.
+func _apply_resolution(safety: bool) -> void:
+	var viewport := get_viewport()
+	if viewport == null or _previous_viewport.is_empty():
+		return
+	if safety:
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		viewport.scaling_3d_scale = safety_resolution_scale
+	else:
+		viewport.scaling_3d_mode = _previous_viewport["mode"]
+		viewport.scaling_3d_scale = _previous_viewport["scale"]
+
+
+## Gives every mesh in the hero group the finer LOD bias. Meshes are remembered so they can
+## be restored; ones that were freed are forgotten.
+func _apply_hero_bias() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	for node in tree.get_nodes_in_group(hero_group):
+		if node is GeometryInstance3D and not _hero_bias.has(node):
+			_hero_bias[node] = node.lod_bias
+			node.lod_bias = hero_lod_bias
+	for node in _hero_bias.keys():
+		if not is_instance_valid(node):
+			_hero_bias.erase(node)
+
+
+func _restore_hero_bias() -> void:
+	for node in _hero_bias:
+		if is_instance_valid(node):
+			node.lod_bias = _hero_bias[node]
+	_hero_bias.clear()
 
 
 ## At the safety floor hides non-essential nodes and thins particles; otherwise restores them.
