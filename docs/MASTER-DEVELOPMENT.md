@@ -59,10 +59,12 @@ Do not regenerate the supplied artwork, stretch it or crop out its nameplates.
 
 Third-person stylized 3D survival PvPvE MMORPG with character PvP as primary
 competitive focus. Keep integrated graphics and mobile support: scalable textures,
-foliage, view distance, particles, lighting, shadows and resolution. Buildings must
-have believable proportions against a 1.8m character. Reference metrics: 3.5–4m
-ceilings, 1.6×2.5m gameplay doorways and hallways ≥2.8m. Preserve alternate realistic
-architectural references in world documentation; do not scale players to buildings.
+foliage, view distance, particles, lighting, shadows and resolution. Use the
+[mobile technical art standard](TECHNICAL-ART.md) for all 3D asset, rig,
+material, architecture and animation work. One unit equals one metre. Use
+1.60–1.80 m human references with a 1.80 m maximum unless the owner specifies
+otherwise. Use 2.44–3.05 m ceilings, 0.91 × 2.03 m doors and 0.91–1.22 m
+hallways. Keep the player at human scale when checking clearance.
 
 Sharktooth Island: 3500×3500m, 7×7 sectors of 500m; active streaming radius 3×3.
 Foundry City is the central 400×400m safe starting city. Preserve all 49 sector
