@@ -38,3 +38,11 @@ Run from the repository root with a clean test user data directory:
 The test boots with the pack disabled and enabled, checks the map rim, drives
 the player through the west gate, and checks the perimeter, hills and doorway.
 Use a rendered client to check wind and material appearance.
+
+## 1.1.0 • Short grass
+
+The base terrain, meadow strips and both hills share a dedicated 1024²
+turf material with 2 m repeats in world XZ. Albedo is sRGB. Normal is
+OpenGL +Y and roughness uses the red channel. Keep mipmaps and texture
+repeat enabled. Wind remains on the separate blade geometry. To inspect
+the tile under the player, walk north from the west road toward the mill.

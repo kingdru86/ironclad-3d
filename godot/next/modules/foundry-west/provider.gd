@@ -12,7 +12,7 @@ var footprints := []
 func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	var g := Geometry.new(parent)
 	var land := Rect2(-1.5 * Chunk, -0.5 * Chunk, 2 * Chunk, Chunk)
-	g.solid(Vector3(-Chunk / 2, -0.5, 0), Vector3(land.size.x, 1, land.size.y), Color("769451"))
+	g.solid(Vector3(-Chunk / 2, -0.5, 0), Vector3(land.size.x, 1, land.size.y), Color("769451"), Geometry.Surface.GRASS)
 	g.part(Vector3(0, -0.04, 0), Vector3(City.x, 0.1, City.y), Color("94877a"), "box", Geometry.Surface.PAVING)
 	g.part(Vector3(-250, -0.03, 0), Vector3(1000, 0.1, 10), Color("b59367"), "box", Geometry.Surface.DIRT)
 	g.part(Vector3(0, -0.025, 0), Vector3(10, 0.1, 500), Color("b59367"), "box", Geometry.Surface.DIRT)

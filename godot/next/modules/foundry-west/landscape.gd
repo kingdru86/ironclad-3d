@@ -68,7 +68,7 @@ func _hills(g: Geometry, side: int):
 	surface.generate_normals(side < 0)
 	var hills := MeshInstance3D.new()
 	hills.mesh = surface.commit()
-	hills.material_override = g.material
+	hills.material_override = g.turf
 	g.root.add_child(hills)
 	hills.create_trimesh_collision()
 	var shape: ConcavePolygonShape3D = hills.get_child(0).get_child(0).shape

@@ -31,6 +31,16 @@ func verify():
 	app.show_game()
 	await physics_frame
 	var player: CharacterBody3D = app.player
+	var patches := 0
+	for node in app.world_root.get_children():
+		if node is GeometryInstance3D and node.material_override is ShaderMaterial:
+			var mat = node.material_override
+			if mat.shader == preload("res://modules/foundry-west/grass/turf.gdshader"):
+				patches += 1
+				for slot in ["albedo_tile", "normal_tile", "roughness_tile"]:
+					var tile = mat.get_shader_parameter(slot)
+					check(tile is Texture2D and tile.get_size() == Vector2(1024, 1024), slot)
+	check(patches > 3, "ground, lawns and hills use grass")
 	var survey = app.ui.get_child(-1).get_children().filter(func(node): return node.get_script() == preload("res://modules/foundry-west/map.gd"))
 	check(survey.size() == 1, "map registered once")
 	if survey.size() == 1:
