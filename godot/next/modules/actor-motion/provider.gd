@@ -61,6 +61,8 @@ func _install(anchor: Node3D, kind: String) -> void:
 					decay.emission_enabled = true
 					decay.emission = Color("381313")
 					part.set_surface_override_material(i,decay)
+	var injury
+	var style := 0
 	var tissue: ShaderMaterial
 	if kind == "rust_hound":
 		var mesh: MeshInstance3D = model.find_children("*","MeshInstance3D",true,false)[0]
@@ -70,6 +72,9 @@ func _install(anchor: Node3D, kind: String) -> void:
 	if anchor.has_meta("dress_model"):
 		var dress: Callable = anchor.get_meta("dress_model")
 		if dress.is_valid():
+			var params := dress.get_bound_arguments()
+			if kind=="undead_walker" and not params.is_empty() and params.back() is int:
+				style = params.back()
 			var dressed = dress.call(model)
 			if kind in ["rust_hound","infected_RustHound"] and dressed is ShaderMaterial:
 				tissue = dressed
@@ -80,10 +85,13 @@ func _install(anchor: Node3D, kind: String) -> void:
 	model.rotation.y = yaw
 	for clip in LOOPING:
 		anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	if kind=="undead_walker":
+		injury = preload("res://modules/actor-motion/trauma.gd").new()
+		injury.install(model,style)
 	anim.play("Idle")
 	actors[anchor.get_instance_id()] = {"model":model, "anim":anim, "anchor":anchor,
 		"key":anchor.get_meta("actor_key"), "kind":kind, "yaw":yaw, "originals":originals,
-		"tissue":tissue, "speed":0.0, "previous":anchor.global_position, "air":false, "lock":0.0, "down":false}
+		"tissue":tissue, "injury":injury, "speed":0.0, "previous":anchor.global_position, "air":false, "lock":0.0, "down":false}
 
 
 func app_tick(delta: float, app) -> void:
@@ -120,6 +128,7 @@ func _action(topic: String, message: Dictionary) -> void:
 			var diff: Vector3 = item.anchor.to_local(focus)
 			if Vector2(diff.x, diff.z).length() > 0.01:
 				item.model.rotation.y = atan2(diff.x, diff.z)
+		if item.injury: item.injury.moving(false)
 		item.anim.speed_scale = 1.0
 		item.anim.play(clip, 0.075)
 		item.anim.seek(0.0)
@@ -163,7 +172,10 @@ func _drive(item: Dictionary, delta: float) -> void:
 		clip = "Run"
 	elif item.speed > 0.17:
 		clip = "Walk"
-	if anim.current_animation != clip:
+	if item.injury:
+		item.injury.moving(clip in ["Walk","Run"], clip=="Idle")
+		if item.injury.tree and item.injury.tree.active: return
+	if anim.current_animation != clip or (item.injury and not anim.is_playing()):
 		anim.play(clip, 0.095)
 	var pace := 1.0
 	if clip in ["Walk", "Run"]:

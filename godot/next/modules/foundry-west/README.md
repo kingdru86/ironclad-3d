@@ -1,4 +1,4 @@
-# Foundry West 1.28.2
+# Foundry West 1.29.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -385,7 +385,7 @@ warning, then approach again and watch the transition into pursuit.
 
 ## 1.18.0 • South Paddock horse
 
-The bay horse uses a 75-joint skeleton with a short walking circuit, grazing, pawing, alert poses, idle breathing and tail swishes. Visit the fenced paddock at X -24, Z 56. Trot and Gallop remain available in the GLB for open spaces. This decorative animal pauses when the camera is more than 70 m away. The other nine stock species retain their procedural animation.
+The bay horse uses a 45-joint skeleton with a short walking circuit, grazing, pawing, alert poses, idle breathing and tail swishes. Visit the fenced paddock at X -24, Z 56. Trot and Gallop remain available in the GLB for open spaces. This decorative animal pauses when the camera is more than 70 m away. The other nine stock species retain their procedural animation.
 ## 1.18.0 • Wildlife roster
 
 The four original encounters are part of 40 wild mammal species in species.gd.
@@ -472,7 +472,7 @@ Canids, cats and bears use cheek fans with variation by form and side. The timbe
 
 ### Muscle response in 1.23.0
 
-Wildlife uses lofted limb cross sections and a family-dependent abdominal tuck. The articulated leg meshes change thickness with joint bend independently of foot placement. The shared anatomy shader applies local rib, shoulder and hip deformation to the torso. Grazing stock uses its own feeding phase. The imported horse retains its 75-joint rig, animations and PBR textures with added surface detail and gait-driven deformation. Resident and travelling birds share keel geometry, wingbeat-driven breast expansion and feather relief. Infected appearances keep their injury geometry and restricted movement. These are visual effects only, with no gameplay or storage changes.
+Wildlife uses lofted limb cross sections and a family-dependent abdominal tuck. The articulated leg meshes change thickness with joint bend independently of foot placement. The shared anatomy shader applies local rib, shoulder and hip deformation to the torso. Grazing stock uses its own feeding phase. The imported horse retains its 45-joint rig, animations and PBR textures with added surface detail and gait-driven deformation. Resident and travelling birds share keel geometry, wingbeat-driven breast expansion and feather relief. Infected appearances keep their injury geometry and restricted movement. These are visual effects only, with no gameplay or storage changes.
 
 Run Godot 4.7 with a display from godot/next using
 `godot --rendering-method gl_compatibility --resolution 640x360 --fixed-fps 30 --script modules/foundry-west/test_anatomy.gd`.
@@ -525,3 +525,29 @@ Run test_textures.gd under each texture profile and test_anatomy.gd under Compat
 Foundry West now supplies one 256 × 256 linear, mipmapped grain mask to the environment, plants, water, sky and animal materials, including the infected variants. This replaces two runtime noise bakes. The original broad pattern carries roads and weather. A second band adds small chips and pores with a local mean removed so distant surfaces stay quiet. The trunk uses a smaller warp to follow vertical fibres and the canopy and trunk reuse the existing fleck sample. Timber, paving, brick, tiles, plaster, corroded metal, glass, sand, furrows, grass, crops, pond ripples and cloud wisps use the existing passes and material slots.
 
 Keep grain.png and its import settings together. The mask contains data, so use a linear single channel and a complete mip chain. From the repository root, regenerate it with Godot 4.7.2 using `godot --headless --path godot/next --script "$PWD/tools/bake_grain.gd"`. Run `sh tools/import_project.sh` and the tests in [texture quality](../../../docs/TEXTURE-QUALITY.md). Inspect foliage against the sky and mortar, bark and timber at oblique angles. Check the shoreline and field transitions in motion on the target phone.
+
+
+### Creature silhouettes in 1.29.0
+
+The same visual recipes drive the healthy and infected animal bodies. The
+nine procedural stock models use different barrel depths, shoulder heights,
+hocks and feet. The sheep has a quieter dorsal contour, a dark face and
+limbs, cream staples with fine crimp, and separated hoof halves. The bay
+horse uses a lower contrast brushed coat. The nine wildlife families share
+the existing limb pivots but have separate withers, muzzle lengths, cheek
+widths and abdominal profiles. The 15 birds use tapered keel sections,
+different breast depths and swept wrists. Infected eyes reflect incident
+light. No new shader samplers, material passes or runtime modules are required.
+
+Run the scripts test_species.gd, test_detail.gd, test_injuries.gd and
+test.gd with Godot in the client directory. Run test_anatomy.gd with a
+display and the Compatibility renderer. Inspect a grazing sheep, the
+front legs at the contact pose, swimming birds and a predator at 2, 5
+and 9 metres. These are revisions to the current procedural meshes.
+An all-quad source retopology, full locomotion and slope IK review and
+sustained physical device profiling remain separate acceptance checks.
+
+For the 45-joint mobile horse rebuild, extract BayHorse.glb and RustHound.glb
+from f677563 into a separate source directory. Run python3 tools/mobile_skins.py
+with that directory as its argument. Mane weights follow the parent neck.
+Tail tips follow the second tail control. Import both outputs again before testing.

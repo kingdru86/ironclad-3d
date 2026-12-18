@@ -57,7 +57,10 @@ static func loft(s: SurfaceTool, origin: Vector3, axis: Vector3, stations: Array
 			var angle := TAU*i/sides
 			var wobble := 1.0
 			if fleece:
-				wobble += 0.034*sin(q.x*22+angle*7)+0.025*cos(angle*9-13*q.x)
+				# Break up the lower hem while keeping a quiet dorsal silhouette.
+				var hem := 0.5-0.5*cos(angle)
+				var fall := q.x*16.0+sin(angle*3.0)*0.76
+				wobble += (.010+.019*hem)*sin(fall+angle*4.0)+.009*cos(angle*6.0-9.0*q.x)
 			points.append(origin+axis*q.x+up*(q.y+maxf(0.0,q.z)*cos(angle)*wobble)+lateral*maxf(q.w,0.0)*sin(angle)*wobble)
 	var normals := PackedVector3Array()
 	for j in rings:

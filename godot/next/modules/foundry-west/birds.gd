@@ -101,13 +101,17 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 	var neck: float = 0.52 if id==10 else (0.36 if id==9 else 0.16)
 	var head := Vector3(0,neck,-0.34)*length
 	var bill := Color("e89d2e") if id in [2,5,8,10,11,12,13,14] else Color("342f31")
-	MeshKit._part(body,Vector3.ZERO,Vector3(0.16,0.144,0.35)*length,base,10 if close else 6)
-	MeshKit._part(body,Vector3(0,-0.063,-0.09)*length,Vector3(0.137,0.093,0.235)*length,Color("89462b") if id==8 else base.lightened(0.24))
-	# A narrow central keel separates the paired flight muscles.
-	var mass := 1.14 if id in [6,7,8,9] else (0.86 if id in [0,1,10] else 1.0)
-	for side in [-1,1]:
-		MeshKit._part(body,Vector3(side*0.059,-0.069,-0.097)*length,
-			Vector3(0.085,0.101*mass,0.195)*length,base.lightened(0.14),6 if close else 4)
+	# Narrow fork-tailed fliers, deep-bodied waterfowl, broad-chested
+	# raptors and a light heron keel. Stations run from vent to crop.
+	var mass := 1.12 if id in [6,7,8,9] else (.79 if id in [0,1,10] else 1.0)
+	var chest := 1.09 if id in [2,11,12,13,14] else mass
+	var keel := [
+		Vector4(-.37,.028,0,0),Vector4(-.24,.018,.079*mass,.092*mass),
+		Vector4(-.08,-.004,.142*mass,.155*mass),Vector4(.091,-.017,.153*chest,.161*chest),
+		Vector4(.242,-.003,.119*chest,.121*chest),Vector4(.34,.036,0,0)]
+	for i in keel.size(): keel[i] *= length
+	MeshKit.loft(body,Vector3.ZERO,Vector3.FORWARD,keel,base,16 if close else 9,3 if close else 1)
+	MeshKit._part(body,Vector3(0,-.073,-.086)*length,Vector3(.123*chest,.103*chest,.207)*length,Color("89462b") if id==8 else base.lightened(.167))
 	var base_neck := Vector3(0,0,-0.215)*length
 	if close:
 		var neck_line := head-base_neck
@@ -118,7 +122,7 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 			Vector4(reach*0.86,0,0.062*length,0.067*length),Vector4(reach,0,0,0)],crown,14,3)
 	else:
 		MeshKit._link(body,base_neck,head,0.094*length,0.055*length,crown)
-	MeshKit._part(body,head,Vector3(0.094,0.099,0.119)*length,crown,10 if close else 6)
+	MeshKit._part(body,head,Vector3(.092,.078 if id in [8,9,10] else .09,.13 if id in [3,4,10] else .114)*length,crown,10 if close else 6)
 	var beak_tip := head+Vector3(0,-0.035,-0.37 if id==10 else -0.21)*length
 	if close and id in [8,9]:
 		MeshKit.loft(body,head,Vector3.FORWARD,[
@@ -169,11 +173,11 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 		var wing := SurfaceTool.new()
 		wing.set_meta("recipe",[])
 		wing.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var elbow := side*span*0.54+Vector3.UP*span*0.09
+		var elbow := side*span*(.44 if id in [0,1] else .54)+Vector3.UP*span*(.052 if id in [8,9] else .09)
 		var tip: Vector3 = side*span+Vector3.BACK*span*(float(spec[3])+0.009*form)
 		var broad := id in [3,4,10,11,12,13,14]
 		var chord := length*(0.39 if broad else (0.22 if id in [0,1] else 0.32))
-		var trailing := elbow+Vector3.BACK*chord
+		var trailing := elbow+Vector3.BACK*chord-Vector3.UP*chord*.095
 		_tri(wing,nose*0.46,elbow,trailing,base)
 		_tri(wing,nose*0.46,trailing,tail*0.61,base)
 		# Stop the web at the wrist to expose separated outer vanes.

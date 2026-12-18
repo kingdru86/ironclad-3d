@@ -227,16 +227,27 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 	var cream := Color("eddbbb")
 	# Deep rib cage, rising flank and narrower lumbar section. Keep the
 	# shoulder/hip pivots and seven stations common to both mesh recipes.
-	var tuck := 0.035 if heavy else (0.12 if hoof else 0.22)
-	var depth := 1.14 if heavy else (1.42 if hoof else 1.32)
-	if family=="low": depth = 1.07
+	# Lumbar rise, rib depth, withers and muzzle reach by skeletal family.
+	var build: Vector4 = {
+		"bear": Vector4(.035,1.17,.056,.273),
+		"pig": Vector4(.015,1.15,.045,.38),
+		"ox": Vector4(.055,1.23,.094,.322),
+		"dog": Vector4(.195,1.42,.024,.337),
+		"fox": Vector4(.157,1.30,.017,.355),
+		"low": Vector4(.083,1.09,-.024,.247),
+		"cat": Vector4(.143,1.33,.005,.208),
+		"goat": Vector4(.098,1.36,.032,.282),
+		"deer": Vector4(.146,1.45,.047,.363)
+	}[family]
+	var tuck := build.x
+	var depth := build.y
 	if data[6]==7: coat.set_shader_parameter("pattern",7)
 	var s := _surface()
 	Kit.loft(s,Vector3.UP*0.75,Vector3.RIGHT,[
 		Vector4(-0.91,-0.03,0,0),Vector4(-0.78,0.012,girth*0.83,girth*0.76),
 		Vector4(-0.55,0,girth*1.05,girth),Vector4(-0.16,girth*(tuck-0.12),girth*(1.13-tuck),girth*(1.0-tuck)),
 		Vector4(0.29,girth*(1.06-depth),girth*depth,girth*1.04),
-		Vector4(0.56,-0.012,girth*(depth-0.07),girth*0.90),
+		Vector4(.56,build.z-girth*(depth-1.10),girth*(depth-.09),girth*.93),
 		Vector4(0.81,-0.048,0,0)],fur,36 if refined else 18,6 if refined else 3)
 	if kind=="TimberWolf":
 		Kit._part(s,Vector3(0.54,0.87,0),Vector3(0.32,0.27,0.225),fur.lightened(0.055))
@@ -304,18 +315,28 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 		head.scale = Vector3(0.94,0.91,0.94)
 	s = _surface()
 	var skull := Vector3(0.43 if hoof else 0.52,data[4]*form[2],0)
-	var muzzle := skull+Vector3(0.23 if cat else 0.33,-0.17 if hoof else -0.09,0)
-	# 1,908 more torso triangles and 46 on each of the two tapered sections.
+	var muzzle := skull+Vector3(build.w,-.19 if hoof else (-.139 if pig else -.089),0)
+	# 1,908 more torso triangles and 46 on the neck and jaw respectively.
 	var sides := 33 if refined else 10
 	Kit._link(s,Vector3(-0.1,-0.025,0),skull,girth*(1.0 if heavy else 1.19),0.18,fur,sides)
-	Kit._part(s,skull,Vector3(0.235,0.182,0.16) if hoof else Vector3(0.255,0.237,0.219),fur,9)
-	Kit._link(s,skull,muzzle,0.145 if hoof else 0.178,0.092,fur.lightened(0.18),sides)
+	# Carry the brow into a tapered nasal bridge. Share loops from the
+	# occiput to the lip rather than crossing a sphere with a tube.
+	var skull_width := .161 if hoof else (.221 if bear or cat else .198)
+	var bridge := .094 if family=="fox" else (.146 if pig or bear else .114)
+	var stop := .172 if cat or bear else (.118 if hoof else .142)
+	var drop := muzzle.y-skull.y
+	Kit.loft(s,skull,Vector3.RIGHT,[
+		Vector4(-.248,-.021,0,0),Vector4(-.151,.008,.176,skull_width*.85),
+		Vector4(-.015,.022,.209,skull_width),Vector4(.103,.006,stop,skull_width*.84),
+		Vector4(build.w*.72,drop*.53,bridge,bridge*.96),
+		Vector4(build.w*.96,drop,.079 if not pig else .101,.081),
+		Vector4(build.w+.037,drop,0,0)],fur,15,2)
 	Kit._part(s,muzzle,Vector3(0.055,0.081 if pig or hoof else 0.046,0.09),dark)
 	jaw.position = skull+Vector3(0.05,-0.173 if hoof else -0.142,0)
 	var chin := _surface()
-	var length := 0.16 if cat else 0.25
-	Kit._link(chin,Vector3.ZERO,Vector3(length,-0.046,0),0.096,0.054,fur.lightened(0.16))
-	Kit._part(chin,Vector3(length*0.66,0.009,0),Vector3(length*0.52,0.028,0.065),Color("532e31"))
+	var length := build.w-.064
+	Kit._link(chin,Vector3.ZERO,Vector3(length,drop+.064,0),0.096,0.054,fur.lightened(0.16),sides)
+	Kit._part(chin,Vector3(length*.66,(drop+.064)*.66+.04,0),Vector3(length*0.52,0.028,0.065),Color("532e31"))
 	for side in [-1,1]:
 		var ear := Node3D.new()
 		head.add_child(ear)
@@ -338,25 +359,25 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 		var eye := Node3D.new()
 		eyes.append(eye)
 		head.add_child(eye)
-		eye.position = skull+(Vector3(0.122,0.038,side*0.122) if hoof else Vector3(0.178,0.041,side*0.148))
+		eye.position = skull+(Vector3(.108,.034,side*.133) if hoof else Vector3(.133,.033,side*(skull_width*.75)))
 		if detail in ["rings","mask","spectacles"]:
 			Kit._part(s,eye.position-Vector3(0.033,0,0),Vector3(0.057,0.072,0.065),cream if detail=="spectacles" else dark)
 		var iris := _surface()
-		Kit._part(iris,Vector3.ZERO,Vector3(0.036,0.029,0.036),dark)
-		Kit._part(iris,Vector3(0.024,0,side*0.017),Vector3.ONE*0.019,Color("cf9743"))
-		Kit._part(iris,Vector3(0.034,0,side*0.024),Vector3.ONE*0.012,Color("100e0b"))
-		Kit._part(iris,Vector3(0.041,0.008,side*0.028),Vector3.ONE*0.005,Color.WHITE,4)
+		Kit._part(iris,Vector3.ZERO,Vector3(.031,.023,.03),dark)
+		Kit._part(iris,Vector3(.019,0,side*.015),Vector3.ONE*.015,Color("cf9743"))
+		Kit._part(iris,Vector3(.027,0,side*.019),Vector3.ONE*.009,Color("100e0b"))
+		Kit._part(iris,Vector3(.032,.006,side*.023),Vector3.ONE*0.005,Color.WHITE,4)
 		_finish(iris,eye)
 		Kit._part(s,eye.position+Vector3(-0.022,0.035,0),Vector3(0.064,0.016,0.028),fur.darkened(0.16))
 		Kit._part(s,muzzle+Vector3(0.049,0,side*0.034),Vector3(0.009,0.017,0.014),Color("080605"),4)
 		if family in ["dog","fox","cat","bear"]:
 			# Pale cheek fan, dark tear line and short hairs around each eye.
-			var cheek := skull+Vector3(0.077,-0.041,0.176*side)
+			var cheek := skull+Vector3(.054,-.054,(skull_width-.028)*side)
 			var bib := fur.lerp(cream,0.23 if bear else 0.52)
-			Kit._part(s,cheek,Vector3(0.113,0.077,0.052),bib,7)
-			for k in 32:
+			Kit._part(s,cheek,Vector3(.105,.063,.041),bib,7)
+			for k in 26:
 				var w := sin(k*8.32+form_id+side)
-				var start := cheek+Vector3(0.044*w,0.06-k*0.0036,side*0.035)
+				var start := cheek+Vector3(0.044*w,0.053-k*0.004,side*0.035)
 				var end := start+Vector3(-0.115-0.037*w,-0.042-k*0.0018,side*(0.033+0.014*w))
 				Kit.strand(s,start,start+Vector3(-0.052,0,0.042*side),end,0.008,bib.darkened(0.14+0.13*w),Vector3(0.43,-0.14,side).normalized())
 			var corner := eye.position+Vector3(0.015,-0.018,side*0.018)
@@ -410,11 +431,11 @@ func _model(kind: String, fur: Color, data: Array, form: Array):
 			if hoof or family=="fox": paw.scale = Vector3(0.77,1.0,0.76)
 			limb = _surface()
 			var pad := dark if pig or hoof else fur.darkened(0.2)
-			Kit._part(limb,Vector3.ZERO,Vector3(0.091,0.065,0.075),pad)
-			var toes := 2 if pig or hoof else 4
+			Kit._part(limb,Vector3.ZERO,Vector3(.079,.065,.062) if hoof else Vector3(.11 if bear else .093,.061,.081),pad)
+			var toes := 2 if pig or hoof else (5 if bear else 4)
 			for n in toes:
 				var z := (n-(toes-1)*0.5)*(0.063 if pig or hoof else 0.04)
-				Kit._part(limb,Vector3(0.079,-0.022,z),Vector3(0.064-absf(z)*0.28,0.043,0.034 if pig or hoof else 0.024),pad,4)
+				Kit._part(limb,Vector3(.085-absf(z)*.37,-.022,z),Vector3(0.064-absf(z)*0.28,0.043,0.034 if pig or hoof else 0.024),pad,4)
 			_finish(limb,paw)
 	_finish(chin,jaw)
 	_finish(s,head)

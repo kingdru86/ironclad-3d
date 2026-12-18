@@ -43,7 +43,8 @@ void fragment() {
 	SPECULAR = mix(0.14,0.36,wear.z);
 	NORMAL = worn_normal(VERTEX,NORMAL,(0.00094*fibre+0.004*wear.y-0.011*wear.z)/frequency);
 	if (eye || (!imported && base.r>0.95 && base.b>0.95 && base.g<0.05)) {
-		ALBEDO = vec3(1.0,0.22,0.015);
-		EMISSION = vec3(2.6,0.18,0.015);
+		ALBEDO = vec3(.31,.29,.218);
+		ROUGHNESS = .31;
+		SPECULAR = .26;
 	}
 }

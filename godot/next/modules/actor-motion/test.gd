@@ -35,7 +35,7 @@ func _verify() -> void:
 	check(provider.actors.size() == 6, "local, remote, hound and raider")
 	for item in provider.actors.values():
 		var rig: Skeleton3D = item.model.find_children("*","Skeleton3D",true,false)[0]
-		check(rig.get_bone_count() == 75, "bone count")
+		check(rig.get_bone_count() == (45 if item.kind in ["rust_hound","infected_RustHound"] else 75), "bone count")
 		for clip in ["Walk","Run","Idle","Jump","Fall","Land","Attack","Hurt","Down"]:
 			check(item.anim.has_animation(clip), clip)
 		if item.kind in ["rust_hound","infected_RustHound"]:
@@ -57,6 +57,16 @@ func _verify() -> void:
 		manager.event_bus.publish("actor.action", {"key":item.key, "action":"Attack", "focus":Vector3(1,0,1)})
 		check(item.anim.current_animation == "Attack", "combat cue")
 		item.lock = 0.0
+		if item.kind=="undead_walker":
+			item.injury.set_cuts(Vector4(0,0,1,0))
+			provider._drive(item,.1)
+			check(item.injury.tree.active,"low resting pose")
+			check(item.injury.tree.get("parameters/playback").get_current_node()=="Crawl","resting crawl")
+			item.anchor.position.x+=.28
+			provider._drive(item,.1)
+			check(item.injury.tree.callback_mode_process==AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE,"crawl resumes")
+			manager.event_bus.publish("actor.action", {"key":item.key, "action":"Hurt"})
+			check(not item.injury.tree.active and item.anim.current_animation=="Hurt","action override")
 	var local = provider.actors[player.model.get_instance_id()]
 	player.velocity = Vector3(0,0,4)
 	provider.app_tick(0.25,self)

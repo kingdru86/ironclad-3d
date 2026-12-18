@@ -304,7 +304,7 @@ func check_stockyard(app, space: PhysicsDirectSpaceState3D):
 		species[kind] = species.get(kind,0)+1
 		if kind == "horse":
 			var rig: Skeleton3D = animal.find_children("*","Skeleton3D",true,false)[0]
-			check(rig.get_bone_count() == 75, "horse joint count")
+			check(rig.get_bone_count() == 45, "horse joint count")
 			check(yard.motion.get_animation_list().size() == 8, "horse clips")
 			var seen := {}
 			for frame in 2600:
