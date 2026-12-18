@@ -180,3 +180,9 @@ Tests: `tools/test_notifications_http.py`, `godot/next/tests/notifications_bell_
 - `core.api.characters_of(username)` exposes name and class only.
 Client: dashboard pages Groups, Events and Collections (generic `show_module_page`, `scripts/module_page.gd` base) and a
 Showcase card on profiles (slot `profile.showcase`). Tests: `tools/test_p7_modules_http.py`, `godot/next/tests/module_pages_test.gd`.
+
+## P8 headers and P9 staff console
+
+- **P8 headers:** the 12 zodiac header images are chosen separately from the interface theme (Settings > Header artwork). Choosing a header changes only the artwork, an unknown header id is refused, and the artwork fades in when the dashboard opens. Missing artwork leaves the header empty instead of failing. Not built: animated or per-user custom headers.
+- **P9 staff console:** the client module `staff-console` (Settings > STAFF CONSOLE, shown only to accounts holding a staff permission) lists accounts with a name search and level buttons, the audit log, message and post reports (post reports can be dismissed or have the content removed) and module on/off. It adds no server routes; the existing server checks every permission and writes the audit log. Not built: resolving message reports, custom ranks, per-permission editing in the page.
+- **P10:** not complete. Nothing has been tested on a real Android phone or against a live server with two real clients.
