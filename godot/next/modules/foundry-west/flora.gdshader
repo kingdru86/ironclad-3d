@@ -24,6 +24,6 @@ void fragment(){
 	ALBEDO *= 1.0+sharp*(0.3*ribs+0.24*vein+0.36*(noise_value-0.5));
 	NORMAL = fibre_normal(VERTEX,NORMAL,sharp*(0.00082*vein+0.00038*ribs+0.00019*noise_value));
 	SPECULAR = 0.21;
-	BACKLIGHT = 0.19*ALBEDO;
-	ROUGHNESS = 0.78-0.16*vein;
+	BACKLIGHT = (0.24-0.11*vein)*ALBEDO;
+	ROUGHNESS = 0.83+0.08*(noise_value-0.5)-sharp*(0.12*vein+0.06*ribs);
 }

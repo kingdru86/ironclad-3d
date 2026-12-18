@@ -18,7 +18,8 @@ void fragment() {
 	vec2 uv = metres * 0.5;
 	float patch_value = texture(variation, metres * 0.012).r;
 	ALBEDO = texture(albedo_tile, uv).rgb * mix(0.36, 0.58, patch_value);
-	ROUGHNESS = texture(roughness_tile, uv).r;
+	ROUGHNESS = max(0.68,texture(roughness_tile, uv).r);
+	SPECULAR = 0.16;
 	// A rotated, finer sample breaks repetition in the two-metre lawn.
 	float nearby = 1.0-smoothstep(3.0,15.0,length(VERTEX));
 	vec3 thatch = texture(albedo_tile,vec2(-uv.y,uv.x)*2.37+0.24).rgb;
@@ -75,7 +76,8 @@ void fragment() {
 		vec3 sand = mix(vec3(0.53,0.375,0.201),vec3(0.18,0.116,0.063),wet);
 		sand *= 0.79+0.32*dirt+nearby*(0.62*grains+0.08*ridges-0.34*gravel);
 		ALBEDO = mix(ALBEDO,sand,bank);
-		ROUGHNESS = mix(ROUGHNESS,0.89-0.54*wet+0.06*grains,bank);
+		ROUGHNESS = mix(ROUGHNESS,0.91-0.48*wet+0.06*grains,bank);
+		SPECULAR += bank*wet*0.15;
 		detail *= 1.0-bank;
 		relief = mix(relief,nearby*(0.003*ridges+0.0007*grains+0.004*gravel),bank);
 		vec3 dx = dFdx(VERTEX);

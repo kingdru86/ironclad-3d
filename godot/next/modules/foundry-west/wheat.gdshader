@@ -22,7 +22,9 @@ void fragment() {
 	vec2 sample_uv = UV;
 	if (stage < 2.0) sample_uv.y = mix(0.38, 1.0, UV.y);
 	float seed = texture(heads, sample_uv).r;
-	float strand = sin(182.0 * UV.x + UV.y * 6.0) * 0.065;
+	float fibre_phase = 182.0*UV.x+UV.y*6.0;
+	float resolved = 1.0-smoothstep(0.9,3.1,fwidth(fibre_phase));
+	float strand = sin(fibre_phase)*0.065*resolved;
 	// Keep gaps between stems when mipmaps soften the near-ground mask.
 	float root = smoothstep(0.53, 0.90, UV.y);
 	float stalk = abs(fract(UV.x * 88.0 + 0.24 * sin(UV.x * 143.0 + UV.y * 9.0)) - 0.5);
@@ -40,7 +42,7 @@ void fragment() {
 		vec3 green = mix(vec3(0.045,0.12,0.015),vec3(0.24,0.39,0.06),1.0-UV.y);
 		ALBEDO = mix(green*(ripeness+strand), ALBEDO, stage == 2.0 ? 0.48 : 0.0);
 	}
-	float awn = sin(UV.x*540.0+UV.y*37.0)*0.06*(1.0-UV.y);
+	float awn = sin(UV.x*540.0+UV.y*37.0)*0.06*(1.0-UV.y)*resolved*resolved;
 	ALBEDO *= vec3(1.0+tint_shift,1.0+tint_shift*0.55,1.0-tint_shift) * (1.0+awn);
 	float husk = (UV.y+abs(stalk)*0.05)*28.0;
 	float kernel = sin(husk*6.283185)*(1.0-smoothstep(0.12,0.45,fwidth(husk)));
@@ -48,5 +50,5 @@ void fragment() {
 	NORMAL = fibre_normal(VERTEX,NORMAL,0.0012*seed+0.00048*kernel*(1.0-root));
 	SPECULAR = 0.19;
 	BACKLIGHT = 0.16*ALBEDO;
-	ROUGHNESS = 0.86-0.12*seed;
+	ROUGHNESS = 0.91-0.09*seed-0.035*kernel;
 }

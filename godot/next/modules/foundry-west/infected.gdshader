@@ -38,7 +38,9 @@ void fragment() {
 	skin = mix(skin,vec3(0.52,0.35,0.24),wear.y*0.88);
 	vec3 raw = mix(vec3(0.052,0.004,0.008),vec3(0.41,0.042,0.026),scab);
 	ALBEDO = mix(skin,raw,wear.z);
-	ROUGHNESS = 0.86-0.50*wear.z-0.1*wear.x;
+	// Dry hair and crust stay matte around the exposed tissue.
+	ROUGHNESS = mix(0.92-0.11*fibre,0.46+0.12*scab,wear.z);
+	SPECULAR = mix(0.14,0.36,wear.z);
 	NORMAL = worn_normal(VERTEX,NORMAL,(0.0018*fibre+0.004*wear.y-0.011*wear.z)/frequency);
 	if (eye || (!imported && base.r>0.95 && base.b>0.95 && base.g<0.05)) {
 		ALBEDO = vec3(1.0,0.22,0.015);

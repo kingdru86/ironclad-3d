@@ -12,7 +12,9 @@ void fragment() {
 	wood_finish(grain, extent.x>extent.y ? p : p.yx, seed, fade, colour, relief);
 	float bevel = smoothstep(0.0,0.005,min(p.x,extent.x-p.x));
 	ALBEDO = colour*mix(1.0,0.52+0.48*bevel,fade);
-	ROUGHNESS = 0.82-0.1*bevel;
+	// Wax catches the exposed grain, leaving the recesses dull.
+	ROUGHNESS = 0.87-0.09*bevel-clamp(relief*36.0,-0.065,0.065);
+	SPECULAR = 0.19;
 	vec3 u = cross(dFdy(VERTEX),NORMAL);
 	vec3 v = cross(NORMAL,dFdx(VERTEX));
 	float det = dot(dFdx(VERTEX),u);

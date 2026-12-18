@@ -20,6 +20,6 @@ void fragment() {
 	ALBEDO *= vec3(1.0+0.22*straw,1.0,1.0-0.18*straw)*(1.0+visible*(0.13*stripes+0.22*ridge));
 	NORMAL = fibre_normal(VERTEX,NORMAL,visible*(0.00042*ridge+0.00011*stripes));
 	SPECULAR = 0.17;
-	BACKLIGHT = 0.15*ALBEDO;
-	ROUGHNESS = 0.82-0.16*ridge;
+	BACKLIGHT = (0.09+0.17*UV.y)*ALBEDO;
+	ROUGHNESS = 0.86-visible*(0.11*ridge+0.04*stripes);
 }

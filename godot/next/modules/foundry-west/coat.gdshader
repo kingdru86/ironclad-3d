@@ -40,7 +40,9 @@ void fragment() {
 	float tips = smoothstep(0.45,0.76,hair+0.24*(curl-0.5));
 	nap += 0.31*guard-0.07*detail+0.2*(tips-0.31)*resolved;
 	tone *= mix(vec3(0.95,0.92,0.88),vec3(1.13,1.16,1.18),tips*detail);
-	float height = 0.0015*nap;
+	// Guard tips sit above the undercoat, but their highlights disappear
+	// before a strand becomes narrower than the pixel footprint.
+	float height = 0.00145*nap+0.00042*guard*resolved;
 	float sheen = 0.07;
 	if (torso) {
 		// Countershading and darker fetlocks follow the animal, not the sun.
@@ -96,8 +98,8 @@ void fragment() {
 	float pale = smoothstep(0.28,0.9,max(tone.r,max(tone.g,tone.b)));
 	ALBEDO = mix(tone,vec3(dot(tone,vec3(0.3,0.57,0.13))),0.085)*(0.94+0.35*mottle+detail*nap*0.82)*(1.0-0.37*pale);
 	ALBEDO += 0.022*sqrt(tone);
-	ROUGHNESS = mix(clamp(0.66+0.16*mottle-0.22*nap-0.075*guard,0.44,0.96),0.23,gloss);
-	SPECULAR = mix(0.26,0.69,gloss);
+	ROUGHNESS = mix(clamp(0.77+0.13*mottle-detail*(0.15*nap+0.068*guard),0.61,0.97),0.23,gloss);
+	SPECULAR = mix(0.16,0.63,gloss);
 	RIM = sheen*(1.0-gloss)*(1.0-face*0.45);
 	RIM_TINT = 0.84;
 }

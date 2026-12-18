@@ -237,7 +237,7 @@ void fragment() {
 		base *= (0.71 + tip * 0.47) * (0.49 + 0.65 * n) * (0.22 + 1.32 * leaves);
 		base *= 1.0+closeup*(0.43*(fleck-0.5)+0.28*(leaves-0.5));
 		bump = 0.018 * (leaves + n)+0.002*fleck;
-		rough = 0.76;
+		rough = 0.84-0.13*leaves*closeup;
 	} else {
 		base *= (0.5 + 0.75 * tip) * (0.37 + n * 0.82 + fleck * 0.37);
 		bump += 0.023 * n + 0.009 * fleck;
@@ -249,7 +249,10 @@ void fragment() {
 	vec3 b = cross(NORMAL, dx);
 	float det = dot(dx, a);
 	vec3 grad = dFdx(bump) * a + dFdy(bump) * b;
-	NORMAL = normalize(NORMAL - range_fade * sign(det) * grad / max(abs(det), 0.0000001));
+	// Limit the slope at block edges and knots so a mip transition
+	// cannot turn a chipped edge into a flashing mirror.
+	grad *= sign(det)/max(abs(det),0.0000001);
+	NORMAL = normalize(NORMAL-range_fade*grad/max(1.0,1.65*length(grad)));
 	ALBEDO = base;
-	ROUGHNESS = clamp(rough,0.12,1.0);
+	ROUGHNESS = clamp(rough-0.09*grain_delta,0.16,0.98);
 }

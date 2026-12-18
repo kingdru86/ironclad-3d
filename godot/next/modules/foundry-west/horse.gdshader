@@ -16,8 +16,9 @@ void fragment() {
 	ALBEDO = COLOR.rgb*texture(coat,UV).rgb;
 	NORMAL_MAP_DEPTH = 0.61;
 	AO = packed_maps.r;
-	ROUGHNESS = clamp(packed_maps.g+0.15*(fine.x-0.5)*near_weight,0.18,1.0);
+	ROUGHNESS = clamp(packed_maps.g+0.15*(fine.x-0.5)*near_weight,0.52,0.98);
 	METALLIC = packed_maps.b;
-	RIM = 0.08;
+	SPECULAR = mix(0.17,0.43,packed_maps.b);
+	RIM = 0.05;
 	RIM_TINT = 0.9;
 }

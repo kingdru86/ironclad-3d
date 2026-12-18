@@ -34,7 +34,8 @@ void fragment() {
 	float relief = fine*feathered*(0.0011*layer+0.00036*soft);
 	NORMAL = fibre_normal(VERTEX,NORMAL,relief);
 	ALBEDO = (COLOR.rgb+0.041*sqrt(COLOR.rgb)*wing)*(0.88+0.22*soft+fine*(0.45*(barbs-0.5)+feathered*layer));
-	ROUGHNESS = clamp(0.57+0.19*soft-0.11*layer-0.09*shaft*fine,0.35,0.94);
-	RIM = 0.19;
+	ROUGHNESS = clamp(0.71+0.15*soft-fine*(0.11*layer+0.105*shaft),0.52,0.96);
+	SPECULAR = 0.17+0.08*shaft*fine;
+	RIM = 0.09;
 	RIM_TINT = 0.88;
 }

@@ -3,6 +3,7 @@ render_mode cull_disabled,world_vertex_coords;
 varying vec2 position_xz;
 varying float depth;
 varying float rise;
+varying float nearby_glint;
 varying vec2 gradient;
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 // Finite-depth gravity waves. The two components travel with and across the gust.
@@ -32,6 +33,7 @@ void fragment(){
 	vec2 short_wave = vec2(texture(noise_map,position_xz*vec2(1.26,0.44)-drift*1.9).r,
 		texture(noise_map,position_xz.yx*vec2(1.1,0.51)-drift.yx*1.7).r)-0.5;
 	float nearby = 1.0-smoothstep(4.0,23.0,length(VERTEX));
+	nearby_glint = nearby;
 	vec2 slope = gradient+(chop*0.29+short_wave*0.27*nearby)*smoothstep(0.0,0.28,depth);
 	// Sub-mesh capillary ripples. Attenuate each train at its pixel limit.
 	vec2 ripple = vec2(dot(position_xz,vec2(37.0,13.0)),dot(position_xz,vec2(49.0,-27.0)))
@@ -66,7 +68,8 @@ void light() {
 	float alignment = max(dot(NORMAL,halfway),0.0);
 	float peak = smoothstep(-0.006,0.046,rise)*smoothstep(0.0,0.15,depth);
 	float sheen = pow(alignment,34.0)*0.055;
-	float sparkle = pow(alignment,455.0)*1.48;
+	// Fine facets merge into a wider, dimmer sun path with distance.
+	float sparkle = pow(alignment,mix(145.0,455.0,nearby_glint))*mix(0.47,1.48,nearby_glint);
 	DIFFUSE_LIGHT += LIGHT_COLOR*ATTENUATION*facing/PI;
 	SPECULAR_LIGHT += LIGHT_COLOR*ATTENUATION*facing*(sheen+sparkle)*(0.028+peak);
 }

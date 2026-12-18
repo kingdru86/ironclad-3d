@@ -1,4 +1,4 @@
-# Foundry West 1.25.0
+# Foundry West 1.26.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -493,3 +493,9 @@ Resident wings layer flight feathers and shorter coverts over a reduced web. Eac
 Mill Pond passes its center and water height to the turf shader. Wet sand, grit and ripple relief fade into grass. Only the water mesh uses moving capillary normals and an approximate sky tint. There is no screen read or extra reflection pass. Timber uses latewood and checks, while stone bedding varies per block and ends at mortar.
 
 Run test.gd for wing relief and basin alignment, test_detail.gd for all five tiers, and test_anatomy.gd under the Compatibility renderer for deformation. Inspect the pond near (-415, 4, -188) and compare wet and dry banks under a low sun. Check the shoulders on both sides of a moving wolf for reversed normals.
+
+### Surface response in 1.26.0
+
+The coat, plumage, horse and infected hide shaders distinguish dry fibres from moist surfaces. Timber and masonry use bounded relief at sharp joints. Grass, flowers, crop leaves and wheat vary roughness with veins and seed heads while reducing high-frequency contrast at distance. A wet bank reflects more strongly than the adjacent turf. Distant water highlights broaden and dim, while denser clouds transmit less light. These changes reuse the existing texture samples, geometry and material passes. No changes to timekeeping or simulation.
+
+Review using the Compatibility renderer, with test.gd and test_anatomy.gd. Inspect dry fur and grass at grazing angles, and compare the highlights at the near and far banks of Mill Pond.
