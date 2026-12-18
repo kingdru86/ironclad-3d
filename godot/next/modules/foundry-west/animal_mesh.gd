@@ -1,13 +1,20 @@
 extends RefCounted
 
+static func density(s: SurfaceTool) -> float:
+	return float(s.get_meta("density",1.0))
+
 # Closed elliptical sections with smooth normals, merged into each animated part.
 static func _part(s: SurfaceTool,p: Vector3,r: Vector3,c: Color, steps := 6):
+	if s.has_meta("recipe"): s.get_meta("recipe").append([_part, p, r, c, steps])
+	steps = maxi(3,roundi(steps*density(s)))
 	for j in steps:
 		var a := PI*j/steps
 		var b := PI*(j+1)/steps
 		_ring(s,p+Vector3.UP*r.y*cos(a),p+Vector3.UP*r.y*cos(b),Vector3.RIGHT*r.x,Vector3.BACK*r.z,sin(a),sin(b),c,p,r,steps*2-2)
 
 static func _link(s: SurfaceTool,a: Vector3,b: Vector3,r: float,t: float,c: Color, sides := 10):
+	if s.has_meta("recipe"): s.get_meta("recipe").append([_link, a, b, r, t, c, sides])
+	sides = maxi(4,roundi(sides*density(s)))
 	var axis := (b-a).normalized()
 	var u := axis.cross(Vector3.UP if absf(axis.z)>0.95 else Vector3.BACK).normalized()
 	_ring(s,a,b,u,axis.cross(u),r,t,c,Vector3.ZERO,Vector3.ZERO,sides)
@@ -28,6 +35,9 @@ static func _ring(s: SurfaceTool,a: Vector3,b: Vector3,u: Vector3,v: Vector3,r: 
 # Smooth longitudinal profiles. A station stores distance along the axis,
 # vertical offset, half depth and half width. Reuse vertices at every seam.
 static func loft(s: SurfaceTool, origin: Vector3, axis: Vector3, stations: Array, color: Color, sides := 18, steps := 3, fleece := false):
+	if s.has_meta("recipe"): s.get_meta("recipe").append([loft, origin, axis, stations, color, sides, steps, fleece])
+	sides = maxi(5,roundi(sides*density(s)))
+	steps = maxi(1,roundi(steps*density(s)))
 	var lateral := Vector3.RIGHT if absf(axis.z)>0.99 else Vector3.BACK
 	var up := lateral.cross(axis).normalized()
 	var points := PackedVector3Array()
@@ -65,14 +75,15 @@ static func loft(s: SurfaceTool, origin: Vector3, axis: Vector3, stations: Array
 
 # A folded pinna with a concave inner face, a rolled rim and a convex back.
 static func ear(s: SurfaceTool, root: Vector3, tip: Vector3, fur: Color):
+	if s.has_meta("recipe"): s.get_meta("recipe").append([ear, root, tip, fur])
 	var axis := (tip-root).normalized()
 	var width := axis.cross(Vector3.RIGHT).normalized()
 	var facing := width.cross(axis)
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
-	const N := 16
-	const ROWS := 10
+	var N := maxi(5,roundi(16*density(s)))
+	var ROWS := maxi(3,roundi(10*density(s)))
 	for j in ROWS+1:
 		var t := float(j)/ROWS
 		var radius := 0.098*sqrt(maxf(0,1.0-(2*t-1)*(2*t-1)))*(1.1-0.48*t)
@@ -107,6 +118,7 @@ static func ear(s: SurfaceTool, root: Vector3, tip: Vector3, fur: Color):
 
 # Tapered curved strand for mane locks, forelock and lashes.
 static func strand(s: SurfaceTool,start: Vector3,control: Vector3,end: Vector3,width: float,tint: Color):
+	if s.has_meta("recipe"): s.get_meta("recipe").append([strand, start, control, end, width, tint])
 	var v := (end-start).normalized()
 	var side := v.cross(Vector3.RIGHT if absf(v.z)>0.95 else Vector3.BACK).normalized()
 	var n := v.cross(side)
@@ -114,13 +126,14 @@ static func strand(s: SurfaceTool,start: Vector3,control: Vector3,end: Vector3,w
 	s.set_color(tint.srgb_to_linear())
 	var last := start
 	var radius := width
-	for step in 4:
-		var t := (step+1)*0.25
+	var segments := clampi(roundi(4*density(s)),1,6)
+	for step in segments:
+		var t := float(step+1)/segments
 		var p := start.lerp(control,t).lerp(control.lerp(end,t),t)
 		var r := width*(1.0-t*t)
 		for pt in [last-side*radius,last+side*radius,p-side*r]:
 			s.add_vertex(pt)
-		if step<3:
+		if step<segments-1:
 			for pt in [p-side*r,last+side*radius,p+side*r]:
 				s.add_vertex(pt)
 		last = p

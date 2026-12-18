@@ -134,6 +134,7 @@ func _build_body(kind_id: String) -> void:
 	if kind_id == "carrion" and ResourceLoader.exists("res://modules/combat/carrion.glb"):
 		var model := (load("res://modules/combat/carrion.glb") as PackedScene).instantiate()
 		_body.add_child(model)
+		preload("res://scripts/mesh_detail.gd").imported(model,"elite")
 		preload("res://modules/combat/decay.gd").dress(model,kind_id,look)
 		_anim = model.get_node("AnimationPlayer")
 		_rig = model.get_node("Carrion/Skeleton3D")

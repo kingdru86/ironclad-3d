@@ -64,6 +64,8 @@ func _install(anchor: Node3D, kind: String) -> void:
 	if anchor.has_meta("dress_model"):
 		var dress: Callable = anchor.get_meta("dress_model")
 		if dress.is_valid(): dress.call(model)
+	if kind!="player":
+		preload("res://scripts/mesh_detail.gd").imported(model,"medium")
 	anchor.add_child(model)
 	var yaw := PI if kind == "player" else 0.0
 	model.rotation.y = yaw

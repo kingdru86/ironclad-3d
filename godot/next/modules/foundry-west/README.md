@@ -1,4 +1,4 @@
-# Foundry West 1.20.0
+# Foundry West 1.21.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -455,3 +455,13 @@ The optional monster_appearance(code, id, look) contract keeps the server slot I
 The horse uses skeletal equivalents. Local coordinates anchor wounds on rigid parts, and UVs anchor them on skinned models. Lighting changes the appearance of the scar edges and wet tissue through normal and roughness variation. These are cosmetic changes. No additional collision bodies, wound textures per actor or gore particles are needed.
 
 Run `godot --headless --script modules/foundry-west/test_injuries.gd` from godot/next for all 520 procedural and horse combinations.
+
+### Automatic animal detail
+
+The single source of target triangle counts is `res://scripts/mesh_budgets.json`. New animals inherit a profile from their shoulder height. Below 0.5 m uses small, below 1.2 m uses medium and larger animals use large. Bears, oxen and large cats may select large by anatomy. Birds select bird by type. Injuries use the living animal's profile. The horse uses imported Godot LODs.
+
+The camera's projected bounding rectangle drives selection, including perspective FOV, orthographic size, zoom and viewport resolution. The four edges are 500, 270, 125 and 52 pixels. The 10% dead band prevents flicker. On mobile the highest procedural tier defaults to 1. Existing distance streaming and visibility gates still apply.
+
+The procedural builder records the original cross sections and colors. A worker calculates vertex arrays at the requested density from those instructions. The main thread swaps meshes on the same animated parts and keeps the old mesh visible during a build. Each animal retains previously requested tiers until it leaves the world. One new job can start per frame. The targets are approximate because small eyes, claws and wing silhouettes retain minimum geometry. Scripted budgets do not modify combat or the server.
+
+Run `godot --headless --script modules/foundry-west/test_detail.gd` from godot/next to verify the profiles, cache, injuries and camera zoom. Profile on physical devices before treating these defaults as frame-time guarantees.

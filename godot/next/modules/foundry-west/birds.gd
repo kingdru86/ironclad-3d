@@ -72,6 +72,7 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 	var length: float = spec[2]*(0.89+0.023*((form*3)%10))
 	var base := Color(spec[6]).lightened(0.018*form)
 	var body := SurfaceTool.new()
+	body.set_meta("recipe",[])
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bird := MeshInstance3D.new()
 	var mat := StandardMaterial3D.new()
@@ -113,6 +114,7 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 	else:
 		MeshKit._link(body,head+Vector3.FORWARD*0.076*length,beak_tip,length*0.046,length*(0.023 if id in [8,9] else 0.003),bill)
 	var feet := SurfaceTool.new()
+	feet.set_meta("recipe",[])
 	feet.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for sign_x in [-1.0,1.0]:
 		var side: Vector3 = Vector3.RIGHT*sign_x
@@ -146,6 +148,7 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 		else:
 			_tri(body,tail*0.55,Vector3.BACK*length*0.52,Vector3.BACK*(length*0.54+float(spec[4]))+side*length*0.17,base)
 		var wing := SurfaceTool.new()
+		wing.set_meta("recipe",[])
 		wing.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var elbow := side*span*0.54+Vector3.UP*span*0.09
 		var tip: Vector3 = side*span+Vector3.BACK*span*(float(spec[3])+0.009*form)
@@ -169,18 +172,25 @@ static func model(id: int, form: int, close := false, infected := false, injury 
 		wing.index()
 		var part := MeshInstance3D.new()
 		part.mesh = wing.commit()
+		part.set_meta("recipe",wing.get_meta("recipe"))
 		part.material_override = mat
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		bird.add_child(part)
 	var legs := MeshInstance3D.new()
 	legs.mesh = feet.commit()
+	legs.set_meta("recipe",feet.get_meta("recipe"))
 	legs.material_override = mat
 	bird.add_child(legs)
 	body.index()
 	bird.mesh = body.commit()
+	bird.set_meta("recipe",body.get_meta("recipe"))
+	var detail = preload("res://modules/foundry-west/animal_detail.gd").new()
+	detail.attach(bird,length,"bird")
 	return bird
 
+
 static func _tri(s: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,color: Color):
+	if s.has_meta("recipe"): s.get_meta("recipe").append([_tri, a, b, c, color])
 	for p in [a,b,c]:
 		s.set_normal(Vector3.UP)
 		s.set_color(color.srgb_to_linear())

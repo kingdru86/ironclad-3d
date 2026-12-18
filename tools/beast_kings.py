@@ -58,8 +58,10 @@ def spike(start, end, r, color, bend=(0, 0, 0), flat=1, n=6):
 
 def save(name, height=None, length=None, span=None, shoulder=None):
     rig = Rig(name, parts)
-    maximum = dict(Roc=180000, WorldSerpent=199500, ElderKomodo=175000).get(name,160000)
-    for level, target in enumerate([maximum,75000,35000,15000,5000]):
+    policy = json.loads((OUT.parents[1]/'scripts/mesh_budgets.json').read_text())
+    tiers = policy['triangles']['king']
+    tiers[0] = policy['king_close'].get(name, tiers[0])
+    for level, target in enumerate(tiers):
         locks = [5600,1800,470,0,0][level] if name not in ['WorldSerpent','ElderKomodo'] else 0
         shapes = budgets(parts,target-locks*5)
         refined = [refine(part,shape) for part,shape in zip(parts,shapes) if shape[0]]

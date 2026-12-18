@@ -25,7 +25,7 @@ func create_model(key: String, first_tier := 0, minimum_tier := -1) -> Node3D:
 	if not enabled or not MODELS.has(key):
 		return null
 	var limit := clampi(minimum_tier,0,4)
-	if minimum_tier<0 and OS.has_feature("mobile"): limit = 1
+	if minimum_tier<0: limit = Detail.Policy.minimum()
 	var tier := clampi(first_tier,limit,4)
 	var path := Detail.path_for(MODELS[key],tier)
 	if not ResourceLoader.exists(path):

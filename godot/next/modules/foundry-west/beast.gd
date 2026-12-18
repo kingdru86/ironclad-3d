@@ -50,6 +50,11 @@ func setup(kind: String, location: Vector2, grain: Texture2D, variation := 0, sm
 	var fur := Color(data[2])
 	if variation>0: fur = fur.lerp(Color(form[3]),0.32)
 	_model(kind,fur,data,form)
+	if refined:
+		var detail = preload("res://modules/foundry-west/animal_detail.gd").new()
+		var category := "large" if data[0] in ["bear","ox"] or (data[0]=="cat" and data[1]>=0.72) else ""
+		detail.attach(self,rig.scale.y,category)
+
 
 func advance(dt: float, target: Vector2):
 	var distance := point.distance_to(target)
@@ -177,6 +182,7 @@ func _step(i: int, running: float, cycle: float, reach: float, stiff: bool):
 
 func _surface() -> SurfaceTool:
 	var s := SurfaceTool.new()
+	s.set_meta("recipe",[])
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return s
 
@@ -184,6 +190,7 @@ func _finish(s: SurfaceTool, parent: Node3D):
 	s.index()
 	var m := MeshInstance3D.new()
 	m.mesh = s.commit()
+	m.set_meta("recipe",s.get_meta("recipe"))
 	m.material_override = coat
 	if parent == rig:
 		m.material_override = coat.duplicate()

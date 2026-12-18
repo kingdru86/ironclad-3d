@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.2.0
+# The Five Beast Kings • 0.3.0
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -51,3 +51,7 @@ godot --path godot/next --rendering-method gl_compatibility --resolution 480x270
 ```
 
 The generator checks the serpent centreline and diameter, close-up joint use and triangle budgets. The headless test checks lifecycle, all 30 meshes, weights and skeleton reuse. The last test needs a display and compares posed vertex arrays while sweeping an orthographic camera through every tier.
+
+### Shared budgets
+
+Keep `res://scripts/mesh_detail.gd` and `res://scripts/mesh_budgets.json` with the pack. The client reads the zoom thresholds and mobile minimum at startup. The generator uses the king triangle row and the three species overrides from that same file. Changing the triangle counts of prebuilt assets requires regeneration. Camera zoom always selects existing assets automatically.

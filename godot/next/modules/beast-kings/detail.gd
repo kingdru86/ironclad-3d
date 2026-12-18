@@ -1,7 +1,7 @@
 extends Node
 ## A single live skeleton drives every tier. Swap only the geometry.
 const ROOT := "res://modules/beast-kings/"
-const THRESHOLDS := [900.0,510.0,240.0,105.0]
+const Policy = preload("res://scripts/mesh_detail.gd")
 var part: MeshInstance3D
 var bounds: AABB
 var level := 0
@@ -38,12 +38,7 @@ func setup(model: String, visual: MeshInstance3D, initial: int, limit: int):
 	part.set_surface_override_material(0,hide_material)
 
 func tier_for_pixels(pixels: float) -> int:
-	var tier := level
-	while tier>minimum and pixels>THRESHOLDS[tier-1]*1.1:
-		tier-=1
-	while tier<4 and pixels<THRESHOLDS[tier]*0.9:
-		tier+=1
-	return maxi(tier,minimum)
+	return Policy.tier(pixels,level,minimum,"king")
 
 func _process(delta: float):
 	elapsed += delta
@@ -51,14 +46,7 @@ func _process(delta: float):
 	elapsed = 0.0
 	var camera := get_viewport().get_camera_3d()
 	if camera==null: return
-	var box := camera.global_transform.affine_inverse()*part.global_transform*bounds
-	var pixels := INF
-	if box.end.z < -camera.near:
-		var rect := Rect2()
-		for i in 8:
-			var p := camera.unproject_position(camera.global_transform*box.get_endpoint(i))
-			rect = Rect2(p,Vector2.ZERO) if i==0 else rect.expand(p)
-		pixels = rect.size[rect.size.max_axis_index()]
+	var pixels := Policy.coverage(camera,part.global_transform,bounds)
 	request_tier(tier_for_pixels(pixels))
 
 func request_tier(tier: int):

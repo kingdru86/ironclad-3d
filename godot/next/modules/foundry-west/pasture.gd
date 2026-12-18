@@ -90,11 +90,13 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 		mount.rotation.y += PI * 0.5
 		var rig = preload("res://modules/foundry-west/BayHorse.glb").instantiate()
 		mount.add_child(rig)
+		preload("res://scripts/mesh_detail.gd").imported(rig,"large")
 		motion = rig.get_node("AnimationPlayer")
 		motion.get_animation("Walk").loop_mode = Animation.LOOP_LINEAR
 		motion.play("Idle")
 		return
 	var body := SurfaceTool.new()
+	body.set_meta("recipe",[])
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Rounded rump, tucked flank, rib cage, withers and brisket.
 	var belly := 0.54 if stocky else (0.36 if pet else 0.41)
@@ -173,6 +175,7 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 	neck.set_meta("bend",spec[7])
 	necks.append(neck)
 	var head := SurfaceTool.new()
+	head.set_meta("recipe",[])
 	head.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var poll := Vector3(spec[5],spec[6],0)
 	var nose := poll+Vector3(0.42,-0.33,0)
@@ -272,11 +275,15 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 		MeshKit._link(head,poll*0.41,poll*0.56,0.31,0.29,Color("613927"))
 		MeshKit._part(head,poll*0.52+Vector3.DOWN*0.36,Vector3(0.083,0.106,0.09),Color("b58b42"))
 	_finish(head,neck)
+	var detail = preload("res://modules/foundry-west/animal_detail.gd").new()
+	detail.attach(pivot,1.5*float(spec[4]),"")
+
 
 func _finish(s: SurfaceTool, parent: Node3D):
 	var part := MeshInstance3D.new()
 	s.index()
 	part.mesh = s.commit()
+	part.set_meta("recipe",s.get_meta("recipe"))
 	part.material_override = coat
 	if parent not in necks:
 		part.material_override = coat.duplicate()
