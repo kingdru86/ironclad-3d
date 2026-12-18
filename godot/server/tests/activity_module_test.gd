@@ -6,6 +6,7 @@ func _initialize():
 	if directory.is_empty(): printerr("AUTH_TEST_DIR required"); quit(1); return
 	var provider=load("res://modules/activity-center/server.gd").new()
 	check(provider.initialize(directory),"module initializes")
+	attach_parts(provider)
 	var alice={"viewer":"alice","friends":["bob"],"user_level":10}
 	var bob={"viewer":"bob","friends":["alice"],"user_level":10}
 	var charlie={"viewer":"charlie","friends":[],"user_level":10}
@@ -36,6 +37,7 @@ func _initialize():
 	check(provider.handle("POST","/v1/activity/posts",{"body":"Invalid image","image":"not-an-image"},alice).code==400,"invalid attachment rejected")
 	var restored=load("res://modules/activity-center/server.gd").new()
 	check(restored.initialize(directory),"module restarts")
+	attach_parts(restored)
 	check(restored.state.posts.size()==provider.state.posts.size(),"posts survive restart")
 	check(restored.state.preferences.alice.automatic,"preferences survive restart")
 	check(restored.state.posts[0].comments[0].author=="bob","comment identity survives restart")
@@ -44,3 +46,8 @@ func _initialize():
 
 func check(condition:bool,message:String):
 	if not condition: failures+=1; printerr("FAIL: "+message)
+
+## The posts, comments-and-reactions and filters parts, attached as the module host would.
+func attach_parts(feed):
+	for part in ["posts","comments","filters"]:
+		feed.register_part("activity-"+part,load("res://modules/activity-center/%s/server.gd"%part).new())

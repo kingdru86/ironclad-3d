@@ -58,6 +58,10 @@ Remove the clock and spawns hide nothing; remove the parent and both stay off.
 
 ## Plan to bring existing modules to the standard
 
+Done so far, each on its own branch with a README in its module folder: combat (`feature/combat-family`),
+performance-guard (`feature/performance-guard-family`), messenger (`feature/messenger-family`), the client side of
+notifications (`feature/notifications-family`) and the activity center on the server (`feature/activity-family`).
+
 One module per commit, behaviour unchanged, its tests kept green, most valuable first.
 
 | Order | Module | Parent keeps | Sub-modules to split out |
