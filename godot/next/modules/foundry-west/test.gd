@@ -35,6 +35,7 @@ func verify():
 	var forms := {}
 	var sprays := {}
 	var patches := 0
+	var rows := 0
 	for node in app.world_root.get_children():
 		if node is MultiMeshInstance3D and node.visibility_range_end == 34:
 			sprays[node.multimesh.mesh] = true
@@ -42,11 +43,15 @@ func verify():
 			forms[node.get_meta("tree_form")] = true
 		if node is GeometryInstance3D and node.material_override is ShaderMaterial:
 			var mat = node.material_override
+			if mat.shader == preload("res://modules/foundry-west/wheat.gdshader"):
+				rows += node.multimesh.instance_count
+				check(mat.get_shader_parameter("heads").get_width() == 512, "wheat mask")
 			if mat.shader == preload("res://modules/foundry-west/grass/turf.gdshader"):
 				patches += 1
 				for slot in ["albedo_tile", "normal_tile", "roughness_tile"]:
 					var tile = mat.get_shader_parameter(slot)
 					check(tile is Texture2D and tile.get_size() == Vector2(1024, 1024), slot)
+	check(rows == 8 * 43 * 31, "all eight fields planted")
 	check(sprays.size() == 5, "one shared foliage mesh per species")
 	for id in range(1,26):
 		check(forms.has(id), "tree species and form %d" % id)
@@ -79,6 +84,14 @@ func verify():
 		var ray := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 70, 1)
 		var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
 		check(not hit.is_empty() and hit.position.y > 5, "hill supports physics on both banks")
+	var space := player.get_world_3d().direct_space_state
+	for offset in [0, 9]:
+		var edge := Vector3(-420 + offset, 0.65, -18)
+		var fence := space.intersect_ray(PhysicsRayQueryParameters3D.create(edge,edge+Vector3.FORWARD*4,1))
+		check(fence.is_empty() == (offset == 0), "field has a clear gate and solid rails")
+	for offset in [-0.76, 0.76]:
+		var edge := Vector3(-500 + offset, 2.48, -14)
+		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(edge,edge+Vector3.FORWARD*6,1)).is_empty(), "porch preserves doorway clearance")
 	player.move_input = Vector2.UP
 	for x in [-500, -497]:
 		player.teleport(Vector3(x, 0.05, -14))

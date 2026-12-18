@@ -1,11 +1,13 @@
 extends RefCounted
 ## Group scenery by district and primitive so distant districts can be culled.
-enum Surface { PLASTER, PAVING, GRASS, WOOD, DIRT, CROWN, BLADE, CROP, TILE, BARK, MASONRY, SPRAY }
+const FIELDS := [-680, -565, -420, -305]
+enum Surface { PLASTER, PAVING, GRASS, WOOD, DIRT, CROWN, BLADE, CROP, TILE, BARK, MASONRY, SPRAY, BRICK, BOARD, IRON, GLASS, STAVE }
 
 var root: Node3D
 var batches := {}
 var shapes := {}
 var footprints := []
+var wheat := ShaderMaterial.new()
 var turf := ShaderMaterial.new()
 var material := ShaderMaterial.new()
 
@@ -19,15 +21,23 @@ func _init(parent: Node3D):
 	texture.generate_mipmaps()
 	material.set_shader_parameter("grain", ImageTexture.create_from_image(texture))
 	turf.shader = preload("res://modules/foundry-west/grass/turf.gdshader")
+	turf.set_shader_parameter("fields", Vector4(FIELDS[0],FIELDS[1],FIELDS[2],FIELDS[3]))
 	turf.set_shader_parameter("variation", material.get_shader_parameter("grain"))
 	turf.set_shader_parameter("albedo_tile", preload("res://modules/foundry-west/grass/1024_albedo.png"))
 	turf.set_shader_parameter("normal_tile", preload("res://modules/foundry-west/grass/1024_normal.png"))
 	turf.set_shader_parameter("roughness_tile", preload("res://modules/foundry-west/grass/1024_roughness.png"))
+	wheat.shader = preload("res://modules/foundry-west/wheat.gdshader")
+	wheat.set_shader_parameter("heads", preload("res://modules/foundry-west/wheat.png"))
+	var drum := CylinderMesh.new()
+	drum.radial_segments = 16
+	drum.rings = 1
+	drum.height = 1.0
 	var pine := CylinderMesh.new()
 	pine.radial_segments = 8
 	pine.top_radius = 0
 	pine.height = 1
 	shapes = {"box": BoxMesh.new(), "gable": PrismMesh.new(), "pine": pine}
+	shapes["round"] = drum
 	shapes.gable.size = Vector3.ONE
 	var leaves := SphereMesh.new()
 	leaves.radial_segments = 9
@@ -92,7 +102,7 @@ func _trunk() -> ArrayMesh:
 	return mesh.commit()
 
 func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := Surface.PLASTER, rotation := Basis.IDENTITY, code := 0):
-	var cell := 14 if surface == Surface.SPRAY else 100
+	var cell := 14 if surface == Surface.SPRAY else (24 if surface == Surface.CROP else 100)
 	if surface == Surface.CROWN:
 		var species := floori(float(code - 1) / 5.0)
 		part(pos, size, color, "spray%d" % species, Surface.SPRAY, rotation, code)
@@ -109,12 +119,13 @@ func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := S
 	batches[key].append([Transform3D(basis, pos), color, surface, code])
 
 func solid(pos: Vector3, size: Vector3, color: Color, surface := Surface.PLASTER, code := 0):
-	part(pos, size, color, "trunk" if surface == Surface.BARK else "box", surface, Basis.IDENTITY, code)
+	var kind := "trunk" if surface == Surface.BARK else "box"
+	part(pos, size, color, "round" if surface == Surface.STAVE else kind, surface, Basis.IDENTITY, code)
 	var body := StaticBody3D.new()
 	body.collision_layer = WorldConfig.PHYSICS_LAYER_WORLD
 	var collision := CollisionShape3D.new()
 	var shape: Shape3D
-	if surface == Surface.BARK:
+	if surface in [Surface.BARK, Surface.STAVE]:
 		shape = CylinderShape3D.new()
 		shape.radius = size.x * 0.5
 		shape.height = size.y
@@ -157,6 +168,10 @@ func finish():
 		group.multimesh = mesh
 		group.material_override = turf if key.w == 1 else material
 		group.extra_cull_margin = 0.4
+		if instances[0][2] == Surface.CROP:
+			group.material_override = wheat
+			group.visibility_range_end = 135
+			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if instances[0][2] == Surface.SPRAY:
 			group.visibility_range_end = 34
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

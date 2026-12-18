@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform vec4 fields;
 uniform sampler2D albedo_tile : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tile : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D roughness_tile : repeat_enable, filter_linear_mipmap;
@@ -16,5 +17,40 @@ void fragment() {
 	// Project world +X and -Z into view space for the OpenGL +Y detail normal.
 	vec2 slope = texture(normal_tile, uv).rg * 2.0 - 1.0;
 	vec3 detail = mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, -slope.y);
+	// Continuous road shoulders use the same coordinates across districts.
+	if (max(abs(metres.x),abs(metres.y)) >= 199.9) {
+		float across = min(abs(metres.x), abs(metres.y));
+		float drive = max(abs(metres.x + 500.0) - 2.85, abs(metres.y) - 21.0);
+		float border = min(across - 4.65, drive + 0.82);
+		float dirt = texture(variation, metres * 0.25).r;
+		float grit = texture(variation, metres * 1.9).r;
+		float breakup = (dirt - 0.5) * 1.25 + (grit - 0.5) * 0.65;
+		float weight = 1.0 - smoothstep(-0.95,0.82,border + breakup);
+		float shoulder = smoothstep(-1.65,-0.4,border + breakup);
+		float rut = 1.0 - smoothstep(0.06,0.25,abs(across - 0.91 + 0.09 * (dirt - 0.5)));
+		float pebble = smoothstep(0.55,0.75,grit) * (0.23 + shoulder);
+		vec3 clay = mix(vec3(0.29,0.19,0.105),vec3(0.35,0.31,0.255),shoulder);
+		clay *= 0.55 + 0.45 * dirt + 0.29 * grit - 0.18 * rut + 0.44 * pebble;
+		ALBEDO = mix(ALBEDO, clay, weight);
+		ROUGHNESS = mix(ROUGHNESS, 0.94 - 0.14 * rut, weight);
+		detail *= 1.0 - 0.88 * weight;
+		float relief = 0.014 * dirt + 0.005 * pebble - 0.024 * rut;
+		// Soil shares the meadow plane, so shoulders can vary without a mesh seam.
+		vec4 field_x = abs(vec4(metres.x) - fields);
+		float nearest = min(min(field_x.x, field_x.y), min(field_x.z, field_x.w));
+		float perimeter = max(nearest - 45.0, abs(abs(metres.y) - 85.0) - 65.0);
+		float soil = 1.0 - smoothstep(-1.4, 0.8, perimeter + breakup * 1.9);
+		float furrow = cos(3.14159 * metres.x + 0.16 * dirt);
+		vec3 earth = vec3(0.198,0.114,0.067) * (0.46 + 0.44*dirt + 0.38*grit + 0.24*furrow);
+		ALBEDO = mix(ALBEDO,earth,soil);
+		detail *= 1.0 - soil * 0.84;
+		relief += soil * (0.05 * furrow + 0.009 * grit);
+		vec3 dx = dFdx(VERTEX);
+		vec3 dy = dFdy(VERTEX);
+		vec3 u = cross(dy, NORMAL);
+		vec3 v = cross(NORMAL, dx);
+		float det = dot(dx,u);
+		detail -= max(weight,soil) * sign(det) * (dFdx(relief) * u + dFdy(relief) * v) / max(abs(det),0.000001);
+	}
 	NORMAL = normalize(NORMAL + 0.72 * (detail - NORMAL * dot(detail, NORMAL)));
 }

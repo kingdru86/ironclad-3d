@@ -19,15 +19,15 @@ void vertex() {
 	}
 	tip = 0.0;
 	// The same travelling gust hits grass, leaves and grain at different strengths.
-	if ((surface >= 4.5 && surface < 7.5) || surface > 10.5) {
+	if ((surface >= 4.5 && surface < 7.5) || (surface > 10.5 && surface < 11.5)) {
 		float phase = dot(world.xz, vec2(0.17, 0.095)) - TIME * 1.8;
 		float gust = sin(phase) + 0.35 * sin(phase * 2.1 + TIME);
 		tip = clamp(VERTEX.y + 0.5, 0.0, 1.0);
 		float bend = 0.09 * tip * tip;
-		if (surface < 5.5 || surface > 10.5) {
+		if (surface < 5.5 || (surface > 10.5 && surface < 11.5)) {
 			bend = 0.045 + 0.13 * tip;
 		}
-		if (surface > 10.5) {
+		if ((surface > 10.5 && surface < 11.5)) {
 			bend += 0.018 * sin(6.0 * TIME + world.x * 7.0 + world.z * 4.0);
 			float fade = smoothstep(16.0, 23.0, distance(world, CAMERA_POSITION_WORLD));
 			VERTEX *= 1.0 - 0.60 * fade;
@@ -43,9 +43,34 @@ void fragment() {
 	float fleck = texture(grain, uv * 1.63).r;
 	vec3 base = COLOR.rgb;
 	float bump = 0.002 * fleck;
-	float range_fade = 1.0 - smoothstep(6.0, 24.0, length(VERTEX));
+	float range_fade = 1.0 - smoothstep(8.0, 36.0, length(VERTEX));
 	float rough = 0.93;
-	if (surface > 10.5) {
+	if (surface > 15.5 || (surface > 12.5 && surface < 13.5)) {
+		vec2 board = surface > 15.5 ? vec2(UV.x * 14.0, world.y) : vec2(uv.x * 5.2, uv.y);
+		float join = smoothstep(0.425, 0.5, abs(fract(board.x) - 0.5));
+		float fibre = texture(grain, vec2(board.x * 0.44, board.y * 0.067 + n * 0.025)).r;
+		base *= 0.42 + 0.58 * fibre + 0.18 * fleck - 0.31 * join * range_fade;
+		bump += 0.004 * fibre - 0.004 * join;
+	} else if (surface > 14.5) {
+		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		base *= 0.45 + 0.3 * fract(world.y / 4.0) + 0.17 * n;
+		EMISSION = vec3(0.11,0.17,0.22) * (0.3 + fresnel);
+		rough = 0.26;
+	} else if (surface > 13.5) {
+		float oxide = smoothstep(0.59, 0.76, n * 0.75 + fleck * 0.25);
+		base = mix(base, vec3(0.25,0.08,0.035), oxide);
+		bump += 0.002 * oxide;
+		rough = 0.45 + 0.38 * oxide;
+	} else if (surface > 11.5) {
+		vec2 course = vec2(uv.x * 3.8, world.y * 10.0);
+		course.x += 0.5 * mod(floor(course.y),2.0);
+		vec2 edge = abs(fract(course + 0.035 * (fleck - 0.5)) - 0.5);
+		float mortar = max(smoothstep(0.46,0.49,edge.x),smoothstep(0.405,0.47,edge.y));
+		float firing = texture(grain, floor(course) * 0.157).r;
+		base *= 0.38 + 0.47 * firing + 0.29 * fleck;
+		base = mix(base,vec3(0.29,0.23,0.17),mortar * range_fade);
+		bump += (0.003 * n - 0.008 * mortar) * range_fade;
+	} else if ((surface > 10.5 && surface < 11.5)) {
 		if (!FRONT_FACING) { NORMAL = -NORMAL; }
 		base *= (0.30 + 0.68 * UV.x) * (0.44 + 0.82 * tip);
 		rough = 0.68;

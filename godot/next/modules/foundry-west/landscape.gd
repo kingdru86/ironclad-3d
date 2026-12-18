@@ -15,7 +15,7 @@ func plant(g: Geometry):
 		grass.excluded.append(rect.grow(0.25))
 	grass.excluded.append(Rect2(-502.2, -18, 4.4, 36))
 	grass.excluded.append(Rect2(-515, -31, 6, 6))
-	for field in [-680, -565, -420, -305]:
+	for field in Geometry.FIELDS:
 		for bank in [-1, 1]:
 			grass.excluded.append(Rect2(field - 45, bank * 85 - 65, 90, 130))
 	# Lawns along the avenue and between the blocks. Leave the cross streets clear.

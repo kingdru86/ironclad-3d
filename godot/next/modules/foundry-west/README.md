@@ -83,3 +83,27 @@ the canopy from 16–23 m and the renderer culls their grouped instances
 beyond 34 m. Shadows come from the larger crowns. Keep the mask and shell
 together for close views. The bark shader curves fibre around knot rings
 and uses short horizontal marks on birch.
+
+## 1.3.0 • District, road and field detail
+
+Apply the same close, gameplay and distance checks to each world addition.
+Inspect edges and surface response from nearby, check routes and doorways
+at the default camera distance and verify silhouettes at 10–40 m. Keep
+the terrain, props and buildings readable as the sun changes. Preserve
+collider clearances and batch repeated geometry. Verify frame times on
+target hardware before raising draw distances.
+
+The central roads are paved. The west road, mill drive and field margins
+blend on the same turf using metre-space noise and surface gradients.
+The shared Geometry.FIELDS array locates the plots for planting, soil
+and grass exclusion. Field fronts have rail collision with a central opening.
+The 512² wheat mask encodes stalks and seed heads across 2 m horizontally
+and roughly 1 m vertically. Rows repeat it on crossed strips. The wind
+moves their upper vertices. They use alpha scissor, no shadow pass, and
+24 m batches culled at 135 m. This is visual planting only.
+
+Buildings share masonry, shutters, vents, roof edges, ironwork and
+floorboards. Open doorways retain a 1.6 × 2.5 m opening. Porch posts,
+freight crates, barrels and fences have collision. Trim is visual.
+Window panes use a lightweight view-angle tint. Brick, slate, timber and
+iron detail is procedural and does not require screen-space reflections.
