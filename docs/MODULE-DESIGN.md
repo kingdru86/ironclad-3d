@@ -49,6 +49,22 @@ Combat is first because the owner will add stats, elements, critical strikes, at
 lives on another branch, so the new parent and children are built fresh here as `combat` modules and joined later by a
 small hookup, not a rewrite.
 
+## Bundling tiny modules (owner decision, 18 Dec 2026)
+
+A module too small to stand on its own is folded into a family parent instead of staying a lone file. A family parent
+is one module with one manifest and one switch; its parts live in one folder. A part is split into its own sub-module
+only when it can change, switch off or be replaced independently.
+
+| Family parent | Folds in (lines, server / client) | Notes |
+|---|---|---|
+| `profile` | profile-avatars (37 / 83), profile-media (246 / 265), presence (85 / 52) | one profile family; uploads stay a sub-module because of size and limits |
+| `community` | groups (356 / 134), events (257 / 117), library (233 / 127), showcase (193 / 132) | four near-identical shapes (owner, visibility, caps) share one base |
+| `realism` | realistic-time, realistic-spawns, later weather, water, plants | already a parent; these stay sub-modules because each has its own clock-reading job |
+
+Rules for a merge: keep every route path, stored document namespace and migration id exactly as today, so no data
+moves; keep each part's tests passing unchanged; one family per commit; remove nothing from the game. A merge that
+would change a route or a data key is not done without the owner's say.
+
 ## What not to do
 
 Do not split for its own sake: a 40-line module stays one module. A split is justified when a part can change,
