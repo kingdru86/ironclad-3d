@@ -21,6 +21,7 @@ var set_topic: Callable
 var kick: Callable
 var friends: Array = []
 var _last_shown_id := 0
+var _last_error := ""
 
 
 ## Creates the topic line, log, member list and buttons for the room `id`.
@@ -89,6 +90,17 @@ func show_messages(reply: Dictionary) -> void:
 		_add_line(message)
 	after = int(reply.get("newest", after))
 	_show_members(reply.get("members", []) if typeof(reply.get("members")) == TYPE_ARRAY else [])
+	_last_error = ""
+
+
+## Shows why a poll failed (for example after a removal or when the room closed) as one
+## system line. The same text is not repeated for every failed poll; it appears again only
+## after a successful reply in between.
+func show_error(text: String) -> void:
+	if text == _last_error:
+		return
+	_last_error = text
+	_add_line({"system": true, "body": text})
 
 
 ## Rebuilds the member list and keeps the same person selected if they are still inside.

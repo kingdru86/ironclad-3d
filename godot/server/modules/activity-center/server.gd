@@ -8,8 +8,11 @@ extends RefCounted
 ##   - A comment can be deleted by its author, the post's author or a moderator.
 ##   - Blocked players neither see nor reply to each other (the context's `is_blocked`).
 ##   - Spam limits per player come from the context's `rate` function when it is provided.
-##   - Post and comment text with control characters is rejected, not cleaned. Tabs and
-##     line breaks (including Windows CRLF) are allowed.
+##   - Post, comment and report-reason text holding a control character or a
+##     text-direction override is rejected, not cleaned. Tabs and line breaks (including
+##     Windows CRLF) are allowed in posts and comments.
+##   - Reading the feed and fetching screenshots are rate limited too, because a
+##     screenshot reply can be about 700 KB.
 ##   - Game milestones (kinds other than "post") can only come from `record_activity`,
 ##     which trusted server providers call; no route accepts them.
 ##   - Screenshots are PNG files checked for size and content. Only the newest
@@ -21,7 +24,8 @@ const MAX_POST_CHARS := 4000
 const MAX_COMMENT_CHARS := 1000
 const MAX_COMMENTS_PER_POST := 300
 const MAX_POSTS_KEPT := 5000
-## Caps the stored picture data at about MAX_IMAGES_KEPT x 700 KB.
+## Caps the stored picture data at about MAX_IMAGES_KEPT x 700 KB (about 210 MB of
+## base64 text). The whole feed, pictures included, is rewritten on every successful POST.
 const MAX_IMAGES_KEPT := 300
 const MAX_REPORTS := 1000
 const MAX_REASON_CHARS := 200
@@ -34,19 +38,23 @@ const LIMITS := {
 	"react": [120, 3600],
 	"report": [10, 3600],
 	"delete": [60, 3600],
+	"feed": [120, 60],
+	"image": [120, 60],
 }
 
 var directory := ""
 var state: Dictionary = {"version": 1, "posts": [], "preferences": {}}
 var ready := false
 var storage
-## Control characters except tab and line breaks.
+## Matches C0 control characters except tab (U+0009), line feed (U+000A) and carriage
+## return (U+000D); DEL; C1 control characters (U+0080 to U+009F); and the invisible
+## text-direction overrides U+202A to U+202E and U+2066 to U+2069.
 var _forbidden_chars := RegEx.new()
 
 
 ## Opens the feed document. False (and every route answers 503) when it cannot be read.
 func initialize(data_directory: String, store = null) -> bool:
-	_forbidden_chars.compile("[\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]")
+	_forbidden_chars.compile("[\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
 	storage = store
 	if storage == null:
 		storage = preload("res://module_document_store.gd").new()
@@ -72,7 +80,7 @@ func handle(method: String, route: String, body: Dictionary, context: Dictionary
 	if method == "GET":
 		match path:
 			"/v1/activity/feed": return _feed(route, viewer, context)
-			"/v1/activity/image": return _image(route, context)
+			"/v1/activity/image": return _image(route, viewer, context)
 			"/v1/activity/reports": return _reports(context)
 		return result(404, {"error": "Activity route not found."})
 	if method != "POST":
@@ -106,6 +114,8 @@ func _change(path: String, body: Dictionary, viewer: String, context: Dictionary
 
 ## The newest FEED_LIMIT posts the viewer may see, newest first. `filter` is all, friends, games or posts.
 func _feed(route: String, viewer: String, context: Dictionary) -> Dictionary:
+	if not _allow("feed", viewer, context):
+		return result(429, {"error": "You are refreshing too fast."})
 	var filter := "all"
 	if route.contains("filter="):
 		filter = route.get_slice("filter=", 1).get_slice("&", 0)
@@ -143,7 +153,9 @@ func _public_item(item: Dictionary, context: Dictionary) -> Dictionary:
 
 
 ## One screenshot's base64 data, if the viewer may see the post it belongs to.
-func _image(route: String, context: Dictionary) -> Dictionary:
+func _image(route: String, viewer: String, context: Dictionary) -> Dictionary:
+	if not _allow("image", viewer, context):
+		return result(429, {"error": "You are loading screenshots too fast."})
 	var item: Dictionary = _find(route.get_slice("id=", 1).get_slice("&", 0))
 	if item.is_empty() or not _can_view(item, context) or not item.get("has_image", false):
 		return result(404, {"error": "Screenshot unavailable."})
@@ -305,6 +317,8 @@ func _report(body: Dictionary, viewer: String, context: Dictionary) -> Dictionar
 			return result(404, {"error": "Comment not found."})
 	if str(target.author) == viewer:
 		return result(400, {"error": "You cannot report your own content."})
+	if _has_forbidden_chars(body.get("reason", "")):
+		return result(400, {"error": "That reason contains characters that are not allowed."})
 	var loaded: Dictionary = storage.read_document("reports", {"version": 1, "items": []})
 	if not loaded.get("ok", false):
 		return result(503, {"error": "Reports are unavailable. Try again."})
@@ -415,8 +429,8 @@ func _has_forbidden_chars(value) -> bool:
 	return typeof(value) == TYPE_STRING and _forbidden_chars.search(value) != null
 
 
-## Keeps screenshots only on the newest MAX_IMAGES_KEPT posts, so stored picture data
-## (and the copy made before each change) stays bounded. Older posts keep their words.
+## Keeps screenshots only on the newest MAX_IMAGES_KEPT posts, so the feed document that is
+## written on every change stays bounded. Older posts keep their words.
 func _drop_oldest_images() -> void:
 	var with_image: Array = state.posts.filter(func(post): return post.get("has_image", false) and post.get("image", "") != "")
 	var excess := with_image.size() - MAX_IMAGES_KEPT

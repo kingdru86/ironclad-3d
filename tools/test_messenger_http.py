@@ -75,10 +75,6 @@ def names(result, key):
     return sorted(card['username'] for card in result[key])
 
 
-def names(result, key):
-    return sorted(card['username'] for card in result[key])
-
-
 def friends(token):
     return request('/v1/friends', token=token)[1]
 
@@ -143,6 +139,8 @@ try:
     expect(200, '/v1/messages/delete', {'user_id': bob_id, 'id': sent['id']}, ann)
     shown = [m for m in thread(bob, ann_id)[1]['messages'] if m['id'] == sent['id']][0]
     assert shown['deleted'] and shown['body'] == ''
+    code, _ = request('/v1/messages/delete', {'user_id': bob_id, 'id': sent['id']}, ann)
+    assert code == 404, 'deleting twice finds nothing the second time'
 
     # --- report ---------------------------------------------------------------
     offensive = send(bob, ann_id, 'something rude')[1]['message']
@@ -183,6 +181,10 @@ try:
     assert send(ann, bob_id, 'spoof \u202e txet')[0] == 400
     assert send(ann, bob_id, 'bell \x07 sound')[0] == 400
     assert send(ann, bob_id, 'Arabic \u0645\u0631\u062d\u0628\u0627')[0] == 200
+    for fake_line in ('hi\nYou: fake', 'hi\x85You: fake', 'hi\u2029You: fake'):
+        assert send(ann, bob_id, fake_line)[0] == 400, 'messages are one line: ' + repr(fake_line)
+    code, _ = request('/v1/messages/report', {'user_id': bob_id, 'id': offensive['id'], 'reason': 'rude \u202e'}, ann)
+    assert code == 400, 'a report reason follows the message rules'
 
     # --- after unfriending: history stays readable, sending stops ------------------------------
     friend_up(ann, cat, cat_id, ann_id)

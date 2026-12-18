@@ -11,9 +11,13 @@ extends RefCounted
 ##   - The room owner, or anyone with "content.moderate", can change the topic, remove
 ##     a member and close a player room. Only "content.moderate" can delete a message.
 ##   - A removed member cannot rejoin for KICK_SECONDS.
-##   - Text with control characters or text-direction overrides is rejected, not cleaned.
-##   - Limits per player: message length and speed, joins, polls, management actions,
-##     room creation, rooms joined and rooms owned. Limits per room: members and history.
+##   - Room text is one line. Text holding a control character (line breaks and tabs
+##     included) or a text-direction override is rejected, not cleaned.
+##   - "joined" / "left" lines for one player in one room are posted at most once per
+##     ANNOUNCE_SECONDS, so joining and leaving cannot push real messages out of the history.
+##   - Limits per player: message length and speed, joins and leaves together, polls,
+##     management actions, room creation, rooms joined and rooms owned. Limits per room:
+##     members and history. Listing rooms and deleting messages are not rate limited.
 
 const OFFICIAL := [
 	{"id": "lobby", "name": "Lobby", "topic": "Say hello and meet other survivors."},
@@ -36,6 +40,7 @@ const CREATES_PER_DAY := 5
 const JOINS_PER_MINUTE := 20
 const POLLS_PER_MINUTE := 240
 const MANAGES_PER_MINUTE := 20
+const ANNOUNCE_SECONDS := 60
 
 var max_message_chars := 300
 var history := 200
@@ -44,7 +49,12 @@ var member_ttl_seconds := 45
 var _api
 var _documents
 var _rooms: Dictionary = {}
-## Matches control characters and the invisible text-direction overrides used to spoof names.
+## Matches what room text may not hold: C0 control characters (tab, line feed and carriage
+## return included), DEL, C1 control characters (U+0080 to U+009F, which include the
+## next-line character), the line and paragraph separators U+2028 and U+2029, and the
+## invisible text-direction overrides U+202A to U+202E and U+2066 to U+2069 used to spoof
+## names. A line break could otherwise fake a second chat line from someone else.
+## Ordinary Arabic and Hebrew letters are not affected.
 var _forbidden_chars := RegEx.new()
 
 
@@ -59,7 +69,7 @@ func module_start(context: Dictionary) -> Variant:
 	max_message_chars = clampi(int(context["config"].get("max_message_chars", 300)), 1, 1000)
 	history = clampi(int(context["config"].get("history", 200)), 20, 2000)
 	member_ttl_seconds = clampi(int(context["config"].get("member_ttl_seconds", 45)), 5, 600)
-	_forbidden_chars.compile("[\\x01-\\x08\\x0B-\\x1F\\x7F\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
+	_forbidden_chars.compile("[\\x01-\\x1F\\x7F-\\x9F\\x{2028}\\x{2029}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
 	_rooms.clear()
 	for room in OFFICIAL:
 		_rooms[room["id"]] = _new_room(room["id"], room["name"], room["topic"], "", true)
@@ -76,7 +86,8 @@ func module_stop(_context: Dictionary) -> void:
 	_rooms.clear()
 
 
-## Routes the /v1/rooms/* requests. Anything else is 404. Idle members and expired bans are cleared first.
+## Routes the /v1/rooms/* requests. Anything else is 404. Idle members, expired bans and
+## old "joined" / "left" timestamps are cleared first.
 func handle(method: String, endpoint: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	var path := endpoint.get_slice("?", 0)
 	var query := endpoint.get_slice("?", 1) if endpoint.contains("?") else ""
@@ -152,7 +163,8 @@ func _create(viewer: String, body: Dictionary, context: Dictionary) -> Dictionar
 	if _is_forbidden_text(body.get("topic", "")):
 		return _fail(400, "That topic contains characters that are not allowed.")
 	var topic := _clean_text(body.get("topic", "")).left(MAX_TOPIC_CHARS)
-	# The daily limit is counted only after the request is known to be valid.
+	# The daily limit is counted once the name and topic are valid, so a typo costs nothing.
+	# A clash with an existing name or a full room cap below still uses up one of the five.
 	if not _allow(context, "create:" + viewer, CREATES_PER_DAY, 86400):
 		return _fail(429, "You are creating rooms too fast. Try again tomorrow.")
 	var owned := 0
@@ -176,7 +188,8 @@ func _create(viewer: String, body: Dictionary, context: Dictionary) -> Dictionar
 	return {"code": 200, "body": {"ok": true, "room": _summary(_rooms[id])}}
 
 
-## Adds the viewer to a room. Announces the arrival only when the viewer was not already inside.
+## Adds the viewer to a room. Announces the arrival only when the viewer was not already
+## inside and has had no "joined" / "left" line in this room for ANNOUNCE_SECONDS.
 func _join(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not _allow(context, "join:" + viewer, JOINS_PER_MINUTE, 60):
 		return _fail(429, "You are joining rooms too fast.")
@@ -197,11 +210,12 @@ func _join(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if inside >= MAX_ROOMS_PER_PLAYER:
 		return _fail(409, "You are in %d rooms already. Leave one first." % MAX_ROOMS_PER_PLAYER)
 	room["members"][viewer] = Time.get_ticks_msec()
-	_announce(room, "%s joined." % viewer)
+	_announce_presence(room, viewer, "%s joined." % viewer)
 	return {"code": 200, "body": {"ok": true, "room": _summary(room)}}
 
 
-## Removes the viewer from a room and tells the others. Shares the join limit.
+## Removes the viewer from a room. Shares the join limit, and the "left" line follows the
+## same once-per-ANNOUNCE_SECONDS rule as "joined".
 func _leave(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not _allow(context, "join:" + viewer, JOINS_PER_MINUTE, 60):
 		return _fail(429, "You are leaving rooms too fast.")
@@ -209,7 +223,7 @@ func _leave(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary
 	if room.is_empty() or not room["members"].has(viewer):
 		return _fail(404, "Room not found.")
 	room["members"].erase(viewer)
-	_announce(room, "%s left." % viewer)
+	_announce_presence(room, viewer, "%s left." % viewer)
 	return {"code": 200, "body": {"ok": true}}
 
 
@@ -303,11 +317,12 @@ func _delete_message(_viewer: String, body: Dictionary, context: Dictionary) -> 
 
 # --- helpers ----------------------------------------------------------------
 
-## A room record with no messages, members or bans.
+## A room record with no messages, members or bans. `announced` maps a player to the
+## time (ticks in ms) of their last "joined" / "left" line in this room.
 func _new_room(id: String, name: String, topic: String, owner: String, official: bool) -> Dictionary:
 	return {
 		"id": id, "name": name, "topic": topic, "owner": owner, "official": official,
-		"messages": [], "next": 1, "members": {}, "banned": {},
+		"messages": [], "next": 1, "members": {}, "banned": {}, "announced": {},
 	}
 
 
@@ -344,6 +359,16 @@ func _announce(room: Dictionary, text: String) -> void:
 	_add_message(room, "", text, true)
 
 
+## Adds a "joined" / "left" line for `player`, unless that player already had one in this
+## room during the last ANNOUNCE_SECONDS. The member list stays exact either way.
+func _announce_presence(room: Dictionary, player: String, text: String) -> void:
+	var now := Time.get_ticks_msec()
+	if room["announced"].has(player) and now - int(room["announced"][player]) < ANNOUNCE_SECONDS * 1000:
+		return
+	room["announced"][player] = now
+	_announce(room, text)
+
+
 ## True for another player's message when the viewer and the author have blocked each other. System lines are never hidden.
 func _hidden_from(message: Dictionary, viewer: String) -> bool:
 	return not message["system"] and message["from"] != viewer and _api.is_blocked(viewer, message["from"])
@@ -378,13 +403,17 @@ func _allow(context: Dictionary, bucket: String, limit: int, window_seconds: int
 	return context["rate"].call(bucket, limit, window_seconds)
 
 
-## Forgets kick bans that have run out, so a room does not keep them forever.
+## Forgets kick bans that have run out, and "joined" / "left" timestamps older than
+## ANNOUNCE_SECONDS, so a room does not keep either forever.
 func _forget_expired_bans() -> void:
 	var now := Time.get_ticks_msec()
 	for room in _rooms.values():
 		for name in room["banned"].keys():
 			if now >= int(room["banned"][name]):
 				room["banned"].erase(name)
+		for name in room["announced"].keys():
+			if now - int(room["announced"][name]) >= ANNOUNCE_SECONDS * 1000:
+				room["announced"].erase(name)
 
 
 ## Re-creates one player room from the saved list. Entries that are malformed, or whose

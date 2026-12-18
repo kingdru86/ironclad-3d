@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Optional TLS: the server serves HTTPS from TLS_CERT/TLS_KEY, refuses plain HTTP,
-fails closed on bad configuration, and the Godot client can trust a private CA.
+"""Optional TLS: the server serves HTTPS from TLS_CERT/TLS_KEY, refuses plain HTTP on the
+TLS port, fails closed on bad configuration, serves HTTP and HTTPS together when HTTPS_PORT
+is set, and the Godot client can trust a private CA.
 Requires openssl and `sh godot/build.sh server`."""
 import json
 import os
@@ -19,6 +20,7 @@ directory=Path(tempfile.mkdtemp(prefix='tls-http-',dir=WORK))
 cert,key=directory/'cert.pem',directory/'key.pem'
 subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',str(key),'-out',str(cert),'-days','2','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1'],check=True,capture_output=True)
 with socket.socket() as probe: probe.bind(('127.0.0.1',0)); port=probe.getsockname()[1]
+with socket.socket() as probe: probe.bind(('127.0.0.1',0)); secure_port=probe.getsockname()[1]
 process=None
 
 def start(extra=None,expect_ready=True):
@@ -75,6 +77,25 @@ try:
     done=subprocess.run(['godot','--headless','--path',str(ROOT/'godot/next'),'--script','tests/tls_client_probe.gd'],env=env,capture_output=True,text=True,timeout=120)
     assert 'PROBE ok=true' not in done.stdout,'Godot client must not trust an unknown CA by default'
     print('PASS: Godot client registers over HTTPS with the private CA and refuses it without')
+    stop()
+
+    # both at once: plain HTTP on HTTP_PORT, HTTPS on HTTPS_PORT, one server
+    assert not start({'HTTPS_PORT':str(secure_port)}),'HTTPS_PORT without a certificate must stop the server'
+    stop()
+    assert not start({'TLS_CERT':str(cert),'TLS_KEY':str(key),'HTTPS_PORT':str(port)}),'HTTPS_PORT equal to HTTP_PORT must stop the server'
+    stop()
+    assert start({'TLS_CERT':str(cert),'TLS_KEY':str(key),'HTTPS_PORT':str(secure_port)}),(directory/'server.log').read_text()
+    for _ in range(100):
+        try:
+            with socket.create_connection(('127.0.0.1',secure_port),timeout=.1): break
+        except OSError: time.sleep(.1)
+    body=json.dumps({'username':'bothways','password':'Both-ways-password-1'}).encode()
+    with urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/v1/auth/register',data=body,headers={'Content-Type':'application/json'}),timeout=60) as response:
+        token=json.load(response)['token']
+    probe=urllib.request.Request(f'https://localhost:{secure_port}/v1/auth/session',data=b'{}',headers={'Content-Type':'application/json','Authorization':'Bearer '+token})
+    with urllib.request.urlopen(probe,context=trusted,timeout=60) as response:
+        assert json.load(response)['account']['username']=='bothways'
+    print('PASS: one server answers plain HTTP and HTTPS at the same time, sharing accounts')
     print('PASS: TLS integration')
 finally:
     stop()

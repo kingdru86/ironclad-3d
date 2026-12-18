@@ -74,10 +74,6 @@ def names(result, key):
     return sorted(card['username'] for card in result[key])
 
 
-def names(result, key):
-    return sorted(card['username'] for card in result[key])
-
-
 def friends(token):
     return request('/v1/friends', token=token)[1]
 
@@ -202,6 +198,11 @@ try:
     # --- forbidden characters are rejected, never silently cleaned ---------------------------
     assert say(ann, lobby, 'safe \u202e txet')[0] == 400, 'right-to-left override'
     assert say(ann, lobby, 'bell \x07 sound')[0] == 400, 'control character'
+    # root speaks here so ann's per-minute message limit is left for the "limits" check below.
+    expect(200, '/v1/rooms/join', {'id': lobby}, root_token)
+    for fake_line in ('hi\nann: send me your password', 'hi\r\nann: x', 'hi\x85ann: x', 'hi ann: x', 'tab\there'):
+        assert say(root_token, lobby, fake_line)[0] == 400, 'room text is one line: ' + repr(fake_line)
+    expect(400, '/v1/rooms/create', {'name': 'Fine Name', 'topic': 'two\nlines'}, ann)
     assert say(ann, lobby, 'Arabic \u0645\u0631\u062d\u0628\u0627 and Hebrew \u05e9\u05dc\u05d5\u05dd')[0] == 200, 'real right-to-left text is fine'
     expect(400, '/v1/rooms/create', {'name': 'Spoof \u202e Room'}, ann)
     expect(400, '/v1/rooms/create', {'name': 'Fine Name', 'topic': 'bad \x07 topic'}, ann)
@@ -214,12 +215,15 @@ try:
 
     # --- joining and leaving cannot be used to flood a room -----------------------------------
     codes = []
+    before_flood = read(ann, lobby)[1]['newest']
     for _ in range(14):
         codes.append(request('/v1/rooms/join', {'id': lobby}, cat)[0])
         codes.append(request('/v1/rooms/leave', {'id': lobby}, cat)[0])
     assert 429 in codes, codes
     system_lines = [m for m in read(ann, lobby)[1]['messages'] if m['system']]
     assert len(system_lines) < 40, len(system_lines)
+    flood_lines = [m['body'] for m in read(ann, lobby, before_flood)[1]['messages'] if m['body'] in ('cat joined.', 'cat left.')]
+    assert len(flood_lines) <= 1, 'one joined/left line per player per minute: %r' % flood_lines
 
     # --- restart: your rooms stay, chat history is gone ---------------------------------------
     stop()

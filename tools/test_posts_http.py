@@ -74,10 +74,6 @@ def names(result, key):
     return sorted(card['username'] for card in result[key])
 
 
-def names(result, key):
-    return sorted(card['username'] for card in result[key])
-
-
 def friends(token):
     return request('/v1/friends', token=token)[1]
 
@@ -180,6 +176,10 @@ try:
     expect(400, '/v1/activity/comment', {'id': first['id'], 'body': 'bell \x07 here'}, bob)
     expect(400, '/v1/activity/edit', {'id': first['id'], 'body': 'bell \x07 here'}, ann)
     assert post(root_token, 'two\r\nlines')['body'] == 'two\r\nlines'
+    expect(400, '/v1/activity/posts', {'body': 'spoof ‮ txet', 'visibility': 'public'}, root_token)
+    expect(400, '/v1/activity/comment', {'id': first['id'], 'body': 'spoof ⁦ here'}, bob)
+    expect(400, '/v1/activity/report', {'id': first['id'], 'reason': 'bell \x07'}, cat)
+    assert post(root_token, 'Hebrew שלום')['body'] == 'Hebrew שלום'
 
     # --- a screenshot may not contain stray characters -----------------------------------------
     import base64, struct, zlib

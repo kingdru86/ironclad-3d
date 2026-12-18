@@ -9,9 +9,12 @@ extends RefCounted
 ##   - You can delete only your own messages (the text is removed, the slot stays).
 ##   - You can report only the other player's messages that still exist. A report keeps a
 ##     copy of the text, so staff can act even if the sender deletes it afterwards.
-##   - Text with control characters or text-direction overrides is rejected, not cleaned.
-##   - Limits per player: message length and send speed, reports, and how fast threads
-##     and the conversation list can be requested.
+##   - Messages and report reasons are one line. Text holding a control character (line
+##     breaks and tabs included) or a text-direction override is rejected, not cleaned.
+##   - A conversation that cannot be read from storage answers 503 and is never
+##     overwritten, so a damaged file is not replaced by an empty one.
+##   - Limits per player: message length and send speed, reports, deletes, and how fast
+##     threads and the conversation list can be requested.
 ## Each conversation is one document, so removing this module leaves core data untouched.
 
 const PAGE_SIZE := 50
@@ -21,6 +24,8 @@ const REPORTS_PER_HOUR := 10
 const SENDS_PER_HOUR := 300
 const THREAD_POLLS_PER_MINUTE := 120
 const LIST_POLLS_PER_MINUTE := 30
+const DELETES_PER_MINUTE := 30
+const MAX_CACHED := 200
 
 var max_message_chars := 1000
 var max_history := 500
@@ -31,7 +36,10 @@ var _events
 var _documents
 var _index: Dictionary = {}
 var _loaded: Dictionary = {}
-## Matches control characters and the invisible text-direction overrides used to spoof names.
+## Matches what a message may not hold: C0 control characters (tab, line feed and carriage
+## return included), DEL, C1 control characters (U+0080 to U+009F), the line and paragraph
+## separators U+2028 and U+2029, and the invisible text-direction overrides U+202A to U+202E
+## and U+2066 to U+2069. A line break could otherwise fake a "You:" line in the chat window.
 var _forbidden_chars := RegEx.new()
 
 
@@ -47,7 +55,7 @@ func module_start(context: Dictionary) -> Variant:
 	max_message_chars = clampi(int(context["config"].get("max_message_chars", 1000)), 1, 4000)
 	max_history = clampi(int(context["config"].get("max_history", 500)), 10, 5000)
 	sends_per_minute = clampi(int(context["config"].get("sends_per_minute", 20)), 1, 120)
-	_forbidden_chars.compile("[\\x01-\\x08\\x0B-\\x1F\\x7F\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
+	_forbidden_chars.compile("[\\x01-\\x1F\\x7F-\\x9F\\x{2028}\\x{2029}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
 	var loaded: Dictionary = _documents.read_document("index", {"v": 1, "peers": {}})
 	if not loaded.get("ok", false) or typeof(loaded["data"].get("peers")) != TYPE_DICTIONARY:
 		return "message index could not be read"
@@ -75,7 +83,7 @@ func handle(method: String, endpoint: String, body: Dictionary, context: Diction
 	elif method == "POST":
 		match path:
 			"/v1/messages/send": return _send(viewer, body, context)
-			"/v1/messages/delete": return _delete(viewer, body)
+			"/v1/messages/delete": return _delete(viewer, body, context)
 			"/v1/messages/report": return _report(viewer, body, context)
 	return _fail(404, "Not found.")
 
@@ -83,7 +91,8 @@ func handle(method: String, endpoint: String, body: Dictionary, context: Diction
 # --- reading ----------------------------------------------------------------
 
 ## Every conversation the viewer has, newest first, with the last message and unread count.
-## Conversations with players the viewer has blocked (or who blocked them) are left out.
+## Conversations with players the viewer has blocked (or who blocked them) are left out, and
+## so are conversations that cannot be read from storage right now.
 func _conversations(viewer: String, context: Dictionary) -> Dictionary:
 	if not context["rate"].call("list:" + viewer, LIST_POLLS_PER_MINUTE, 60):
 		return _fail(429, "You are refreshing too fast.")
@@ -95,6 +104,8 @@ func _conversations(viewer: String, context: Dictionary) -> Dictionary:
 		if peer == "" or _api.is_blocked(viewer, peer):
 			continue
 		var conversation := _load(me, str(peer_id))
+		if conversation.is_empty():
+			continue
 		var unread := _unread(conversation, me)
 		var last: Dictionary = {}
 		if not conversation["messages"].is_empty():
@@ -116,6 +127,8 @@ func _thread(viewer: String, query: String, context: Dictionary) -> Dictionary:
 	var me: String = _api.user_id_of(viewer)
 	var peer_id: String = _api.user_id_of(peer)
 	var conversation := _load(me, peer_id)
+	if conversation.is_empty():
+		return _fail(503, "Messages are unavailable. Try again.")
 	var after := int(_query_value(query, "after"))
 	var visible: Array = []
 	for message in conversation["messages"]:
@@ -148,6 +161,8 @@ func _send(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	var me: String = _api.user_id_of(viewer)
 	var peer_id: String = _api.user_id_of(peer)
 	var conversation := _load(me, peer_id)
+	if conversation.is_empty():
+		return _fail(503, "Messages are unavailable. Try again.")
 	var message := {"id": int(conversation["next"]), "from": me, "body": text, "at": Time.get_unix_time_from_system(), "deleted": false}
 	conversation["next"] = int(conversation["next"]) + 1
 	conversation["messages"].append(message)
@@ -160,15 +175,20 @@ func _send(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	return {"code": 200, "body": {"ok": true, "message": _public(message, me)}}
 
 
-## Blanks one of the viewer's own messages. The slot stays so ids never shift.
-func _delete(viewer: String, body: Dictionary) -> Dictionary:
+## Blanks one of the viewer's own messages. The slot stays so ids never shift. A message
+## that is already deleted counts as not found, so repeating a delete writes nothing.
+func _delete(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
+	if not context["rate"].call("delete:" + viewer, DELETES_PER_MINUTE, 60):
+		return _fail(429, "You are deleting too fast.")
 	var peer := _peer_from(viewer, body.get("user_id"))
 	if peer == "":
 		return _fail(404, "Player not found.")
 	var me: String = _api.user_id_of(viewer)
 	var conversation := _load(me, _api.user_id_of(peer))
+	if conversation.is_empty():
+		return _fail(503, "Messages are unavailable. Try again.")
 	var message := _find(conversation, body.get("id"))
-	if message.is_empty() or message["from"] != me:
+	if message.is_empty() or message["from"] != me or message["deleted"]:
 		return _fail(404, "Message not found.")
 	message["deleted"] = true
 	message["body"] = ""
@@ -178,15 +198,21 @@ func _delete(viewer: String, body: Dictionary) -> Dictionary:
 	return {"code": 200, "body": {"ok": true}}
 
 
-## Saves a copy of one of the other player's messages for moderators.
+## Saves a copy of one of the other player's messages for moderators. The optional reason
+## follows the same character rules as a message and is cut to MAX_REASON_CHARS.
+## A player who has blocked the other (or was blocked) cannot report: see `_peer_from`.
 func _report(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not context["rate"].call("report:" + viewer, REPORTS_PER_HOUR, 3600):
 		return _fail(429, "Too many reports. Try again later.")
 	var peer := _peer_from(viewer, body.get("user_id"))
 	if peer == "":
 		return _fail(404, "Player not found.")
+	if _is_forbidden_text(body.get("reason", "")):
+		return _fail(400, "That reason contains characters that are not allowed.")
 	var me: String = _api.user_id_of(viewer)
 	var conversation := _load(me, _api.user_id_of(peer))
+	if conversation.is_empty():
+		return _fail(503, "Messages are unavailable. Try again.")
 	var message := _find(conversation, body.get("id"))
 	# Only messages from the other player can be reported, and only while they exist.
 	if message.is_empty() or message["from"] == me or message["deleted"]:
@@ -291,16 +317,29 @@ func _key(first: String, second: String) -> String:
 	return "c%s_%s" % [str(ids[0]).replace("-", ""), str(ids[1]).replace("-", "")]
 
 
-## The conversation document, read once and then kept in memory. Only the 200 most recently
-## opened conversations stay cached; older ones are read from storage again when needed.
+## The conversation document, read once and then kept in memory. The MAX_CACHED most
+## recently used conversations stay cached (each use moves one to the back of the
+## dictionary; the one at the front is dropped first). A conversation that does not exist
+## yet starts empty. When storage cannot read it, or it is not shaped like a conversation,
+## this returns {} and caches nothing, so callers answer 503 instead of overwriting it.
 func _load(first: String, second: String) -> Dictionary:
 	var key := _key(first, second)
-	if not _loaded.has(key):
-		var loaded: Dictionary = _documents.read_document(key, {"v": 1, "key": key, "next": 1, "messages": [], "read": {}})
-		_loaded[key] = loaded["data"] if loaded.get("ok", false) else {"v": 1, "key": key, "next": 1, "messages": [], "read": {}}
-		if _loaded.size() > 200:
-			_loaded.erase(_loaded.keys()[0])
-	return _loaded[key]
+	if _loaded.has(key):
+		var cached: Dictionary = _loaded[key]
+		_loaded.erase(key)
+		_loaded[key] = cached
+		return cached
+	var loaded: Dictionary = _documents.read_document(key, {"v": 1, "key": key, "next": 1, "messages": [], "read": {}})
+	if not loaded.get("ok", false):
+		return {}
+	var data = loaded["data"]
+	if typeof(data.get("messages")) != TYPE_ARRAY or typeof(data.get("read")) != TYPE_DICTIONARY:
+		return {}
+	data["key"] = key
+	_loaded[key] = data
+	if _loaded.size() > MAX_CACHED:
+		_loaded.erase(_loaded.keys()[0])
+	return data
 
 
 ## Saves one conversation document. False when storage refused the write.

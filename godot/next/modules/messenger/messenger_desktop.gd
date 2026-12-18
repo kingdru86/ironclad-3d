@@ -31,6 +31,9 @@ var _list_timer := LIST_SECONDS
 var _visible_check := 0.0
 var _known_unread := {}
 var _opened := 0
+## Names whose friend request from a room window is still waiting for the server's answer.
+## Replies come back in the order requests were sent, so the oldest name is answered first.
+var _pending_friend_requests: Array = []
 
 
 ## Creates the launcher button and starts listening to server replies. Called once by the app.
@@ -150,11 +153,24 @@ func open_room(id: String) -> void:
 	app.remote_auth.poll_room(id, 0)
 
 
-## Sends a friend request and tells the player it was sent. The answer arrives later
-## through the friends reply.
+## Sends a friend request and says it is on its way. `_on_friend_request` replaces that
+## notice with "sent" or the server's reason once the answer arrives.
 func _send_friend_request(name: String) -> void:
+	_pending_friend_requests.append(name)
 	app.remote_auth.send_friend_request(name)
 	buddy_notice("Sending a friend request to %s…" % name)
+
+
+## Shows the server's answer to the oldest friend request sent from a room window.
+## Requests sent from elsewhere in the app are not tracked here and are ignored.
+func _on_friend_request(result: Dictionary) -> void:
+	if _pending_friend_requests.is_empty():
+		return
+	var name := str(_pending_friend_requests.pop_front())
+	if result.get("ok", false):
+		buddy_notice("Friend request sent to %s." % name)
+	else:
+		buddy_notice(str(result.get("message", "The friend request to %s was not sent." % name)))
 
 
 ## Shows one line of text at the bottom of the buddy list, if it is open.
@@ -235,8 +251,10 @@ func _on_reply(result: Dictionary) -> void:
 		_notice_all_chats(str(result.get("message", "That message was not sent.")))
 	elif path == "/v1/messages/report":
 		_notice_all_chats("Report sent. A moderator can review it." if result.get("ok", false) else str(result.get("message", "The report was not sent.")))
+	elif path == "/v1/friends/request":
+		_on_friend_request(result)
 	elif path == "/v1/rooms/list" and result.get("ok", false):
-		rooms = _array(result.get("rooms"))
+		rooms = _dicts(result.get("rooms"))
 		if buddy != null and is_instance_valid(buddy):
 			buddy.refresh()
 	elif path.begins_with("/v1/rooms/messages"):
@@ -252,7 +270,7 @@ func _on_reply(result: Dictionary) -> void:
 func _on_thread(result: Dictionary) -> void:
 	var peer := str(_dict(result.get("peer")).get("username", ""))
 	if result.get("ok", false) and chats.has(peer):
-		chats[peer].show_thread(_array(result.get("messages")))
+		chats[peer].show_thread(_dicts(result.get("messages")))
 		chats[peer].show_notice("")
 
 
@@ -276,7 +294,8 @@ func _on_conversations(result: Dictionary) -> void:
 
 
 ## Shows a room reply in the room's window, or an explanation when the server refused
-## (for example after the player was removed or the room closed).
+## (for example after the player was removed or the room closed). The window keeps polling;
+## the same explanation is shown once, not after every failed poll.
 func _on_room_messages(path: String, result: Dictionary) -> void:
 	var id := path.get_slice("id=", 1).get_slice("&", 0).uri_decode()
 	if not room_windows.has(id):
@@ -285,7 +304,7 @@ func _on_room_messages(path: String, result: Dictionary) -> void:
 		room_windows[id].friends = app.social.friends
 		room_windows[id].show_messages(result)
 	else:
-		room_windows[id].show_messages({"messages": [{"system": true, "body": str(result.get("message", "You are not in this room."))}]})
+		room_windows[id].show_error(str(result.get("message", "You are not in this room.")))
 
 
 ## Reports a failed room action in the buddy list. A new room is opened as soon as it exists.
@@ -312,3 +331,9 @@ func _dict(value) -> Dictionary:
 ## The value when it is an array, otherwise an empty one.
 func _array(value) -> Array:
 	return value if typeof(value) == TYPE_ARRAY else []
+
+
+## Only the dictionaries in the value when it is an array, otherwise an empty array, so
+## windows that read fields from each entry never meet a number or a string.
+func _dicts(value) -> Array:
+	return _array(value).filter(func(entry): return typeof(entry) == TYPE_DICTIONARY)

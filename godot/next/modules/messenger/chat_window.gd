@@ -45,7 +45,9 @@ func build(friend: String) -> void:
 
 ## Redraws the log from the server's messages. Does nothing when the newest message and
 ## the message count are unchanged, so a poll does not reset scrolling or a text selection.
+## Entries that are not dictionaries are dropped first.
 func show_thread(messages: Array) -> void:
+	messages = messages.filter(func(entry): return typeof(entry) == TYPE_DICTIONARY)
 	var signature := "%d:%s" % [messages.size(), str(messages.back().get("id", 0)) + str(messages.back().get("deleted", false)) if not messages.is_empty() else ""]
 	_messages = messages
 	if signature == _signature:
@@ -67,7 +69,7 @@ func show_notice(text: String) -> void:
 
 ## Appends one message with its time (UTC), who wrote it, and the text as plain text.
 func _add_line(message: Dictionary) -> void:
-	var mine: bool = message.get("mine", false)
+	var mine: bool = typeof(message.get("mine")) == TYPE_BOOL and message["mine"]
 	var stamp := Time.get_datetime_dict_from_unix_time(int(message.get("at", 0)))
 	log.push_color(style.muted_color())
 	log.add_text("[%02d:%02d UTC] " % [stamp.hour, stamp.minute])

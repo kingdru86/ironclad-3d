@@ -8,6 +8,8 @@ const MAX_FRIENDS := 500
 const MAX_BLOCKS := 200
 const MAX_PENDING_PER_TARGET := 50
 const REQUESTS_PER_HOUR := 30
+## Cancel, remove, block and unblock together. Each one rewrites the account file.
+const CHANGES_PER_HOUR := 120
 
 
 ## True when `second` is on `first`'s friend list.
@@ -47,7 +49,8 @@ func profiles_of(names: Array, viewer: String) -> Array:
 
 
 ## GET /v1/friends (friends, incoming requests, outgoing requests, blocked players) and the
-## POST actions request, respond, cancel, remove, block and unblock.
+## POST actions request, respond, cancel, remove, block and unblock. Requests have their
+## own hourly limit; cancel, remove, block and unblock share CHANGES_PER_HOUR.
 func handle(method: String, endpoint: String, username: String, body: Dictionary) -> Dictionary:
 	var account: Dictionary = accounts[username]
 	if endpoint == "/v1/friends":
@@ -60,6 +63,9 @@ func handle(method: String, endpoint: String, username: String, body: Dictionary
 		}}
 	if method != "POST":
 		return _fail(404, "Not found.")
+	if endpoint in ["/v1/friends/cancel", "/v1/friends/remove", "/v1/friends/block", "/v1/friends/unblock"]:
+		if not _rate("friend-change:" + username, CHANGES_PER_HOUR, 3600):
+			return _fail(429, "Too many changes to your friends list. Try again later.")
 	match endpoint:
 		"/v1/friends/request": return _request(username, account, body)
 		"/v1/friends/respond": return _respond(username, account, body)

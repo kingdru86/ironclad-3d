@@ -1,8 +1,10 @@
 extends SceneTree
 
 ## The messenger windows build, show server data safely and clean up after themselves.
-## Covers: a chat thread, a room that receives overlapping and malformed replies, the
-## member selection surviving a refresh, and a closed window being freed.
+## Covers: a chat thread (including entries that are not dictionaries), a room that receives
+## overlapping and malformed replies, the member selection surviving a refresh, a failed
+## poll explained once instead of on every poll, and a closed window being freed after
+## telling its owner once even when closed twice.
 
 const MessengerStyle = preload("res://modules/messenger/messenger_style.gd")
 const ChatWindow = preload("res://modules/messenger/chat_window.gd")
@@ -48,6 +50,10 @@ func _check_chat(style) -> void:
 	check(text.contains("hi [b]there[/b]"), "message text is shown literally, not as markup")
 	check(text.contains("You: hello") and text.contains("ann: hi"), "both senders are labelled")
 	check(text.contains("UTC"), "times say they are UTC")
+	window.show_thread([7, "oops", {"id": 3, "mine": "yes", "body": "odd", "deleted": false, "at": 120}])
+	await process_frame
+	text = window.log.get_parsed_text()
+	check(text.contains("ann: odd"), "entries that are not dictionaries are skipped, and a non-bool `mine` is not mine")
 	window.input.text = "  typed  "
 	window._send()
 	check(sent == [["ann", "typed"]], "sending passes the trimmed text to the owner: %s" % str(sent))
@@ -76,6 +82,12 @@ func _check_room(style) -> void:
 	window.show_messages({"messages": [{"system": true, "body": "local notice"}]})
 	window.show_messages({"messages": [{"system": true, "body": "local notice"}]})
 	check(window.log.get_parsed_text().count("local notice") == 2, "lines without an id are always shown")
+	for _poll in range(3):
+		window.show_error("Room not found.")
+	check(window.log.get_parsed_text().count("Room not found.") == 1, "a failed poll is explained once, not on every poll")
+	window.show_messages({"messages": [], "members": []})
+	window.show_error("Room not found.")
+	check(window.log.get_parsed_text().count("Room not found.") == 2, "after a good reply the explanation can appear again")
 	window.queue_free()
 
 
@@ -87,6 +99,7 @@ func _check_close(style) -> void:
 	var closed_with := []
 	window.closed.connect(func(w): closed_with.append(w))
 	window.close()
+	window.close()  # a second click before the window is freed
 	check(closed_with.size() == 1, "closing tells the owner once")
 	await process_frame
 	await process_frame

@@ -266,10 +266,13 @@ func _add_group(title: String, people: Array, unread: Dictionary) -> void:
 
 
 ## Unread message counts keyed by friend name, from the latest conversation list.
+## Rows or peers that are not dictionaries are skipped.
 func _unread_by_name() -> Dictionary:
 	var counts := {}
 	for row in app.social.conversations:
-		counts[str(row.get("peer", {}).get("username", ""))] = int(row.get("unread", 0))
+		if typeof(row) != TYPE_DICTIONARY or typeof(row.get("peer")) != TYPE_DICTIONARY:
+			continue
+		counts[str(row["peer"].get("username", ""))] = int(row.get("unread", 0))
 	return counts
 
 
@@ -295,7 +298,7 @@ func _add_rooms(title: String, rooms: Array) -> void:
 	rooms_list.set_item_custom_fg_color(rooms_list.item_count - 1, style.muted_color())
 	_room_ids.append("")
 	for room in rooms:
-		var joined: bool = room.get("joined", false)
+		var joined: bool = typeof(room.get("joined")) == TYPE_BOOL and room["joined"]
 		rooms_list.add_item("%s  (%d)" % [room.get("name", ""), int(room.get("members", 0))], style.status_dot("online" if joined else "offline"))
 		_room_ids.append(str(room.get("id", "")))
 

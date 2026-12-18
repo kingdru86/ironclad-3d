@@ -97,7 +97,10 @@ func _ready():
 	call_deferred("_check_updates_on_start")
 
 
+## Runs once the first frame is set up: tells the updater this launch worked (so an
+## installed content pack is kept), then checks for a newer one unless running headless.
 func _check_updates_on_start():
+	update_service.confirm_launch()
 	update_service.server_url = remote_auth.api_url
 	# Network failure is non-blocking; the client remains playable offline.
 	if DisplayServer.get_name() == "headless":

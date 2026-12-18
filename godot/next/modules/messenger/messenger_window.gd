@@ -12,6 +12,7 @@ var title_label: Label
 var _dragging := false
 var _normal_size := Vector2i.ZERO
 var _maximized := false
+var _closing := false
 
 
 ## Applies the style and creates the frame. `window_size` and `start_position` are in app units.
@@ -47,9 +48,13 @@ func set_heading(text: String) -> void:
 	title_label.text = text
 
 
-## Closes the window for good: tells the owner (via `closed`), then frees it.
-## The title bar's "–" button only hides the window; it can be shown again.
+## Closes the window for good: tells the owner (via `closed`), then frees it. Later calls
+## before the window is freed (a second click on ✕ or LEAVE) do nothing, so `closed` is
+## emitted once. The title bar's "–" button only hides the window; it can be shown again.
 func close() -> void:
+	if _closing:
+		return
+	_closing = true
 	hide()
 	closed.emit(self)
 	queue_free()
