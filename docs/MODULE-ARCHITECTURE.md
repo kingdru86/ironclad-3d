@@ -87,6 +87,7 @@ Provider hooks (all optional): `module_migrate(step, context)`, `module_start(co
 | `account_store` | persistence (JSON file or database repository) |
 | `rate_limiter`, `request_fields` | abuse counters, typed request reading |
 | `module_api` | the small surface modules may use (`core.api` service) |
+| `realtime_service` | one UDP (DTLS when TLS is set) channel for fast module messages, with sign-in and limits (`core.realtime` service; modules register a named channel) |
 
 `module_service.gd` hosts the optional modules. Each module declares a route prefix; the router forwards `/v1/<prefix>...` to it, so adding a module never edits the router. If a module is disabled, missing or failed its routes answer `404` with `{"module": id}` and nothing else is affected.
 

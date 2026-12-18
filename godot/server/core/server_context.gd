@@ -28,6 +28,7 @@ var characters
 var auth
 var admin
 var router
+var realtime
 
 ## Per-request state.
 ## The address of the request being processed ("local" when called directly in tests).

@@ -48,6 +48,8 @@ for project in ['godot/server','godot/next']:
     run(['godot','--headless','--path',project,'--script','modkit/tests/modkit_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory))
 directory=tempfile.mkdtemp(prefix='activity-',dir=WORK)
 run(['godot','--headless','--path','godot/server','--script','tests/activity_module_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory,AUTH_STORAGE='json'))
+directory=tempfile.mkdtemp(prefix='world-network-',dir=WORK)
+run(['godot','--headless','--path','godot/server','--script','tests/world_network_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory,AUTH_STORAGE='json'))
 run(['godot','--headless','--path','godot/build/server','--script',str(ROOT/'godot/tests/unit.gd')])
 run(['python','godot/tests/image_retention_test.py'])
 run([sys.executable,'tools/modules.py','validate'])

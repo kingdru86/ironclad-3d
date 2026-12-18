@@ -14,12 +14,15 @@ extends CharacterBody3D
 ##   sprint_input  - hold to run.
 ##   camera_yaw    - radians; movement is relative to this heading.
 ##   request_jump() / teleport(position)
-##   signals: jumped, landed(impact_speed)
+##   signals: jumped, landed(impact_speed), fell_out (dropped below fall_respawn_y and
+##            was moved to respawn_position)
+##   build_placeholder_model() - the same figure, without physics, for other players
 
 const Config = preload("res://scripts/world_config.gd")
 
 signal jumped
 signal landed(impact_speed:float)
+signal fell_out
 
 @export var walk_speed := Config.PLAYER_WALK_SPEED_MPS
 @export var sprint_speed := Config.PLAYER_SPRINT_SPEED_MPS
@@ -65,7 +68,7 @@ func _init():
 	collider.shape = shape
 	collider.position.y = Config.PLAYER_HEIGHT_M * 0.5
 	add_child(collider)
-	model = _build_model()
+	model = build_placeholder_model()
 	add_child(model)
 
 func _ready():
@@ -88,6 +91,7 @@ func _physics_process(delta:float):
 		return
 	if position.y < fall_respawn_y:
 		teleport(respawn_position)
+		fell_out.emit()
 		return
 	if use_input_actions:
 		_poll_inputs()
@@ -145,8 +149,9 @@ static func _add_key_action(action:StringName, key:Key):
 	event.physical_keycode = key
 	InputMap.action_add_event(action, event)
 
-func _build_model() -> Node3D:
-	# Placeholder figure sized to the 1.8 m reference height. The model faces -Z.
+## Placeholder figure sized to the 1.8 m reference height, facing -Z. Visual only: no
+## collision, so it can also stand in for other players.
+static func build_placeholder_model() -> Node3D:
 	var root := Node3D.new()
 	root.name = "Model"
 	_add_capsule(root, Vector3(0, 0.45, 0), Color("#3d4f63"), 0.17, 0.9)
@@ -164,13 +169,13 @@ func _build_model() -> Node3D:
 	blade.rotation.z = -0.25
 	return root
 
-func _add_capsule(parent:Node3D, pos:Vector3, color:Color, radius:float, height:float) -> MeshInstance3D:
+static func _add_capsule(parent:Node3D, pos:Vector3, color:Color, radius:float, height:float) -> MeshInstance3D:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = radius
 	mesh.height = height
 	return _add_part(parent, mesh, pos, color)
 
-func _add_part(parent:Node3D, mesh:Mesh, pos:Vector3, color:Color, emissive:=false) -> MeshInstance3D:
+static func _add_part(parent:Node3D, mesh:Mesh, pos:Vector3, color:Color, emissive:=false) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.position = pos

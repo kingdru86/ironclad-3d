@@ -1,0 +1,45 @@
+{
+  "manifest_version": 2,
+  "id": "world-network",
+  "name": "World Network",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {},
+  "entrypoint": "res://modules/world-network/server.gd",
+  "routes": {
+    "prefix": "/v1/world/",
+    "max_request_bytes": 60000
+  },
+  "config": {
+    "defaults": {
+      "spawn": [0.0, 0.1, 4.0],
+      "half_extent": 1750.0,
+      "max_speed": 7.0,
+      "speed_tolerance": 1.3,
+      "slack_m": 1.5,
+      "max_rise_speed": 10.0,
+      "max_fall_speed": 45.0,
+      "interest_radius": 200.0,
+      "snapshot_hz": 10.0,
+      "save_seconds": 30.0,
+      "max_players": 200
+    },
+    "schema": {
+      "spawn": "array",
+      "half_extent": "float",
+      "max_speed": "float",
+      "speed_tolerance": "float",
+      "slack_m": "float",
+      "max_rise_speed": "float",
+      "max_fall_speed": "float",
+      "interest_radius": "float",
+      "snapshot_hz": "float",
+      "save_seconds": "float",
+      "max_players": "int"
+    }
+  },
+  "migration_namespace": "world_network"
+}

@@ -118,6 +118,35 @@ Hardening found during this phase: empty passwords no longer reach the hash rout
 cannot claim core routes or share core rate buckets, module replies are validated,
 invalid session tokens are rate limited, characters have limits.
 
+## Realtime channel and shared world (world-network)
+
+Core: `core/realtime_service.gd`, offered to modules as the service `core.realtime`. One UDP
+port (ENet) for fast, frequent messages; modules register a named channel and own what its
+messages mean. The core does sign-in (the first packet must carry a valid session token,
+within 5 s), re-checks the session every 30 s (signing out or revoking a device disconnects
+it), caps packets at 1 KB and peers at 60 messages per second (dropped above, disconnected
+at 3x), and rate limits sign-in attempts per address.
+- `REALTIME_PORT` (blank or 0 = off; compose default 7410). With `TLS_CERT`/`TLS_KEY` the
+  port uses DTLS with the same certificate as HTTPS, so traffic and tokens are encrypted.
+  Without a certificate it stays off unless `REALTIME_ALLOW_PLAIN=1` (unencrypted; for a
+  trusted LAN or tests only). `REALTIME_MAX_PEERS` (default 256).
+- Forward the UDP port (not TCP) on the router to play over mobile data.
+
+Optional module `world-network` (server and client): players who enter the game join one
+shared world and see each other's characters move. The server is the authority: a reported
+position is accepted only inside the world bounds and no faster than the run speed (7 m/s,
+x1.3 tolerance, plus 1.5 m slack) since the last accepted one; otherwise the client is sent
+back. Each character's position is saved every 30 s and on leaving, and is where it
+appears next time. One account is in the world once; a second sign-in replaces the first.
+`GET /v1/world/endpoint` tells clients the port and whether it is encrypted. Settings are in
+its manifest (`MODULE_CONFIG`). Blocking hides social content, not avatars in the world.
+Interim until a character module exists: the client picks the account's newest character
+of the chosen class and creates one (named after the profile's display name) if there is none.
+Tests: `godot/server/tests/world_network_test.gd` (real UDP, in-process server) and the live
+client probe `godot/next/tests/world_link_probe.gd` (HTTPS + DTLS against a running server).
+Not verified: two real devices (PC and phone) over the internet; collision and terrain are
+not checked by the server yet (only speed and bounds).
+
 ## P4 – friends and presence
 
 Core (always on, because privacy must hold with every module off):

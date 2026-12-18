@@ -15,6 +15,7 @@ extends Node
 ##   admin_service    staff tools, audit trail, module switch
 ##   account_store    JSON or database persistence for accounts
 ##   rate_limiter     abuse counters
+##   realtime_service the UDP channel modules use for fast messages (REALTIME_PORT)
 ## Optional features are modules (see module_service.gd), never code in this list.
 
 const ServerContextType := preload("res://core/server_context.gd")
@@ -29,6 +30,7 @@ const AdminServiceType := preload("res://core/admin_service.gd")
 const HttpRouterType := preload("res://core/http_router.gd")
 const HttpServerType := preload("res://core/http_server.gd")
 const ModuleApiType := preload("res://core/module_api.gd")
+const RealtimeServiceType := preload("res://core/realtime_service.gd")
 const Fields := preload("res://core/request_fields.gd")
 
 const DEFAULT_HTTP_PORT := 8080
@@ -50,6 +52,7 @@ func _init() -> void:
 	ctx.auth = AuthServiceType.new(ctx)
 	ctx.admin = AdminServiceType.new(ctx)
 	ctx.router = HttpRouterType.new(ctx)
+	ctx.realtime = RealtimeServiceType.new(ctx)
 	http = HttpServerType.new(ctx)
 
 
@@ -64,18 +67,28 @@ func start() -> bool:
 		return false
 	if not ctx.admin.bootstrap_administrators():
 		return false
-	ctx.modules.core_services = {"core.api": ModuleApiType.new(ctx)}
+	ctx.modules.core_services = {"core.api": ModuleApiType.new(ctx), "core.realtime": ctx.realtime}
 	ctx.modules.start(ctx.store.path, ctx.store.repository)
 	if not _start_update_distribution():
 		return false
 	if not http.load_tls():
 		return false
+	# REALTIME_PORT (blank or 0 = off) opens the UDP channel, encrypted with the TLS
+	# certificate when there is one; see realtime_service.gd.
+	if not ctx.realtime.start(Fields.env_int("REALTIME_PORT", 0), http.tls_options,
+			OS.get_environment("REALTIME_ALLOW_PLAIN") == "1", Fields.env_int("REALTIME_MAX_PEERS", 256)):
+		return false
 	# HTTPS_PORT (blank or 0 = off) adds HTTPS next to plain HTTP; see http_server.listen.
 	return http.listen(Fields.env_int("HTTP_PORT", DEFAULT_HTTP_PORT), Fields.env_int("HTTPS_PORT", 0))
 
 
-func _process(_delta) -> void:
+func _process(delta) -> void:
 	http.poll()
+	ctx.realtime.poll(delta)
+
+
+func _exit_tree() -> void:
+	ctx.realtime.stop()
 
 
 func _start_update_distribution() -> bool:

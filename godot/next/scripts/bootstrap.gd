@@ -338,6 +338,7 @@ func sign_out():
 
 func _physics_process(delta):
 	_tick_presence(delta)
+	_tick_modules(delta)
 	var playing = screen == Screen.GAME and movement_enabled
 	camera_rig.enabled = playing
 	player.enabled = playing
@@ -345,6 +346,18 @@ func _physics_process(delta):
 		return
 	player.camera_yaw = camera_rig.yaw
 	player.touch_move = touch_move
+
+
+## Generic module hook: every enabled module whose provider has app_tick(delta, app) is
+## called each physics frame with this node. Modules decide for themselves what to do
+## (for example only while screen is GAME); the app needs no module-specific code.
+func _tick_modules(delta: float):
+	for id in module_manager.host.ids():
+		if module_manager.get_state(id) != "enabled":
+			continue
+		var provider = module_manager.modules.get(id, {}).get("provider")
+		if provider != null and provider.has_method("app_tick"):
+			provider.app_tick(delta, self)
 
 
 ## Friend presence runs only while its module is enabled and a session exists.
