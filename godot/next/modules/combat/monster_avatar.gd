@@ -15,6 +15,13 @@ var level := 1
 var hp := 1
 var max_hp := 1
 var target_position := Vector3.ZERO
+var _anim: AnimationPlayer
+var _rig: Skeleton3D
+var _focus: Variant
+var _facing: Variant
+var _speed := 0.0
+var _serial := -1
+var _striking := false
 var _placed := false
 var _body := Node3D.new()
 var _name := Label3D.new()
@@ -72,6 +79,7 @@ func set_selected(selected: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	var before := position
 	var goal := target_position
 	var ground: Variant = _ground_under(goal)
 	if ground != null:
@@ -81,7 +89,9 @@ func _process(delta: float) -> void:
 	else:
 		position = position.lerp(goal, 1.0 - exp(-FOLLOW_RATE * delta))
 	var heading := Vector2(goal.x - position.x, goal.z - position.z)
-	if heading.length() > 0.02:
+	if _anim:
+		_move_carrion(delta, before, heading)
+	elif heading.length() > 0.02:
 		_body.rotation.y = lerp_angle(_body.rotation.y, atan2(heading.x, heading.y), 1.0 - exp(-FOLLOW_RATE * delta))
 
 
@@ -95,6 +105,17 @@ func _ground_under(where: Vector3) -> Variant:
 
 
 func _build_body(kind_id: String) -> void:
+	if kind_id == "carrion" and ResourceLoader.exists("res://modules/combat/carrion.glb"):
+		var model := (load("res://modules/combat/carrion.glb") as PackedScene).instantiate()
+		_body.add_child(model)
+		_anim = model.get_node("AnimationPlayer")
+		_rig = model.get_node("Carrion/Skeleton3D")
+		# World movement is replicated. Extract the GLB's forward travel only.
+		_anim.root_motion_track = NodePath("Carrion/Skeleton3D:Root")
+		for clip in ["Run", "Walk", "Idle"]:
+			_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		_anim.play("Idle")
+		return
 	if kind_id.contains("hound"):
 		_part(BoxMesh.new(), Vector3(0.6, 0.55, 1.3), Vector3(0, 0.6, 0), Color("#8a5a3c"))
 		_part(BoxMesh.new(), Vector3(0.45, 0.42, 0.5), Vector3(0, 0.85, 0.75), Color("#6e4630"))
@@ -134,3 +155,55 @@ static func _material(color: Color, glow: bool) -> StandardMaterial3D:
 		material.emission = color
 		material.emission_energy_multiplier = 1.2
 	return material
+
+
+func sync_motion(row: Dictionary, focus: Variant, facing: Variant) -> void:
+	if not _anim:
+		return
+	_focus = focus
+	_facing = facing
+	var clip := str(row.get("clip", ""))
+	var serial := int(row.get("serial", -1))
+	if clip not in ["Pounce", "Claw Swipe", "Bite"]:
+		_striking = false
+		return
+	var age := clampf(float(row.get("age", 0)) / 1000.0, 0, _anim.get_animation(clip).length)
+	if serial != _serial:
+		_serial = serial
+		_striking = true
+		_anim.speed_scale = 1.0
+		_anim.play(clip, 0.09)
+		_anim.seek(age, true)
+	elif _striking and absf(_anim.current_animation_position - age) > 0.16:
+		_anim.seek(age, true)
+
+
+func _move_carrion(delta: float, before: Vector3, heading: Vector2) -> void:
+	if _facing != null:
+		heading = Vector2(_facing.x, _facing.z)
+	elif _focus != null:
+		heading = Vector2(_focus.x - position.x, _focus.z - position.z)
+	if heading.length() > 0.02:
+		var turn := wrapf(atan2(heading.x, heading.y) - _body.rotation.y, -PI, PI)
+		_body.rotation.y += clampf(turn, -9.0 * delta, 9.0 * delta)
+	var velocity := Vector2(position.x - before.x, position.z - before.z).length() / maxf(delta, 0.001)
+	_speed = lerpf(_speed, velocity, 1.0 - exp(-12.0 * delta))
+	if not _striking or not _anim.is_playing():
+		var clip := "Idle"
+		if _speed > (1.18 if _anim.current_animation == "Run" else 1.5):
+			clip = "Run"
+		elif _speed > 0.16:
+			clip = "Walk"
+		if _anim.current_animation != clip:
+			_anim.play(clip, 0.14)
+		var nominal := 1.93 if clip == "Run" else 0.72
+		_anim.speed_scale = 1.0 if clip == "Idle" else clampf(_speed / nominal, 0.56, 1.92)
+	for eye in ["EyeL", "EyeR"]:
+		var index := _rig.find_bone(eye)
+		var aim := Quaternion.IDENTITY
+		if _focus != null:
+			var local := _rig.to_local(_focus + Vector3.UP * 1.25)
+			var skull := _rig.get_bone_global_pose(_rig.get_bone_parent(index))
+			var dir: Vector3 = ((skull.affine_inverse() * local) - _rig.get_bone_rest(index).origin).normalized()
+			aim = Quaternion.from_euler(Vector3(-asin(clampf(dir.y, -0.38, 0.38)), clampf(atan2(dir.x, dir.z), -0.72, 0.72), 0))
+		_rig.set_bone_pose_rotation(index, _rig.get_bone_pose_rotation(index).slerp(aim, 1.0 - exp(-16.0 * delta)))

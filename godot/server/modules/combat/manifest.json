@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "combat",
   "name": "Combat",
-  "version": "0.1.0",
+  "version":"0.1.1",
   "core_api": {
     "min": 1,
     "max": 1
@@ -30,13 +30,16 @@
         "scrap_raider": {"name": "Scrap Raider", "life": 140, "armor": 80, "resistance": 40, "damage": [8, 12],
           "type": "physical", "range": 2.2, "interval": 1.6, "crit": 0.05, "dodge": 0.05, "aggro": 6.0,
           "leash": 10.0, "speed": 4.5, "respawn": 12.0, "level": 1, "tier": "regular"},
+        "carrion": {"name": "Carrion", "life": 115, "armor": 45, "resistance": 30, "damage": [9, 13],
+          "type": "physical", "range": 1.6, "interval": 1.55, "crit": 0.05, "dodge": 0.08, "aggro": 7.0,
+          "leash": 10.0, "speed": 3.6, "respawn": 12.0, "level": 1, "tier": "regular"},
         "rust_hound": {"name": "Rust Hound", "life": 90, "armor": 40, "resistance": 30, "damage": [6, 9],
           "type": "physical", "range": 2.0, "interval": 1.0, "crit": 0.05, "dodge": 0.10, "aggro": 7.0,
           "leash": 10.0, "speed": 6.0, "respawn": 10.0, "level": 1, "tier": "regular"}
       },
       "spawns": [
         {"kind": "scrap_raider", "p": [9.0, 0.1, -10.0], "count": 2, "radius": 2.5},
-        {"kind": "rust_hound", "p": [-8.0, 0.1, -12.0], "count": 2, "radius": 1.5}
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-8.0, 0.1, -12.0], "count": 2, "radius": 1.5}
       ]
     },
     "schema": {
