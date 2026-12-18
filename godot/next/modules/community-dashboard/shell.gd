@@ -80,6 +80,22 @@ func _ready():
 	_resize()
 	context.content_ready.call(center)
 
+## Largest share of the window height the header artwork may take.
+const HEADER_MAX_SHARE := 0.25
+## Smallest header height, so the artwork stays recognizable on short windows.
+const HEADER_MIN_HEIGHT := 72.0
+
+## Sizes the header banner. The supplied artwork is 3:1, so it is shown at 3:1, never
+## cropped or stretched. Its height is the full-width 3:1 height, but at most
+## HEADER_MAX_SHARE of the window height (and at least HEADER_MIN_HEIGHT, unless the
+## window is too narrow for that). When the cap applies, the banner is narrower than the
+## page and centred.
+func _size_header():
+	var full_width_height=(size.x-24)/3.0
+	var height=minf(full_width_height,maxf(size.y*HEADER_MAX_SHARE,HEADER_MIN_HEIGHT))
+	header.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	header.custom_minimum_size=Vector2(height*3.0,height)
+
 func _resize():
 	var pixels=Vector2(get_window().size)
 	var visible=get_viewport_rect().size
@@ -88,7 +104,7 @@ func _resize():
 	var small=size.x<760
 	left.custom_minimum_size.x=clampf(size.x*0.22,108,222)
 	right.custom_minimum_size.x=clampf(size.x*0.22,112,224)
-	header.custom_minimum_size.y=(size.x-24)/3.0
+	_size_header()
 	# Identical three-column structure at every size; only token sizes change.
 	var theme=Theme.new(); theme.default_font=Regular; theme.default_font_size=14 if small else 16
 	theme.set_color("font_color","Label",appearance.token("text"))
