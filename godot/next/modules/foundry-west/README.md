@@ -1,4 +1,4 @@
-# Foundry West 1.0.0
+# Foundry West 1.4.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -65,7 +65,8 @@ are part of the scene material, not separate production texture packs.
 ## Tree library
 
 trees.gd combines oak, maple, birch, pine and spruce with spiral, forked,
-windswept, low spreading and upright branching. Each of the 25 recipes
+windswept, low spreading, upright, umbrella, twin leaders, pendant,
+storm pruned and old growth branching. Each of the 50 recipes
 controls limb count, pitch, distribution and colour. Each form has a stable
 one-based code on the collider and in the green instance data channel.
 The trunk mesh flares over its roots. Collision is a simple cylinder.
@@ -107,3 +108,20 @@ floorboards. Open doorways retain a 1.6 × 2.5 m opening. Porch posts,
 freight crates, barrels and fences have collision. Trim is visual.
 Window panes use a lightweight view-angle tint. Brick, slate, timber and
 iron detail is procedural and does not require screen-space reflections.
+
+## 1.4.0 • Woodland and crops
+
+The two sectors now contain 201 oaks, 201 maples, 198 birches, 489 pines
+and 489 spruces. Form IDs 1–25 keep the original meaning. IDs 26–50
+repeat the species order for the five new forms. Western groves use
+seeded placement on the terrain triangles. Check the main road, mill
+drive and field entrances after changing the layout.
+
+The eight plots use crops.gd BEDS in west-to-east order, north then
+south. Corn grows to about 2 m with long folded leaves, ears and tassels.
+Soybeans grow to about 0.8 m with trifoliate leaves and hanging pods.
+Wheat is about 1 m tall. Walk north from the west road at local X of
+-305, -420 and -565 to inspect corn, wheat and soybeans respectively.
+Corn and soybeans use procedural four-metre row meshes, switching to
+simplified geometry at 39 m per batch and disappearing at 135 m.
+The crops are scenery. No harvesting or inventory changes are included.

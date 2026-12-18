@@ -35,25 +35,37 @@ func verify():
 	var forms := {}
 	var sprays := {}
 	var patches := 0
-	var rows := 0
+	var rows := {}
+	var totals := [0,0,0,0,0]
 	for node in app.world_root.get_children():
 		if node is MultiMeshInstance3D and node.visibility_range_end == 34:
 			sprays[node.multimesh.mesh] = true
 		if node.has_meta("tree_form"):
-			forms[node.get_meta("tree_form")] = true
+			var code: int = node.get_meta("tree_form")
+			forms[code] = true
+			totals[floori(float((code-1)%25)/5.0)] += 1
+			var pos: Vector3 = node.position
+			check(absf(pos.x)>5 and absf(pos.z)>5, "road and gate approaches clear")
+			if absf(pos.z) < 151 and pos.x < -250:
+				check(absf(pos.x+500)>20 and absf(pos.z)<17,"farm plots and mill access clear")
+			for lot in app.world_builder.environment_provider.footprints:
+				check(not lot.grow(2.0).has_point(Vector2(pos.x,pos.z)), "tree clears building")
+		if node.has_meta("crop"):
+			var kind: String = node.get_meta("crop")
+			rows[kind] = rows.get(kind,0) + node.multimesh.instance_count
 		if node is GeometryInstance3D and node.material_override is ShaderMaterial:
 			var mat = node.material_override
 			if mat.shader == preload("res://modules/foundry-west/wheat.gdshader"):
-				rows += node.multimesh.instance_count
 				check(mat.get_shader_parameter("heads").get_width() == 512, "wheat mask")
 			if mat.shader == preload("res://modules/foundry-west/grass/turf.gdshader"):
 				patches += 1
 				for slot in ["albedo_tile", "normal_tile", "roughness_tile"]:
 					var tile = mat.get_shader_parameter(slot)
 					check(tile is Texture2D and tile.get_size() == Vector2(1024, 1024), slot)
-	check(rows == 8 * 43 * 31, "all eight fields planted")
+	check(rows == {"corn":3999,"soybean":3999,"wheat":2666}, "three corn, three soybean and two wheat plots")
+	check(totals == [201,201,198,489,489], "three times each original species population")
 	check(sprays.size() == 5, "one shared foliage mesh per species")
-	for id in range(1,26):
+	for id in range(1,51):
 		check(forms.has(id), "tree species and form %d" % id)
 	check(patches > 3, "ground, lawns and hills use grass")
 	var survey = app.ui.get_child(-1).get_children().filter(func(node): return node.get_script() == preload("res://modules/foundry-west/map.gd"))

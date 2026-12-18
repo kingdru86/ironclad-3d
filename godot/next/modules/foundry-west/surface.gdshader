@@ -79,8 +79,8 @@ void fragment() {
 		bump += 0.005 * n;
 	} else if (surface > 8.5 && surface < 9.5) {
 		// Cylinder side wraps once. Integer repeats keep the grain continuous.
-		float species = floor((tree_form - 1.0) / 5.0);
-		float form = mod(tree_form - 1.0, 5.0);
+		float species = floor(mod(tree_form - 1.0, 25.0) / 5.0);
+		float form = mod(tree_form - 1.0, 5.0) + 5.0 * floor((tree_form - 1.0) / 25.0);
 		vec2 bark = vec2(UV.x + form * 0.193, UV.y * (0.7 + form * 0.073));
 		bool birch = species == 2.0;
 		float growth = texture(grain, bark).r;
@@ -135,7 +135,7 @@ void fragment() {
 		rough -= wheel * 0.14;
 	} else if (surface < 5.5) {
 		// One linear RGBA mask holds oak, maple, birch and conifer foliage.
-		int channel = clamp(int(floor((tree_form - 1.0) / 5.0)), 0, 3);
+		int channel = clamp(int(floor(mod(tree_form - 1.0, 25.0) / 5.0)), 0, 3);
 		vec3 weights = pow(axis, vec3(5.0));
 		weights /= max(dot(weights, vec3(1.0)), 0.0001);
 		vec3 grid = world * (channel == 3 ? 0.95 : 0.66);

@@ -33,12 +33,56 @@ func plant(g: Geometry):
 		_meadow(g, Vector3(-500, 0, side * 12), Vector2(500, 13))
 		_meadow(g, Vector3(-500, 0, side * 86), Vector2(500, 135))
 		_hills(g, side)
-		for i in 188:
-			var x := rng.randf_range(-744, -264)
-			var z := rng.randf_range(160, 245) if i >= 36 else rng.randf_range(10, 16)
-			if z < 20 and absf(x + 500) < 19:
-				continue
-			_tree(g, Vector3(x, _height(x, z), side * z), i >= 36 or i % 3 == 0)
+	# Leave sight lines through the four gates. Scatter extra trees in the
+	# green belt, road margins and two woodland banks, away from plots.
+	for side in [-1, 1]:
+		_grove(g, side, 60, -186, 186, 211, 243, false)
+		_grove(g, side, 50, -744, -264, 10, 16, false)
+		_grove(g, side, 112, -744, -264, 156, 193, false)
+		_grove(g, side, 489, -744, -264, 157, 246, true)
+
+var occupied := {}
+const MIN_SPACE := 5.0
+
+func _grove(g: Geometry, side: int, count: int, left: float, right: float, near_z: float, far_z: float, evergreen: bool):
+	var remaining := count
+	for attempt in count * 40:
+		var x := rng.randf_range(left,right)
+		var z := rng.randf_range(near_z,far_z)
+		if absf(x) < 11 or (z < 20 and absf(x+500) < 24):
+			continue
+		var point := Vector2(x,side*z)
+		if not _available(point):
+			continue
+		var cell := Vector2i((point / MIN_SPACE).floor())
+		if not occupied.has(cell):
+			occupied[cell] = []
+		occupied[cell].append(point)
+		_tree(g,Vector3(x,_ground_y(x,z),side*z),evergreen)
+		remaining -= 1
+		if remaining == 0:
+			return
+	push_error("Tree placement short by %d" % remaining)
+
+func _available(point: Vector2) -> bool:
+	var cell := Vector2i((point / MIN_SPACE).floor())
+	for i in range(-1,2):
+		for j in range(-1,2):
+			for other in occupied.get(cell+Vector2i(i,j),[]):
+				if point.distance_squared_to(other) < MIN_SPACE * MIN_SPACE:
+					return false
+	return true
+
+# Interpolate the actual five-metre triangles so roots meet the collision surface.
+func _ground_y(x: float,z: float) -> float:
+	if x > -250 or z < 150:
+		return 0.0
+	var a := floorf(x / 5) * 5
+	var b := floorf(z / 5) * 5
+	var u := (x-a)/5
+	var v := (z-b)/5
+	var corner := _height(a+5,b) if u > v else _height(a,b+5)
+	return (1-maxf(u,v))*_height(a,b) + absf(u-v)*corner + minf(u,v)*_height(a+5,b+5)
 
 func _meadow(g: Geometry, center: Vector3, size: Vector2):
 	g.part(center - Vector3.UP * 0.032, Vector3(size.x, 0.1, size.y), Color.WHITE, "box", Surface.GRASS)
@@ -49,7 +93,10 @@ func _tree(g: Geometry, p: Vector3, pine: bool):
 	var index: int = counts[group]
 	counts[group] += 1
 	var species := 3 + index % 2 if pine else index % 3
-	var variant := floori(float(index) / (2 if pine else 3)) % 5
+	# The previous broadleaf totals were 67/67/66. Keep the exact ratio.
+	if not pine and index >= 594:
+		species = index % 2
+	var variant := floori(float(index) / (2 if pine else 3)) % Trees.FORMS.size()
 	Trees.plant(g, p, species, variant, rng.randf_range(0.88, 1.09), rng.randf_range(0, TAU))
 
 func _height(x: float, z: float) -> float:

@@ -11,6 +11,7 @@ void vertex() {
 }
 void fragment() {
 	float seed = texture(heads, UV).r;
+	float strand = sin(182.0 * UV.x + UV.y * 6.0) * 0.065;
 	// Keep gaps between stems when mipmaps soften the near-ground mask.
 	float root = smoothstep(0.53, 0.90, UV.y);
 	float stalk = abs(fract(UV.x * 88.0 + 0.24 * sin(UV.x * 143.0 + UV.y * 9.0)) - 0.5);
@@ -18,6 +19,6 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.15;
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	vec3 stem = mix(vec3(0.105,0.079,0.028), vec3(0.36,0.26,0.071), 1.0 - UV.y);
-	ALBEDO = mix(stem,vec3(0.56,0.40,0.144), smoothstep(0.55,0.85,seed)) * ripeness;
+	ALBEDO = mix(stem,vec3(0.56,0.40,0.144), smoothstep(0.55,0.85,seed)) * (ripeness + strand);
 	ROUGHNESS = 0.89;
 }

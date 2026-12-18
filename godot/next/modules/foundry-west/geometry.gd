@@ -7,6 +7,8 @@ var root: Node3D
 var batches := {}
 var shapes := {}
 var footprints := []
+var distant_crops := {}
+var plants := ShaderMaterial.new()
 var wheat := ShaderMaterial.new()
 var turf := ShaderMaterial.new()
 var material := ShaderMaterial.new()
@@ -26,6 +28,12 @@ func _init(parent: Node3D):
 	turf.set_shader_parameter("albedo_tile", preload("res://modules/foundry-west/grass/1024_albedo.png"))
 	turf.set_shader_parameter("normal_tile", preload("res://modules/foundry-west/grass/1024_normal.png"))
 	turf.set_shader_parameter("roughness_tile", preload("res://modules/foundry-west/grass/1024_roughness.png"))
+	plants.shader = preload("res://modules/foundry-west/crops.gdshader")
+	plants.set_shader_parameter("grain",material.get_shader_parameter("grain"))
+	for crop in ["corn","soybean"]:
+		var generator = preload("res://modules/foundry-west/crops.gd")
+		shapes[crop] = generator.build(crop)
+		distant_crops[crop] = generator.build(crop,true)
 	wheat.shader = preload("res://modules/foundry-west/wheat.gdshader")
 	wheat.set_shader_parameter("heads", preload("res://modules/foundry-west/wheat.png"))
 	var drum := CylinderMesh.new()
@@ -36,7 +44,7 @@ func _init(parent: Node3D):
 	pine.radial_segments = 8
 	pine.top_radius = 0
 	pine.height = 1
-	shapes = {"box": BoxMesh.new(), "gable": PrismMesh.new(), "pine": pine}
+	shapes.merge({"box": BoxMesh.new(), "gable": PrismMesh.new(), "pine": pine})
 	shapes["round"] = drum
 	shapes.gable.size = Vector3.ONE
 	var leaves := SphereMesh.new()
@@ -104,7 +112,7 @@ func _trunk() -> ArrayMesh:
 func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := Surface.PLASTER, rotation := Basis.IDENTITY, code := 0):
 	var cell := 14 if surface == Surface.SPRAY else (24 if surface == Surface.CROP else 100)
 	if surface == Surface.CROWN:
-		var species := floori(float(code - 1) / 5.0)
+		var species := floori(float((code - 1) % 25) / 5.0)
 		part(pos, size, color, "spray%d" % species, Surface.SPRAY, rotation, code)
 	var key := Vector4i(floori(pos.x / cell), floori(pos.z / cell), shapes.keys().find(kind), int(surface == Surface.GRASS))
 	if color == Color("737580"):
@@ -169,9 +177,29 @@ func finish():
 		group.material_override = turf if key.w == 1 else material
 		group.extra_cull_margin = 0.4
 		if instances[0][2] == Surface.CROP:
-			group.material_override = wheat
+			var crop: String = shapes.keys()[key.z]
+			group.set_meta("crop",crop)
+			group.material_override = wheat if crop == "wheat" else plants
 			group.visibility_range_end = 135
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if distant_crops.has(crop):
+				var distant := MultiMeshInstance3D.new()
+				var far_mesh := MultiMesh.new()
+				far_mesh.mesh = distant_crops[crop]
+				far_mesh.transform_format = MultiMesh.TRANSFORM_3D
+				far_mesh.use_custom_data = true
+				far_mesh.instance_count = instances.size()
+				for i in instances.size():
+					far_mesh.set_instance_transform(i, instances[i][0])
+					far_mesh.set_instance_custom_data(i, Color(instances[i][2], instances[i][3], 0))
+				distant.multimesh = far_mesh
+				distant.extra_cull_margin = group.extra_cull_margin
+				distant.material_override = plants
+				distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				distant.visibility_range_begin = 39
+				distant.visibility_range_end = 135
+				group.visibility_range_end = distant.visibility_range_begin
+				root.add_child(distant)
 		if instances[0][2] == Surface.SPRAY:
 			group.visibility_range_end = 34
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
