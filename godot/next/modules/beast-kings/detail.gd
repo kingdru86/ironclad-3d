@@ -1,6 +1,7 @@
 extends Node
 ## A single live skeleton drives every tier. Swap only the geometry.
 const ROOT := "res://modules/beast-kings/"
+const Finish = preload("res://scripts/texture_detail.gd")
 const Policy = preload("res://scripts/mesh_detail.gd")
 var part: MeshInstance3D
 var bounds: AABB
@@ -24,8 +25,11 @@ func setup(model: String, visual: MeshInstance3D, initial: int, limit: int):
 	desired = initial
 	bounds = part.mesh.get_aabb()
 	cache[level] = part.mesh
-	hide_material = part.mesh.surface_get_material(0).duplicate()
-	apply_hide(hide_material,model)
+	hide_material = part.mesh.surface_get_material(0)
+	# Older cached imports can be reviewed while the editor reimports.
+	if hide_material.get_script()!=Finish:
+		hide_material = hide_material.duplicate()
+		apply_hide(hide_material,model)
 	part.set_surface_override_material(0,hide_material)
 
 # Use the same tactile finish in editor imports and at runtime.
@@ -34,12 +38,15 @@ static func apply_hide(mat: StandardMaterial3D, model: String):
 	if model=="Roc": tile = "plume"
 	if model in ["WorldSerpent","ElderKomodo"]: tile = "scale"
 	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = load(ROOT+tile+"_tone.png")
+	mat.set_script(Finish)
+	mat.set("binding",{"category":"king","maps":{
+		"albedo_texture":ROOT+tile+"_tone.png",
+		"normal_texture":ROOT+tile+"_normal.png",
+		"roughness_texture":ROOT+tile+"_rough.png"
+	}})
 	mat.normal_enabled = true
-	mat.normal_texture = load(ROOT+tile+"_normal.png")
 	mat.normal_scale = 1.12 if tile=="scale" else 0.74
 	mat.metallic_specular = 0.17 if tile=="scale" else 0.21
-	mat.roughness_texture = load(ROOT+tile+"_rough.png")
 	mat.roughness = 1.0
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 

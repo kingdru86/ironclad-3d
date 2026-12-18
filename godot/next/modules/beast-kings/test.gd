@@ -1,4 +1,5 @@
 extends SceneTree
+const Finish = preload("res://scripts/texture_detail.gd")
 const Manager = preload("res://scripts/module_manager.gd")
 const Events = preload("res://scripts/event_bus.gd")
 const Pack = preload("res://modules/beast-kings/provider.gd")
@@ -13,6 +14,10 @@ func _initialize():
 	call_deferred("run")
 
 func run():
+	var profile := Finish.profile()
+	check(Finish.edge_for("pelt_rough.png","king","high",true)==1024,"mobile roughness cap")
+	check(Finish.edge_for("scale_normal.png","king","high",true)==2048,"mobile normal detail")
+	check(Finish.edge_for("scale_rough.png","king","high",false)==2048,"desktop roughness")
 	var manager := Manager.new(Events.new())
 	check(manager.discover_manifest("res://modules/beast-kings/manifest.json"),"discover")
 	check(manager.enable("beast-kings"),"enable")
@@ -92,17 +97,24 @@ func run():
 			var imported := part.mesh.surface_get_material(0) as StandardMaterial3D
 			var family := "scale" if key in ["elder_komodo","world_serpent"] else ("plume" if key=="roc" else "pelt")
 			var path := "res://modules/beast-kings/"+family
-			check(skin.albedo_texture.resource_path==path+"_tone.png",key+" pigment")
-			check(skin.normal_texture.resource_path==path+"_normal.png",key+" relief source")
-			check(skin.roughness_texture.resource_path==path+"_rough.png",key+" roughness source")
+			var glb := Pack.Detail.path_for(Pack.MODELS[key],tier)
+			for dep in ResourceLoader.get_dependencies(glb):
+				check(not dep.ends_with(".png"),"no baked texture dependency "+glb)
+			for layer in ["tone","normal","rough"]:
+				var source: String = path+"_"+layer+".png"
+				var slot: String = {"tone":"albedo_texture","normal":"normal_texture","rough":"roughness_texture"}[layer]
+				var selected := Finish.choose(source,"king",profile)
+				check(skin.get(slot).resource_path==selected,key+" "+layer)
+				var edge := 1024 if profile=="economy" or (layer=="rough" and OS.has_feature("mobile")) else 2048
+				check(skin.get(slot).get_size()==Vector2(edge,edge),key+" "+profile+" "+layer)
+				if edge<2048:
+					check(not ResourceLoader.has_cached(source),key+" no master in memory "+layer)
 			check(skin.metallic_specular<=0.22 and skin.roughness==1.0,key+" dry hide")
 			check(imported.albedo_texture==skin.albedo_texture and imported.normal_texture==skin.normal_texture
 				and imported.roughness_texture==skin.roughness_texture and imported.normal_enabled
 				and is_equal_approx(imported.normal_scale,skin.normal_scale)
 				and is_equal_approx(imported.metallic_specular,skin.metallic_specular),key+" imported and runtime materials")
 			check(skin.roughness_texture!=skin.albedo_texture,key+" independent roughness")
-			for map in [skin.albedo_texture,skin.normal_texture,skin.roughness_texture]:
-				check(map!=null and map.get_size()==Vector2(2048,2048),key+" 2K maps")
 			var target := int([triangles,75000,35000,15000,5000][tier])
 			check(abs(count-target)<target*.04,key+" triangle budget "+str(tier))
 			check(part.get_active_material(0).normal_enabled,key+" relief")

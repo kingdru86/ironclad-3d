@@ -1,4 +1,4 @@
-# Foundry West 1.27.0
+# Foundry West 1.28.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -507,3 +507,9 @@ The coat shader uses the existing grain texture for the undercoat, tapered group
 The plumage shader uses the same spare channel on bird meshes for a different purpose. A feather has 0 on the shaft and 0.9 at either edge. Web and body triangles use 1. Vertex colours interpolate across a vane so its barbs follow it as it folds. No mesh streams, textures or passes were added.
 
 Run test.gd headlessly for the wing channels and test_anatomy.gd under the Compatibility renderer for leg tags and visible muscle response. Inspect the shoulder, hock, feather edges and horse socks at close and distant zoom.
+
+### Farm profiles and texture selection in 1.28.0
+
+Pig and sheep meshes have distinct body profiles, snouts, ears, tails, hocks and divided hooves. The pig rooting disc uses 0.85 vertex alpha for a moist finish. Wool crimp is restricted to cream fleece so the muzzle and legs retain short hair. The meshes use the same recipe system, feeding pivot and animal detail budgets.
+
+The horse import hook stores the routes to its albedo, normal and packed ORM surfaces. Grass and the horse use the shared texture quality policy. Keep maps_1024, grass/maps_512 and res://scripts/texture_detail.gd when installing the module. See docs/TEXTURE-QUALITY.md for controls and testing.

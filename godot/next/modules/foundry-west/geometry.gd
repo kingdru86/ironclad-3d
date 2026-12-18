@@ -1,5 +1,6 @@
 extends RefCounted
 ## Group scenery by district and primitive so distant districts can be culled.
+const Finish = preload("res://scripts/texture_detail.gd")
 const FIELDS := [-680, -565, -420, -305]
 enum Surface { PLASTER, PAVING, GRASS, WOOD, DIRT, CROWN, BLADE, CROP, TILE, BARK, MASONRY, SPRAY, BRICK, BOARD, IRON, GLASS, STAVE, SIDING }
 
@@ -25,9 +26,10 @@ func _init(parent: Node3D):
 	turf.shader = preload("res://modules/foundry-west/grass/turf.gdshader")
 	turf.set_shader_parameter("fields", Vector4(FIELDS[0],FIELDS[1],FIELDS[2],FIELDS[3]))
 	turf.set_shader_parameter("variation", material.get_shader_parameter("grain"))
-	turf.set_shader_parameter("albedo_tile", preload("res://modules/foundry-west/grass/1024_albedo.png"))
-	turf.set_shader_parameter("normal_tile", preload("res://modules/foundry-west/grass/1024_normal.png"))
-	turf.set_shader_parameter("roughness_tile", preload("res://modules/foundry-west/grass/1024_roughness.png"))
+	var profile := Finish.profile()
+	for layer in ["albedo","normal","roughness"]:
+		var source := "res://modules/foundry-west/grass/1024_%s.png"%layer
+		turf.set_shader_parameter(layer+"_tile",load(Finish.choose(source,"ground",profile)))
 	plants.shader = preload("res://modules/foundry-west/crops.gdshader")
 	plants.set_shader_parameter("grain",material.get_shader_parameter("grain"))
 	for crop in preload("res://modules/foundry-west/crops.gd").PLANTS:

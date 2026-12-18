@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.9.0
+# The Five Beast Kings • 0.10.0
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -87,3 +87,9 @@ After regeneration, let Godot finish importing before reviewing the models. Use 
 ### Animal textures in 0.9.0
 
 The existing nine 2048 px tiles now carry individually tapered guard hairs with banded tips, softer scale hinges with granular keratin and finer feather barbs. Pigment, relief and roughness follow the same features. The pelt brush has a separate deterministic seed. Regenerate all families with python3 tools/king_materials.py, reimport and run the existing material and tier tests. No changes to model sizes, rig or device limits.
+
+### World Serpent and texture selection in 0.10.0
+
+The viper head has a dark eye stripe, narrow mouth, pale labials and a forked tongue. Arc-length markings, lighter abdominal scales and small bioluminescent spots follow the skin of the coil. The dorsal spikes have been removed. The axial length remains 168 m plus a 12 m skull. The tongue projects beyond the skull. All five meshes share the original 300-joint structure and tier budgets.
+
+Keep the maps_1024 directory and res://scripts/texture_detail.gd with the module. The import_hide hook stores material paths. Each fresh client loads either 1K or 2K per texture family. See docs/TEXTURE-QUALITY.md for controls and testing. Finish reimporting all GLBs before running the tests.
