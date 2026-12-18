@@ -194,3 +194,7 @@ Showcase card on profiles (slot `profile.showcase`). Tests: `tools/test_p7_modul
 - The chat window has a report reason picker (Harassment, Spam, Scam or phishing, Inappropriate content, Other).
 - The staff console can grant, deny or clear the five grantable permissions on an account.
 - Not changed: `outgoing_of` still scans every account when the friends screen opens (requests are stored on the recipient and a second index would have to stay in step with every change). Custom rank names are not built; levels 15, 25 and 35 stay reserved for them.
+
+## Performance guard (client module)
+
+`performance-guard` adds your MobileFPSGuard to the app: it raises the mesh LOD threshold when the frame rate nears 30 and lowers it again at 52 or more, never below the limit chosen from the device's RAM, CPU cores and GPU. Changes from the version supplied: unknown memory (the engine returns -1) counts as a mid-range device instead of low end; it restores the frame cap, LOD threshold and only the nodes it hid or thinned when the module is turned off; the tier logic can be driven by `react_to_fps()` for tests. Not verified: real frame rates on a phone (the thresholds are the ones supplied, untuned) and whether the 3D game scene uses mesh LOD at all.

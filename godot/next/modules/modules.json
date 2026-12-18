@@ -14,5 +14,6 @@
   "res://modules/events/manifest.json",
   "res://modules/library/manifest.json",
   "res://modules/showcase/manifest.json",
-  "res://modules/staff-console/manifest.json"
+  "res://modules/staff-console/manifest.json",
+  "res://modules/performance-guard/manifest.json"
 ]
