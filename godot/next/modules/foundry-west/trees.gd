@@ -68,7 +68,7 @@ static func plant(g: Geometry, p: Vector3, species: int, variant: int, growth :=
 			rise *= -0.28
 		match species:
 			5: # Arching limbs under the curtain of leaves.
-				rise += h * 0.09
+				rise = maxf(rise + h*0.075, h*0.56-(base.y-p.y))
 			6,14:
 				span *= 0.48
 				rise *= 1.45
@@ -129,9 +129,10 @@ static func plant(g: Geometry, p: Vector3, species: int, variant: int, growth :=
 			var radius := w * 0.5
 			match species:
 				5:
-					depth *= 1.64
-					center.y -= depth * 0.32
-					radius *= 0.79
+					depth = h*(0.16+0.055*sin(angle))
+					radius *= 0.73
+					var drop := (center.y-p.y-1.25)*(0.86+0.13*cos(angle))
+					g.part(center,Vector3(radius,drop,radius),tint,"willow",Geometry.Surface.SPRAY,Basis(Vector3.UP,angle),code)
 				6:
 					depth *= 1.26
 					radius *= 0.88 * form.reach
@@ -150,5 +151,7 @@ static func plant(g: Geometry, p: Vector3, species: int, variant: int, growth :=
 			var leader := Vector3.UP * h * 0.42 + shift
 			g.part(p+Vector3.UP*h*0.44+leader/2,Vector3(d*0.52,leader.length(),d*0.52),bark,"limb",Geometry.Surface.BARK,Basis(Quaternion(Vector3.UP,leader.normalized())),code)
 			g.part(p+Vector3.UP*h*0.85+shift,Vector3(w*0.39,h*0.29,w*0.41),green.lightened(0.09),"bough" if needle else "leaves",Geometry.Surface.CROWN,Basis.IDENTITY,code)
+	elif species == 5:
+		g.part(p+Vector3.UP*h*0.81,Vector3(w*0.52,h*0.19,w*0.47),green,"leaves",Geometry.Surface.CROWN,Basis.IDENTITY,code)
 	elif not needle:
 		g.part(p + Vector3.UP * h * 0.82, Vector3(w * 0.61, h * 0.36 * depth_scale, w * 0.63), green.lightened(0.13), "leaves", Geometry.Surface.CROWN, Basis.IDENTITY, code)

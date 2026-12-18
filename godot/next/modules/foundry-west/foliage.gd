@@ -45,3 +45,31 @@ static func _triangle(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tin
 		mesh.set_normal(normal.lerp(Vector3.UP, 0.50).normalized())
 		mesh.set_uv(Vector2(tint, 0))
 		mesh.add_vertex(v)
+
+# A cluster of arching whips. Each leaflet is folded along its own midrib.
+static func willow() -> ArrayMesh:
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 345
+	for i in 42:
+		var angle := i*2.39996
+		var radial := Vector3(cos(angle),0,sin(angle))
+		var side := radial.cross(Vector3.UP)
+		var reach := rng.randf_range(0.29,0.61)
+		var drop := rng.randf_range(0.42,1.0)
+		var last := Vector3.ZERO
+		for j in range(1,19):
+			var t := j/18.0
+			var tip := radial*reach*(1-exp(-t*8.0))+side*0.043*sin(t*6.0+angle)-Vector3.UP*drop*t*t
+			_triangle(mesh,last-side*0.003,last+side*0.003,tip,0.33)
+			if j>2:
+				for sign_x in [-1,1]:
+					var end: Vector3 = tip+side*sign_x*rng.randf_range(0.036,0.091)+radial*0.03-Vector3.UP*rng.randf_range(0.04,0.085)
+					var mid := tip.lerp(end,0.43)
+					var across: Vector3 = (side+radial*sign_x)*0.012
+					var tone := rng.randf_range(0.48,1.0)
+					_triangle(mesh,tip,mid+across,end,tone)
+					_triangle(mesh,tip,end,mid-across+Vector3.UP*0.008,tone*0.78)
+			last = tip
+	return mesh.commit()

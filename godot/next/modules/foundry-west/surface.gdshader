@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled, cull_disabled;
+#include "res://modules/foundry-west/ground.gdshaderinc"
 uniform sampler2D canopy : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 varying vec3 world;
@@ -39,13 +40,36 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = axis.y > max(axis.x, axis.z) ? world.xz : vec2(axis.x > axis.z ? world.z : world.x, world.y);
+	float finish_id = mod(floor(abs(MODEL_MATRIX[3].x)*3.0+abs(MODEL_MATRIX[3].z)*1.7+abs(MODEL_MATRIX[3].y)*7.0),10.0);
 	float n = texture(grain, uv * 0.18).r;
-	float fleck = texture(grain, uv * 1.63).r;
+	float fleck = texture(grain,uv*(1.43+0.045*finish_id)+finish_id*0.117).r;
 	vec3 base = COLOR.rgb;
 	float bump = 0.002 * fleck;
 	float range_fade = 1.0 - smoothstep(8.0, 36.0, length(VERTEX));
 	float rough = 0.93;
-	if (surface > 15.5 || (surface > 12.5 && surface < 13.5)) {
+	if (surface > 16.5) {
+		// Siding IDs select ten cuts and ten weathering profiles.
+		int cut = int(tree_form);
+		if (cut == 0 || cut == 1 || cut == 9) {
+			paving_finish(uv,cut==1,int(finish_id),n,fleck,range_fade,base,bump,rough);
+		} else if (cut == 8) {
+			base *= 0.6 + 0.48*n+0.17*fleck;
+			bump += n*0.007;
+		} else {
+			vec2 plank = cut==2 || cut==6 ? uv.yx : uv;
+			if (cut == 7) plank = vec2(uv.x+uv.y,uv.y-uv.x)*0.707107;
+			float scale = cut == 4 ? 0.32 : (cut == 5 ? 0.16 : 0.23);
+			float row = plank.y/scale;
+			float t = fract(row);
+			float fibre = texture(grain,plank*vec2(0.075,1.65)+floor(row)*0.16).r;
+			float line = smoothstep(0.88,0.99,t);
+			float profile = cut == 4 ? sqrt(max(0.0,4.0*t*(1.0-t))) : t;
+			if (cut == 6) profile = smoothstep(0.73,0.8,t);
+			if (cut == 5) profile = 0.5+0.5*cos(row*6.283185);
+			base *= 0.51+0.39*fibre+0.23*fleck+0.15*profile-0.28*line;
+			bump += (profile*(cut==4 ? 0.095 : 0.017)+0.004*fibre-0.005*line)*range_fade;
+		}
+	} else if (surface > 15.5 || (surface > 12.5 && surface < 13.5)) {
 		vec2 board = surface > 15.5 ? vec2(UV.x * 14.0, world.y) : vec2(uv.x * 5.2, uv.y);
 		float join = smoothstep(0.425, 0.5, abs(fract(board.x) - 0.5));
 		float fibre = texture(grain, vec2(board.x * 0.44, board.y * 0.067 + n * 0.025)).r;
@@ -53,7 +77,11 @@ void fragment() {
 		bump += 0.004 * fibre - 0.004 * join;
 	} else if (surface > 14.5) {
 		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-		base *= 0.45 + 0.3 * fract(world.y / 4.0) + 0.17 * n;
+		vec2 pane = abs(fract(uv*vec2(2.1,1.85)+0.02*fleck)-0.5);
+		float lead = smoothstep(0.46,0.49,max(pane.x,pane.y));
+		float streak = texture(grain,uv*vec2(0.87,0.087)).r;
+		base *= (0.32+0.45*fract(world.y/4.0)+0.27*streak)*(1.0-0.76*lead);
+		bump += lead*0.004;
 		EMISSION = vec3(0.11,0.17,0.22) * (0.3 + fresnel);
 		rough = 0.26;
 	} else if (surface > 13.5) {
@@ -62,14 +90,7 @@ void fragment() {
 		bump += 0.002 * oxide;
 		rough = 0.45 + 0.38 * oxide;
 	} else if (surface > 11.5) {
-		vec2 course = vec2(uv.x * 3.8, world.y * 10.0);
-		course.x += 0.5 * mod(floor(course.y),2.0);
-		vec2 edge = abs(fract(course + 0.035 * (fleck - 0.5)) - 0.5);
-		float mortar = max(smoothstep(0.46,0.49,edge.x),smoothstep(0.405,0.47,edge.y));
-		float firing = texture(grain, floor(course) * 0.157).r;
-		base *= 0.38 + 0.47 * firing + 0.29 * fleck;
-		base = mix(base,vec3(0.29,0.23,0.17),mortar * range_fade);
-		bump += (0.003 * n - 0.008 * mortar) * range_fade;
+		paving_finish(uv,true,int(tree_form),n,fleck,range_fade,base,bump,rough);
 	} else if ((surface > 10.5 && surface < 11.5)) {
 		if (!FRONT_FACING) { NORMAL = -NORMAL; }
 		base *= (0.30 + 0.68 * UV.x) * (0.44 + 0.82 * tip);
@@ -110,8 +131,38 @@ void fragment() {
 			base *= 0.83 - 0.53 * lenticel;
 			bump = bump * 0.35 - 0.002 * lenticel;
 		}
-	} else if (surface < 1.5 || surface > 7.5) {
-		vec2 tile = uv * (surface > 9.5 ? vec2(1.7, 3.0) : surface > 7.5 ? vec2(2.5, 3.7) : vec2(1.25, 2.0));
+	} else if (surface < 1.5 || surface > 9.5) {
+		int style = int(tree_form);
+		if (surface > 9.5) style = int(finish_id);
+		if (surface < 1.5 && style == 0 && world.x<0.0) style = 5;
+		vec2 paving_uv = uv;
+		if (surface < 1.5 && style == 1) {
+			float lateral = min(abs(world.x),abs(world.z));
+			// Inset gutter and edging share the street plane to avoid depth flicker.
+			if (lateral > 4.6) style = 4;
+			else if (lateral > 4.14) style = 2;
+			if (style != 1 && abs(world.z) > abs(world.x)) paving_uv = uv.yx;
+		}
+		if (surface < 1.5 && style>0 && style<5 && world.z < -0.01) style += 5;
+		paving_finish(paving_uv,false,style,n,fleck,range_fade,base,bump,rough);
+		// Worn paving gives way to the same dirt used just outside the gate.
+		float gate = max(abs(world.x),abs(world.z));
+		if (surface < 1.5 && gate > 193.0 && min(abs(world.x),abs(world.z)) < 5.0) {
+			float dirt = texture(grain,uv*0.25).r;
+			float grit = texture(grain,uv*1.9).r;
+			float zone = soil_zone(uv,texture(grain,uv*0.012).r,dirt);
+			float rut = 1.0-smoothstep(0.06,0.25,abs(min(abs(world.x),abs(world.z))-0.91+0.09*(dirt-0.5)));
+			vec3 earth;
+			float depth;
+			float finish;
+			earth_finish(uv,zone,dirt,grit,rut,0.0,earth,depth,finish);
+			float wear = smoothstep(194.4,199.1,gate+1.5*(dirt-0.5));
+			base = mix(base,earth,wear);
+			bump = mix(bump,depth,wear);
+			rough = mix(rough,finish,wear);
+		}
+	} else if (surface > 7.5) {
+		vec2 tile = uv * vec2(2.5,3.7);
 		tile += 0.055 * (n - 0.5) + 0.01 * (fleck - 0.5);
 		tile.x += mod(floor(tile.y), 2.0) * 0.5;
 		float shade = texture(grain, floor(tile) * 0.115).r;

@@ -17,6 +17,7 @@ func check(ok: bool, message: String):
 		printerr("FAIL: ", message)
 
 func verify():
+	check_catalog()
 	check_plant_forms()
 	var bare := Baseline.new()
 	root.add_child(bare)
@@ -32,6 +33,12 @@ func verify():
 	app.show_game()
 	await physics_frame
 	var player: CharacterBody3D = app.player
+	check(app.world_root.get_meta("flora_forms")==600,"ten forms for each of 60 plants")
+	var plans = app.world_builder.environment_provider.plans
+	check(plans.size()==18,"furnished residences")
+	var finishes := {}
+	for layout in plans: finishes[layout.finish]=true
+	check(finishes.size()==10,"siding variety")
 	check_grass(app.world_root.get_node("NearGrass"))
 	check_growth(app.world_root.get_node("CropGrowth"))
 	var forms := {}
@@ -206,4 +213,38 @@ func check_plant_forms():
 			if not pivots.has(point):
 				check(false, crop+" mismatched distance anchor")
 				break
+	scene.free()
+
+func check_catalog():
+	const G = preload("res://modules/foundry-west/geometry.gd")
+	const Housing = preload("res://modules/foundry-west/housing.gd")
+	const Birds = preload("res://modules/foundry-west/birds.gd")
+	var scene := Node3D.new()
+	var g := G.new(scene)
+	var signatures := {}
+	for kind in 15:
+		for form in 15:
+			var layout := Housing.plan(kind,form)
+			var signature := []
+			var left := -INF
+			var right := INF
+			for room in layout.rooms:
+				signature.append([room.wall,room.start,room.end,room.door])
+				check(room.door-0.8 > room.start+0.06 and room.door+0.8 < room.end-0.06,"room doorway clears partitions")
+				if room.side<0: left=room.wall+0.06
+				else: right=room.wall-0.06
+			signatures[str(signature)] = true
+			check(right-left>=2.8 and left<=-0.8 and right>=0.8,"hall and entrance clear")
+			Housing.furnish(g,Vector3.ZERO,1,layout)
+			check(scene.get_child_count()>=4*layout.rooms.size(),"partitions and furniture")
+			for body in scene.get_children():
+				var half: float = body.get_child(0).shape.size.x/2
+				check(body.position.x+half<=left+0.001 or body.position.x-half>=right-0.001,"unobstructed hall")
+				body.free()
+			g.batches.clear()
+		for form in 10:
+			var bird := Birds.model(kind,form)
+			check(bird.mesh!=null and bird.get_child_count()==2,"bird body and wings")
+			bird.free()
+	check(signatures.size()==225,"distinct room layouts")
 	scene.free()

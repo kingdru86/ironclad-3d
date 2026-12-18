@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Housing = preload("res://modules/foundry-west/housing.gd")
 const Detail = preload("res://modules/foundry-west/detailing.gd")
 const Geometry = preload("res://modules/foundry-west/geometry.gd")
 const Map = preload("res://modules/foundry-west/map.gd")
@@ -9,29 +10,37 @@ const Brass := Color("dda354")
 const City := WorldConfig.SAFE_CITY_FOOTPRINT_M
 const Chunk := SectorIndex.CHUNK_SIZE_M
 var footprints := []
+var plans := []
 
 func build_environment(parent: Node3D, env: Environment) -> Rect2:
+	plans.clear()
 	var g := Geometry.new(parent)
 	g.shapes["wheat"] = Detail.wheat_mesh()
 	var land := Rect2(-1.5 * Chunk, -0.5 * Chunk, 2 * Chunk, Chunk)
 	g.solid(Vector3(-Chunk / 2, -0.5, 0), Vector3(land.size.x, 1, land.size.y), Color("769451"), Geometry.Surface.GRASS)
 	g.part(Vector3(0, -0.04, 0), Vector3(City.x, 0.1, City.y), Color("94877a"), "box", Geometry.Surface.PAVING)
-	g.part(Vector3(0, -0.03, 0), Vector3(400, 0.1, 10), Color("ae9c85"), "box", Geometry.Surface.PAVING)
-	g.part(Vector3(0, -0.025, 0), Vector3(10, 0.1, 400), Color("ae9c85"), "box", Geometry.Surface.PAVING)
-	g.part(Vector3(0, -0.01, 0), Vector3(15.4, 0.1, 18), Color("9e978e"), "box", Geometry.Surface.PAVING)
+	g.part(Vector3(0, -0.03, 0), Vector3(400, 0.1, 10), Color("ae9c85"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 1)
+	g.part(Vector3(0, -0.025, 0), Vector3(10, 0.1, 400), Color("ae9c85"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 1)
+	g.part(Vector3(0, -0.01, 0), Vector3(15.4, 0.1, 18), Color("9e978e"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 3)
 	_city(g)
 	_farms(g)
 	preload("res://modules/foundry-west/landscape.gd").new().plant(g)
 	g.finish()
+	var birds := preload("res://modules/foundry-west/birds.gd").new()
+	birds.name = "SkyBirds"
+	parent.add_child(birds)
 	footprints = g.footprints
 	env.fog_enabled = true
 	env.fog_density = 0.004
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color("376696")
-	sky.sky_horizon_color = Color("ffe7c4")
-	sky.ground_horizon_color = sky.sky_horizon_color
+	var sky := ShaderMaterial.new()
+	sky.shader = preload("res://modules/foundry-west/sky.gdshader")
+	sky.set_shader_parameter("cloud_noise",g.turf.get_shader_parameter("variation"))
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("d7e6ff")
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.sky.sky_material = sky
 	env.tonemap_exposure = 0.78
 	env.fog_light_color = env.background_color
@@ -74,7 +83,17 @@ func _city(g: Geometry):
 			elif row == 2 and col == 5:
 				title = "Market Hall"
 			var open := col in [3, 4] or (col in [2, 5] and row in [1, 2, 3, 4]) or (row == 2 and col in [0, 7])
-			_house(g, Vector3(x, 0, z), size, open, title)
+			var residential := title.is_empty() and kind in ["farmhouse","manor","apartment"]
+			var layout := {}
+			if residential:
+				var id := plans.size()
+				layout = Housing.plan(id%15,6 if id==15 else (row*8+col)%15,Vector2(size.x,size.z))
+				plans.append(layout)
+				open = true
+			_house(g, Vector3(x, 0, z), size, open, title, layout)
+			# Brick entry courts rest just above the flagstone plane.
+			var apron := Vector3(x,0.006,z-signi(z)*(size.z*0.5+1.44))
+			g.part(apron,Vector3(minf(size.x,9.6),0.022,2.88),Color("aa674a"),"box",Geometry.Surface.BRICK,Basis.IDENTITY,(row+col*3)%10)
 			if kind == "blacksmith" and title.is_empty():
 				for offset in [-3, 0, 3]:
 					Detail.chimney(g, Vector3(x+offset,0,z), 17.0 + offset)
@@ -92,7 +111,7 @@ func _city(g: Geometry):
 			g.part(p + Vector3(0.55, 2.8, 0), Vector3(0.92, 1.6, 0.09), Color("9b2739"))
 			g.part(p + Vector3(0.55, 3.6, 0), Vector3(1.3, 0.12, 0.15), Brass)
 
-func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := ""):
+func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := "", layout := {}):
 	var w := size.x
 	var d := size.z
 	var h := size.y - minf(2.4, size.y - 3.8)
@@ -101,6 +120,11 @@ func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := ""):
 	var brick := int(absf(p.x) + absf(p.z)) % 3 == 0 or p.x < -200
 	var plaster := Color("ab674c") if brick else (Color("cab693") if open else Color("9a8b84"))
 	var finish := Geometry.Surface.BRICK if brick else Geometry.Surface.PLASTER
+	var style: int = layout.get("finish",1 if brick else 8)
+	if not layout.is_empty():
+		plaster = Color(Housing.PALETTE[style])
+		finish = Geometry.Surface.SIDING
+		Housing.furnish(g,p,front,layout)
 	Detail.building(g, p, size, h, face, front, open)
 	if title != "" and w >= 12:
 		Detail.barrel(g, face + Vector3(2.63,0,front*1.12))
@@ -108,16 +132,17 @@ func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := ""):
 		Detail.barrel(g, face + Vector3(-2.37,0,front*1.08))
 	g.footprints.append(Rect2(Vector2(p.x, p.z) - Vector2(w, d) / 2, Vector2(w, d)))
 	if open:
+		preload("res://modules/foundry-west/door.gd").new().install(g.root,face,front,Timber)
 		var door := WorldConfig.STANDARD_DOOR
 		var wing := (w - door.x) / 2
 		for side in [-1, 1]:
-			g.solid(p + Vector3(side * (w / 2 - 0.15), h / 2, 0), Vector3(0.3, h, d - 0.6), plaster, finish)
-			g.solid(face + Vector3(side * (wing + door.x) / 2, h / 2, 0), Vector3(wing, h, 0.3), plaster, finish)
-		g.solid(p + Vector3(0, h / 2, -front * (d / 2 - 0.15)), Vector3(w, h, 0.3), plaster, finish)
+			g.solid(p + Vector3(side * (w / 2 - 0.15), h / 2, 0), Vector3(0.3, h, d - 0.6), plaster, finish, style)
+			g.solid(face + Vector3(side * (wing + door.x) / 2, h / 2, 0), Vector3(wing, h, 0.3), plaster, finish, style)
+		g.solid(p + Vector3(0, h / 2, -front * (d / 2 - 0.15)), Vector3(w, h, 0.3), plaster, finish, style)
 		g.solid(face + Vector3(0, (h + door.y) / 2, 0), Vector3(door.x, h - door.y, 0.3), Timber)
 		g.solid(p + Vector3.UP * 3.65, Vector3(w - 0.6, 0.3, d - 0.6), Timber)
 	else:
-		g.solid(p + Vector3.UP * h / 2, Vector3(w, h, d), plaster, finish)
+		g.solid(p + Vector3.UP * h / 2, Vector3(w, h, d), plaster, finish, style)
 		g.part(face + Vector3(0, 1.25, front * 0.17), Vector3(1.6, 2.5, 0.1), Timber)
 	for x in [-w / 2, -0.91, 0.91, w / 2]:
 		g.part(face + Vector3(x, h / 2, front * 0.2), Vector3(0.22, h, 0.25), Timber)

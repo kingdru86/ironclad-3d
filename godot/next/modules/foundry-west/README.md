@@ -1,4 +1,4 @@
-# Foundry West 1.9.0
+# Foundry West 1.10.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -21,8 +21,8 @@ gate at local x = -197. Cross into sector_2_3 at x < -250 and turn north
 at x = -500 to enter the mill. North is negative local Z. The circular map
 stays north up, showing the camera bearing and sector pair above island
 coordinates referenced to the southwest corner. The city contains 48 lots,
-22 with accessible ground floors including six guildhalls. The mill and
-granary are additional buildings. These are blockout interiors. The cellar
+36 with accessible ground floors including six guildhalls. The mill and
+granary are additional buildings. Residential ground floors use procedural furnishing. The cellar
 dungeon, gameplay services and server enforcement of safe areas are pending.
 
 Both adjacent sectors stay loaded. Static geometry uses district batches,
@@ -202,3 +202,33 @@ visual variations of the same crops, with no changes to yield or inventory.
 The scene test checks the 360 crop, section and profile combinations and
 matching distance anchors. Check the appearance in Compatibility rendering
 and measure frame times on a phone before increasing geometry further.
+
+## 1.10.0 • Residences and western weather
+
+Housing.plan(kind, form) generates 15 families with 15 ground plans each.
+The room list uses metres from the front face. Each wing opens onto the
+central hall. Housing.furnish builds partitions, door openings, rugs and
+room-specific fixtures. The city selects 18 plans and adapts their wings
+to the existing lot dimensions. Upper levels remain facades. Doors at
+accessible entrances swing automatically for nearby players. These are
+visual triggers without locks, access control or collision on the panel.
+
+Building finishes include ashlar, brick, pine, shiplap, logs, iron,
+board and batten, cedar, limewash and fieldstone. The surface shader
+also handles divided glass and paving. Ground variation uses world
+coordinates and the existing material maps. Five soils blend between
+dry and damp, and masonry and brick each support five bonds with a
+second worn treatment. These are procedural variations of shared assets.
+
+From the west road turn north near x = -415 to find the pond at z = -205.
+The level basin uses shallow-water wave dispersion, wind ripples and a
+shore fade. Water is visual only. The terrain remains walkable underneath.
+Moving cloud cover and the sun use the scene sky. Willow sprays, grass,
+farm plants and undergrowth use a common wind phase. The 15 bushes,
+15 shrubs and 30 flowers each have ten seeded forms. SkyBirds generates
+one intermittent flock at a time from 15 species with ten forms each.
+
+The module scene test builds every nominal house plan and checks unique
+room arrangements, doors, corridor clearance, the live siding palette,
+plant form coverage and bird meshes. Use a rendered run to verify wind
+and reflections. Headless checks cannot validate their appearance.

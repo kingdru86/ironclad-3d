@@ -1,7 +1,7 @@
 extends RefCounted
 ## Group scenery by district and primitive so distant districts can be culled.
 const FIELDS := [-680, -565, -420, -305]
-enum Surface { PLASTER, PAVING, GRASS, WOOD, DIRT, CROWN, BLADE, CROP, TILE, BARK, MASONRY, SPRAY, BRICK, BOARD, IRON, GLASS, STAVE }
+enum Surface { PLASTER, PAVING, GRASS, WOOD, DIRT, CROWN, BLADE, CROP, TILE, BARK, MASONRY, SPRAY, BRICK, BOARD, IRON, GLASS, STAVE, SIDING }
 
 var root: Node3D
 var batches := {}
@@ -60,6 +60,7 @@ func _init(parent: Node3D):
 	limb.bottom_radius = 0.5
 	limb.top_radius = 0.16
 	shapes["limb"] = limb
+	shapes["willow"] = preload("res://modules/foundry-west/foliage.gd").willow()
 	for species in LEAF_FAMILY.size():
 		shapes["spray%d" % species] = preload("res://modules/foundry-west/foliage.gd").build(species)
 
@@ -152,7 +153,7 @@ func solid(pos: Vector3, size: Vector3, color: Color, surface := Surface.PLASTER
 		shape.size = size
 	collision.shape = shape
 	body.add_child(collision)
-	if code > 0:
+	if code > 0 and surface == Surface.BARK:
 		body.set_meta("tree_form", code)
 	body.position = pos
 	root.add_child(body)
@@ -216,6 +217,6 @@ func finish():
 				group.visibility_range_end = distant.visibility_range_begin
 				root.add_child(distant)
 		if instances[0][2] == Surface.SPRAY:
-			group.visibility_range_end = 34
+			group.visibility_range_end = 65 if mesh.mesh == shapes.willow else 34
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(group)
