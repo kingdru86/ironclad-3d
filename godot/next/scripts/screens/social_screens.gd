@@ -15,7 +15,7 @@ func dashboard_context(section: String = "HOME") -> Dictionary:
 			"GROUPS":func(): show_social_section("GROUPS", "Groups and community features are in development."),
 			"EVENTS":func(): show_social_section("EVENTS", "Community events are in development."),
 			"COLLECTIONS":func(): show_social_section("COLLECTIONS", "Your game collection will appear here."),
-			"SEARCH":show_friends, "NOTIFICATIONS":func(): show_social_section("NOTIFICATIONS", "No new notifications.")}}
+			"SEARCH":show_friends, "NOTIFICATIONS":func(): app.open_module_panel("notifications", "NOTIFICATIONS", "No new notifications.")}}
 
 
 func show_home():

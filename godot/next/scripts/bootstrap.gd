@@ -109,6 +109,7 @@ func _remote_auth_completed(result: Dictionary):
 	update_service.server_url = remote_auth.api_url
 	var path = str(result.get("path", ""))
 	var succeeded = bool(result.get("ok", false))
+	_forward_reply(result)
 	match path:
 		"/v1/modules":
 			# Client modules that need a server module the server lacks are switched off.
@@ -335,6 +336,7 @@ func sign_out():
 
 func _physics_process(delta):
 	_tick_presence(delta)
+	_tick_modules(delta)
 	var playing = screen == Screen.GAME and movement_enabled
 	camera_rig.enabled = playing
 	player.enabled = playing
@@ -342,6 +344,37 @@ func _physics_process(delta):
 		return
 	player.camera_yaw = camera_rig.yaw
 	player.touch_move = touch_move
+
+
+## Optional modules that want per-frame time or server replies provide `app_tick(delta, app)`
+## and `app_reply(result, app)`; only modules that are enabled are called. No module is named here.
+func _tick_modules(delta: float):
+	for id in module_manager.modules:
+		if module_manager.get_state(id) != "enabled":
+			continue
+		var provider = module_manager.modules[id].get("provider")
+		if provider != null and provider.has_method("app_tick"):
+			provider.app_tick(delta, self)
+
+
+## The dashboard's header buttons for optional modules: opens the module's own panel when the
+## module is enabled and has one (`open_panel() -> bool`), otherwise shows `fallback` text.
+func open_module_panel(id: String, title: String, fallback: String):
+	if module_manager.get_state(id) == "enabled":
+		var provider = module_manager.modules.get(id, {}).get("provider")
+		if provider != null and provider.has_method("open_panel") and provider.open_panel():
+			return
+	show_social_section(title, fallback)
+
+
+## Passes a server reply to every enabled module that listens for replies.
+func _forward_reply(result: Dictionary):
+	for id in module_manager.modules:
+		if module_manager.get_state(id) != "enabled":
+			continue
+		var provider = module_manager.modules[id].get("provider")
+		if provider != null and provider.has_method("app_reply"):
+			provider.app_reply(result, self)
 
 
 ## Friend presence runs only while its module is enabled and a session exists.

@@ -157,6 +157,13 @@ func list_admin_accounts():
 func set_account_level(user_id:String, user_level:int):
 	_request("/v1/admin/account/level",{"user_id":user_id,"user_level":user_level},true)
 
+## Lets an optional module send a signed-in request to its own server routes without core
+## knowing about them. The answer arrives through `completed` like every other reply.
+func call_module(path:String, body:Dictionary={}, method:=HTTPClient.METHOD_POST) -> void:
+	if session_token.is_empty():
+		return
+	_request(path, body, true, method)
+
 func _request(path:String, body:Dictionary, authorized:=false, method:=HTTPClient.METHOD_POST, bearer_override:Variant=null) -> void:
 	var bearer := session_token if bearer_override == null else str(bearer_override)
 	if request != null and is_instance_valid(request):

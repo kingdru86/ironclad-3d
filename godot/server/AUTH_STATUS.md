@@ -132,3 +132,34 @@ Core (always on, because privacy must hold with every module off):
 Optional module `presence` (`/v1/presence/heartbeat`, `/v1/presence/friends`): in memory only, 120 s TTL,
 states online/away/invisible, friends only, never across a block. Removing it loses nothing but the dots.
 Tests: `tools/test_friends_http.py`.
+
+## P5 – messenger (optional module `messenger`)
+
+`/v1/messages/conversations|thread|send|delete|report|reports`. Sending needs a current friendship; after
+unfriending, both players can still read the history. A block in either direction hides the conversation and
+rejects every action. One document per conversation; reports keep a copy of the text. Limits: 1000
+characters, 20 sends/minute, 300/hour, 500 messages per conversation, 10 reports/hour. Text with control
+characters or text-direction overrides is rejected. Tests: `tools/test_messenger_http.py`.
+
+## P6 – posts (optional module `activity-center`)
+
+Edit, delete, replies, comment delete, reports and moderator resolution (`content.moderate`). Per-player
+hourly limits on posting, editing, commenting, reacting, reporting and deleting. At most 300 screenshots are kept.
+After a saved change it publishes `activity.commented` and `activity.reacted`. Tests: `tools/test_posts_http.py`.
+
+## Pop-out messenger and chat rooms (optional module `chatrooms`, client `messenger`)
+
+Rooms under `/v1/rooms/`: four official rooms plus player rooms; members expire 45 seconds after their
+last poll; owners and moderators manage a room; blocks hide messages and members. Messages and members
+are in memory only. Limits: joins, polls, management actions, messages, room creation, rooms per player.
+Tests: `tools/test_chatrooms_http.py`, `godot/next/tests/messenger_windows_test.gd`.
+
+## P7 – notifications (optional module `notifications`)
+
+`GET /v1/notifications/list`, `POST /v1/notifications/read|clear|settings`. The module only listens to events
+(`friends.requested`, `friends.accepted`, `messenger.sent`, `activity.commented`, `activity.reacted`) and to
+`notify.send` {to, kind, text, target} from other modules (kinds `system`, `group`, `event` only).
+Messages from one friend and reactions from one player to one post update a single entry. A player can mute
+kinds. Nothing is created for yourself or across a block. The newest 100 entries are kept (`max_per_player`).
+Client: a floating ALERTS button with the list; the dashboard's Notifications button opens it.
+Tests: `tools/test_notifications_http.py`, `godot/next/tests/notifications_bell_test.gd`.

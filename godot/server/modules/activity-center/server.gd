@@ -10,6 +10,8 @@ extends RefCounted
 ##   - Spam limits per player come from the context's `rate` function when it is provided.
 ##   - Post and comment text with control characters is rejected, not cleaned. Tabs and
 ##     line breaks (including Windows CRLF) are allowed.
+##   - After a saved change it publishes "activity.reacted" and "activity.commented"
+##     ({owner, by, post}) for other modules; nothing here depends on who listens.
 ##   - Game milestones (kinds other than "post") can only come from `record_activity`,
 ##     which trusted server providers call; no route accepts them.
 ##   - Screenshots are PNG files checked for size and content. Only the newest
@@ -40,6 +42,8 @@ var directory := ""
 var state: Dictionary = {"version": 1, "posts": [], "preferences": {}}
 var ready := false
 var storage
+## Events to publish once the current change has been saved: {topic, payload}.
+var _pending_events: Array = []
 ## Control characters except tab and line breaks.
 var _forbidden_chars := RegEx.new()
 
@@ -78,13 +82,26 @@ func handle(method: String, route: String, body: Dictionary, context: Dictionary
 	if method != "POST":
 		return result(404, {"error": "Activity route not found."})
 	var before: Dictionary = state.duplicate(true)
+	_pending_events.clear()
 	var outcome: Dictionary = _change(path, body, viewer, context)
 	if outcome.has("code"):
 		return outcome
 	if not _save():
 		state = before
 		return result(503, {"error": "Could not persist activity. Try again."})
+	_publish_pending(context)
 	return result(200, {"preferences": _preferences_of(viewer)})
+
+
+## Tells other modules (such as notifications) what happened, but only after the change was
+## saved, so nobody is told about something that was rolled back.
+func _publish_pending(context: Dictionary) -> void:
+	var events = context.get("events")
+	if events == null:
+		return
+	for event in _pending_events:
+		events.publish(event["topic"], event["payload"])
+	_pending_events.clear()
 
 
 ## Applies one POST. Returns an error result, or an empty dictionary when state changed.
@@ -239,6 +256,8 @@ func _react(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary
 		item.reactions.erase(viewer)
 	else:
 		item.reactions.append(viewer)
+		if item.author != viewer:
+			_pending_events.append({"topic": "activity.reacted", "payload": {"owner": str(item.author), "by": viewer, "post": str(item.id)}})
 	return {}
 
 
@@ -267,6 +286,8 @@ func _comment(body: Dictionary, viewer: String, context: Dictionary) -> Dictiona
 		"id": _new_id(), "author": viewer, "body": text, "parent": parent_id,
 		"deleted": false, "created_at": Time.get_unix_time_from_system(),
 	})
+	if item.author != viewer:
+		_pending_events.append({"topic": "activity.commented", "payload": {"owner": str(item.author), "by": viewer, "post": str(item.id)}})
 	return {}
 
 
