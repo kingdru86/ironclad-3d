@@ -1,11 +1,13 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, world_vertex_coords;
+#include "res://modules/foundry-west/growth.gdshaderinc"
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 varying float corn;
 varying float species;
 varying float height;
 varying vec3 pos;
 void vertex() {
+	stage = grow(VERTEX, MODEL_MATRIX[3].xyz, INSTANCE_CUSTOM.b, growth_phase);
 	species = INSTANCE_CUSTOM.g;
 	corn = float(abs(species - 1.0) < 0.5);
 	float scale_y = mix(0.78,2.04,corn);
@@ -15,6 +17,8 @@ void vertex() {
 	if (species > 4.5) {
 		scale_y = 0.29;
 	}
+	// Hide reproductive parts until the third stage, including their stems.
+	if (stage < 2.0 && UV.y > 1.5) VERTEX.y = -0.25;
 	pos = VERTEX;
 	height = clamp(VERTEX.y / scale_y,0.0,1.0);
 	float phase = dot(pos.xz,vec2(0.17,0.095)) - TIME * 1.8;
@@ -32,11 +36,14 @@ void fragment() {
 		leaf = species < 2.5 ? vec3(0.055,0.21,0.042) : (species < 3.5 ? vec3(0.15,0.235,0.055) : vec3(0.095,0.26,0.051));
 	}
 	ALBEDO = leaf * (0.34 + height*0.68 + speck*0.33 + rib*0.2);
+	if (stage == 0.0) ALBEDO = leaf * (1.05 + rib*0.24 + speck*0.24);
 	if (UV.y > 1.5) {
 		ALBEDO = mix(vec3(0.31,0.29,0.073),vec3(0.59,0.36,0.075),corn) * (0.78+speck*0.36);
 	}
 	ROUGHNESS = 0.81;
-	if (UV.y > 5.5) {
+	if (UV.y > 8.5) {
+		ALBEDO = vec3(0.085,0.17,0.023);
+	} else if (UV.y > 5.5) {
 		NORMAL = normalize(rind_normal);
 		float longitude = UV.x * 6.283185;
 		float latitude = fract(UV.y) * 2.5;
@@ -63,5 +70,11 @@ void fragment() {
 			ALBEDO = vec3(0.68,0.41,0.92);
 		}
 		ALBEDO *= 0.86 + speck*0.24;
+	}
+	if (species == 4.0 && stage == 3.0 && UV.y < 1.5) {
+		ALBEDO = mix(ALBEDO, vec3(0.32,0.23,0.04),0.42);
+	}
+	if (stage == 2.0 && UV.y > 1.5 && UV.y < 8.5 && species != 4.0) {
+		ALBEDO = mix(ALBEDO, vec3(0.09,0.24,0.034)*(0.72+0.55*speck), 0.78);
 	}
 }

@@ -1,4 +1,4 @@
-# Foundry West 1.7.0
+# Foundry West 1.8.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -167,3 +167,18 @@ The near and distant meshes share fruit positions. Wind moves leaves only
 on these vines. UV.x stores fruit longitude and UV.y packs a material ID
 (6 to 8) with latitude scaled to 0–0.4. The rind shader uses those coordinates
 for netting, stripes and grooves. This is scenery without harvesting.
+
+## 1.8.0 • Four visual growth stages
+
+All nine crops progress through seedling, vegetative, developing and mature
+stages. Each crop occupies four staggered bands, including each half of the
+melon plot. Near and distant instances carry the same offset in the blue
+custom data channel. UV.y tag 9 marks stems supporting flowers or fruit.
+The two crop shaders share growth.gdshaderinc for sizing and stage selection.
+
+For preview, growth.gd checks device Unix time once per second. STAGE_SECONDS
+defaults to 300. The 20-minute cycle repeats automatically and reopening the
+client resumes the current phase without writing a save. Devices with clock
+skew can disagree. This visual cycle grants no items. Before enabling harvest,
+replace it with server-owned planting and maturity state, validate range and
+eligibility on the server, and award inventory and mark harvested atomically.

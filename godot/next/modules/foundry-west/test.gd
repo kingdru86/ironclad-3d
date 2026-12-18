@@ -32,6 +32,7 @@ func verify():
 	await physics_frame
 	var player: CharacterBody3D = app.player
 	check_grass(app.world_root.get_node("NearGrass"))
+	check_growth(app.world_root.get_node("CropGrowth"))
 	var forms := {}
 	var sprays := {}
 	var patches := 0
@@ -151,3 +152,27 @@ func check_grass(grass):
 	check(not grass.patches.has(key), "old cells removed")
 	grass.refresh(spot)
 	check(grass.origins(key) == sample, "repeatable growth")
+
+func check_growth(clock):
+	const Growth = preload("res://modules/foundry-west/growth.gd")
+	for split in [false,true]:
+		var sections := {}
+		for row in range(-42,43,2):
+			var section := Growth.section(row,split)
+			check(section in [0,1,2,3], "valid crop section")
+			sections[section + (4 if split and row > 0 else 0)] = true
+		check(sections.size() == (8 if split else 4), "all stages per crop")
+	check(not clock.is_stopped(), "growth timer started")
+	for phase in 4:
+		var start := phase * Growth.STAGE_SECONDS
+		check(Growth.phase_at(start) == phase, "stage boundary")
+		check(Growth.phase_at(start+Growth.STAGE_SECONDS-1) == phase, "full stage duration")
+		clock.apply_phase(phase)
+		for mat in clock.materials:
+			check(mat.get_shader_parameter("growth_phase") == float(phase), "crop and wheat phases agree")
+	check(Growth.phase_at(4*Growth.STAGE_SECONDS) == 0, "visual cycle restarts")
+	var reopened := Growth.new()
+	clock.refresh()
+	root.add_child(reopened)
+	check(clock.phase == reopened.phase, "reloaded clock resumes current phase")
+	reopened.free()

@@ -110,7 +110,7 @@ static func _bush_row(mesh: SurfaceTool, kind: String, distant: bool):
 			if kind == "potato":
 				if j == 5:
 					var flower := tip + vertical*0.085
-					_ribbon(mesh,tip,flower,side*0.005,side*0.003,0)
+					_ribbon(mesh,tip,flower,side*0.005,side*0.003,9)
 					for petal in (3 if distant else 5):
 						var ray := out.rotated(Vector3.UP,TAU*petal/(3 if distant else 5))
 						_ribbon(mesh,flower,flower+ray*0.042+vertical*0.023,Vector3.ZERO,ray.cross(Vector3.UP)*0.023,5)
@@ -120,7 +120,7 @@ static func _bush_row(mesh: SurfaceTool, kind: String, distant: bool):
 				if distant:
 					_ribbon(mesh,center-vertical*0.06,center+vertical*0.06,side*0.066,side*0.066,tag)
 				elif kind == "tomato":
-					_ribbon(mesh,tip,center,out*0.007,out*0.004,0)
+					_ribbon(mesh,tip,center,out*0.007,out*0.004,9)
 					_ball(mesh,center,vertical,0.064,tag)
 				else:
 					for lobe in 3:
@@ -172,11 +172,11 @@ static func _vine_row(mesh: SurfaceTool, kind: String, distant: bool):
 			base.y = 0
 			_fruit(mesh,kind,base,radii,distant)
 			if not distant:
-				_ribbon(mesh,root,base+Vector3.UP*0.04,width*0.014,width*0.014,0)
+				_ribbon(mesh,root,base+Vector3.UP*0.04,width*0.014,width*0.014,9)
 				if kind == "pumpkin":
 					var stem := base+Vector3.UP*radii.y*1.82
 					for axis in [Vector3.RIGHT,Vector3.BACK]:
-						_ribbon(mesh,stem,stem+Vector3(0.026,0.122,0),axis*0.028,axis*0.014,0)
+						_ribbon(mesh,stem,stem+Vector3(0.026,0.122,0),axis*0.028,axis*0.014,9)
 
 # UV.x follows longitude. The fractional part of UV.y carries latitude.
 static func _fruit(mesh: SurfaceTool, kind: String, base: Vector3, radius: Vector3, distant: bool):
