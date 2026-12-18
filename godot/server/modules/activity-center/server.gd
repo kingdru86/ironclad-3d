@@ -1,8 +1,10 @@
 extends RefCounted
 ## Activity Center: posts, screenshots, comments and replies, reactions and sharing preferences.
 ##
-## Accounts and identity stay core-owned. One document ("feed") holds the posts and a
-## second ("reports") holds reports for moderators. Rules enforced here:
+## Accounts and identity stay core-owned. One document ("feed") holds the posts, a
+## second ("reports") holds reports for moderators, and each screenshot has a document of
+## its own ("img_" + the post id), so changing the feed never rewrites picture data.
+## Rules enforced here:
 ##   - Only the author edits a post. The author deletes it, and so can a moderator
 ##     ("content.moderate") even for a post that the moderator could not otherwise see.
 ##   - A comment can be deleted by its author, the post's author or a moderator.
@@ -18,6 +20,13 @@ extends RefCounted
 ##     which trusted server providers call; no route accepts them.
 ##   - Screenshots are PNG files checked for size and content. Only the newest
 ##     MAX_IMAGES_KEPT screenshots are kept; older posts stay but lose their picture.
+##   - A screenshot document is removed when its post is deleted or loses its picture.
+##     The post ids waiting for that removal are saved in the feed ("image_removals") and
+##     retried after every feed save and on start, until removal succeeds.
+##   - Feeds saved before screenshots had their own documents kept each picture inline
+##     ("image"). On start those are copied into their own documents first and the slimmer
+##     feed is saved after; if any write fails the old feed stays as it was and the module
+##     does not start, so no picture is lost.
 
 const KINDS := ["post", "announcement", "achievement", "pvp", "rare_item", "pet", "guild", "progression"]
 const VISIBILITIES := ["friends", "public"]
@@ -26,8 +35,9 @@ const MAX_COMMENT_CHARS := 1000
 const MAX_COMMENTS_PER_POST := 300
 const MAX_POSTS_KEPT := 5000
 ## Caps the stored picture data at about MAX_IMAGES_KEPT x 700 KB (about 210 MB of
-## base64 text). The whole feed, pictures included, is rewritten on every POST that changes
-## it; reports are kept in their own document and do not rewrite the feed.
+## base64 text), one document per screenshot. The feed document holds only `has_image`
+## and is rewritten on every POST that changes it; reports and screenshots are kept in
+## their own documents and do not rewrite the feed.
 const MAX_IMAGES_KEPT := 300
 const MAX_REPORTS := 1000
 const MAX_REASON_CHARS := 200
@@ -46,7 +56,7 @@ const LIMITS := {
 }
 
 var directory := ""
-var state: Dictionary = {"version": 1, "posts": [], "preferences": {}}
+var state: Dictionary = {"version": 1, "posts": [], "preferences": {}, "image_removals": []}
 var ready := false
 var storage
 ## Matches C0 control characters except tab (U+0009), line feed (U+000A) and carriage
@@ -55,7 +65,9 @@ var storage
 var _forbidden_chars := RegEx.new()
 
 
-## Opens the feed document. False (and every route answers 503) when it cannot be read.
+## Opens the feed document, moves inline screenshots of an older feed into their own
+## documents and retries pending screenshot removals. False (and every route answers 503)
+## when the feed cannot be read or the inline screenshots cannot be moved.
 func initialize(data_directory: String, store = null) -> bool:
 	_forbidden_chars.compile("[\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
 	storage = store
@@ -69,7 +81,14 @@ func initialize(data_directory: String, store = null) -> bool:
 	state = loaded.data
 	if state.get("version", 0) != 1 or not state.get("posts") is Array or not state.get("preferences") is Dictionary:
 		return false
+	if not state.has("image_removals"):
+		state["image_removals"] = []
+	if not state.image_removals is Array:
+		return false
 	_give_legacy_comments_ids()
+	if not _move_inline_images():
+		return false
+	_remove_pending_images()
 	ready = true
 	return true
 
@@ -77,7 +96,8 @@ func initialize(data_directory: String, store = null) -> bool:
 ## Routes one request. Before a POST changes anything the state is copied. The copy is put
 ## back when the POST is refused or the feed cannot be saved, so memory never holds a change
 ## that is not on disk. A POST that already answered with a code (an error, or a 200 for
-## work that did not change the feed, such as a report) is returned without saving the feed.
+## work that did not change the feed, such as a report, or that saved the feed itself, such
+## as a new post) is returned without saving the feed again.
 func handle(method: String, route: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not ready:
 		return result(503, {"error": "Activity storage unavailable."})
@@ -106,7 +126,7 @@ func handle(method: String, route: String, body: Dictionary, context: Dictionary
 
 
 ## Applies one POST. Returns an empty dictionary when the feed changed and must be saved,
-## or a finished result (an error, or a success that needs no feed save).
+## or a finished result (an error, or a success that needs no further feed save).
 func _change(path: String, body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	match path:
 		"/v1/activity/preferences": return _set_preferences(body, viewer, context)
@@ -151,11 +171,10 @@ func _feed(route: String, viewer: String, context: Dictionary) -> Dictionary:
 	return result(200, {"activities": shown, "preferences": _preferences_of(viewer)})
 
 
-## A post as a viewer sees it: no image bytes, and no comments or reactions from players
-## the viewer has blocked or was blocked by.
+## A post as a viewer sees it: no comments or reactions from players the viewer has
+## blocked or was blocked by. The feed holds no screenshot data; `_image` serves it.
 func _public_item(item: Dictionary, context: Dictionary) -> Dictionary:
 	var shown: Dictionary = item.duplicate(true)
-	shown.erase("image")
 	var comments: Array = []
 	for comment in shown.comments:
 		if not _is_blocked_with(str(comment.author), context):
@@ -165,14 +184,21 @@ func _public_item(item: Dictionary, context: Dictionary) -> Dictionary:
 	return shown
 
 
-## One screenshot's base64 data, if the viewer may see the post it belongs to.
+## One screenshot's base64 data, read from its own document, if the viewer may see the
+## post it belongs to.
 func _image(route: String, viewer: String, context: Dictionary) -> Dictionary:
 	if not _allow("image", viewer, context):
 		return result(429, {"error": "You are loading screenshots too fast."})
 	var item: Dictionary = _find(route.get_slice("id=", 1).get_slice("&", 0))
 	if item.is_empty() or not _can_view(item, context) or not item.get("has_image", false):
 		return result(404, {"error": "Screenshot unavailable."})
-	return result(200, {"image": {"id": item.id, "data": item.image}})
+	var loaded: Dictionary = storage.read_document(_image_key(str(item.id)), {})
+	if not loaded.get("ok", false):
+		return result(503, {"error": "Screenshot storage unavailable. Try again."})
+	var data = loaded.data.get("data", "")
+	if typeof(data) != TYPE_STRING or data == "":
+		return result(404, {"error": "Screenshot unavailable."})
+	return result(200, {"image": {"id": item.id, "data": data}})
 
 
 ## The open reports. Moderators only.
@@ -199,7 +225,10 @@ func _set_preferences(body: Dictionary, viewer: String, context: Dictionary) -> 
 	return {}
 
 
-## Adds a player post (kind "post"), optionally with one PNG screenshot.
+## Adds a player post (kind "post"), optionally with one PNG screenshot. The screenshot's
+## document is written first and the feed second, so a saved post never points at a
+## missing picture. If the feed cannot be saved the new screenshot document is removed
+## again; should that removal fail too, the unused document stays in storage.
 func _create_post(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	if not _allow("post", viewer, context):
 		return result(429, {"error": "You are posting too fast. Try again later."})
@@ -214,15 +243,23 @@ func _create_post(body: Dictionary, viewer: String, context: Dictionary) -> Dict
 		return result(403, {"error": "Game accomplishments must come from a trusted server module."})
 	if not image.is_empty() and not _valid_png(image):
 		return result(400, {"error": "Use a PNG screenshot up to 512 KiB and 2048×2048 pixels."})
+	var id := _new_id()
+	if not image.is_empty() and not storage.write_document(_image_key(id), {"data": image}):
+		return result(503, {"error": "Could not persist activity. Try again."})
 	state.posts.append({
-		"id": _new_id(), "author": viewer, "kind": "post", "body": text, "title": "",
+		"id": id, "author": viewer, "kind": "post", "body": text, "title": "",
 		"visibility": visibility, "created_at": Time.get_unix_time_from_system(),
-		"comments": [], "reactions": [], "has_image": not image.is_empty(), "image": image,
+		"comments": [], "reactions": [], "has_image": not image.is_empty(),
 	})
 	while state.posts.size() > MAX_POSTS_KEPT:
-		state.posts.pop_front()
+		_forget_image(state.posts.pop_front())
 	_drop_oldest_images()
-	return {}
+	if not _save():
+		# `handle` puts the old state back because this answer is an error.
+		if not image.is_empty():
+			storage.delete_document(_image_key(id))
+		return result(503, {"error": "Could not persist activity. Try again."})
+	return result(200, {"preferences": _preferences_of(viewer)})
 
 
 ## The author changes the words or who can see a post. Screenshots and game milestones stay as they are.
@@ -244,8 +281,8 @@ func _edit_post(body: Dictionary, viewer: String, context: Dictionary) -> Dictio
 	return {}
 
 
-## Removes a post with its comments. The author or a moderator may do this; anyone else
-## gets the same answer as for a post that does not exist.
+## Removes a post with its comments and its screenshot. The author or a moderator may do
+## this; anyone else gets the same answer as for a post that does not exist.
 func _delete_post(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	if not _allow("delete", viewer, context):
 		return result(429, {"error": "Too many deletions. Try again later."})
@@ -253,6 +290,7 @@ func _delete_post(body: Dictionary, viewer: String, context: Dictionary) -> Dict
 	if item.is_empty() or (item.author != viewer and not _is_moderator(context)):
 		return result(404, {"error": "Activity not found."})
 	state.posts.erase(item)
+	_forget_image(item)
 	return {}
 
 
@@ -378,6 +416,7 @@ func _resolve_report(body: Dictionary, viewer: String, context: Dictionary) -> D
 		if not item.is_empty():
 			if report.comment_id == "":
 				state.posts.erase(item)
+				_forget_image(item)
 			else:
 				var comment: Dictionary = _find_comment(item, str(report.comment_id))
 				if not comment.is_empty():
@@ -458,14 +497,57 @@ func _has_forbidden_chars(value) -> bool:
 	return typeof(value) == TYPE_STRING and _forbidden_chars.search(value) != null
 
 
-## Keeps screenshots only on the newest MAX_IMAGES_KEPT posts, so the feed document that is
-## written on every change stays bounded. Older posts keep their words.
+## Keeps screenshots only on the newest MAX_IMAGES_KEPT posts, so stored picture data stays
+## bounded. Older posts keep their words; their screenshot documents are queued for removal.
 func _drop_oldest_images() -> void:
-	var with_image: Array = state.posts.filter(func(post): return post.get("has_image", false) and post.get("image", "") != "")
+	var with_image: Array = state.posts.filter(func(post): return post.get("has_image", false))
 	var excess := with_image.size() - MAX_IMAGES_KEPT
 	for index in range(maxi(excess, 0)):
-		with_image[index]["image"] = ""
-		with_image[index]["has_image"] = false
+		_forget_image(with_image[index])
+
+
+## Marks a post as having no screenshot and queues its screenshot document for removal.
+## The removal happens after the next successful feed save (see `_save`).
+func _forget_image(item: Dictionary) -> void:
+	if item.get("has_image", false) and str(item.id) not in state.image_removals:
+		state.image_removals.append(str(item.id))
+	item["has_image"] = false
+
+
+## Removes the screenshot documents queued in `image_removals`. Ids whose document is gone
+## leave the queue in memory; the shorter queue is written with the next feed save. Ids
+## whose removal failed stay queued and are tried again.
+func _remove_pending_images() -> void:
+	var waiting: Array = []
+	for id in state.image_removals:
+		if not storage.delete_document(_image_key(str(id))):
+			waiting.append(id)
+	state.image_removals = waiting
+
+
+## Copies each screenshot that an older feed kept inline ("image") into its own document,
+## then saves the feed without them. Returns false, leaving the feed on disk untouched,
+## when any write fails; true when there was nothing to move or everything was saved.
+func _move_inline_images() -> bool:
+	var moved := false
+	for item in state.posts:
+		if not item.has("image"):
+			continue
+		var data = item.image
+		if item.get("has_image", false) and typeof(data) == TYPE_STRING and data != "":
+			var key := _image_key(str(item.id))
+			# Reading first lets a database-backed store overwrite a document left by an
+			# earlier start that failed before the feed was saved.
+			var existing: Dictionary = storage.read_document(key, {})
+			if not existing.get("ok", false):
+				return false
+			if str(existing.data.get("data", "")) != data and not storage.write_document(key, {"data": data}):
+				return false
+		else:
+			item["has_image"] = false
+		item.erase("image")
+		moved = true
+	return not moved or storage.write_document("feed", state)
 
 
 ## The viewer's saved sharing choice, or the default (friends only, nothing automatic).
@@ -532,9 +614,19 @@ func _reports_readable(loaded: Dictionary) -> bool:
 	return loaded.get("ok", false) and loaded.data.get("items") is Array
 
 
-## Writes the feed document. False when storage refused the write.
+## Writes the feed document, then removes the screenshot documents it no longer points at.
+## False when storage refused the feed write; nothing is removed then.
 func _save() -> bool:
-	return storage.write_document("feed", state)
+	if not storage.write_document("feed", state):
+		return false
+	_remove_pending_images()
+	return true
+
+
+## The document key of a post's screenshot. Post ids are hexadecimal, so the key is a valid
+## identifier for the document store.
+func _image_key(id: String) -> String:
+	return "img_" + id
 
 
 ## A reply in the shape the router expects; "ok" is true for 2xx codes.

@@ -78,5 +78,10 @@ func save_document(owner:String,key:String,data:Dictionary,expected_revision:int
 	var result=_query(sql)
 	return result.ok and str(result.output).strip_edges()=="1"
 
+## Removes a module document. True when the query ran, whether or not the row existed.
+func delete_document(owner:String,key:String) -> bool:
+	var result=_query("DELETE FROM ironclad_module_documents WHERE module_namespace=%s AND document_key=%s; SELECT ROW_COUNT();" % [_literal(owner),_literal(key)])
+	return result.ok and str(result.output).strip_edges().is_valid_int()
+
 func _literal(value:String) -> String:
 	return "CONVERT(0x%s USING utf8mb4)" % value.to_utf8_buffer().hex_encode()

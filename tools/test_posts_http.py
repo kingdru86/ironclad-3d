@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """P6 over real HTTP: posts. Edit, delete, report, replies, moderator reports, blocks,
-spam limits, malformed input and restart persistence. Requires `sh godot/build.sh server`."""
+spam limits, malformed input, screenshots in their own documents, restart persistence and
+migration of inline screenshots. Requires `sh godot/build.sh server`."""
 import json
 import os
 from pathlib import Path
@@ -195,6 +196,31 @@ try:
     expect(200, '/v1/activity/posts', {'body': 'with picture', 'image': good, 'visibility': 'public'}, root_token)
     expect(400, '/v1/activity/posts', {'body': 'newline picture', 'image': good[:8] + '\n' + good[9:], 'visibility': 'public'}, root_token)
 
+    # --- each screenshot has its own document; the feed only says that a post has one ---------
+    store = next(p for p in directory.rglob('activity-center') if p.is_dir() and (p / 'feed.json').exists())
+
+    def saved_feed():
+        return json.loads((store / 'feed.json').read_text(encoding='utf-8'))
+
+    def image_file(post_id):
+        return store / ('img_' + post_id + '.json')
+
+    pictured = [p for p in feed(cat) if p['body'] == 'with picture'][0]
+    assert pictured['has_image'] and 'image' not in pictured, pictured
+    code, shot = request('/v1/activity/image?id=' + pictured['id'], token=cat)
+    assert code == 200 and shot['image']['data'] == good, (code, shot)
+    assert image_file(pictured['id']).exists()
+    assert all('image' not in p for p in saved_feed()['posts']), 'the feed document holds no picture data'
+    expect(200, '/v1/activity/react', {'id': pictured['id']}, cat)
+    assert all('image' not in p for p in saved_feed()['posts']), 'a reaction does not write picture data'
+    expect(200, '/v1/activity/posts', {'body': 'picture to delete', 'image': good, 'visibility': 'public'}, root_token)
+    doomed_shot = [p for p in feed(root_token) if p['body'] == 'picture to delete'][0]
+    assert image_file(doomed_shot['id']).exists()
+    expect(200, '/v1/activity/delete', {'id': doomed_shot['id']}, root_token)
+    assert request('/v1/activity/image?id=' + doomed_shot['id'], token=root_token)[0] == 404
+    assert not image_file(doomed_shot['id']).exists(), 'deleting a post removes its screenshot document'
+    assert saved_feed()['image_removals'] == []
+
     # --- a moderator can delete a friends-only post they cannot see ------------------------------
     hidden = post(cat, 'Friends only secret', 'friends')
     assert all(p['body'] != 'Friends only secret' for p in feed(root_token))
@@ -238,6 +264,26 @@ try:
     stop()
     start(ENV)
     assert [(p['id'], p['body'], len(p['comments'])) for p in feed(ann)] == before
-    print('PASS: posts edit, delete, replies, comment delete, reports, moderation, blocks, limits, malformed input, restart')
+    code, shot = request('/v1/activity/image?id=' + pictured['id'], token=ann)
+    assert code == 200 and shot['image']['data'] == good, 'a screenshot survives restart'
+
+    # --- a feed saved with inline screenshots is migrated on start ------------------------------
+    stop()
+    legacy = saved_feed()
+    for item in legacy['posts']:
+        if item['id'] == pictured['id']:
+            item['image'] = good
+    legacy.pop('image_removals', None)
+    (store / 'feed.json').write_text(json.dumps(legacy), encoding='utf-8')
+    image_file(pictured['id']).unlink()
+    start(ENV)
+    assert [(p['id'], p['body'], len(p['comments'])) for p in feed(ann)] == before
+    code, shot = request('/v1/activity/image?id=' + pictured['id'], token=ann)
+    assert code == 200 and shot['image']['data'] == good, 'the inline screenshot moved to its own document'
+    assert image_file(pictured['id']).exists()
+    migrated = saved_feed()
+    assert all('image' not in p for p in migrated['posts']) and migrated['image_removals'] == [], migrated.keys()
+    print('PASS: posts edit, delete, replies, comment delete, reports, moderation, blocks, limits, malformed input, '
+          'screenshot documents, restart, inline screenshot migration')
 finally:
     stop()

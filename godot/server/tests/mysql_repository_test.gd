@@ -24,6 +24,11 @@ func _initialize():
 	document=adapter.load_document("module-test","preferences")
 	check(document.get("ok",false) and document.data.portrait=="female-ranger" and int(document.revision)==1,"module document reads with revision")
 	check(not adapter.save_document("module-test","preferences",{"portrait":"forged"},0),"stale module document cannot overwrite")
+	check(adapter.save_document("module-test","doomed",{"data":"x"},0) and adapter.delete_document("module-test","doomed"),"module document deletes")
+	document=adapter.load_document("module-test","doomed")
+	check(document.get("ok",false) and not document.exists,"deleted module document is gone")
+	check(adapter.delete_document("module-test","doomed"),"deleting a missing module document succeeds")
+	check(adapter.save_document("module-test","doomed",{"data":"y"},0),"a deleted module document can be created again")
 	var second=load("res://storage/mysql/repository.gd").new()
 	second.query_directory=adapter.query_directory
 	var loaded:Dictionary=second.load_accounts()

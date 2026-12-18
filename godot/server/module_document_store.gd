@@ -35,3 +35,13 @@ func write_document(key:String,data:Dictionary) -> bool:
 	if file==null: return false
 	file.store_string(JSON.stringify(data)); file.flush(); var ok=file.get_error()==OK; file.close()
 	return ok and DirAccess.rename_absolute(path+".tmp",path)==OK
+
+## Removes a document. True when it is gone afterwards, also when it never existed.
+func delete_document(key:String) -> bool:
+	if not key.is_valid_ascii_identifier(): return false
+	if database!=null:
+		if not database.delete_document(module_namespace,key): return false
+		revisions.erase(key); return true
+	var path=directory.path_join(key+".json")
+	if not FileAccess.file_exists(path): return true
+	return DirAccess.remove_absolute(path)==OK
