@@ -1,4 +1,4 @@
-# Foundry West 1.4.0
+# Foundry West 1.5.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -125,3 +125,21 @@ Wheat is about 1 m tall. Walk north from the west road at local X of
 Corn and soybeans use procedural four-metre row meshes, switching to
 simplified geometry at 39 m per batch and disappearing at 135 m.
 The crops are scenery. No harvesting or inventory changes are included.
+
+## 1.5.0 • Six field crops
+
+Walk west from Foundry along the main road. The plots are arranged as follows.
+
+| Local X (m) | North | South |
+| --- | --- | --- |
+| -305 | Corn | Tomato |
+| -420 | Wheat | Cotton |
+| -565 | Soybean | Wheat |
+| -680 | Corn | Potato |
+
+Tomatoes carry red fruit on hanging stems (1.28 m plants). Cotton has
+broad leaves and cream bolls (1.12 m). Potatoes have violet flowers above
+low leaves (0.56 m). Tubers remain underground and are not modeled.
+These are visual crops only. All three use the existing wind and distance
+limits. Keep PLANTS indices and HEIGHTS aligned with the vertex shader.
+The UV.y tags 3, 4 and 5 identify fruit, cotton and blossoms in both meshes.

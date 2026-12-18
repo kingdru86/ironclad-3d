@@ -62,7 +62,17 @@ func verify():
 				for slot in ["albedo_tile", "normal_tile", "roughness_tile"]:
 					var tile = mat.get_shader_parameter(slot)
 					check(tile is Texture2D and tile.get_size() == Vector2(1024, 1024), slot)
-	check(rows == {"corn":3999,"soybean":3999,"wheat":2666}, "three corn, three soybean and two wheat plots")
+	check(rows == {"corn":2666,"soybean":1333,"wheat":2666,"tomato":1333,"cotton":1333,"potato":1333}, "eight plots across six crops")
+	const Crops = preload("res://modules/foundry-west/crops.gd")
+	for kind in ["tomato","cotton","potato"]:
+		var near_mesh := Crops.build(kind)
+		var far_mesh := Crops.build(kind,true)
+		check(near_mesh.surface_get_array_len(0) > far_mesh.surface_get_array_len(0), kind+" simplified distance mesh")
+		for model in [near_mesh,far_mesh]:
+			var tags := {}
+			for uv in model.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
+				tags[int(uv.y)] = true
+			check(tags.has(1) and tags.has(Crops.PLANTS[kind]+1),kind+" foliage and identifying detail")
 	check(totals == [201,201,198,489,489], "three times each original species population")
 	check(sprays.size() == 5, "one shared foliage mesh per species")
 	for id in range(1,51):

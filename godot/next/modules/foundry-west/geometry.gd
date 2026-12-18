@@ -30,7 +30,7 @@ func _init(parent: Node3D):
 	turf.set_shader_parameter("roughness_tile", preload("res://modules/foundry-west/grass/1024_roughness.png"))
 	plants.shader = preload("res://modules/foundry-west/crops.gdshader")
 	plants.set_shader_parameter("grain",material.get_shader_parameter("grain"))
-	for crop in ["corn","soybean"]:
+	for crop in preload("res://modules/foundry-west/crops.gd").PLANTS:
 		var generator = preload("res://modules/foundry-west/crops.gd")
 		shapes[crop] = generator.build(crop)
 		distant_crops[crop] = generator.build(crop,true)
