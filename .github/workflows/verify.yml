@@ -34,6 +34,7 @@ jobs:
       - run: python tools/test_notifications_http.py
       - run: python tools/test_p7_modules_http.py
       - run: python tools/test_storage_recovery_http.py
+      - run: python tools/test_gzip_http.py
       - run: sh tools/import_project.sh
       - run: godot --headless --path godot/next --script res://tests/screens_smoke_test.gd
       - run: godot --headless --path godot/next --script res://tests/messenger_windows_test.gd
@@ -42,6 +43,8 @@ jobs:
       - run: godot --headless --path godot/next --script res://tests/performance_guard_test.gd
       - run: godot --headless --path godot/next --script res://tests/graphics_settings_test.gd
       - run: godot --headless --path godot/next --script res://tests/battle_benchmark_test.gd
+      - run: godot --headless --path godot/next --script res://tests/network_retry_test.gd
+      - run: godot --headless --path godot/next --script res://tests/safe_area_test.gd
       - run: python tools/test_modules_cli.py
       - run: python tools/modules.py validate
       - run: docker compose -f godot/compose.yaml config -q

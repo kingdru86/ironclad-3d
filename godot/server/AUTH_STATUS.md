@@ -198,3 +198,11 @@ Showcase card on profiles (slot `profile.showcase`). Tests: `tools/test_p7_modul
 ## Performance guard (client module)
 
 `performance-guard` adds your MobileFPSGuard to the app: it raises the mesh LOD threshold when the frame rate nears 30 and lowers it again at 52 or more, never below the limit chosen from the device's RAM, CPU cores and GPU. Changes from the version supplied: unknown memory (the engine returns -1) counts as a mid-range device instead of low end; it restores the frame cap, LOD threshold and only the nodes it hid or thinned when the module is turned off; the tier logic can be driven by `react_to_fps()` for tests. Not verified: real frame rates on a phone (the thresholds are the ones supplied, untuned) and whether the 3D game scene uses mesh LOD at all.
+
+## Modernisation for slow networks and phones
+
+- **Server:** JSON replies of 1 KB or more are gzip-compressed when the request sends `Accept-Encoding: gzip` (every Godot client does); small replies and other clients get plain JSON. `tools/test_gzip_http.py` checks the content is identical.
+- **Client network:** reads (GET) that fail to connect or time out are retried up to twice with a growing wait; writes are never retried, because they may already have happened.
+- **Client screen:** the community dashboard's page margins include the phone's safe area (camera cut-out, rounded corners, gesture bar), capped at a quarter of the screen.
+- **Client power:** modules tick once a second while the app is in the background.
+- **Not done:** no real-device measurements; touch-target size review; load-time and cache work for large art.
