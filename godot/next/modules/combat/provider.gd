@@ -179,12 +179,15 @@ func _apply_snapshot(message: Dictionary) -> void:
 		var where: Variant = _vector(row.get("p"))
 		if id < 1 or where == null:
 			continue
+		if monsters.has(id) and monsters[id].kind != str(row.get("k", "")):
+			_remove_monster(id)
 		if not monsters.has(id):
 			var avatar := MonsterAvatar.new(id, str(row.get("k", "")), str(row.get("n", "Monster")).substr(0, 32))
 			_app.world_root.add_child(avatar)
 			monsters[id] = avatar
 			avatar.set_selected(id == target_id)
 		monsters[id].set_target(where)
+		monsters[id].sync_motion(row, _vector(row.get("focus")), _vector(row.get("face")))
 		monsters[id].set_life(int(row.get("hp", 1)), int(row.get("max", 1)))
 		monsters[id].level = int(row.get("lvl", 1))
 		seen[id] = true

@@ -71,6 +71,24 @@ func verify() -> void:
 	check(combat.level == 2 and combat.xp == 30 and combat.xp_next == 283, "ready sets level and XP")
 	check(is_instance_valid(combat._border) and combat._border.get_child_count() == 4 and combat._border.get_parent() == app.world_root, "the safe zone is outlined on the ground")
 
+	# The same slot can respawn as a different species between snapshots.
+	world.deliver({"op":"snap", "mobs":[{"id":4,"k":"carrion","n":"Carrion","p":[0,0,4],
+		"focus":[1,0,6],"face":[0,0,1],"clip":"Pounce","serial":111,"age":620}]})
+	var animal = combat.monsters[4]
+	check(animal._rig.get_bone_count() == 75, "Carrion uses the articulated rig")
+	check(animal._anim.current_animation == "Pounce", "snapshot starts attack in progress")
+	animal._anim.advance(0.05)
+	animal._process(0.05)
+	check(absf(animal._rig.get_bone_pose_position(animal._rig.find_bone("Root")).z) < 0.01, "no duplicated pounce travel")
+	check(animal._rig.get_bone_pose_rotation(animal._rig.find_bone("EyeL")) != Quaternion.IDENTITY, "eyes track focus")
+	for action in ["Claw Swipe", "Bite"]:
+		animal.sync_motion({"clip":action, "serial":animal._serial + 1}, null, null)
+		check(animal._anim.current_animation == action, "plays " + action)
+	animal.sync_motion({}, null, null)
+	animal.set_target(Vector3(0,0,5))
+	animal._process(0.1)
+	check(animal._anim.current_animation == "Run", "chase uses Run")
+
 	# Monsters from a snapshot appear in the world; missing ones disappear.
 	app.player.global_position = Vector3(0, 0.1, 0)
 	world.deliver({"op": "snap", "me": {"hp": 250, "max": 260, "dead": false}, "mobs": [

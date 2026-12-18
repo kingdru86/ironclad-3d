@@ -28,3 +28,7 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 - Data: one document per character (`level`, `xp`), keyed by the world character key.
 - Tests: `godot/server/tests/combat_test.gd` (rules and timing with stand-in services) and
   the combat section of `godot/server/tests/world_network_test.gd` (real UDP).
+
+## Carrion 0.1.1
+
+Each northwest hound slot rolls alternate species carrion independently at startup and respawn (chance 0.25). Set chance to 0 for hounds only or 1 for Carrion only. Omit alternate and chance for fixed groups. The server locks the strike direction, advances the jump between 310 and 958 ms, checks range and facing at impact, and sends animation timing in snapshots. Players can evade during windup. Leap cooldown is 5.5 seconds. Tests live in tests/combat_test.gd.

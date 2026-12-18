@@ -96,6 +96,7 @@ func check(condition: bool, message: String) -> void:
 func _initialize() -> void:
 	test_rules()
 	test_module()
+	test_carrion()
 	test_progression()
 	if failures == 0:
 		print("PASS: combat rules, attacks, monsters, death, respawn, regeneration, snapshots and progression")
@@ -424,3 +425,35 @@ func test_progression() -> void:
 	combat.grant_xp(9, 2)
 	combat.module_stop({})
 	check(documents.docs["p_char102"]["xp"] == bob_xp + 2, "stopping saves unsaved progress")
+
+
+func test_carrion() -> void:
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
+	var cfg: Dictionary = manifest.config.defaults
+	cfg.spawns = [{"kind":"rust_hound", "alternate":"carrion", "chance":1.0, "p":[0,0,-10]}]
+	var world := FakeWorld.new()
+	var rt := FakeRealtime.new()
+	var combat := start_module(world, rt, cfg)
+	world.places[1] = Vector3(0,0,-7)
+	combat.realtime_join(1, "test", {"op":"join"})
+	var mob: Dictionary = combat.mobs[0]
+	check(mob.k == "carrion" and mob.hp == 115, "alternate spawn has correct life")
+	combat.step(0.05, 1000)
+	check(combat.snapshot_for(1).mobs[0].clip == "Pounce", "pounce announced")
+	combat.step(0.05, 1650)
+	check(mob.p.z > -10 and mob.p.z < -8.1 and rt.ops(1, "hit").is_empty(), "leap before contact")
+	world.places[1] = Vector3(4,0,-7)
+	combat.step(0.05, 1960)
+	check(rt.ops(1, "hit").is_empty(), "player can dodge landing")
+	combat.step(0.05, 2400)
+	world.places[1] = Vector3(0,0,-7)
+	combat.step(0.05, 2600)
+	check(mob.motion.clip in ["Bite", "Claw Swipe"], "melee windup")
+	combat.step(0.05, 3180)
+	combat.step(0.05, 3200)
+	check(rt.ops(1, "hit").size() == 1, "one hit per strike")
+	mob.dead_ms = 3250
+	mob.chance = 0.0
+	combat.step(0.05, 16000)
+	check(mob.k == "rust_hound" and mob.hp == 90 and mob.motion.is_empty(), "respawn rerolls species")
+	combat.module_stop({})

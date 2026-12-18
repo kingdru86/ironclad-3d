@@ -16,3 +16,7 @@ on channel `combat`) and shows nothing while the world is offline or the module 
 - The server decides every outcome; the client only checks range and the swing interval to
   avoid sending requests it knows would be refused.
 - Test: `godot/next/tests/combat_client_test.gd`.
+
+## Carrion 0.1.1
+
+The 75-bone Carrion model faces +Z. Attack snapshots carry clip, serial, elapsed milliseconds, locked heading and prey focus. The client extracts root translation to prevent double movement. Gait cadence follows smoothed ground speed. The eye bones follow the target in skull space. Mesh and maps are imported locally from carrion.glb. Run tests/combat_client_test.gd after importing the project.

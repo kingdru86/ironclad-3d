@@ -133,6 +133,10 @@ func place_monsters(kinds: Variant, spawns: Variant) -> String:
 	for group in spawns:
 		if not group is Dictionary or not checked.has(str(group.get("kind", ""))):
 			return "every spawn needs a known kind"
+		var alternate := str(group.get("alternate", group["kind"]))
+		var chance := Rules._number(group.get("chance"), 0.0)
+		if not checked.has(alternate) or chance < 0.0 or chance > 1.0:
+			return "invalid alternate spawn kind or chance"
 		var at: Variant = group.get("p")
 		if typeof(at) != TYPE_ARRAY or at.size() != 3 or not Rules._numbers(at):
 			return "every spawn needs a position [x, y, z]"
@@ -141,10 +145,24 @@ func place_monsters(kinds: Variant, spawns: Variant) -> String:
 		for index in count:
 			var angle := TAU * index / count
 			var home := Vector3(float(at[0]) + cos(angle) * radius, float(at[1]), float(at[2]) + sin(angle) * radius)
+			var pool := {str(group["kind"]): checked[str(group["kind"])], alternate: checked[alternate]}
 			var kind: Dictionary = checked[str(group["kind"])]
 			mobs.append({"id": mobs.size() + 1, "k": str(group["kind"]), "kind": kind, "home": home, "p": home,
-				"hp": float(kind["life"]), "target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false, "hurt_by": {}})
+				"hp": float(kind["life"]), "target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false, "hurt_by": {},
+				"pool": pool, "base": str(group["kind"]), "alt": alternate, "chance": chance})
+			_roll_spawn(mobs.back())
 	return ""
+
+
+func _roll_spawn(mob: Dictionary) -> void:
+	var alt := float(mob.chance) >= 1.0 or (float(mob.chance) > 0.0 and rng.randf() < float(mob.chance))
+	mob.k = mob.alt if alt else mob.base
+	mob.kind = mob.pool[mob.k]
+	mob.hp = float(mob.kind.life)
+	mob.swing_ms = 0
+	mob.motion = {}
+	mob.pace = 0.0
+	mob.leap_ready = 0
 
 
 # --- realtime ---------------------------------------------------------------
@@ -272,7 +290,7 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 	if mob["dead_ms"] != 0:
 		if now_ms - int(mob["dead_ms"]) >= float(kind["respawn"]) * 1000.0:
 			mob["dead_ms"] = 0
-			mob["hp"] = float(kind["life"])
+			_roll_spawn(mob)
 			mob["p"] = mob["home"]
 			mob["target"] = -1
 			mob["returning"] = false
@@ -294,12 +312,16 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 	var prey: Dictionary = fighters[mob["target"]]
 	var there: Vector3 = _world.position_of(mob["target"])
 	var distance := _flat(mob["p"], there)
-	if distance > float(kind["range"]):
+	if mob.k == "carrion":
+		if not _carrion_contact(mob, there, distance, delta, now_ms):
+			return
+	elif distance > float(kind["range"]):
 		mob["p"] = _toward(mob["p"], there, minf(float(kind["speed"]) * delta, distance - float(kind["range"]) * 0.8))
 		return
-	if now_ms < int(mob["swing_ms"]):
+	if mob.k != "carrion" and now_ms < int(mob["swing_ms"]):
 		return
-	mob["swing_ms"] = now_ms + int(float(kind["interval"]) * 1000.0)
+	if mob.k != "carrion":
+		mob["swing_ms"] = now_ms + int(float(kind["interval"]) * 1000.0)
 	var outcome: Dictionary = Rules.resolve(kind, prey["stats"], rng)
 	prey["hp"] = maxf(float(prey["hp"]) - outcome["amount"], 0.0)
 	if outcome["amount"] > 0:
@@ -309,6 +331,49 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 		prey["dead_ms"] = now_ms
 		_broadcast_near(there, {"op": "die", "who": "p%d" % mob["target"]})
 		_give_up(mob)
+
+
+# Attacks lock their heading at windup. Never apply damage from a client event.
+func _carrion_contact(mob: Dictionary, there: Vector3, gap: float, delta: float, now: int) -> bool:
+	var action: Dictionary = mob.motion
+	var reach := float(mob.kind.range)
+	if not action.is_empty():
+		var age := now - int(action.start)
+		action.age = age
+		if action.clip == "Pounce":
+			var phase := clampf((age - 310.0) / 648.0, 0.0, 1.0)
+			var next: Vector3 = action.origin.lerp(action.landing, phase)
+			if in_safe_zone(next) or _flat(next, mob.home) > float(mob.kind.leash):
+				_give_up(mob)
+				return false
+			mob.p = next
+		if age >= int(action.contact) and not action.spent:
+			action.spent = true
+			var offset: Vector3 = there - mob.p
+			offset.y = 0.0
+			return offset.length() <= reach and offset.dot(action.forward) >= 0.0
+		if age >= int(action.duration):
+			mob.motion = {}
+		return false
+
+	var leap := gap > 2.2 and gap <= 3.65 and now >= int(mob.leap_ready)
+	if now >= int(mob.swing_ms) and (leap or gap <= reach):
+		var clip := "Pounce" if leap else ("Claw Swipe" if rng.randf() < 0.55 else "Bite")
+		var facing := Vector3(there.x - mob.p.x, 0, there.z - mob.p.z).normalized()
+		mob.motion = {"clip": clip, "start": now, "age": 0, "spent": false, "forward": facing,
+			"origin": mob.p, "landing": _toward(mob.p, there, gap - 1.1),
+			"contact": 958 if leap else (535 if clip == "Claw Swipe" else 510),
+			"duration": 1350 if leap else (1050 if clip == "Claw Swipe" else 900)}
+		mob.swing_ms = now + int(float(mob.kind.interval) * 1000.0)
+		mob.pace = 0.0
+		if leap:
+			mob.leap_ready = now + 5500
+		return false
+	var remaining := maxf(0.0, gap - reach * 0.84)
+	var desired := minf(float(mob.kind.speed), sqrt(14.0 * remaining))
+	mob.pace = move_toward(float(mob.pace), desired, 9.0 * delta)
+	mob.p = _toward(mob.p, there, minf(remaining, mob.pace * delta))
+	return false
 
 
 ## True while `mob` may keep chasing `peer_id`: alive, in the world, outside the safe zone
@@ -338,6 +403,8 @@ func _nearest_prey(mob: Dictionary) -> int:
 
 
 func _give_up(mob: Dictionary) -> void:
+	mob.motion = {}
+	mob.pace = 0.0
 	mob["target"] = -1
 	mob["returning"] = _flat(mob["p"], mob["home"]) >= 0.5 or float(mob["hp"]) < float(mob["kind"]["life"])
 
@@ -437,6 +504,16 @@ func snapshot_for(peer_id: int) -> Dictionary:
 		var mob: Dictionary = entry[1]
 		shown.append({"id": mob["id"], "k": mob["k"], "n": mob["kind"]["name"], "p": _array(mob["p"]),
 			"hp": int(ceil(mob["hp"])), "max": mob["kind"]["life"], "lvl": mob["kind"]["level"]})
+		if mob.k == "carrion" and mob.target != -1:
+			var row: Dictionary = shown.back()
+			var focus: Variant = _world.position_of(mob.target)
+			if focus != null:
+				row["focus"] = _array(focus)
+			if not mob.motion.is_empty():
+				row["clip"] = mob.motion.clip
+				row["age"] = mob.motion.age
+				row["serial"] = mob.motion.start
+				row["face"] = _array(mob.motion.forward)
 	var others: Array = []
 	for other_id in fighters:
 		var there: Variant = _world.position_of(other_id)
