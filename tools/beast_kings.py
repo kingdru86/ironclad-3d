@@ -1,0 +1,363 @@
+"""Build original, metre-scale Y-up GLBs. Requires numpy and scipy."""
+from pathlib import Path
+from math import sin, cos, pi
+import struct
+import json
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+
+OUT = Path(__file__).resolve().parents[1] / 'godot/next/modules/beast-kings'
+A = np.asarray
+dark, ivory, gold = '16202a', 'ebd9a4', 'cd8537'
+parts = []
+rng = np.random.default_rng(713)
+
+
+def unit(v):
+    return v / np.maximum(1e-10, np.linalg.norm(v, axis=-1, keepdims=True))
+
+
+def sweep(rows, color, n=10, steps=2, axis=(0, 0, 1), grain=.06):
+    """Sections along a curved spine, with independent depth and breadth."""
+    raw = A([(*r, r[-1]) if len(r) == 4 else r for r in rows], float)
+    v = PchipInterpolator(np.arange(len(raw)), raw)(np.linspace(0, len(raw)-1, (len(raw)-1)*steps+1))
+    path = v[:, :3]
+    tangent = unit(np.gradient(path, axis=0))
+    if np.max(abs(tangent @ A(axis))) > .995:
+        axis = np.eye(3)[np.argmin(np.max(abs(tangent), axis=0))]
+    u = unit(np.cross(axis, tangent))
+    w = np.cross(tangent, u)
+    a = np.arange(n)*2*pi/n
+    rib = (u[:, None, :]*np.cos(a)[None, :, None]*v[:, None, 3:4]
+           + w[:, None, :]*np.sin(a)[None, :, None]*v[:, None, 4:5])
+    noise = rng.uniform(-grain, grain, (*rib.shape[:2], 1))
+    points = path[:, None, :] + rib*(1+noise*.45)
+    index = np.arange(len(path)*n).reshape(-1, n)
+    i = index[:-1].flatten()
+    j = np.roll(index[:-1], -1, 1).flatten()
+    triangles = np.vstack([np.c_[i, j, i+n], np.c_[j, j+n, i+n]])
+    for ring in [index[0, ::-1], index[-1]]:
+        triangles = np.vstack([triangles, [[ring[0], b, c] for b, c in zip(ring[1:-1], ring[2:])]])
+    shades = color.lstrip('!').split('/')
+    rgb = A([list(bytes.fromhex(s)) for s in shades])/255
+    t = np.linspace(0, 1, len(path))[:, None, None]
+    col = np.clip((rgb[0]*(1-t)+rgb[-1]*t)*(1+noise), 0, 1)**1.85
+    parts.append((points.reshape(-1, 3), triangles, col.reshape(-1, 3), color.startswith('!')))
+
+
+def oval(x, y, z, a, b, c, color, n=10):
+    sweep([(x-a*cos(t), y, z, b*sin(t), c*sin(t)) for t in np.linspace(.05, pi-.05, 7)], color, n, 1)
+
+
+def spike(start, end, r, color, bend=(0, 0, 0), flat=1, n=6):
+    mid = A(start)*.55 + A(end)*.45 + A(bend)
+    sweep([(*start, r, r*flat), (*mid, r*.75, r*flat*.75), (*end, r*.025, r*flat*.025)], color, n, 1)
+
+
+def save(name, height=None, length=None, span=None, shoulder=None):
+    pts = np.concatenate([p[0] for p in parts])
+    scale = np.ones(3)
+    floor = pts[:, 1].min()
+    if height:
+        scale[:] = height/np.ptp(pts[:, 1])
+    if shoulder:
+        scale[:] = 25/(shoulder-floor)
+        assert abs((shoulder-floor)*scale[1]-25) < 1e-6
+    if length:
+        scale[0] = length/np.ptp(pts[:, 0])
+    if span:
+        scale[2] = span/np.ptp(pts[:, 2])
+    doc = dict(asset=dict(version="2.0", generator="Sharktooth / Beast Kings"),
+               scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name=name, mesh=0)],
+               meshes=[dict(name=name, primitives=[])], materials=[], bufferViews=[], accessors=[])
+    data = bytearray()
+
+    def field(arr, fmt, code, kind):
+        start = len(data)
+        data.extend(arr.astype(fmt).tobytes())
+        doc['bufferViews'].append(dict(buffer=0, byteOffset=start, byteLength=len(data)-start))
+        data.extend(bytes(-len(data) % 4))
+        rec = dict(bufferView=len(doc['bufferViews'])-1, count=len(arr), type=kind, componentType=code)
+        if code == 5126:
+            rec.update(min=arr.min(0).tolist(), max=arr.max(0).tolist())
+        elif code == 5121:
+            rec['normalized'] = True
+        doc['accessors'].append(rec)
+        return len(doc['accessors'])-1
+
+    total = 0
+    for glow in [False, True]:
+        vertices, faces, colors = [], [], []
+        offset = 0
+        for points, tris, col, hot in parts:
+            if hot != glow:
+                continue
+            vertices.append((points-[0, floor, 0])*scale)
+            colors.append(col)
+            faces.append(tris+offset)
+            offset += len(points)
+        if not vertices:
+            continue
+        v, f = np.vstack(vertices), np.vstack(faces)
+        assert len(v) < 65535
+        total += len(f)
+        normals = np.zeros_like(v)
+        a, b, c = v[f].transpose(1, 0, 2)
+        for col in f.T:
+            np.add.at(normals, col, unit(np.cross(b-a, c-a)))
+        assert np.all(np.linalg.norm(normals, axis=1) > 1e-8)
+        rgb = np.vstack(colors)
+        material = dict(name='Veins' if glow else 'Hide',
+                        pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=.32 if glow else .78))
+        if glow:
+            material['emissiveFactor'] = (rgb.mean(0)*.86).tolist()
+        doc['materials'].append(material)
+        attrs = dict(POSITION=field(v, '<f4', 5126, 'VEC3'), NORMAL=field(unit(normals), '<f4', 5126, 'VEC3'),
+                     COLOR_0=field(np.c_[np.rint(rgb*255), np.full(len(rgb),255)], 'u1', 5121, 'VEC4'))
+        doc['meshes'][0]['primitives'].append(dict(attributes=attrs, indices=field(f.flatten(), '<u2', 5123, 'SCALAR'), material=int(glow)))
+    doc['buffers'] = [dict(byteLength=len(data))]
+    meta = json.dumps(doc, separators=(',', ':')).encode()
+    meta += b' '*(-len(meta) % 4)
+    header = struct.pack('<4sIII4s', b'glTF', 2, 28+len(meta)+len(data), len(meta), b'JSON')
+    (OUT/(name+'.glb')).write_bytes(header+meta+struct.pack('<I4s', len(data), b'BIN\0')+data)
+    print(name, total, 'triangles', np.ptp(pts, axis=0)*scale)
+    parts.clear()
+
+
+def paw(x, y, z, r, fur, toes=4):
+    oval(x, y, z, 1.28*r, .84*r, r, fur)
+    for i in range(toes):
+        dz = (i-(toes-1)/2)*1.65*r/toes
+        front = x+(.99-.32*abs(dz)/r)*r
+        oval(front, y-.27*r, z+dz, .58*r, .55*r, .31*r, fur, 7)
+        spike((front+.32*r, y-.25*r, z+dz), (front+.96*r, y-.73*r, z+dz), .16*r, '634836/e7d6ad', (0, .14*r, 0))
+
+
+def mammal(wolf=False, upright=False):
+    fur = '435b71/a9c8d6' if wolf else '392e2a/73503b'
+    bib = 'e0eff0' if wolf else 'b28a59'
+    mane = '6e94ad/cce7ea' if wolf else '52392b/947044'
+    glow = '!42dfff' if wolf else '!ff971a'
+    # Shoulder hump, pelvis and haunches
+    if upright:
+        sweep([(-10, 7, 0, 2), (-8, 14, 0, 8), (-7, 25, 0, 8.5), (-5, 34, 0, 9, 10),
+               (-4, 40, 0, 7), (0, 44, 0, 5)], fur, 22, 4)
+        oval(1, 31, 0, 4.1, 10, 7, '73513b')
+    else:
+        sweep([(-17, 15, 0, 1), (-14, 16, 0, 5.2), (-10, 16, 0, 6.5, 6),
+               (-3, 17, 0, 5 if wolf else 8, 5 if wolf else 8),
+               (5, 16.5, 0, 7.4, 6), (10, 17, 0, 5.7), (13, 19, 0, 3)], fur, 22, 4)
+    shoulder = max(p[1] for p in parts[0][0])
+    if wolf:
+        sweep([(-13, 18, 0, 1.2), (-18, 16, 0, 2.3), (-21, 10, 1, 2.7), (-24, 7, 2, 2),
+               (-28, 6, 3, .06)], '3b566b/d6f4ff', 12, 3)
+    for s in [-1, 1]:
+        r = 2.4 if wolf else 3.25
+        z = s*(4.6 if wolf else 5.2)
+        sweep([(-10, 19, z, 2), (-10, 14, z, r*1.68), (-8, 10, z, r*1.2),
+               (-12, 6, z, r*.75), (-11, 2, z, r*.62)], fur, 13, 3)
+        paw(-10.2, 2, z, r*.83, fur)
+        if upright:
+            sweep([(-6, 39, 8*s, 4), (-1, 33, 10*s, 4), (4, 31, 11*s, 3.6),
+                   (11, 34, 12*s, 2.3)], fur, 14, 3)
+            paw(12, 34, 12*s, 3.1, fur, 5)
+        else:
+            x = 8+s*1.8
+            sweep([(7, 20, z, 2), (7, 16, z, r*1.45), (6, 10, z, r*.88),
+                   (x, 4, z, r*.55), (x, 2, z, r*.7)], fur, 14, 3)
+            paw(x+.5, 2, z, r*.84, fur, 5 if not wolf else 4)
+    x, y = (2, 45) if upright else (14, 21)
+    oval(x-4, y-2, 0, 8, 7.6, 6.6, fur, 18)
+    oval(x-.6, y-4.4, 0, 5.5, 5.4, 4.6, bib, 14)
+    for s in [-1, 1]:
+        for j in range(5):
+            for k in range(5):
+                origin = A([x-7+j*1.8, y+2-k*1.75, s*(5.8-.18*(j-2)**2-.21*(k-2)**2)])
+                spike(origin, origin+[-3.7+rng.random(), -2.6-k*.26, s*1.8], 1.5, mane, flat=.72)
+    oval(x, y, 0, 5.8, 5.1, 5, fur, 18)
+    sn = 10 if wolf else 8.2
+    sweep([(x+2, y, 0, 3, 3.9), (x+5, y-.9, 0, 2.3, 3),
+           (x+sn, y-1.2, 0, 1.45, 2.1)], bib, 14, 3)
+    oval(x+sn, y-.7, 0, 1.1, 1.2, 2, dark)
+    oval(x+5, y-3, 0, sn*.45, 1.1, 2.35, '30161c')
+    oval(x+5, y-4, 0, sn*.45, .94, 2.45, fur)
+    for s in [-1, 1]:
+        if wolf:
+            spike((x-1, y+3, s*3), (x-2, y+9, s*4.8), 2.35, '354656/799ab8', flat=.68, n=10)
+        else:
+            oval(x-1, y+4, s*3.7, 1.5, 1.8, 1.6, '4a3126')
+        oval(x+4, y+.85, s*3.37, 1.2, .92, .79, dark)
+        oval(x+4.6, y+1, s*3.69, .69, .48, .48, glow)
+        spike((x+5.3, y+1.44, s*2.4), (x, y+2.5, s*5.6), 1, mane)
+        for k in range(4):
+            spike((x+sn-1-k, y-2, s*2), (x+sn-1.3-k, y-(4 if k==0 else 3), s*2), .43, ivory)
+    # Tectonic outcrops and ice blades overlap the spine and shoulders.
+    for j in range(8):
+        for s in [-1, 0, 1]:
+            if upright:
+                base = A([-13., 15+j*3.4, s*5.5])
+                tip = [-5, 2, s*2]
+            else:
+                base = A([-13+j*3., 20.5+1.5*cos(j*.9)-abs(s)*1.7, s*4.4])
+                tip = [-3, 3+j*.8, s*1.6]
+            if wolf:
+                tip = A(tip)*rng.uniform(.58, 1.12)
+                spike(base, base+tip, 1.65, '28475c/95eaff', flat=.56)
+                spike(base+[0, 0, .65], base+tip, .29, glow)
+            else:
+                base[0] += rng.uniform(-.84, .84)
+                base[1] += rng.uniform(-1, 1)
+                tip = A(tip)*rng.uniform(.63, 1.26)
+                q = base+tip*.44
+                sweep([(*base, 3.6), (*q, 3.45), (*(q+A(tip)*.48), 1.8)], '413b32/79815a', 7, 1, grain=.31)
+                if j%3==1:
+                    spike(q+[0, 0, s*2], q+tip*.82+[0, 0, s*2.1], .64, glow)
+                if s:
+                    for k in range(3):
+                        moss = q+[rng.uniform(-2, 2), rng.uniform(-1.3, 2), 2.8*s]
+                        spike(moss, moss+[.2, -rng.uniform(1, 3), 0], .67, '788356/465734')
+    if wolf:
+        save('DireWolf', length=50, shoulder=shoulder)
+    else:
+        save('GreatBearReared' if upright else 'GreatBear', 55 if upright else 30)
+
+
+def reptile_head(x, y, scale, snake):
+    start = len(parts)
+    skin = '174053/28867c' if snake else '342934/664238'
+    glow = '!25ffef' if snake else '!ff7f15'
+    sweep([(-5, 0, 0, 2.8), (-2, .5, 0, 3, 4.5), (2, .7, 0, 2.45, 4),
+           (6, .45, 0, 1.6, 2.7), (7, .3, 0, .8, 2)], skin, 18, 3)
+    oval(1.8, -1, 0, 5, .68, 3.16, '301527')
+    oval(1.6, -1.64, 0, 5.3, .82, 3.3, skin)
+    for s in [-1, 1]:
+        oval(2, 1.8, 3.89*s, 1.15, 1, .63, dark)
+        oval(2.3, 1.9, 4.35*s, .75, .6, .43, glow)
+        oval(2.58, 1.88, 4.68*s, .15, .53, .12, dark, 7)
+        oval(5.9, 1.3, 1.9*s, .48, .22, .45, dark)
+        spike((3, 2.5, 3*s), (-4, 4.4, 4.9*s), 1.2, skin)
+        for i in range(6):
+            a = 5.1-i*1.04
+            z = (3.62-max(0, a-1)*.27)*s
+            spike((a, -.36, z), (a-.48, -3 if i==0 and snake else -1.65, z), .38, ivory)
+        if snake:
+            for i in range(4):
+                spike((-2, 2-i, 3*s), (-10+i, 7-i*2.7, s*7), 1.27, '15465f/73d7bc')
+        else:
+            spike((5, -1.18, 0), (11, -2, s), .24, '891b30', (0, -.7, 0))
+    for v, *_ in parts[start:]:
+        v[:] = v*scale+[x, y, 0]
+
+
+def komodo():
+    skin = '211f29/524039'
+    sweep([(-36, 1, 4, .11), (-30, 1.3, 2, 1), (-22, 2, -2, 2),
+           (-10, 4.9, 0, 3.8, 4), (-3, 5.5, 0, 4.6, 6), (5, 6, 0, 4.4, 6),
+           (12, 6.4, 0, 3.6, 4), (17, 8, 0, 3.2)], skin, 20, 4)
+    reptile_head(19, 8, 1, False)
+    for s in [-1, 1]:
+        for end in [-1, 1]:
+            x = 2+end*7
+            sweep([(x, 6, s*3, 2.2), (x-2*end, 4, s*8, 2.4), (x-2*end, 2, s*9, 1.55),
+                   (x+1, 1, s*9, 1)], skin, 12, 3, axis=(0, 1, 0))
+            paw(x+1.7, 1, s*9, 1.45, skin, 5)
+    for j in range(17):
+        x = -21+j*2.25
+        h = max(1, 5.4-.012*(x-2)**2)
+        for k in range(-3, 4):
+            a = k*.49
+            z = h*sin(a)-max(0, -x-11)*.16
+            p = A([x, min(6, 6+(x+5)*.21)+h*.78*cos(a), z])
+            up = A([-.4, cos(a), sin(a)])
+            r = (.42+h*.18)*(1-.1*abs(k))
+            top = p+up*r*(4.2 if k==0 else 2.3)
+            spike(p, top, r, '672c25/29232c', n=7)
+            spike(p+[r*1.03, 0, 0], top+[.1, 0, 0], r*.35, '!ff4a06/ff9a16')
+            if k in (-3, 3) and -10<x<13:
+                for m in range(3):
+                    b = p+[0, -1-m*.8, np.sign(k)*r*.66]
+                    b[2] *= .90
+                    spike(b, b+[-1.9, -.42, np.sign(k)*.66], .88, 'a14d29/5c372d')
+    save('ElderKomodo', 16, 65)
+
+
+def roc():
+    sweep([(-13, 7, 0, .5), (-8, 11, 0, 5), (-1, 16, 0, 8, 7),
+           (4, 22, 0, 6), (6, 27, 0, 4.5)], '182238/506085', 18, 4)
+    oval(7, 28, 0, 6, 5.1, 5, 'b5cee1', 18)
+    sweep([(10, 28, 0, 2.7, 3.7), (14, 28, 0, 2.1, 2.4), (16, 27, 0, 1.2),
+           (16, 24, 0, .1)], 'f2be5b/473021', 12, 3)
+    for i in range(-5, 6):
+        spike((-5, 13, i*.7), (-27+abs(i)*1.3, 5, i*2.6), 2.2, '182032/71809e', flat=1.4)
+    for s in [-1, 1]:
+        oval(10, 29, s*3.9, 1.26, 1, .67, dark)
+        oval(10.5, 29.1, s*4.23, .74, .69, .46, '!ffcf52')
+        spike((12, 29.6, 2.9*s), (-1, 34, s*7), 1.55, 'edf5ff/8296bc')
+        for j in range(7):
+            spike((5, 28-j*1.3, s*3.5), (-5, 24-j*1.7, s*8), 2.1, 'deebfa/819abb')
+        sweep([(1, 14, s*4, 3.8), (2, 9, s*4, 2.55), (0, 6, s*4, 1.4),
+               (3, 2, s*5, 1.1)], '414258/d59a40', 11, 3)
+        for j in range(6):
+            for k in range(4):
+                y = 23-1.7*j
+                x = 9-.83*j-.36*k
+                spike((x, y, s*(.9+1.4*k)), (x-1, y-4, s*(1.6+1.5*k)), 1.54,
+                      '778fb0/c8d9e6' if j<2 else '303957/557194')
+        for i in range(-1, 2):
+            spike((3, 2, 5*s), (9-abs(i), .1, 5*s+i*3), 1.13, 'e8a63f/191621', (1, 1, 0))
+        sweep([(0, 20, 4*s, 4, 6), (-3, 23, 16*s, 3, 6), (3, 26, 30*s, 2.4, 5),
+               (-3, 30, 46*s, .5, 2)], '283451/6a80a6', 12, 4, axis=(1, 0, 0))
+        # Layered primaries, secondaries and coverts with a luminous rachis.
+        for layer in range(3):
+            for j in range(23):
+                t = j/22
+                z = 5+t*37
+                x = -2+5*sin(t*pi)
+                y = 20+t*10+layer*1.42
+                start = A([x, y, z*s])
+                tip = start+[-(24-8*t-layer*6), -7+12*t+layer, s*(4+17*t**4)*(1-.23*layer)]
+                bend = A([1, 1, s*1.7])
+                mid = (start+tip)/2+bend
+                sweep([(*start, .82, 1.6), (*mid, .76, 2.5), (*tip, .06, .12)],
+                      ['182039/435387','37456c/849ac4','536686/daeaff'][layer], 7, 2, (0, 1, 0))
+                if (j+layer)%3==0:
+                    sweep([(*(start+[0,.8,0]), .13), (*(mid+[0,.88,0]), .22), (*tip, .025)],
+                          '!70a6ff', 5, 2, (0, 1, 0))
+    save('Roc', 40, span=120)
+
+
+def serpent():
+    # 168 metres along the coil plus the 12 m skull. The mouth faces +X.
+    t = np.linspace(0, 1, 161)
+    angle = 9.4*t
+    r = 26-18*t
+    path = np.c_[-r*np.sin(angle), 5+14*np.exp(-t*13)+1.4*np.sin(3*angle), r*np.cos(angle)-26]
+    path -= path[0]
+    path *= 168/np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
+    radius = 4*np.minimum(1, (1-t)*4+.01)
+    radius[:5] = np.linspace(2.6, 4, 5)
+    assert np.isclose(np.linalg.norm(np.diff(path, axis=0), axis=1).sum()+12, 180)
+    assert radius.max()*2 == 8
+    sweep(np.c_[path, radius], '183c4d/16606a', 20, 1, (0, 1, 0), 0)
+    reptile_head(5, 0, 1, True)
+    tangent = unit(np.gradient(path, axis=0))
+    side = unit(np.cross([0, 1, 0], tangent))
+    up = np.cross(tangent, side)
+    for j in range(2, 155, 2):
+        for sign in [-1, 0, 1]:
+            out = up[j]*cos(sign*1.1)+side[j]*sin(sign*1.1)
+            base = path[j]+out*radius[j]*.9
+            tip = base+tangent[j]*3.25+out*(2.4 if sign==0 else 1.1)
+            spike(base, tip, radius[j]*.33, '135460/528e8e', n=5)
+            if sign or j%4==0:
+                spike(base+out*.87, tip+out*.03, .32, '!2ffae3', n=5)
+    save('WorldSerpent')
+
+
+if __name__ == '__main__':
+    mammal()
+    mammal(upright=True)
+    mammal(wolf=True)
+    komodo()
+    roc()
+    serpent()
