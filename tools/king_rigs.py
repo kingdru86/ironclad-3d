@@ -22,11 +22,22 @@ class Rig:
 
     def __init__(self, name, parts):
         self.names, self.points, self.parents = [], [], []
+        self.flex = {}
         self.snake = name == 'WorldSerpent'
         reared = name == 'GreatBearReared'
         if self.snake:
             spine = parts[0][0].reshape(-1, 20, 3).mean(1)
             self.chain('Coil', spine[::-1], -1, 288)
+            # Differential translations keep the head and tail stationary.
+            prev = np.zeros((9,3))
+            for i in range(213,280):
+                t = (i-213)/66
+                lateral = np.cross(self.points[i+1]-self.points[i-1],[0,1,0])
+                lateral /= np.linalg.norm(lateral)
+                wave = np.sin(np.linspace(0,2*np.pi,9)-5*t)-np.sin(-5*t)
+                shift = .38*np.sin(np.pi*t)**2 * wave[:,None]*lateral
+                self.flex[i] = shift-prev
+                prev = shift
             self.chain('Skull', [(1, 0, 0), (6, .6, 0), (11, .6, 0)], 287, 5)
             self.chain('Jaw', [(4, -1.6, 0), (10, -1.6, 0)], 290, 3)
             for s, side in [(-1,'R'), (1,'L')]:
@@ -82,8 +93,25 @@ class Rig:
             # Secondary mantle, haunch and plate controls. Place each on a distinct
             # patch of the sculpt, parented to its nearest anatomical driver.
             primary = cKDTree(self.points)
+            # Paired sliding anchors share the existing secondary joint budget.
+            zones = {
+                'Roc': [('Keel',(5,16,3),(.19,-.16,.32)),('Pectoral',(2,20,6),(.11,.14,.31))],
+                'ElderKomodo': [('Rib',(3,6,5.8),(0,-.05,.28)),('Shoulder',(9,5,5),(.13,.09,.19)),
+                                ('Thigh',(-4,5,6),(-.08,.08,.13))],
+                'GreatBearReared': [('Rib',(-3,31,8),(.24,0,.38)),('Shoulder',(-4,37,10),(.13,.24,.24)),
+                                    ('Thigh',(-10,14,9),(-.1,.08,.16))]
+            }.get(name,[('Rib',(2,16,6),(.06,-.19,.32)),('Shoulder',(7,17,8),(.22,.19,.24)),
+                        ('Thigh',(-10,14,8),(-.09,.12,.15))])
+            for j,(label,at,delta) in enumerate(zones):
+                for sign, side in [(-1,'R'),(1,'L')]:
+                    mirror = np.array([1,1,sign])
+                    p = np.array(at)*mirror
+                    index = self.add(label+side,p,int(primary.query(p)[1]))
+                    lag = .34*j
+                    pulse = np.sin(np.linspace(0,2*np.pi,9)-lag)+np.sin(lag)
+                    self.flex[index] = pulse[:,None]*np.array(delta)*mirror
             candidates = np.concatenate([p[0][::3] for p in parts if not p[3]])
-            dist = primary.query(candidates)[0]
+            dist = cKDTree(self.points).query(candidates)[0]
             while len(self.points)<target:
                 k = np.argmax(dist)
                 p = candidates[k]

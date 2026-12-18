@@ -32,8 +32,8 @@ func setup(model: String, visual: MeshInstance3D, initial: int, limit: int):
 	hide_material.normal_enabled = true
 	hide_material.normal_texture = load(ROOT+tile+"_normal.png")
 	hide_material.normal_scale = 0.78
-	hide_material.roughness_texture = hide_material.albedo_texture
-	hide_material.roughness = 0.76 if tile=="scale" else 0.96
+	hide_material.roughness_texture = load(ROOT+tile+"_rough.png")
+	hide_material.roughness = 1.0
 	hide_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	part.set_surface_override_material(0,hide_material)
 

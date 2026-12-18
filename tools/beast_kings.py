@@ -129,6 +129,11 @@ def export(name,level,geometry,rig,floor,scale,target):
         rot[:,axis],rot[:,3]=np.sin(angles),np.cos(angles)
         anim['channels'].append(dict(sampler=len(anim['samplers']),target=dict(node=1+rig.names.index(joint),path='rotation')))
         anim['samplers'].append(dict(input=times,output=field(rot,'<f4',5126,'VEC4')))
+    flex_times = field(np.linspace(0,6,9),'<f4',5126,'SCALAR')
+    for index, offsets in rig.flex.items():
+        rest = joints[index]-joints[rig.parents[index]]
+        anim['channels'].append(dict(sampler=len(anim['samplers']),target=dict(node=index+1,path='translation')))
+        anim['samplers'].append(dict(input=flex_times,output=field(rest+offsets*scale,'<f4',5126,'VEC3')))
     doc['animations'] = [anim]
     total = 0
     used = set()
@@ -234,8 +239,12 @@ def mammal(wolf=False, upright=False):
     for s in [-1, 1]:
         r = 2.4 if wolf else 3.25
         z = s*(4.6 if wolf else 5.2)
-        sweep([(-10, 19, z, 2), (-10, 14, z, r*1.68), (-8, 10, z, r*1.2),
-               (-12, 6, z, r*.75), (-11, 2, z, r*.62)], fur, 13, 3)
+        sweep([(-10,20,z,1.5),(-10.4,16,z,r*1.63,r*1.43),
+               (-9.7,13,z,r*1.74,r*1.29),(-8.3,10,z,r*1.15,r*.92),
+               (-10.6,7.6,z,r*.93,r*.73),(-12,5.8,z,r*.72),(-11.7,4,z,r*.48),(-11,2,z,r*.62)], fur, 13, 3)
+        sweep([(-11,10,z,.87),(-12.6,7,z,.49),(-12.87,5.7,z,.65),(-12,4,z,.27)],mane,9)
+        sweep([(-12,18,z,.75),(-11.6,14,z+s*r*.89,r*.92,r*.64),
+               (-9.4,10,z+s*r*.7,r*.64,r*.41),(-9.1,9,z+s*r*.46,.28)],fur,10)
         paw(-10.2, 2, z, r*.83, fur)
         if upright:
             sweep([(-6, 39, 8*s, 4), (-1, 33, 10*s, 4), (4, 31, 11*s, 3.6),
@@ -243,8 +252,9 @@ def mammal(wolf=False, upright=False):
             paw(12, 34, 12*s, 3.1, fur, 5)
         else:
             x = 8+s*1.8
-            sweep([(7, 20, z, 2), (7, 16, z, r*1.45), (6, 10, z, r*.88),
-                   (x, 4, z, r*.55), (x, 2, z, r*.7)], fur, 14, 3)
+            sweep([(5.5,22,z,1.5),(6.5,19,z,r*1.32,r*.99),
+                   (7,16,z,r*1.53,r*1.17),(5.6,12,z,r*1.03,r*.81),
+                   (6,10,z,r*.87),(x,5.4,z,r*.48),(x,4,z,r*.55), (x, 2, z, r*.7)], fur, 14, 3)
             paw(x+.5, 2, z, r*.84, fur, 5 if not wolf else 4)
     x, y = (2, 45) if upright else (14, 21)
     oval(x-4, y-2, 0, 8, 7.6, 6.6, fur, 18)
@@ -355,11 +365,19 @@ def komodo():
            (12, 6.4, 0, 3.6, 4), (17, 8, 0, 3.2)], skin, 20, 4)
     reptile_head(19, 8, 1, False)
     for s in [-1, 1]:
+        sweep([(12,6,2*s,.35),(15,5.2,2.3*s,1.2,.71),(19,5.5,2*s,.72),(21,6.2,1.9*s,.16)],skin,11)
+        sweep([(-7,5,4*s,.2),(-3,4.65,5.88*s,.51),(4,4.8,5.93*s,.47),(10,6,4.5*s,.18)],skin,9)
         for end in [-1, 1]:
             x = 2+end*7
-            sweep([(x, 6, s*3, 2.2), (x-2*end, 4, s*8, 2.4), (x-2*end, 2, s*9, 1.55),
+            sweep([(x,6,s*3,2.2),(x-end,5,s*6,2.64,2.24),(x-2*end,4,s*8,1.97),
+                   (x-2*end,2.8,s*9,1.68,1.45),(x-.8*end,1.6,s*9,1.12),
                    (x+1, 1, s*9, 1)], skin, 12, 3, axis=(0, 1, 0))
-            paw(x+1.7, 1, s*9, 1.45, skin, 5)
+            oval(x+1.65,1,s*9,1.67,.71,1.56,skin)
+            for toe in range(-2,3):
+                reach = 3.55-.26*toe**2-.17*toe
+                sweep([(x+1,1,s*(9+toe*.45),.47),(x+reach,.61,s*(9+toe*.91),.33),
+                       (x+reach+.81,.39,s*(9+toe*1.22),.18)],skin,8)
+                spike((x+reach+.63,.4,s*(9+toe*1.15)),(x+reach+1.36,.15,s*(9+toe*1.31)),.23,'@342626/afa27a',(0,.17,0))
     for j in range(17):
         x = -21+j*2.25
         h = max(1, 5.4-.012*(x-2)**2)
@@ -389,6 +407,11 @@ def roc():
     for i in range(-5, 6):
         spike((-5, 13, i*.7), (-27+abs(i)*1.3, 5, i*2.6), 2.2, '182032/71809e', flat=1.4)
     for s in [-1, 1]:
+        # Paired breast muscles and opposing hallux.
+        sweep([(-4,11,2*s,1.3),(1,14,3.2*s,4,3.7),(4,18,3.1*s,4.6,3.5),
+               (5,22,3*s,2.6),(4,24,2.2*s,.7)],'273354/526c92',14,3)
+        sweep([(3,2,5*s,.96),(.3,1.7,5.8*s,.76),(-1,1.26,6*s,.53),
+               (-1.5,.5,6*s,.29),(-1.1,.15,6*s,.06)],'ce8d44/121426',10)
         oval(10, 29, s*3.9, 1.26, 1, .67, dark)
         eye(10.54,28.9,4.58,s,'!ffae32')
         oval(13.32,28.77,s*2.43,.72,.4,.3,'@d7a249')
@@ -442,6 +465,16 @@ def serpent():
     assert np.isclose(np.linalg.norm(np.diff(path, axis=0), axis=1).sum()+12, 180)
     assert radius.max()*2 == 8
     sweep(np.c_[path, radius], '183c4d/16606a', 20, 1, (0, 1, 0), 0)
+    # Flatten the belly inside the 8 m envelope, retaining the axial path.
+    rings = parts[0][0].reshape(-1,20,3)
+    axial = unit(np.gradient(path,axis=0))
+    dorsal = unit(np.cross(axial,unit(np.cross([0,1,0],axial))))
+    radial = rings-path[:,None,:]
+    height = (radial*dorsal[:,None,:]).sum(2)/radius[:,None]
+    radial *= (1-.094*np.maximum(-height,0)**6-.044*np.maximum(height,0)**20)[:,:,None]
+    rings[:] = path[:,None,:]+radial
+    assert np.max(np.linalg.norm(radial,axis=2)) <= 4.00001
+    parts[0][2][:] *= (1+.34*np.maximum(-height,0)**3).reshape(-1,1)
     reptile_head(5, 0, 1, True)
     tangent = unit(np.gradient(path, axis=0))
     side = unit(np.cross([0, 1, 0], tangent))

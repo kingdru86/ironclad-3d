@@ -55,8 +55,12 @@ func run():
 		var player: AnimationPlayer = model.get_node("AnimationPlayer")
 		var jaw := rig.find_bone("Jaw0")
 		player.advance(0.0)
+		var anchor := rig.find_bone("Coil245" if key=="world_serpent" else ("KeelL" if key=="roc" else "RibL"))
+		check(anchor>=0,key+" muscle control")
+		var relaxed := rig.get_bone_pose_position(anchor)
 		var before := rig.get_bone_global_pose(jaw)
 		player.advance(1.5)
+		check(relaxed.distance_to(rig.get_bone_pose_position(anchor))>0.001,key+" local muscle contraction")
 		check(not before.is_equal_approx(rig.get_bone_global_pose(jaw)),key+" jaw motion")
 		check(detail.tier_for_pixels(100)==3 and detail.tier_for_pixels(60)==4,key+" far thresholds")
 		for tier in [1,2,3,4,0]:
@@ -80,6 +84,11 @@ func run():
 					for j in range(i,i+4):
 						if weights[j]>0.0001: active[joints[j]]=true
 			if tier==0: check(active.size()==expected,key+" all joints weighted")
+			check(active.has(anchor),key+" skinned muscle driver "+str(tier))
+			var skin := part.get_active_material(0) as StandardMaterial3D
+			check(skin.roughness_texture!=skin.albedo_texture,key+" independent roughness")
+			for map in [skin.albedo_texture,skin.normal_texture,skin.roughness_texture]:
+				check(map!=null and map.get_size()==Vector2(2048,2048),key+" 2K maps")
 			var target := int([triangles,75000,35000,15000,5000][tier])
 			check(abs(count-target)<target*.04,key+" triangle budget "+str(tier))
 			check(part.get_active_material(0).normal_enabled,key+" relief")

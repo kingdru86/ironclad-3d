@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.4.0
+# The Five Beast Kings • 0.5.0
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -25,18 +25,18 @@ These are visual studies only. They do not add collision, AI, drops, quests or l
 
 | Rest pose | LOD0 triangles | Joints |
 |---|---:|---:|
-| Bear | 160,000 | 150 |
-| Reared Bear | 159,996 | 150 |
-| Wolf | 159,980 | 150 |
-| Komodo | 175,000 | 180 |
-| Roc | 179,990 | 250 |
-| Serpent | 199,488 | 300 |
+| Bear | 159,994 | 150 |
+| Reared Bear | 159,990 | 150 |
+| Wolf | 160,000 | 150 |
+| Komodo | 174,974 | 180 |
+| Roc | 179,988 | 250 |
+| Serpent | 199,490 | 300 |
 
 Each LOD uses four skin influences per vertex. Articulated chains include the spine, jaws, limbs and species-specific tail, wings or coils. Secondary controls follow the nearest primary driver. The breathing test covers small displacements only. Large motion such as a dive or uncoiling needs a separate skinning review.
 
 The client samples projected bounds every 150 ms. At approximately 900, 510, 240 and 105 pixels of coverage it changes to the 75k, 35k, 15k and 5k meshes. A 10% dead band avoids repeated switching at the boundary. The mesh changes on the existing skeleton, preserving playback. Geometry is cached per instance until freed. The full bone palette remains active at each level.
 
-Use `create_model(key, first_tier, minimum_tier)` to choose initial detail and a permanent cost cap. Mobile defaults to LOD1 as the most detailed level. A distant spawn can start at 4 to avoid a full import. These are provisional limits pending profiling on Android hardware. The shared 2048² pelt, scute and feather maps use the tone tile for color and roughness modulation and a separate tangent normal tile.
+Use `create_model(key, first_tier, minimum_tier)` to choose initial detail and a permanent cost cap. Mobile defaults to LOD1 as the most detailed level. A distant spawn can start at 4 to avoid a full import. These are provisional limits pending profiling on Android hardware. The shared 2048² pelt, scute and feather maps use independent tone, tangent normal and roughness tiles.
 
 ## Authoring and testing
 
@@ -59,3 +59,11 @@ Keep `res://scripts/mesh_detail.gd` and `res://scripts/mesh_budgets.json` with t
 ### Facial anatomy and materials
 
 Each tier now has three surfaces. Plain vertex paint uses textured hide, a leading `!` in the generator marks luminous veins and irises, and `@` selects low-roughness non-emissive enamel for moist tissue, teeth and beaks. This adds one draw per visible King per material pass. Keep the ordering stable when regenerating. At long range the simplifier retains a representative of each surface while omitting small details. The Kings have contoured lids, pupil shapes and layered brows. Mammal whiskers grow from short-haired muzzle pads. The two reptiles have overlapping labial scales and uneven tooth lengths.
+
+### Anatomy and rest motion in 0.5.0
+
+The bear and wolf have shaped hocks, Achilles tendons, forearms and lateral thighs. The monitor has a throat fold, flanks and five splayed digits of differing lengths per foot. The Roc has paired flight muscles and opposing rear talons. The serpent has a flattened underside and a recessed dorsal line within the original diameter. Surface controls occupy the existing joint budget. The six-second breathing animation includes paired translation tracks with delayed shoulder and thigh response, keel expansion on the Roc and a travelling lateral wave through the serpent neck. Differential offsets cancel before the skull. This is a procedural rest pose study. Running, attacks and extreme flexion still require authored motion and weight review.
+
+The deterministic material generator uses periodic coordinates for the 2048 px textures. Pelt includes long guard hairs, feathers have split vanes, and staggered scutes have raised keels. Each family now has an additional single-channel roughness texture. Profile residency on target phones before increasing the mobile cap.
+
+[Godot Compatibility render sheet](../../../../docs/creature-anatomy.jpg) includes all six King poses with a 1.8 m player and selected fauna at independent camera scales. The fauna are frozen at the contraction test extreme.
