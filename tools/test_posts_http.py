@@ -205,7 +205,11 @@ try:
     # --- blocks hide content both ways -----------------------------------------
     shared = post(ann, 'Before the block')
     expect(200, '/v1/activity/comment', {'id': shared['id'], 'body': 'Bob was here'}, bob)
+    expect(200, '/v1/activity/react', {'id': shared['id']}, bob)
     expect(200, '/v1/friends/block', {'user_id': bob_id}, ann)
+    seen_by_ann = [p for p in feed(ann) if p['id'] == shared['id']][0]
+    assert 'bob' not in seen_by_ann['reactions'], 'the blocker no longer sees the blocked reaction'
+    assert 'bob' in [p for p in feed(cat) if p['id'] == shared['id']][0]['reactions'], 'a third player still sees it'
     assert all(p['author'] != 'bob' for p in feed(ann)) and all(p['author'] != 'ann' for p in feed(bob))
     expect(404, '/v1/activity/comment', {'id': shared['id'], 'body': 'still there?'}, bob)
     assert [c for p in feed(cat) for c in p['comments'] if c['author'] == 'bob'], 'a third player still sees the comment'
@@ -225,6 +229,9 @@ try:
     # --- limits ---------------------------------------------------------------
     codes = [request('/v1/activity/posts', {'body': 'spam %d' % i, 'visibility': 'public'}, bob)[0] for i in range(12)]
     assert codes.count(200) == 8 and codes.count(429) == 4  # bob already posted twice, codes
+    # Each sharing change rewrites the whole feed, so it is limited to 30 an hour.
+    codes = [request('/v1/activity/preferences', {'visibility': 'friends', 'automatic': i % 2 == 0}, cat)[0] for i in range(31)]
+    assert codes.count(200) == 30 and codes[-1] == 429, codes
 
     # --- restart ----------------------------------------------------------------
     before = [(p['id'], p['body'], len(p['comments'])) for p in feed(ann)]

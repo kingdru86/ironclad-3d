@@ -6,7 +6,8 @@ extends RefCounted
 ##   - Only the author edits a post. The author deletes it, and so can a moderator
 ##     ("content.moderate") even for a post that the moderator could not otherwise see.
 ##   - A comment can be deleted by its author, the post's author or a moderator.
-##   - Blocked players neither see nor reply to each other (the context's `is_blocked`).
+##   - Blocked players neither see nor reply to each other (the context's `is_blocked`):
+##     their posts, comments and reactions are left out of each other's feeds.
 ##   - Spam limits per player come from the context's `rate` function when it is provided.
 ##   - Post, comment and report-reason text holding a control character or a
 ##     text-direction override is rejected, not cleaned. Tabs and line breaks (including
@@ -25,7 +26,8 @@ const MAX_COMMENT_CHARS := 1000
 const MAX_COMMENTS_PER_POST := 300
 const MAX_POSTS_KEPT := 5000
 ## Caps the stored picture data at about MAX_IMAGES_KEPT x 700 KB (about 210 MB of
-## base64 text). The whole feed, pictures included, is rewritten on every successful POST.
+## base64 text). The whole feed, pictures included, is rewritten on every POST that changes
+## it; reports are kept in their own document and do not rewrite the feed.
 const MAX_IMAGES_KEPT := 300
 const MAX_REPORTS := 1000
 const MAX_REASON_CHARS := 200
@@ -38,6 +40,7 @@ const LIMITS := {
 	"react": [120, 3600],
 	"report": [10, 3600],
 	"delete": [60, 3600],
+	"preferences": [30, 3600],
 	"feed": [120, 60],
 	"image": [120, 60],
 }
@@ -71,7 +74,10 @@ func initialize(data_directory: String, store = null) -> bool:
 	return true
 
 
-## Routes one request. Every POST runs on a copy of the state, which is restored if saving fails.
+## Routes one request. Before a POST changes anything the state is copied. The copy is put
+## back when the POST is refused or the feed cannot be saved, so memory never holds a change
+## that is not on disk. A POST that already answered with a code (an error, or a 200 for
+## work that did not change the feed, such as a report) is returned without saving the feed.
 func handle(method: String, route: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not ready:
 		return result(503, {"error": "Activity storage unavailable."})
@@ -88,6 +94,10 @@ func handle(method: String, route: String, body: Dictionary, context: Dictionary
 	var before: Dictionary = state.duplicate(true)
 	var outcome: Dictionary = _change(path, body, viewer, context)
 	if outcome.has("code"):
+		# "feed_saved" marks an error that came after the feed was already written.
+		if not outcome["body"].get("ok", false) and not outcome.get("feed_saved", false):
+			state = before
+		outcome.erase("feed_saved")
 		return outcome
 	if not _save():
 		state = before
@@ -95,10 +105,11 @@ func handle(method: String, route: String, body: Dictionary, context: Dictionary
 	return result(200, {"preferences": _preferences_of(viewer)})
 
 
-## Applies one POST. Returns an error result, or an empty dictionary when state changed.
+## Applies one POST. Returns an empty dictionary when the feed changed and must be saved,
+## or a finished result (an error, or a success that needs no feed save).
 func _change(path: String, body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	match path:
-		"/v1/activity/preferences": return _set_preferences(body, viewer)
+		"/v1/activity/preferences": return _set_preferences(body, viewer, context)
 		"/v1/activity/posts": return _create_post(body, viewer, context)
 		"/v1/activity/edit": return _edit_post(body, viewer, context)
 		"/v1/activity/delete": return _delete_post(body, viewer, context)
@@ -106,7 +117,7 @@ func _change(path: String, body: Dictionary, viewer: String, context: Dictionary
 		"/v1/activity/comment": return _comment(body, viewer, context)
 		"/v1/activity/comment/delete": return _delete_comment(body, viewer, context)
 		"/v1/activity/report": return _report(body, viewer, context)
-		"/v1/activity/reports/resolve": return _resolve_report(body, context)
+		"/v1/activity/reports/resolve": return _resolve_report(body, viewer, context)
 	return result(404, {"error": "Activity route not found."})
 
 
@@ -140,7 +151,8 @@ func _feed(route: String, viewer: String, context: Dictionary) -> Dictionary:
 	return result(200, {"activities": shown, "preferences": _preferences_of(viewer)})
 
 
-## A post as a viewer sees it: no image bytes, and no comments from blocked players.
+## A post as a viewer sees it: no image bytes, and no comments or reactions from players
+## the viewer has blocked or was blocked by.
 func _public_item(item: Dictionary, context: Dictionary) -> Dictionary:
 	var shown: Dictionary = item.duplicate(true)
 	shown.erase("image")
@@ -149,6 +161,7 @@ func _public_item(item: Dictionary, context: Dictionary) -> Dictionary:
 		if not _is_blocked_with(str(comment.author), context):
 			comments.append(comment)
 	shown["comments"] = comments
+	shown["reactions"] = shown.reactions.filter(func(name): return not _is_blocked_with(str(name), context))
 	return shown
 
 
@@ -167,15 +180,18 @@ func _reports(context: Dictionary) -> Dictionary:
 	if not _is_moderator(context):
 		return result(403, {"error": "You do not have permission to do that."})
 	var loaded: Dictionary = storage.read_document("reports", {"version": 1, "items": []})
-	if not loaded.get("ok", false):
+	if not _reports_readable(loaded):
 		return result(503, {"error": "Reports are unavailable. Try again."})
 	return result(200, {"reports": loaded.data.items})
 
 
 # --- writing ----------------------------------------------------------------
 
-## Stores the viewer's sharing choice: who sees automatic milestones and whether they are posted.
-func _set_preferences(body: Dictionary, viewer: String) -> Dictionary:
+## Stores the viewer's sharing choice: who sees automatic milestones and whether they are
+## posted. Rate limited, because each change rewrites the whole feed document.
+func _set_preferences(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
+	if not _allow("preferences", viewer, context):
+		return result(429, {"error": "You are changing your sharing settings too fast. Try again later."})
 	var visibility: String = str(body.get("visibility", "friends"))
 	if visibility not in VISIBILITIES or not body.get("automatic", false) is bool:
 		return result(400, {"error": "Invalid sharing preferences."})
@@ -302,6 +318,8 @@ func _delete_comment(body: Dictionary, viewer: String, context: Dictionary) -> D
 
 
 ## A report keeps a copy of the words, so staff can act even after the author deletes them.
+## Reporting the same post or comment again answers "ok" and stores nothing new. Only the
+## "reports" document is written; the feed is not rewritten.
 func _report(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	if not _allow("report", viewer, context):
 		return result(429, {"error": "Too many reports. Try again later."})
@@ -320,12 +338,12 @@ func _report(body: Dictionary, viewer: String, context: Dictionary) -> Dictionar
 	if _has_forbidden_chars(body.get("reason", "")):
 		return result(400, {"error": "That reason contains characters that are not allowed."})
 	var loaded: Dictionary = storage.read_document("reports", {"version": 1, "items": []})
-	if not loaded.get("ok", false):
+	if not _reports_readable(loaded):
 		return result(503, {"error": "Reports are unavailable. Try again."})
 	var items: Array = loaded.data.items
 	for existing in items:
 		if existing.reporter == viewer and existing.post_id == item.id and existing.comment_id == comment_id:
-			return {}
+			return result(200, {"preferences": _preferences_of(viewer)})
 	items.append({
 		"id": _new_id(), "reporter": viewer, "accused": str(target.author), "post_id": item.id,
 		"comment_id": comment_id, "body": str(target.body), "reason": _text(body.get("reason", "")).left(MAX_REASON_CHARS),
@@ -335,15 +353,18 @@ func _report(body: Dictionary, viewer: String, context: Dictionary) -> Dictionar
 		items.pop_front()
 	if not storage.write_document("reports", loaded.data):
 		return result(503, {"error": "Reports are unavailable. Try again."})
-	return {}
+	return result(200, {"preferences": _preferences_of(viewer)})
 
 
-## Moderators close a report, optionally removing what was reported.
-func _resolve_report(body: Dictionary, context: Dictionary) -> Dictionary:
+## Moderators close a report, optionally removing what was reported. When content is
+## removed the feed is saved first and the report closed second, so a failure never
+## loses a report while the content stays. If closing the report then fails, the content
+## is already gone and the report stays open; resolving it again closes it.
+func _resolve_report(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
 	if not _is_moderator(context):
 		return result(403, {"error": "You do not have permission to do that."})
 	var loaded: Dictionary = storage.read_document("reports", {"version": 1, "items": []})
-	if not loaded.get("ok", false):
+	if not _reports_readable(loaded):
 		return result(503, {"error": "Reports are unavailable. Try again."})
 	var report: Dictionary = {}
 	for existing in loaded.data.items:
@@ -351,6 +372,7 @@ func _resolve_report(body: Dictionary, context: Dictionary) -> Dictionary:
 			report = existing
 	if report.is_empty():
 		return result(404, {"error": "Report not found."})
+	var feed_saved := false
 	if body.get("remove_content", false) == true:
 		var item: Dictionary = _find(str(report.post_id))
 		if not item.is_empty():
@@ -361,10 +383,17 @@ func _resolve_report(body: Dictionary, context: Dictionary) -> Dictionary:
 				if not comment.is_empty():
 					comment["body"] = ""
 					comment["deleted"] = true
+			# `handle` puts the old state back when this returns an error.
+			if not _save():
+				return result(503, {"error": "Could not persist activity. Try again."})
+			feed_saved = true
 	loaded.data.items.erase(report)
 	if not storage.write_document("reports", loaded.data):
-		return result(503, {"error": "Reports are unavailable. Try again."})
-	return {}
+		var failed := result(503, {"error": "Reports are unavailable. Try again."})
+		# The removal is already on disk, so `handle` must keep it in memory too.
+		failed["feed_saved"] = feed_saved
+		return failed
+	return result(200, {"preferences": _preferences_of(viewer)})
 
 
 ## Trusted server providers record game milestones here. No public route reaches it.
@@ -495,6 +524,12 @@ func _valid_png(encoded: String) -> bool:
 		return false
 	var image := Image.new()
 	return image.load_png_from_buffer(bytes) == OK
+
+
+## True when the reports document was read and holds a list of items. A damaged document
+## answers 503 and is never overwritten.
+func _reports_readable(loaded: Dictionary) -> bool:
+	return loaded.get("ok", false) and loaded.data.get("items") is Array
 
 
 ## Writes the feed document. False when storage refused the write.
