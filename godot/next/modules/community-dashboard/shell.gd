@@ -25,6 +25,10 @@ func _ready():
 	var path=appearance.header_path()
 	if ResourceLoader.exists(path):
 		var art=TextureRect.new(); art.name="HeaderArtwork"; art.texture=load(path); art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; art.size_flags_horizontal=Control.SIZE_EXPAND_FILL; art.size_flags_vertical=Control.SIZE_EXPAND_FILL; var rounded=ShaderMaterial.new(); rounded.shader=load("res://modules/community-dashboard/rounded_banner.gdshader"); art.material=rounded; header.add_child(art)
+	# Header artwork fades in once when the page opens, so a theme or header change is a soft
+	# transition rather than a hard swap. The tween only changes this panel's opacity.
+	header.modulate.a=0.0
+	create_tween().tween_property(header,"modulate:a",1.0,0.35)
 	var bar=PanelContainer.new(); bar.add_theme_stylebox_override("panel",style("panel",12)); page.add_child(bar)
 	var nav=HBoxContainer.new(); nav.add_theme_constant_override("separation",8); bar.add_child(nav)
 	var brand=label(str(context.get("brand","IRONCLAD")),26); brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL; nav.add_child(brand)
