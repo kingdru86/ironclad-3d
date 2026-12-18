@@ -60,14 +60,50 @@ def spike(start, end, r, color, bend=(0, 0, 0), flat=1, n=6):
     sweep([(*start, r, r*flat), (*mid, r*.75, r*flat*.75), (*end, r*.025, r*flat*.025)], color, n, 1)
 
 
-def save(name, height=None, length=None, span=None, shoulder=None):
+# Author in the original sculpt coordinates. Bake one uniform conversion
+# into the geometry, joint translations, inverse binds and animation offsets.
+# The standing and quadruped bear use one scale so the skull stays the same size.
+SIZES = {'GreatBearReared': (1, 4.95), 'DireWolf': (1, 3.2),
+         'ElderKomodo': (0, 7.8), 'WorldSerpent': (2, 4.8)}
+bear_scale = None
+ROC_CROWN_M = 2.30
+ROC_SPAN_M = 6.40
+
+
+def alert_pose(points, name, wing_ratio):
+    if name == "Roc":
+        # Keep the deeper chest and skull in proportion. Only the outer wing
+        # reach changes relative to the body, preserving the approved wingspan.
+        result = points.copy()
+        z = result[:,2]
+        z += np.sign(z)*np.maximum(np.abs(z)-9,0)*(wing_ratio-1)
+        return result
+    # Raise the neck between the shoulder girdle and the skull. Keep feet
+    # planted, lifting both jaws and the skull together. Values in sculpt space.
+    profile = {'ElderKomodo': (3, 16, 1.6, 5, 7.94),
+               'GreatBear': (-1, 11, 10, 16, 2.45),
+               'DireWolf': (2, 11, 11, 16, 1.82)}
+    if name not in profile:
+        return points
+    start, end, low, high, lift = profile[name]
+    def ramp(v):
+        t = np.clip(v, 0, 1)
+        return t*t*(3-2*t)
+    result = points.copy()
+    result[:,1] += lift*ramp((points[:,0]-start)/(end-start))*ramp((points[:,1]-low)/(high-low))
+    return result
+
+
+def save(name):
+    global bear_scale
     rig = Rig(name, parts)
+    wing_ratio = 1.0
     policy = json.loads((OUT.parents[1]/'scripts/mesh_budgets.json').read_text())
     tiers = policy['triangles']['king']
     tiers[0] = policy['king_close'].get(name, tiers[0])
     for level, target in enumerate(tiers):
         locks = [9600,1800,470,0,0][level] if name not in ['WorldSerpent','ElderKomodo'] else 0
-        shapes = budgets(parts,target-locks*5)
+        shapes = budgets(parts,target-locks*5, keep_eyes=name in ("GreatBear","GreatBearReared","DireWolf","ElderKomodo"))
         # Keep the tile large enough for the monitor's granules and the
         # mammal undercoat to survive at third-person camera distances.
         repeat = {'ElderKomodo':10.5,'DireWolf':7.2,'WorldSerpent':7.0,'Roc':6.5}.get(name,7.8)
@@ -82,21 +118,27 @@ def save(name, height=None, length=None, span=None, shoulder=None):
                 refined.append(groom(refined[lookup[i]],i+24,count,name))
         if level==0:
             pts = np.concatenate([p[0] for p in refined])
-            scale = np.ones(3)
             floor = pts[:,1].min()
-            if height:
-                scale[:] = height/np.ptp(pts[:,1])
-            if shoulder:
-                scale[:] = 25/(refined[0][0][:,1].max()-floor)
-            if length:
-                scale[0] = length/np.ptp(pts[:,0])
-            if span:
-                scale[2] = span/np.ptp(pts[:,2])
-        export(name,level,refined,rig,floor,scale,target)
+            if name == 'Roc':
+                # The second sculpt section is the cranium. Primary feather
+                # tips can sit above the head and must never set body scale.
+                crown = refined[1][0][:,1].max()
+                scale = ROC_CROWN_M/(crown-floor)
+                wing_ratio = (ROC_SPAN_M/scale-18)/(np.ptp(pts[:,2])-18)
+            elif name == 'GreatBear':
+                assert bear_scale is not None
+                scale = bear_scale
+            else:
+                axis, size = SIZES[name]
+                scale = size/np.ptp(pts[:,axis])
+                if name == 'GreatBearReared':
+                    bear_scale = scale
+            print(name, np.ptp(alert_pose(pts,name,wing_ratio),axis=0)*scale, len(rig.points), 'joints')
+        export(name,level,refined,rig,floor,scale,target,wing_ratio)
     parts.clear()
 
 
-def export(name,level,geometry,rig,floor,scale,target):
+def export(name,level,geometry,rig,floor,scale,target,wing_ratio):
     doc = dict(asset=dict(version="2.0", generator="Sharktooth / Beast Kings"),
                scene=0, scenes=[dict(nodes=[0,1])], nodes=[dict(name=name, mesh=0,skin=0)],
                meshes=[dict(name=name, primitives=[])], materials=[], bufferViews=[], accessors=[])
@@ -115,7 +157,7 @@ def export(name,level,geometry,rig,floor,scale,target):
         doc['accessors'].append(rec)
         return len(doc['accessors'])-1
 
-    joints = (rig.points-[0,floor,0])*scale
+    joints = (alert_pose(rig.points,name,wing_ratio)-[0,floor,0])*scale
     bind = np.tile(np.eye(4),(len(joints),1,1))
     bind[:,3,:3] = -joints
     doc['skins'] = [dict(name='Armature',skeleton=1,joints=list(range(1,len(joints)+1)),
@@ -130,7 +172,7 @@ def export(name,level,geometry,rig,floor,scale,target):
     anim = dict(name='Breathe', channels=[], samplers=[])
     for joint,axis,amplitude in [('Skull' if not rig.snake else 'Skull0',2,.046),
                                   ('Jaw0',2,-.055),('WingL0',0,-.025),('WingR0',0,.025),
-                                  ('Spine6',2,.015),('Coil276',2,.035)]:
+                                  ('Spine3',2,.015),('Coil34',2,.035)]:
         if joint not in rig.names:
             continue
         angles = np.array([0,1,0,-1,0])*amplitude/2
@@ -179,6 +221,8 @@ def export(name,level,geometry,rig,floor,scale,target):
             continue
         v, f = np.vstack(vertices), np.vstack(faces)
         indices, weights = rig.weights(v/scale+[0,floor,0])
+        if name in ("GreatBear","DireWolf","ElderKomodo","Roc"):
+            v = (alert_pose(v/scale+[0,floor,0],name,wing_ratio)-[0,floor,0])*scale
         used.update(np.unique(indices[weights>.0001]))
         total += len(f)
         normals = np.zeros_like(v)
@@ -194,10 +238,10 @@ def export(name,level,geometry,rig,floor,scale,target):
         for start, normal in tufts:
             normals[start:start+len(normal)] = normal
         rgb = np.vstack(colors)
-        material = dict(name=['Hide', 'Veins', 'Enamel'][glow],
-                        pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=[.90, .52, .24][glow]))
+        material = dict(name=['Hide', 'Pigment', 'Enamel'][glow],
+                        pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=[.90, .76, .24][glow]))
         if glow == 1:
-            material['emissiveFactor'] = (rgb.mean(0)*.86).tolist()
+            rgb = .53*rgb + .31*rgb.mean(axis=1, keepdims=True)
         doc['materials'].append(material)
         attrs = dict(POSITION=field(v, '<f4', 5126, 'VEC3'), NORMAL=field(unit(normals), '<f4', 5126, 'VEC3'),
                      COLOR_0=field(np.c_[np.rint(rgb*255), np.full(len(rgb),255)], 'u1', 5121, 'VEC4'))
@@ -239,9 +283,9 @@ def eye(x, y, z, side, glow, slit=False):
 
 
 def mammal(wolf=False, upright=False):
-    fur = '435b71/a9c8d6' if wolf else '392e2a/73503b'
+    fur = '514f4d/a69d90' if wolf else '392e2a/73503b'
     bib = 'e0eff0' if wolf else 'b28a59'
-    mane = '6e94ad/cce7ea' if wolf else '52392b/947044'
+    mane = '615c56/c1bcb2' if wolf else '52392b/947044'
     glow = '!42dfff' if wolf else '!ff971a'
     # Shoulder hump, pelvis and haunches
     if upright:
@@ -252,7 +296,6 @@ def mammal(wolf=False, upright=False):
         sweep([(-17, 15, 0, 1), (-14, 16, 0, 5.2), (-10, 16, 0, 6.5, 6),
                (-3, 17, 0, 5 if wolf else 8, 5 if wolf else 8),
                (5, 16.5, 0, 7.4, 6), (10, 17, 0, 5.7), (13, 19, 0, 3)], fur, 22, 4)
-    shoulder = max(p[1] for p in parts[0][0])
     if wolf:
         sweep([(-13,18,0,1.2),(-18,16,0,2.3),(-21,10,1,2.7),(-24,7,2,1.91),
                (-28,6,3,.06)],'3b566b/c3dce8',17,4)
@@ -280,35 +323,8 @@ def mammal(wolf=False, upright=False):
         wolf_head()
     else:
         bear_head(upright,fur,bib,mane,glow)
-    # Tectonic outcrops and ice blades overlap the spine and shoulders.
-    for j in range(8):
-        for s in [-1, 0, 1]:
-            if upright:
-                base = A([-13., 15+j*3.4, s*5.5])
-                tip = [-5, 2, s*2]
-            else:
-                base = A([-13+j*3., 20.5+1.5*cos(j*.9)-abs(s)*1.7, s*4.4])
-                tip = [-3, 3+j*.8, s*1.6]
-            if wolf:
-                tip = A(tip)*rng.uniform(.58, 1.12)
-                spike(base, base+tip, 1.22, '28475c/95eaff', flat=.46)
-                spike(base+[0, 0, .48 if s>=0 else -.48], base+tip, .155, glow)
-            else:
-                base[0] += rng.uniform(-.84, .84)
-                base[1] += rng.uniform(-1, 1)
-                tip = A(tip)*rng.uniform(.63, 1.26)
-                q = base+tip*.44
-                sweep([(*base, 3.6), (*q, 3.45), (*(q+A(tip)*.48), 1.8)], '413b32/79815a', 7, 1, grain=.31)
-                if j%3==1:
-                    spike(q+[0, 0, s*2], q+tip*.82+[0, 0, s*2.1], .64, glow)
-                if s:
-                    for k in range(3):
-                        moss = q+[rng.uniform(-2, 2), rng.uniform(-1.3, 2), 2.8*s]
-                        spike(moss, moss+[.2, -rng.uniform(1, 3), 0], .67, '788356/465734')
-    if wolf:
-        save('DireWolf', length=50, shoulder=shoulder)
-    else:
-        save('GreatBearReared' if upright else 'GreatBear', 55 if upright else 30)
+    # Continuous scapular mantle, with no overlaid stone or ice.
+    save('DireWolf' if wolf else ('GreatBearReared' if upright else 'GreatBear'))
 
 
 def wolf_head():
@@ -532,31 +548,14 @@ def komodo():
                 sweep([(x+1,1,s*(9+toe*.45),.47),(x+reach,.61,s*(9+toe*.91),.33),
                        (x+reach+.81,.39,s*(9+toe*1.22),.18)],skin,8)
                 spike((x+reach+.63,.4,s*(9+toe*1.15)),(x+reach+1.36,.15,s*(9+toe*1.31)),.23,'@342626/afa27a',(0,.17,0))
-    # Follow the actual contour rather than laying a second shell on it.
-    # Low basalt scutes shelter narrow molten fissures along the spine.
-    for j in range(18,81,3):
-        for k in [-2,0,2]:
-            p=body[j+int(k!=0),k].copy()
-            p[1]-=.19
-            height=(.64 if k else 1.19)*(.78+.22*sin(j*3.28+k))
-            width=.91 if k==0 else .62
-            x,y,z=p
-            sweep([(x-1.31,y-.18*height,z,.042,.075),(x-.69,y+.41*height,z,.52*height,.77*width),
-                   (x-.03,y+.18*height,z,.61*height,width),(x+.68,y-.18,z,.21,.38*width)],
-                  '54372a/342722',10,2,grain=.12)
-            # Fine ember channels cross the outer faces of a few plates.
-            if k and j%6==0:
-                sign=np.sign(k)
-                sweep([(x-.18,y+.83*height,z,.026),(x-.41,y+.63*height,z+sign*.37,.053),
-                       (x-.19,y+.29*height,z+sign*.58,.071),(x+.24,y+.09*height,z+sign*.59,.026)],
-                      '!fd4909/ffb41d',5,1)
-            sweep([(x-1.09,y+.21*height,z,.012),(x-.62,y+.91*height,z+.13,.077),
-                   (x-.26,y+.93*height,z-.14,.082),(x+.26,y+.49*height,z,.033)],
-                  '!d84a0b/ff9722',5,1)
-    save('ElderKomodo', 16, 65)
+    # Low, irregular granular strip inside the dorsal skin. Keep the
+    # natural outline from the shoulder through the tail.
+    y += .065*np.maximum(dorsal,0)**8*np.sin(5*x+3*z)
+    save('ElderKomodo')
 
 
 def roc():
+    rng.bit_generator.state = np.random.default_rng(713).bit_generator.state
     sweep([(-13, 7, 0, .5), (-8, 11, 0, 5), (-1, 16, 0, 8, 7),
            (4, 22, 0, 6), (6, 27, 0, 4.5)], '182238/506085', 18, 4)
     oval(7, 28, 0, 6, 5.1, 5, 'b5cee1', 18)
@@ -591,7 +590,7 @@ def roc():
             spike((3, 2, 5*s), (9-abs(i), .1, 5*s+i*3), 1.13, 'e8a63f/191621', (1, 1, 0))
         sweep([(0, 20, 4*s, 4, 6), (-3, 23, 16*s, 3, 6), (3, 26, 30*s, 2.4, 5),
                (-3, 30, 46*s, .5, 2)], '283451/6a80a6', 12, 4, axis=(1, 0, 0))
-        # Layered primaries, secondaries and coverts with a luminous rachis.
+        # Layered primaries, secondaries and coverts with a pale rachis.
         for layer in range(3):
             for j in range(23):
                 t = j/22
@@ -603,21 +602,21 @@ def roc():
                 bend = A([1, 1, s*1.7])
                 mid = (start+tip)/2+bend
                 sweep([(*start, .82, 1.6), (*mid, .76, 2.5), (*tip, .06, .12)],
-                      ['182039/435387','37456c/849ac4','536686/daeaff'][layer], 7, 2, (0, 1, 0))
+                      ['211e1b/544944','473c35/938774','796d63/d6c9b6'][layer], 7, 2, (0, 1, 0))
                 if (j+layer)%3==0:
                     sweep([(*(start+[0,.8,0]), .13), (*(mid+[0,.88,0]), .22), (*tip, .025)],
-                          '!70a6ff', 5, 2, (0, 1, 0))
-    save('Roc', 40, span=120)
+                          '!8c8070', 5, 2, (0, 1, 0))
+    save('Roc')
 
 
 def serpent():
     # Make a standalone export byte-identical to the full pack.
     rng.bit_generator.state = np.random.default_rng(1808).bit_generator.state
-    # 168 metres along the coil plus the 12 m skull. The mouth faces +X.
+    # 168 sculpt units along the coil plus 12 for the skull. The mouth faces +X.
     t = np.linspace(0, 1, 161)
     angle = 9.4*t
     r = 26-18*t
-    path = np.c_[-r*np.sin(angle), 4+13*np.exp(-(t*10)**2)+.34*np.sin(3*angle)-3.45*np.clip((t-.75)*4,0,1), r*np.cos(angle)-26]
+    path = np.c_[-r*np.sin(angle), 4+19*np.exp(-(t*10)**2)+.34*np.sin(3*angle)-3.45*np.clip((t-.75)*4,0,1), r*np.cos(angle)-26]
     path -= path[0]
     path *= 168/np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
     radius = 4*np.minimum(1, (1-t)*4+.01)
@@ -625,7 +624,7 @@ def serpent():
     assert np.isclose(np.linalg.norm(np.diff(path, axis=0), axis=1).sum()+12, 180)
     assert radius.max()*2 == 8
     sweep(np.c_[path, radius], '183c4d/16606a', 20, 1, (0, 1, 0), 0)
-    # Flatten the belly inside the 8 m envelope, retaining the axial path.
+    # Flatten the belly inside the 8-unit envelope, retaining the axial path.
     rings = parts[0][0].reshape(-1,20,3)
     axial = unit(np.gradient(path,axis=0))
     dorsal = unit(np.cross(axial,unit(np.cross([0,1,0],axial))))
@@ -654,7 +653,7 @@ def serpent():
     ventral = 1-.17*np.maximum(0,np.cos(arc*2.5))**3
     paint[:] = coat*(1-belly[:,:,None])+(belly*ventral)[:,:,None]*[.43,.59,.46]
     serpent_head(5, 0, 1)
-    # Small lateral photophores, recessed in the hide. Preserve the dark
+    # Small lateral pigment spots, recessed in the hide. Preserve the dark
     # water affinity without a saw-toothed silhouette.
     side = unit(np.cross([0,1,0],axial))
     for j in range(6,146,5):
@@ -668,8 +667,8 @@ def serpent():
 
 
 if __name__ == '__main__':
-    mammal()
     mammal(upright=True)
+    mammal()
     mammal(wolf=True)
     komodo()
     roc()

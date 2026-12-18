@@ -1,21 +1,33 @@
-# The Five Beast Kings • 0.10.2
+# The Five Beast Kings • 0.11.0
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
 | Provider key | Sanctum | Element | Measurement |
 |---|---|---|---|
-| great_bear | The Hollow Peak | Earth / Tectonic | 30 m on all fours |
-| great_bear_reared | The Hollow Peak | Earth / Tectonic | 55 m upright |
-| dire_wolf | The Frozen Maw | Ice / Frost | 25 m at the shoulder, 50 m nose to tail |
-| elder_komodo | The Ashen Crucible | Fire & Venom | 16 m high, 65 m long |
-| roc | The Eye of the Tempest | Lightning & Wind | 40 m high, 120 m wingspan |
-| world_serpent | The Sunken Trench | Water / Abyssal Tide | 8 m body diameter, 180 m along the coil |
+| great_bear | The Hollow Peak | Earth / Tectonic | 2.86 m high on all fours, 4.95 m upright |
+| dire_wolf | The Frozen Maw | Ice / Frost | 3.39 m overall height, 5.68 m length |
+| elder_komodo | The Ashen Crucible | Fire & Venom | 2.34 m high, 7.80 m long |
+| roc | The Eye of the Tempest | Lightning & Wind | 2.30 m foot to crown, 6.40 m wingspan |
+| world_serpent | The Sunken Trench | Water / Abyssal Tide | 2.26 m high, 4.25 × 4.80 m coiled footprint |
 
-The wolf's ears and ice rise above its shoulder. The serpent uses a 168 m curved axial path plus a 12 m head. Its bounding box measures the footprint of the coil.
+These are rest-pose mesh bounds at LOD0 in metres, including the monitor’s tongue.
+For a 1.80 m observer use a 1.66 m eye line. The front underside of the
+monitor’s lower jaw sits at that height. Its eyes are at 2.16 m. The wolf
+looks out from 2.45 m and the bear from 2.38 m on all fours or 4.47 m upright.
+The alert posture moves the neck and skull together with their bind joints,
+leaving the feet planted. The generator’s wolf height input precedes the neck lift.
+Test both eyes and the monitor’s lower jaw on all five tiers before approval.
+The Roc’s frame is measured from its feet to the top of the skull.
+The outer wing reach is set independently of body height. The raised
+tips reach 2.81 m and fine crown feathers may extend 3 cm above the skull.
+The serpent's dimensions describe the folded pose only. Each asset uses a uniform conversion from sculpt space,
+including skin, bind matrices and animation offsets. Both bear poses use
+the same scale. Regenerate them together in the order in the generator.
+Do not apply the old preview multipliers to the new files.
 
 ## Installation and review
 
-Keep the whole folder at `res://modules/beast-kings/` including the import settings and import script. The Ironclad client catalog lists `res://modules/beast-kings/manifest.json`. For a standalone Godot art review, import the project and open any GLB as an inherited scene. The Godot editor import hook and runtime provider use the same hide material settings and external 2K textures. Keep the whole module together when inspecting it. Raw GLBs include vertex paint, emissive material, UVs and skinning.
+Keep the whole folder at `res://modules/beast-kings/` including the import settings and import script. The Ironclad client catalog lists `res://modules/beast-kings/manifest.json`. For a standalone Godot art review, import the project and open any GLB as an inherited scene. The Godot editor import hook and runtime provider use the same hide material settings and external 2K textures. Keep the whole module together when inspecting it. Raw GLBs include vertex paint, non-emissive pigment, UVs and skinning.
 
 In Ironclad, request the enabled provider with capability `beast_king_models` and call `create_model("roc")` or another key above. The caller owns the returned instance and releases it with its scene. No meshes load at module enable. Unknown keys and disabled providers return null. Disable through the module manager or remove the catalog entry and pack together at a restart boundary.
 
@@ -25,12 +37,17 @@ These are visual studies only. They do not add collision, AI, drops, quests or l
 
 | Rest pose | LOD0 triangles | Joints |
 |---|---:|---:|
-| Bear | 199,960 | 150 |
-| Reared Bear | 199,992 | 150 |
-| Wolf | 199,994 | 150 |
-| Komodo | 199,994 | 180 |
-| Roc | 199,996 | 250 |
-| Serpent | 199,980 | 300 |
+| Bear | 199,998 | 40 |
+| Reared Bear | 199,978 | 40 |
+| Wolf | 199,992 | 45 |
+| Komodo | 199,964 | 42 |
+| Roc | 199,984 | 44 |
+| Serpent | 199,976 | 44 |
+
+The simplified rigs retain primary anatomical chains, jaw, breathing
+and muscle drivers. Wing feathers move with the wing. The serpent uses
+37 axial controls. The previous 150–300 joint skeletons are incompatible
+with this set. Update every mesh tier and rest animation together.
 
 Each LOD uses four skin influences per vertex. Articulated chains include the spine, jaws, limbs and species-specific tail, wings or coils. Secondary controls follow the nearest primary driver. The breathing test covers small displacements only. Large motion such as a dive or uncoiling needs a separate skinning review.
 
@@ -58,7 +75,7 @@ Keep `res://scripts/mesh_detail.gd` and `res://scripts/mesh_budgets.json` with t
 
 ### Facial anatomy and materials
 
-Each tier now has three surfaces. Plain vertex paint uses textured hide, a leading `!` in the generator marks luminous veins and irises, and `@` selects low-roughness non-emissive enamel for moist tissue, teeth and beaks. This adds one draw per visible King per material pass. Keep the ordering stable when regenerating. At long range the simplifier retains a representative of each surface while omitting small details. The Kings have contoured lids, pupil shapes and layered brows. Mammal whiskers grow from short-haired muzzle pads. The serpent has overlapping labial plates. The monitor has a continuous upper lip and short recurved teeth.
+Each tier now has three surfaces. Plain vertex paint uses textured hide, a leading `!` in the generator marks matte pigment and irises, and `@` selects low-roughness non-emissive enamel for moist tissue, teeth and beaks. This adds one draw per visible King per material pass. Keep the ordering stable when regenerating. At long range the simplifier retains a representative of each surface while omitting small details. The Kings have contoured lids, pupil shapes and layered brows. Mammal whiskers grow from short-haired muzzle pads. The serpent has overlapping labial plates. The monitor has a continuous upper lip and short recurved teeth.
 
 ### Anatomy and rest motion in 0.5.0
 
@@ -66,7 +83,7 @@ The bear and wolf have shaped hocks, Achilles tendons, forearms and lateral thig
 
 The deterministic material generator uses periodic coordinates for the 2048 px textures. Pelt includes long guard hairs, feathers have split vanes, and staggered scutes have raised keels. Each family now has an additional single-channel roughness texture. Profile residency on target phones before increasing the mobile cap.
 
-[Godot Compatibility render sheet](../../../../docs/creature-anatomy.jpg) includes all six King poses with a 1.8 m player and selected fauna at independent camera scales. The fauna are frozen at the contraction test extreme.
+Historical [Godot Compatibility render sheet](../../../../docs/creature-anatomy.jpg) includes all six King poses with a 1.8 m player and selected fauna at independent camera scales. The fauna are frozen at the contraction test extreme.
 
 ### Maximum close-up detail in 0.6.0
 

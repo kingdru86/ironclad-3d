@@ -46,24 +46,24 @@ func run():
 		var target_close := int(policy.king_close.get(Pack.MODELS[key],policy.triangles.king[0]))
 		check(triangles<=target_close and triangles>=target_close*0.99,key+" close-up budget")
 		check(triangles>=150000 and triangles<=200000 and part.mesh.get_surface_count()==3,key+" budget")
-		match key:
-			"great_bear": check(is_equal_approx(size.y,30.0),key)
-			"great_bear_reared": check(is_equal_approx(size.y,55.0),key)
-			"dire_wolf": check(is_equal_approx(size.x,50.0),key)
-			"elder_komodo": check(is_equal_approx(size.y,16.0) and is_equal_approx(size.x,65.0),key)
-			"roc": check(is_equal_approx(size.y,40.0) and is_equal_approx(size.z,120.0),key)
-			"world_serpent": check(size.z<70.0 and size.z>50.0,"coiled pose")
+		# Long animals are compared by length. All silhouettes fit below
+		# the roof and within a 8 m horizontal envelope.
+		var measured := {"great_bear":2.86,"great_bear_reared":4.95,"dire_wolf":3.39,
+			"elder_komodo":7.8,"roc":6.4,"world_serpent":4.8}
+		var axis := 0 if key=="elder_komodo" else (2 if key in ["roc","world_serpent"] else 1)
+		check(absf(size[axis]-measured[key])<.01,key+" metric silhouette")
+		check(size.y<=4.96 and size[size.max_axis_index()]<8.0 and size[axis]>1.8,key+" house envelope")
 		print(key," ",size," ",triangles," triangles")
 		root.add_child(model)
 		var rig: Skeleton3D = model.get_node("Skeleton3D")
 		var detail = model.get_node("Detail")
 		detail.set_process(false)
-		var expected := int({"roc":250,"elder_komodo":180,"world_serpent":300}.get(key,150))
+		var expected := int({"roc":44,"elder_komodo":42,"world_serpent":44,"dire_wolf":45}.get(key,40))
 		check(rig.get_bone_count()==expected and part.skin.get_bind_count()==expected,key+" rig")
 		var player: AnimationPlayer = model.get_node("AnimationPlayer")
 		var jaw := rig.find_bone("Jaw0")
 		player.advance(0.0)
-		var anchor := rig.find_bone("Coil245" if key=="world_serpent" else ("KeelL" if key=="roc" else "RibL"))
+		var anchor := rig.find_bone("Coil31" if key=="world_serpent" else ("KeelL" if key=="roc" else "RibL"))
 		check(anchor>=0,key+" muscle control")
 		var relaxed := rig.get_bone_pose_position(anchor)
 		var before := rig.get_bone_global_pose(jaw)
@@ -77,6 +77,35 @@ func run():
 				detail.request_tier(tier)
 				await process_frame
 			check(detail.level==tier,key+" tier "+str(tier))
+			# Check the actual gaze and jaw landmarks at every mesh tier.
+			if key in ["great_bear","great_bear_reared","dire_wolf","elder_komodo"]:
+				var eyes: PackedVector3Array = part.mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]
+				var gaze := Vector3.ZERO
+				var left := false
+				var right := false
+				for point in eyes:
+					gaze += point
+					left = left or point.z < 0
+					right = right or point.z > 0
+				var expected_y := {"great_bear":2.38,"great_bear_reared":4.47,"dire_wolf":2.45,"elder_komodo":2.16}
+				check(left and right and absf(gaze.y/eyes.size()-expected_y[key])<.02,key+" eye line "+str(tier))
+			if key=="roc":
+				# Sample the crown, excluding the swept primary feathers.
+				# Fine plumage can stand up to 3 cm above the skull.
+				var crown := -INF
+				var reach := 0.0
+				for point in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					if point.x>.14 and absf(point.z)<.31:
+						crown = maxf(crown,point.y)
+					reach = maxf(reach,absf(point.z))
+				check(absf(crown-2.30)<.03,"Roc foot to crown "+str(tier))
+				check(absf(reach-3.20)<.01,"Roc wing reach "+str(tier))
+			if key=="elder_komodo":
+				var chin := INF
+				for point in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					if point.x>2.79 and point.x<2.94:
+						chin = minf(chin,point.y)
+				check(absf(chin-1.66)<.02,"Komodo lower jaw at human eye level "+str(tier))
 			var count := 0
 			var active := {}
 			for surface in part.mesh.get_surface_count():
@@ -118,7 +147,8 @@ func run():
 			var target := int([triangles,75000,35000,15000,5000][tier])
 			check(abs(count-target)<target*.04,key+" triangle budget "+str(tier))
 			check(part.get_active_material(0).normal_enabled,key+" relief")
-			check(part.mesh.get_surface_count()==3,key+" hide, glow and enamel")
+			check(part.mesh.get_surface_count()==3,key+" hide, pigment and enamel")
+			check(not part.get_active_material(1).emission_enabled,key+" non-emissive pigment")
 			var enamel := part.get_active_material(2) as StandardMaterial3D
 			check(enamel != null and enamel.roughness < 0.3 and not enamel.emission_enabled and enamel.vertex_color_use_as_albedo,key+" polished surface")
 			check(rig==model.get_node("Skeleton3D"),key+" same skeleton")

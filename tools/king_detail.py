@@ -3,7 +3,7 @@ import numpy as np
 from scipy.ndimage import map_coordinates
 
 
-def budgets(parts, target):
+def budgets(parts, target, keep_eyes=False):
     # Weight larger contours by area. Keep the primary silhouette even at LOD4.
     counts = np.array([[len(p[0])//p[4],p[4]] for p in parts])
     size = np.array([np.linalg.norm(np.ptp(p[0],axis=0)) for p in parts])
@@ -17,6 +17,8 @@ def budgets(parts, target):
         for i in range(3):
             for op in (np.argmax,np.argmin):
                 active[op([p[0][:,i][op(p[0][:,i])] for p in parts])]=True
+        if keep_eyes:
+            active |= np.array([p[3]==1 for p in parts])
         for material in (1,2):
             active[max((i for i,p in enumerate(parts) if p[3]==material),key=size.__getitem__)]=True
     low, high = .01, 10.

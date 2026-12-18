@@ -14,6 +14,8 @@ class Rig:
         lengths = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
         points = np.stack([np.interp(np.linspace(0, lengths[-1], count), lengths, a)
                            for a in np.asarray(path).T], axis=1)
+        if count == len(path):
+            points = path
         ids = []
         for i, p in enumerate(points):
             parent = self.add(name+str(i), p, parent)
@@ -28,70 +30,60 @@ class Rig:
         reared = name == 'GreatBearReared'
         if self.snake:
             spine = parts[0][0].reshape(-1, 20, 3).mean(1)
-            self.chain('Coil', spine[::-1], -1, 288)
+            self.chain('Coil', spine[::-1], -1, 37)
             # Differential translations keep the head and tail stationary.
             prev = np.zeros((9,3))
-            for i in range(213,280):
-                t = (i-213)/66
+            for i in range(26,36):
+                t = (i-26)/9
                 lateral = np.cross(self.points[i+1]-self.points[i-1],[0,1,0])
                 lateral /= np.linalg.norm(lateral)
                 wave = np.sin(np.linspace(0,2*np.pi,9)-5*t)-np.sin(-5*t)
                 shift = .38*np.sin(np.pi*t)**2 * wave[:,None]*lateral
                 self.flex[i] = shift-prev
                 prev = shift
-            self.chain('Skull', [(1, 0, 0), (6, .6, 0), (11, .6, 0)], 287, 5)
-            self.chain('Jaw', [(4, -1.6, 0), (10, -1.6, 0)], 290, 3)
+            self.chain('Skull', [(1, 0, 0), (6, .6, 0), (11, .6, 0)], 36, 3)
+            self.chain('Jaw', [(4, -1.6, 0), (10, -1.6, 0)], 38, 2)
             for s, side in [(-1,'R'), (1,'L')]:
-                self.add('Eye'+side, (7.3, 1.9, 4.3*s), 290)
-                self.add('Crest'+side, (2, 2, 5*s), 289)
-            assert len(self.points)==300
+                self.add('Eye'+side, (7.3, 1.9, 4.3*s), 38)
+
         else:
             if name=='Roc':
-                target = 250
-                spine = self.chain('Spine', [(-9,10,0), (1,18,0), (6,26,0)], -1, 13)
+                spine = self.chain('Spine', [(-9,10,0), (1,18,0), (6,26,0)], -1, 7)
                 head = (7,28,0)
                 for s, side in [(-1,'R'),(1,'L')]:
                     wing = self.chain('Wing'+side, [(0,20,s*4), (-3,23,s*16), (3,26,s*30),
-                                                    (-3,30,s*46)], spine[7], 19)
-                    leg = self.chain('Leg'+side, [(1,14,s*4), (2,9,s*4), (0,6,s*4), (3,2,s*5)], spine[3], 8)
+                                                    (-3,30,s*46)], spine[3], 7)
+                    leg = self.chain('Leg'+side, [(1,14,s*4), (2,9,s*4), (0,6,s*4), (3,2,s*5)], spine[1], 4)
                     for i in range(-1,2):
                         self.add('Talon'+side+str(i+1),(6,1,s*5+i*2),leg[-1])
-                    for part in parts:
-                        if part[4] != 7 or len(part[0])!=35 or part[0][:,2].mean()*s<=0:
-                            continue
-                        rings = part[0].reshape(5,7,3).mean(1)
-                        parent = min(wing, key=lambda k: np.linalg.norm(self.points[k]-rings[0]))
-                        self.add('Feather'+side+str(len(self.names)), rings[2], parent)
             elif name=='ElderKomodo':
-                target = 180
-                spine = self.chain('Spine', [(-6,5,0),(6,6,0),(16,8,0)],-1,18)
-                self.chain('Tail',[(-7,5,0),(-22,2,-2),(-30,1,2),(-36,1,4)],0,32)
+                spine = self.chain('Spine', [(-6,5,0),(6,6,0),(16,8,0)],-1,7)
+                self.chain('Tail',[(-7,5,0),(-22,2,-2),(-30,1,2),(-36,1,4)],0,8)
                 head=(19,8,0)
                 for s,side in [(-1,'R'),(1,'L')]:
                     for e,label in [(-1,'Hind'),(1,'Fore')]:
                         x=2+e*7
                         self.chain(label+side,[(x,6,s*3),(x-2*e,4,s*8),(x-2*e,2,s*9),
-                                               (x+2,1,s*9)],spine[1 if e<0 else 12],10)
+                                               (x+2,1,s*9)],spine[1 if e<0 else 5],4)
             else:
-                target = 150
                 path = [(-9,14,0),(-7,25,0),(-5,36,0),(0,44,0)] if reared else [
                     (-11,16,0),(-4,17,0),(7,17,0),(12,20,0)]
-                spine=self.chain('Spine',path,-1,18)
+                spine=self.chain('Spine',path,-1,7)
                 head=(2,45,0) if reared else (14,21,0)
                 if name=='DireWolf':
-                    self.chain('Tail',[(-13,18,0),(-18,16,0),(-21,10,1),(-28,6,3)],0,13)
+                    self.chain('Tail',[(-13,18,0),(-18,16,0),(-21,10,1),(-28,6,3)],0,5)
                 for s,side in [(-1,'R'),(1,'L')]:
                     z=s*(4.6 if name=='DireWolf' else 5.2)
-                    self.chain('Hind'+side,[(-10,16,z),(-8,10,z),(-12,6,z),(-10,2,z),(-7,1,z)],0,10)
+                    self.chain('Hind'+side,[(-10,16,z),(-8,10,z),(-12,6,z),(-10,2,z),(-7,1,z)],0,5)
                     x=8+s*1.8
                     fore=[(-6,39,8*s),(-1,33,10*s),(4,31,11*s),(12,34,12*s)] if reared else [
                         (7,19,z),(6,10,z),(x,4,z),(x,2,z),(x+3,1,z)]
-                    self.chain('Fore'+side,fore,spine[12],10)
+                    self.chain('Fore'+side,fore,spine[5],5)
                     self.add('Ear'+side,np.array(head)+[-1,4,3.5*s],spine[-1])
             skull=self.add('Skull',head,spine[-1])
-            self.chain('Muzzle',[np.array(head)+[2,0,0],np.array(head)+[7,0,0]],skull,4)
-            self.chain('Jaw',[np.array(head)+[2,-2,0],np.array(head)+[6,-2,0]],skull,3)
-            # Secondary mantle, haunch and plate controls. Place each on a distinct
+            self.chain('Muzzle',[np.array(head)+[2,0,0],np.array(head)+[7,0,0]],skull,2)
+            self.chain('Jaw',[np.array(head)+[2,-2,0],np.array(head)+[6,-2,0]],skull,2)
+            # Secondary rib, shoulder and haunch controls. Place each on a distinct
             # patch of the sculpt, parented to its nearest anatomical driver.
             primary = cKDTree(self.points)
             # Paired sliding anchors share the existing secondary joint budget.
@@ -111,14 +103,7 @@ class Rig:
                     lag = .34*j
                     pulse = np.sin(np.linspace(0,2*np.pi,9)-lag)+np.sin(lag)
                     self.flex[index] = pulse[:,None]*np.array(delta)*mirror
-            candidates = np.concatenate([p[0][::3] for p in parts if not p[3]])
-            dist = cKDTree(self.points).query(candidates)[0]
-            while len(self.points)<target:
-                k = np.argmax(dist)
-                p = candidates[k]
-                self.add('Surface'+str(len(self.points)), p, int(primary.query(p)[1]))
-                dist=np.minimum(dist,np.linalg.norm(candidates-p,axis=1))
-            assert len(self.points)==target
+        assert 25 <= len(self.points) <= 45
         self.points=np.array(self.points)
         self.tree=cKDTree(self.points)
 
@@ -126,8 +111,8 @@ class Rig:
         dist, indices = self.tree.query(vertices,k=5)
         if self.monitor:
             # The loose hide sits far above the central joints. Include the
-            # closest axial driver in the thorax blend under the dorsal plates.
-            axial = np.arange(19)  # spine and base of the tail
+            # closest axial driver in the thorax blend below the dorsal ridge.
+            axial = np.arange(8)  # spine and base of the tail
             mask = (vertices[:,0]>-10)&(vertices[:,0]<14)&(abs(vertices[:,2])<3.5)
             d,j = cKDTree(self.points[axial]).query(vertices[mask])
             d *= .56

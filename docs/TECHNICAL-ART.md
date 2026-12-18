@@ -168,14 +168,12 @@ references only. Do not enlarge the player to match existing buildings.
   Match cycle duration to stride length divided by speed.
   Use species-specific footfall order, contact duration and gait transitions.
 
-## Existing art to review
+## Creature scale review
 
-The current Beast King pack uses 150 joints for the bear and wolf, 180 for the
-Komodo, 250 for the Roc and 300 for the serpent. Lower mesh tiers retain those
-skeletons. A mobile rig with up to 45 bones reduces the number of transforms
-but requires new weights, animation retargeting and deformation tests. Keeping
-the existing rigs preserves the motion and carries the full bone cost on phones.
-Obtain owner approval before rebuilding rigs or making a boss exception.
-
-The 4 m upright bear and companion scale studies remain proposals. Inspect the existing luminous markings and decorative
-spikes during art review. This standard does not change shipped models.
+Keep Kings larger than a 1.80 m human and smaller than a building.
+Compare the upright bear by height, the monitor by length, the Roc by
+foot-to-crown height and wingspan independently and the coiled serpent by its occupied footprint. See the
+[King pack](../godot/next/modules/beast-kings/README.md) for dimensions,
+rest poses and rig counts. Check each tier in the same scene at unit
+scale. The temporary model comparison beside Old Mill Cellar is an
+art review only. It does not change encounter locations or hitboxes.
