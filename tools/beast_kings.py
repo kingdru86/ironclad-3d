@@ -1,6 +1,6 @@
 """Build original, metre-scale Y-up GLBs. Requires numpy and scipy."""
 from pathlib import Path
-from king_rigs import Rig
+from king_rigs import Rig, monitor_leg
 from king_detail import budgets, refine, groom
 from math import sin, cos, pi
 import struct
@@ -80,8 +80,7 @@ def alert_pose(points, name, wing_ratio):
         return result
     # Raise the neck between the shoulder girdle and the skull. Keep feet
     # planted, lifting both jaws and the skull together. Values in sculpt space.
-    profile = {'ElderKomodo': (3, 16, 1.6, 5, 7.94),
-               'GreatBear': (-1, 11, 10, 16, 2.45),
+    profile = {'GreatBear': (-1, 11, 10, 16, 2.45),
                'DireWolf': (2, 11, 11, 16, 1.82)}
     if name not in profile:
         return points
@@ -196,7 +195,15 @@ def export(name,level,geometry,rig,floor,scale,target,wing_ratio):
             if hot != glow:
                 continue
             # Split the UV wrap while keeping the geometric normal continuous.
-            if sides:
+            if rig.monitor and points is geometry[1][0]:
+                # The monitor's upper jaw is capped at the nose. Unroll its
+                # cross sections as concentric circles to avoid a UV starburst.
+                angle = np.arange(sides)*2*pi/sides
+                rings = points.reshape(-1,sides,3)
+                lengths = np.linalg.norm(np.diff(rings,axis=0),axis=2).mean(1)
+                radii = .18 + np.cumsum(np.r_[lengths,0][::-1])[::-1]
+                uv = (radii[:,None,None]*np.c_[np.cos(angle),np.sin(angle)]/10.5).reshape(-1,2)
+            elif sides:
                 seam = np.arange(0,len(points),sides)
                 mask = np.ptp(tris%sides,axis=1)>sides/2
                 edge = tris[mask]
@@ -221,7 +228,7 @@ def export(name,level,geometry,rig,floor,scale,target,wing_ratio):
             continue
         v, f = np.vstack(vertices), np.vstack(faces)
         indices, weights = rig.weights(v/scale+[0,floor,0])
-        if name in ("GreatBear","DireWolf","ElderKomodo","Roc"):
+        if name in ("GreatBear","DireWolf","Roc"):
             v = (alert_pose(v/scale+[0,floor,0],name,wing_ratio)-[0,floor,0])*scale
         used.update(np.unique(indices[weights>.0001]))
         total += len(f)
@@ -466,9 +473,10 @@ def serpent_head(x, y, scale):
 
 
 def monitor_head():
+    start = len(parts)
     # Swept brow, flat crown, deep jaw hinge and blunt, narrowing snout.
     # The eyelids and lips are separate contours so that the jaw can flex.
-    skin='645441/9b805d'
+    skin='7b705c/988364'
     sweep([(13,8.55,0,2.35,2.6),(16,9.2,0,3.22,3.69),(18,9.57,0,2.91,3.84),
            (20,9.71,0,2.44,3.51),(22,9.44,0,1.87,2.9),(24.5,9.22,0,1.55,2.42),
            (25.8,9.06,0,1.18,1.89),(26.36,8.96,0,.77,1.07),
@@ -495,7 +503,7 @@ def monitor_head():
         oval(16.86,9.62,s*3.68,.38,.5,.12,'241d19',10)
         oval(20.86,10.47,s*2.96,.91,.56,.43,'2d241f',14)
         oval(21.07,10.51,s*3.17,.51,.375,.32,'!e98d27',14)
-        oval(21.21,10.50,s*3.422,.205,.241,.113,'@110e0b',10)
+        oval(21.21,10.50,s*3.422,.238,.235,.113,'@110e0b',10)
         oval(21.34,10.59,s*3.503,.055,.05,.047,'@fff7ce',8)
         for lid in [-1,1]:
             sweep([(19.95,10.43,s*3.37,.045),(20.62,10.49+lid*.34,s*3.39,.122),
@@ -504,53 +512,79 @@ def monitor_head():
                (20.85,11.04,s*2.96,.33),(22.23,10.54,s*2.46,.12)],skin,12)
         oval(25.08,9.83,s*1.89,.54,.29,.23,'8d7654',10)
         oval(25.22,9.89,s*2.04,.325,.144,.13,'241a14',10)
-        for i in range(9):
-            x=24.68-.63*i
-            z=(1.92+.247*(24.8-x))*s
-            spike((x,8.01,z),(x-.14,7.56+.085*sin(2*i),z*.97),.116,ivory,n=8)
-    sweep([(24.6,7.59,0,.17,.36),(26.52,7.60,0,.12,.3),(28.9,7.22,0,.10,.22)],
-          '@553142/b67b78',10)
+    # The small serrated teeth are enclosed by the lips in this pose.
+    sweep([(24.6,7.59,0,.14,.33),(26.52,7.6,0,.12,.25),(29.1,7.39,0,.09,.18)],
+          '@b58c86/d6aaa1',10)
     for s in [-1,1]:
-        spike((28.72,7.23,0),(30.7,7.01,s*.81),.105,'@a86764',bend=(0,-.23,s*.05),flat=.65)
+        spike((29,7.4,0),(31.03,7.01,s*.74),.091,'@c99a93',bend=(0,-.13,s*.05),flat=.7)
+    # A monitor has a compact wedge-shaped skull. Keep the tongue, lips,
+    # eyelids and mandible on the same local transform as the cranium.
+    for points, *_ in parts[start:]:
+        points[:] = (points-[26.57,6.3,0])*[.785,.795,.795]+[27.2,14.315,0]
+
+
+def monitor_limb(s, fore, skin):
+    base, bend, wrist, palm = monitor_leg(s,fore)
+    # A receding elbow opposes a forward knee. The forearm returns
+    # forwards and the hind ankle folds back against the long metatarsus.
+    upper = .5*(base+bend)+[.1,.34,.24*s]
+    lower = .57*bend+.43*wrist+[.03,.08,.28*s]
+    bulk = 1 if fore else 1.22
+    sweep([(*base,1.31*bulk,1.17*bulk), (*upper,1.99*bulk,1.82*bulk),
+           (*bend,1.58,1.56), (*lower,1.54,1.45), (*wrist,1.02,.93),
+           (*palm,.56,.68)],skin,16,4,axis=(1,0,0))
+    oval(*palm,1.35,.59,1.24,skin,14)
+    # Digit IV is longest. A wider fan on the rear foot carries the weight.
+    for toe, length in enumerate([1.54,2.12,2.59,2.84,1.84]):
+        a = (toe-2)*.31+(.13 if fore else .57)
+        d = A([cos(a),0,s*sin(a)])
+        root = palm+[.49,-.12,(toe-2)*.37*s]
+        tip = root+length*d
+        tip[1] = .362
+        knuckle = root*.41+tip*.59
+        knuckle[1] = .46
+        sweep([(*root,.38),(*knuckle,.293),(*tip,.199)], skin,9,3,axis=(0,1,0))
+        spike(tip-d*.08,tip+d*.59-[0,.31,0],.20,'@483b2d/201f1b',(0,.14,0))
 
 
 def komodo():
-    skin='494136/837556'
-    sweep([(-36,1,4,.11),(-30,1.3,2,1),(-22,2,-2,2),(-15,3.3,-1,3.06,2.98),
-           (-10,4.9,0,3.8,4),(-3,5.65,0,4.75,5.57),(4,5.94,0,4.86,5.87),
-           (9,6.45,0,4.36,5.29),(12,7.17,0,3.72,4.23),(15,8.26,0,3.27,3.33),
-           (18,9.1,0,2.91,3.27)],skin,32,9,grain=.027)
-    # Countershading and broken ochre bands live in the paint, not the light.
-    body=parts[0][0].reshape(-1,32,3)
+    rng.bit_generator.state = np.random.default_rng(713).bit_generator.state
+    skin='635a4c/8a7a63'
+    # Sculpt the alert posture directly. Axial sections progress from a
+    # ground-hugging tail to a load-bearing chest and a tapered, oblique neck.
+    sweep([(-36,.54,4,.09),(-31,1,1,.82,.74),(-25,1.85,-2,1.64,1.38),
+           (-19,2.82,-2.25,2.58,2.22),(-14,4.08,-1.0,3.34,3.04),
+           (-10,5.45,-.21,3.85,3.77),(-7,6.38,0,4.28,4.63),
+           (-2,7.05,0,5.12,5.48),(2,7.65,0,5.23,5.56),
+           (5.5,8.74,0,4.99,5.17),(7.7,9.74,0,4.76,4.68),
+           (10.4,11.43,0,4.1,3.81),(13.2,13.28,0,3.45,3.02),
+           (16.3,14.98,0,3.06,2.72),(18.6,15.79,0,2.68,2.58),
+           (20.6,15.97,0,2.04,2.25)],skin,40,8,grain=.021,skull=True)
+    body=parts[0][0].reshape(-1,40,3)
     rgb=parts[0][2].reshape(body.shape)
     x,y,z=body.transpose(2,0,1)
-    dorsal=np.cos(np.arange(32)*pi/16)
+    # With +X as the spine tangent and +Z as the sweep reference, the
+    # first vertex of each ring lies on the ventral surface.
+    dorsal=-np.cos(np.arange(40)*pi/20)
     bands=np.sin(x*1.32+1.43*np.sin(z*.68)+.38*y)
-    rgb*=np.clip(1-.39*dorsal+.13*bands+.11*np.sin(4*x+y*3+z),.48,1.66)[:,:,None]
-    # Skin gathers beneath the throat and creases where the neck turns.
-    neck=np.exp(-((x-13)/3.9)**2)
-    fold=np.sin(4.3*x-1.1*y+.51*np.cos(2*y)+.45*z)
-    z*=1+.062*neck*fold
-    y-=np.clip(-dorsal,0,1)**2*neck*(1.52+.28*fold)
-    rgb*=1+(.18*neck*fold)[:,:,None]
-    flank=np.exp(-((x-1)/8.7)**2-((y-4.9)/1.19)**2)
-    z*=1+.047*flank*np.sin(y*5.14+.45*x)
+    rgb*=np.clip(1-.31*dorsal+.11*bands+.09*np.sin(4*x+y*3+z),.55,1.56)[:,:,None]
+    neck=np.exp(-((x-13.9)/4.2)**2)
+    fold=np.sin(3.25*x+1.4*y+.38*np.cos(2*y)+.34*z)
+    # Two curved creases under the jaw blend into the throat sac.
+    throat=np.exp(-((x-16.68)/2.25)**2)
+    ventral=np.clip(-dorsal,0,1)
+    z*=1+.039*neck*fold+.065*throat*np.sin(4.8*y-2.3*x)*ventral
+    y-=throat*ventral**3*(.92+.175*np.cos(z*4.8))
+    y-=np.clip(-dorsal,0,1)**2*neck*(.48+.13*fold)
+    rgb*=1+(.082*neck*fold-.18*throat)[:,:,None]
+    flank=np.exp(-((x+.6)/8.1)**2-((y-6.36)/1.2)**2)
+    z*=1+.031*flank*np.sin(y*5.14+.45*x)
+    # Let the rib cage narrow between the two girdles.
+    z*=1-.085*np.exp(-((x+3.65)/2.6)**2)
     monitor_head()
-    for s in [-1,1]:
-        for end in [-1, 1]:
-            x = 2+end*7
-            sweep([(x,6,s*3,2.2),(x-end,5,s*6,2.64,2.24),(x-2*end,4,s*8,1.97),
-                   (x-2*end,2.8,s*9,1.68,1.45),(x-.8*end,1.6,s*9,1.12),
-                   (x+1, 1, s*9, 1)], skin, 12, 3, axis=(0, 1, 0))
-            oval(x+1.65,1,s*9,1.67,.71,1.56,skin)
-            for toe in range(-2,3):
-                reach = 3.55-.26*toe**2-.17*toe
-                sweep([(x+1,1,s*(9+toe*.45),.47),(x+reach,.61,s*(9+toe*.91),.33),
-                       (x+reach+.81,.39,s*(9+toe*1.22),.18)],skin,8)
-                spike((x+reach+.63,.4,s*(9+toe*1.15)),(x+reach+1.36,.15,s*(9+toe*1.31)),.23,'@342626/afa27a',(0,.17,0))
-    # Low, irregular granular strip inside the dorsal skin. Keep the
-    # natural outline from the shoulder through the tail.
-    y += .065*np.maximum(dorsal,0)**8*np.sin(5*x+3*z)
+    for side in [-1,1]:
+        for fore in (False,True):
+            monitor_limb(side,fore,skin)
     save('ElderKomodo')
 
 

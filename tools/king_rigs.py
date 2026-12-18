@@ -3,6 +3,15 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
+def monitor_leg(s, fore):
+    """Shared shoulder/hip, elbow/knee, wrist/ankle and palm centres."""
+    if fore:
+        return np.array([(7,9.1,3.45*s), (4.7+.53*s,5.31,7.15*s),
+                         (8.55+1.4*s,1.47,8.06*s), (9.74+1.4*s,.76,8.42*s)])
+    return np.array([(-6.6,6.36,3.2*s), (-3.93-.53*s,4.3,7.27*s),
+                     (-7.2-1.19*s,1.6,8.15*s), (-6.48-1.19*s,.77,8.91*s)])
+
+
 class Rig:
     def add(self, name, p, parent=-1):
         self.names.append(name)
@@ -57,14 +66,13 @@ class Rig:
                     for i in range(-1,2):
                         self.add('Talon'+side+str(i+1),(6,1,s*5+i*2),leg[-1])
             elif name=='ElderKomodo':
-                spine = self.chain('Spine', [(-6,5,0),(6,6,0),(16,8,0)],-1,7)
-                self.chain('Tail',[(-7,5,0),(-22,2,-2),(-30,1,2),(-36,1,4)],0,8)
-                head=(19,8,0)
+                spine = self.chain('Spine', [(-7,6.4,0),(-2,7.2,0),(3,8,0),(7,9.4,0),
+                                            (11,11.85,0),(14.5,14.16,0),(18,15.73,0)],-1,7)
+                self.chain('Tail',[(-8,6,0),(-16,3.5,-1.5),(-25,1.85,-2),(-31,1,1),(-36,.55,4)],0,8)
+                head=(19.3,16.03,0)
                 for s,side in [(-1,'R'),(1,'L')]:
-                    for e,label in [(-1,'Hind'),(1,'Fore')]:
-                        x=2+e*7
-                        self.chain(label+side,[(x,6,s*3),(x-2*e,4,s*8),(x-2*e,2,s*9),
-                                               (x+2,1,s*9)],spine[1 if e<0 else 5],4)
+                    for fore,label in [(False,'Hind'),(True,'Fore')]:
+                        self.chain(label+side,monitor_leg(s,fore),spine[3 if fore else 0],4)
             else:
                 path = [(-9,14,0),(-7,25,0),(-5,36,0),(0,44,0)] if reared else [
                     (-11,16,0),(-4,17,0),(7,17,0),(12,20,0)]
@@ -82,15 +90,18 @@ class Rig:
                     self.add('Ear'+side,np.array(head)+[-1,4,3.5*s],spine[-1])
             skull=self.add('Skull',head,spine[-1])
             self.chain('Muzzle',[np.array(head)+[2,0,0],np.array(head)+[7,0,0]],skull,2)
-            self.chain('Jaw',[np.array(head)+[2,-2,0],np.array(head)+[6,-2,0]],skull,2)
+            if self.monitor:
+                self.chain('Jaw',[(19.55,15.12,0),(24.87,14.94,0)],skull,2)
+            else:
+                self.chain('Jaw',[np.array(head)+[2,-2,0],np.array(head)+[6,-2,0]],skull,2)
             # Secondary rib, shoulder and haunch controls. Place each on a distinct
             # patch of the sculpt, parented to its nearest anatomical driver.
             primary = cKDTree(self.points)
             # Paired sliding anchors share the existing secondary joint budget.
             zones = {
                 'Roc': [('Keel',(5,16,3),(.19,-.16,.32)),('Pectoral',(2,20,6),(.11,.14,.31))],
-                'ElderKomodo': [('Rib',(3,6,5.8),(0,-.05,.28)),('Shoulder',(9,5,5),(.13,.09,.19)),
-                                ('Thigh',(-4,5,6),(-.08,.08,.13))],
+                'ElderKomodo': [('Rib',(2,7.7,5.4),(0,-.05,.24)),('Shoulder',(7.7,9.1,4.4),(.13,.09,.17)),
+                                ('Thigh',(-5.3,5.2,6),(-.08,.08,.13))],
                 'GreatBearReared': [('Rib',(-3,31,8),(.24,0,.38)),('Shoulder',(-4,37,10),(.13,.24,.24)),
                                     ('Thigh',(-10,14,9),(-.1,.08,.16))]
             }.get(name,[('Rib',(2,16,6),(.06,-.19,.32)),('Shoulder',(7,17,8),(.22,.19,.24)),

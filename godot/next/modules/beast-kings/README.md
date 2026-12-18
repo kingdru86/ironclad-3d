@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.11.0
+# The Five Beast Kings • 0.11.1
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -6,13 +6,13 @@ Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. 
 |---|---|---|---|
 | great_bear | The Hollow Peak | Earth / Tectonic | 2.86 m high on all fours, 4.95 m upright |
 | dire_wolf | The Frozen Maw | Ice / Frost | 3.39 m overall height, 5.68 m length |
-| elder_komodo | The Ashen Crucible | Fire & Venom | 2.34 m high, 7.80 m long |
+| elder_komodo | The Ashen Crucible | Fire & Venom | 2.20 m high, 7.80 m long |
 | roc | The Eye of the Tempest | Lightning & Wind | 2.30 m foot to crown, 6.40 m wingspan |
 | world_serpent | The Sunken Trench | Water / Abyssal Tide | 2.26 m high, 4.25 × 4.80 m coiled footprint |
 
 These are rest-pose mesh bounds at LOD0 in metres, including the monitor’s tongue.
 For a 1.80 m observer use a 1.66 m eye line. The front underside of the
-monitor’s lower jaw sits at that height. Its eyes are at 2.16 m. The wolf
+monitor’s lower jaw sits at that height. Its eyes are at 2.06 m. The wolf
 looks out from 2.45 m and the bear from 2.38 m on all fours or 4.47 m upright.
 The alert posture moves the neck and skull together with their bind joints,
 leaving the feet planted. The generator’s wolf height input precedes the neck lift.
@@ -24,6 +24,21 @@ The serpent's dimensions describe the folded pose only. Each asset uses a unifor
 including skin, bind matrices and animation offsets. Both bear poses use
 the same scale. Regenerate them together in the order in the generator.
 Do not apply the old preview multipliers to the new files.
+
+### Elder Komodo anatomy
+
+Sculpt the alert stance directly in the longitudinal sections. The chest
+rises into an inclined neck, with local folds under the jaw. The shoulder
+and hip girdles meet the flexed limbs at the same landmarks used by the rig.
+The elbow faces back and the knee faces forward. The skull tapers to a blunt
+snout with a separate jaw and a forked tongue. Keep the upper jaw as the
+second contour for its radial UV mapping. Preserve the 1.66 m chin height
+without applying an extra vertical displacement to the assembled animal.
+
+To rebuild only this animal, run `python3 -c 'from beast_kings import komodo; komodo()'`
+from `tools/`, then reimport in Godot. The model test checks all five
+tiers for a clear throat, planted feet, eye line and jaw height. The
+42-joint count is unchanged. Use the updated rest transforms for new clips.
 
 ## Installation and review
 
@@ -40,7 +55,7 @@ These are visual studies only. They do not add collision, AI, drops, quests or l
 | Bear | 199,998 | 40 |
 | Reared Bear | 199,978 | 40 |
 | Wolf | 199,992 | 45 |
-| Komodo | 199,964 | 42 |
+| Komodo | 199,952 | 42 |
 | Roc | 199,984 | 44 |
 | Serpent | 199,976 | 44 |
 
