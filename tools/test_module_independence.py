@@ -77,7 +77,7 @@ def write_catalog(name,entries):
 try:
     start(); root=register('root'); restart()
     root=login('root'); alice=register('alice')
-    assert states()=={'activity-center':'enabled','chatrooms':'enabled','messenger':'enabled','notifications':'enabled','presence':'enabled','profile-avatars':'enabled','profile-media':'enabled'},states()
+    assert states()=={'activity-center':'enabled','chatrooms':'enabled','events':'enabled','groups':'enabled','library':'enabled','messenger':'enabled','notifications':'enabled','presence':'enabled','profile-avatars':'enabled','profile-media':'enabled','showcase':'enabled'},states()
     assert request('/v1/media/profile',{'kind':'avatar','data':picture()},alice)[0]==200
     assert request('/v1/activity/posts',{'body':'hello','visibility':'public'},alice)[0]==200
     print('PASS: all shipped modules start and serve requests')

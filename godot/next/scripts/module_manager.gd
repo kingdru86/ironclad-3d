@@ -263,6 +263,11 @@ func register_ui(owner: String, slot: String, factory: Callable) -> bool:
 	return true
 
 
+## True when an enabled module supplies this UI slot.
+func has_ui(slot: String) -> bool:
+	return ui_factories.has(slot) and get_state(ui_factories[slot].owner) == "enabled"
+
+
 func build_ui(slot: String, context: Dictionary):
 	if not ui_factories.has(slot):
 		return null

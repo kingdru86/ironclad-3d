@@ -9,5 +9,9 @@
   "res://modules/community-dashboard/manifest.json",
   "res://modules/presence/manifest.json",
   "res://modules/messenger/manifest.json",
-  "res://modules/notifications/manifest.json"
+  "res://modules/notifications/manifest.json",
+  "res://modules/groups/manifest.json",
+  "res://modules/events/manifest.json",
+  "res://modules/library/manifest.json",
+  "res://modules/showcase/manifest.json"
 ]

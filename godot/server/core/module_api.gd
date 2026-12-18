@@ -55,3 +55,13 @@ func card_of(username: String) -> Dictionary:
 	if not _ctx.store.accounts.has(username):
 		return {}
 	return _ctx.profiles.card(_ctx.store.accounts[username])
+
+
+## The public part of an account's characters: name and class only. The gameplay `payload`
+## is not shared, because it is stored but not interpreted by the core.
+func characters_of(username: String) -> Array:
+	var rows: Array = []
+	for character in _ctx.store.accounts.get(username, {}).get("characters", []):
+		if typeof(character) == TYPE_DICTIONARY:
+			rows.append({"name": str(character.get("name", "")), "class": str(character.get("class", ""))})
+	return rows

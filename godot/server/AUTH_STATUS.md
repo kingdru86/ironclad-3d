@@ -163,3 +163,20 @@ Messages from one friend and reactions from one player to one post update a sing
 kinds. Nothing is created for yourself or across a block. The newest 100 entries are kept (`max_per_player`).
 Client: a floating ALERTS button with the list; the dashboard's Notifications button opens it.
 Tests: `tools/test_notifications_http.py`, `godot/next/tests/notifications_bell_test.gd`.
+
+## P7 – showcase, groups, events, library (four optional modules)
+
+- `showcase` (`/v1/showcase/view|save|modes`): one chosen character per player (name and class only, never gameplay
+  data), tagline, up to 5 highlights, visibility public/friends/private. Hidden showcases answer like missing ones;
+  blocks and private profiles hide it. Display modes come from the module config `modes` (default `standard`).
+  **The three owner-approved Showcase display modes are not in the repository.** Only `standard` is built; attach the
+  approved designs and the other two are added as config plus a layout, with no change to this module's rules.
+- `groups` (`/v1/groups/list|detail|create|join|leave|invite|remove|describe|delete`): public or invite-only groups,
+  owner tools, caps (3 owned, 10 joined, 50 members), invitations arrive as notifications, moderators can delete.
+- `events` (`/v1/events/list|create|answer|cancel`): public or friends-only events one minute to one year ahead,
+  going/maybe/no, the creator is told who is going, ended events are deleted after six hours, 5 upcoming per player.
+- `library` (`/v1/library/mine|add|remove|favorite|collection/save|collection/delete`): registered games (module config
+  `catalog`), favourites and named collections, private to the player.
+- `core.api.characters_of(username)` exposes name and class only.
+Client: dashboard pages Groups, Events and Collections (generic `show_module_page`, `scripts/module_page.gd` base) and a
+Showcase card on profiles (slot `profile.showcase`). Tests: `tools/test_p7_modules_http.py`, `godot/next/tests/module_pages_test.gd`.

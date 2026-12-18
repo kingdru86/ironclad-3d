@@ -12,9 +12,9 @@ func dashboard_context(section: String = "HOME") -> Dictionary:
 		"content_ready":func(_center): pass, "open_profile":show_player_profile,
 		"navigation":{"HOME":show_home, "PROFILE":show_profile, "FRIENDS":show_friends, "MESSAGES":show_messages,
 			"GAMES":app.show_game_selection, "SETTINGS":show_settings, "LOGOUT":app.sign_out,
-			"GROUPS":func(): show_social_section("GROUPS", "Groups and community features are in development."),
-			"EVENTS":func(): show_social_section("EVENTS", "Community events are in development."),
-			"COLLECTIONS":func(): show_social_section("COLLECTIONS", "Your game collection will appear here."),
+			"GROUPS":func(): show_module_page("GROUPS", "page.groups", "Groups are not available on this server."),
+			"EVENTS":func(): show_module_page("EVENTS", "page.events", "Community events are not available on this server."),
+			"COLLECTIONS":func(): show_module_page("COLLECTIONS", "page.library", "Your game collection is not available on this server."),
 			"SEARCH":show_friends, "NOTIFICATIONS":func(): app.open_module_panel("notifications", "NOTIFICATIONS", "No new notifications.")}}
 
 
@@ -60,6 +60,18 @@ func show_social_section(title: String, description: String):
 	add_button("BACK TO COMMUNITY", show_home)
 
 
+## A dashboard page supplied by an optional module through the UI slot `slot`. When the module
+## is off (or the server lacks it) the plain `fallback` text is shown instead.
+func show_module_page(title: String, slot: String, fallback: String):
+	if not module_manager.has_ui(slot):
+		show_social_section(title, fallback)
+		return
+	var center = social_page(title)
+	content = center
+	center.add_child(module_manager.build_ui(slot, dashboard_context(title)))
+	add_button("BACK TO COMMUNITY", show_home)
+
+
 func show_profile():
 	viewing_player = ""
 	var center = social_page("PROFILE")
@@ -75,6 +87,9 @@ func show_profile():
 	var media_editor = module_manager.build_ui("profile.media-editor", dashboard_context("PROFILE"))
 	if media_editor != null:
 		content.add_child(media_editor)
+	var showcase = module_manager.build_ui("profile.showcase", dashboard_context("PROFILE"))
+	if showcase != null:
+		content.add_child(showcase)
 	var avatar_picker = module_manager.build_ui("profile.avatar-picker", dashboard_context("PROFILE"))
 	if avatar_picker != null:
 		content.add_child(avatar_picker)
@@ -138,6 +153,10 @@ func render_player_profile(player_id: String):
 	var pictures = module_manager.build_ui("profile.media-view", context)
 	if pictures != null:
 		content.add_child(pictures)
+	context["showcase_user"] = player_id
+	var showcase = module_manager.build_ui("profile.showcase", context)
+	if showcase != null:
+		content.add_child(showcase)
 	var shown_name = str(profile.get("display_name", "")) if str(profile.get("display_name", "")) != "" else str(profile.username)
 	add_title("PLAYER PROFILE", 26, appearance.color_for("#ffe2a0"))
 	add_title(shown_name, 23, appearance.color_for("#f2f5f3"))

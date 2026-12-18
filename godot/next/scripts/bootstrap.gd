@@ -549,6 +549,10 @@ func show_social_section(title: String, description: String):
 	social_screens.show_social_section(title, description)
 
 
+func show_module_page(title: String, slot: String, fallback: String):
+	social_screens.show_module_page(title, slot, fallback)
+
+
 func show_profile():
 	social_screens.show_profile()
 
