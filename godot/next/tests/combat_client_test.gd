@@ -66,8 +66,9 @@ func verify() -> void:
 	check(world.ops("join").size() == 1, "joins combat once the world is online")
 	combat.app_tick(0.016, app)
 	check(world.ops("join").size() == 1, "joins only once per world session")
-	world.deliver({"op": "ready", "class": "Warrior", "life": 260, "range": 2.5, "interval": 1.2, "respawn": 5.0, "safe": {"center": [-6.0, 6.0], "half_extent": 9.0}})
+	world.deliver({"op": "ready", "class": "Warrior", "life": 260, "range": 2.5, "interval": 1.2, "respawn": 5.0, "level": 2, "xp": 30, "next": 283, "safe": {"center": [-6.0, 6.0], "half_extent": 9.0}})
 	check(combat.max_hp == 260, "ready sets life")
+	check(combat.level == 2 and combat.xp == 30 and combat.xp_next == 283, "ready sets level and XP")
 	check(is_instance_valid(combat._border) and combat._border.get_child_count() == 4 and combat._border.get_parent() == app.world_root, "the safe zone is outlined on the ground")
 
 	# Monsters from a snapshot appear in the world; missing ones disappear.
@@ -107,6 +108,18 @@ func verify() -> void:
 	world.deliver({"op": "hit", "src": "m3", "dst": "p7", "amount": 40, "crit": false, "dodged": false, "hp": 210, "max": 260})
 	combat.app_tick(0.016, app)
 	check(app.ui.find_children("*", "Label", true, false).any(func(label): return label.text.ends_with("HP 210 / 260")), "the character plate shows current life")
+
+	# Experience and levels: the bar, the plate and the level-up announcement.
+	world.deliver({"op": "xp", "gain": 50, "level": 2, "xp": 80, "next": 283})
+	combat.app_tick(0.016, app)
+	check(combat._xp_bar.value == 80 and combat._xp_bar.max_value == 283 and combat._xp_label.text.contains("80 / 283"), "the XP bar follows earned XP")
+	check(app.world_root.find_children("*", "Label3D", true, false).any(func(label): return label.text == "+50 XP"), "earned XP floats above the player")
+	world.deliver({"op": "level", "who": "p7", "level": 3, "hp": 262, "max": 262})
+	world.deliver({"op": "xp", "gain": 210, "level": 3, "xp": 7, "next": 520})
+	combat.app_tick(0.016, app)
+	check(combat.level == 3 and combat.max_hp == 262 and combat._notice.text.contains("level 3"), "a level-up updates life and says so")
+	check(app.ui.find_children("*", "Label", true, false).any(func(label): return label.text.contains("\nLEVEL 3  ") and label.text.ends_with("HP 262 / 262")), "the character plate shows the new level")
+	check(combat.target_id == 4 and combat._target_name.text.begins_with("Lv 1 Rust Hound"), "the target frame shows the monster level")
 
 	# Death: movement stops, the respawn button waits, then asks the server.
 	world.deliver({"op": "die", "who": "p7"})

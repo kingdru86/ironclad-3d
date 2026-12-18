@@ -9,7 +9,8 @@ extends RefCounted
 ## Rules enforced here:
 ##   - A player joins combat only after joining the world; its class picks its stat block
 ##     (rules.gd; unknown classes fight as Warriors). Life is full on every join: it is not
-##     saved yet.
+##     saved yet. Level and XP are saved per character (module documents) every
+##     `save_seconds` while they change and when the player leaves.
 ##   - An attack is accepted only when the attacker is alive and outside the safe zone, the
 ##     target monster is alive, the ground distance is within the class range plus
 ##     `range_slack_m`, and the class swing interval has passed since the last accepted
@@ -23,17 +24,23 @@ extends RefCounted
 ##     seconds without taking damage. A dead player cannot attack and monsters ignore it;
 ##     after `respawn_seconds` it may ask to respawn, which restores its life and sends it
 ##     to the world spawn point.
+##   - Killing a monster gives XP to every player who damaged it, split by damage dealt
+##     (rules.gd `kill_xp`, scaled by `kill_xp_share`). Reaching a new level rescales the
+##     class stats and refills life. Level cap 140; nothing more is earned there.
 ##
 ## Messages on channel "combat" (JSON objects; positions are [x, y, z] in metres):
 ##   client: {"op":"join"}                     after joining "world"
 ##           {"op":"attack","target":<monster id>}
 ##           {"op":"respawn"}
-##   server: {"op":"ready","class","life","range","interval","respawn","safe":{"center":[x,z],"half_extent"}}
-##           {"op":"snap","me":{"hp","max","dead"},"mobs":[{"id","k","n","p","hp","max"}],
-##                    "players":[{"id","hp","max"}]}       unreliable, nearest first
+##   server: {"op":"ready","class","level","xp","next","life","range","interval","respawn",
+##                    "safe":{"center":[x,z],"half_extent"}}
+##           {"op":"snap","me":{"hp","max","dead","lvl"},"mobs":[{"id","k","n","p","hp","max","lvl"}],
+##                    "players":[{"id","hp","max","lvl"}]}       unreliable, nearest first
 ##           {"op":"hit","src","dst","amount","crit","dodged","hp","max"}
 ##                    src/dst are "p<peer id>" for players and "m<monster id>" for monsters
 ##           {"op":"die","who"}  {"op":"denied","reason"}  {"op":"respawned","hp","max"}
+##           {"op":"xp","gain","level","xp","next"}           to the player who earned it
+##           {"op":"level","who","level","hp","max"}          to everyone near a level-up
 
 const Rules := preload("res://modules/combat/rules.gd")
 const CHANNEL := "combat"
@@ -55,11 +62,17 @@ var regen_delay := 6.0
 var regen_per_second := 0.04
 var interest_radius := 60.0
 var snapshot_seconds := 0.1
+var xp_base := 100.0
+var xp_exponent := 1.5
+var kill_xp_share := 0.25
+var save_seconds := 20.0
+var _documents
 
-## peer id -> {"class", "stats", "hp" (float), "dead_ms" (0 alive), "swing_ms", "hurt_ms"}
+## peer id -> {"class", "stats", "hp" (float), "dead_ms" (0 alive), "swing_ms", "hurt_ms",
+##             "key", "level", "xp", "dirty", "saved_ms"}
 var fighters: Dictionary = {}
 ## Every monster: {"id", "k" (kind id), "kind", "home", "p", "hp", "target" (peer id or -1),
-##                 "swing_ms", "dead_ms" (0 alive), "returning"}
+##                 "swing_ms", "dead_ms" (0 alive), "returning", "hurt_by" (peer id -> damage dealt)}
 var mobs: Array = []
 var _since_snapshot := 0.0
 
@@ -81,6 +94,11 @@ func module_start(context: Dictionary) -> Variant:
 	regen_per_second = clampf(Rules._number(config.get("regen_per_second"), 0.04), 0.0, 1.0)
 	interest_radius = clampf(Rules._number(config.get("interest_radius"), 60.0), 5.0, 1000.0)
 	snapshot_seconds = 1.0 / clampf(Rules._number(config.get("snapshot_hz"), 10.0), 1.0, 30.0)
+	xp_base = clampf(Rules._number(config.get("xp_base"), 100.0), 1.0, 1e9)
+	xp_exponent = clampf(Rules._number(config.get("xp_exponent"), 1.5), 0.0, 4.0)
+	kill_xp_share = clampf(Rules._number(config.get("kill_xp_share"), 0.25), 0.0, 100.0)
+	save_seconds = clampf(Rules._number(config.get("save_seconds"), 20.0), 1.0, 3600.0)
+	_documents = context.get("documents")
 	var problem := place_monsters(config.get("monsters", {}), config.get("spawns", []))
 	if not problem.is_empty():
 		return problem
@@ -91,6 +109,8 @@ func module_start(context: Dictionary) -> Variant:
 
 
 func module_stop(_context: Dictionary) -> void:
+	for fighter in fighters.values():
+		_save(fighter, 0)
 	if _realtime != null:
 		_realtime.unregister_channel(CHANNEL)
 	fighters.clear()
@@ -123,7 +143,7 @@ func place_monsters(kinds: Variant, spawns: Variant) -> String:
 			var home := Vector3(float(at[0]) + cos(angle) * radius, float(at[1]), float(at[2]) + sin(angle) * radius)
 			var kind: Dictionary = checked[str(group["kind"])]
 			mobs.append({"id": mobs.size() + 1, "k": str(group["kind"]), "kind": kind, "home": home, "p": home,
-				"hp": float(kind["life"]), "target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false})
+				"hp": float(kind["life"]), "target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false, "hurt_by": {}})
 	return ""
 
 
@@ -135,10 +155,15 @@ func realtime_join(peer_id: int, _user: String, message: Dictionary) -> Variant:
 	if not _world.in_world(peer_id):
 		return "Join the world first."
 	var class_id: String = _world.class_of(peer_id)
-	var stats: Dictionary = Rules.class_stats(class_id)
-	fighters[peer_id] = {"class": class_id if Rules.CLASSES.has(class_id) else Rules.DEFAULT_CLASS, "stats": stats,
-		"hp": float(stats["life"]), "dead_ms": 0, "swing_ms": 0, "hurt_ms": 0}
-	_realtime.send(peer_id, CHANNEL, {"op": "ready", "class": fighters[peer_id]["class"], "life": stats["life"],
+	if not Rules.CLASSES.has(class_id):
+		class_id = Rules.DEFAULT_CLASS
+	var progress := _load_progress(peer_id, _world.key_of(peer_id))
+	var stats: Dictionary = Rules.class_stats(class_id, progress["level"])
+	fighters[peer_id] = {"class": class_id, "stats": stats, "hp": float(stats["life"]), "dead_ms": 0, "swing_ms": 0,
+		"hurt_ms": 0, "key": progress["key"], "level": progress["level"], "xp": progress["xp"], "dirty": false,
+		"saved_ms": 0}
+	_realtime.send(peer_id, CHANNEL, {"op": "ready", "class": class_id, "level": progress["level"],
+		"xp": progress["xp"], "next": Rules.xp_to_next(progress["level"], xp_base, xp_exponent), "life": stats["life"],
 		"range": stats["range"], "interval": stats["interval"], "respawn": respawn_seconds,
 		"safe": {"center": [safe_center.x, safe_center.y], "half_extent": safe_half_extent}})
 	return true
@@ -158,6 +183,8 @@ func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
 
 
 func realtime_leave(peer_id: int, _user: String) -> void:
+	if fighters.has(peer_id):
+		_save(fighters[peer_id], Time.get_ticks_msec())
 	fighters.erase(peer_id)
 	for mob in mobs:
 		if mob["target"] == peer_id:
@@ -196,7 +223,10 @@ func attack(peer_id: int, target: Variant, now_ms: int) -> String:
 		return "cooldown"
 	fighter["swing_ms"] = now_ms + int(float(fighter["stats"]["interval"]) * 1000.0)
 	var outcome: Dictionary = Rules.resolve(fighter["stats"], mob["kind"], rng)
+	var dealt := minf(float(outcome["amount"]), float(mob["hp"]))
 	mob["hp"] = maxf(float(mob["hp"]) - outcome["amount"], 0.0)
+	if dealt > 0.0:
+		mob["hurt_by"][peer_id] = float(mob["hurt_by"].get(peer_id, 0.0)) + dealt
 	if mob["target"] == -1 and not mob["returning"]:
 		mob["target"] = peer_id
 	_announce_hit("p%d" % peer_id, "m%d" % mob["id"], outcome, mob["hp"], mob["kind"]["life"], mob["p"])
@@ -204,6 +234,7 @@ func attack(peer_id: int, target: Variant, now_ms: int) -> String:
 		mob["dead_ms"] = now_ms
 		mob["target"] = -1
 		_broadcast_near(mob["p"], {"op": "die", "who": "m%d" % mob["id"]})
+		_reward(mob)
 	return ""
 
 
@@ -228,6 +259,9 @@ func step(delta: float, now_ms: int) -> void:
 	for mob in mobs:
 		_step_mob(mob, delta, now_ms)
 	for fighter in fighters.values():
+		if fighter["dirty"] and now_ms - int(fighter["saved_ms"]) >= save_seconds * 1000.0:
+			_save(fighter, now_ms)
+	for fighter in fighters.values():
 		if fighter["dead_ms"] == 0 and now_ms - int(fighter["hurt_ms"]) >= regen_delay * 1000.0:
 			var life := float(fighter["stats"]["life"])
 			fighter["hp"] = minf(life, float(fighter["hp"]) + life * regen_per_second * delta)
@@ -242,6 +276,7 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 			mob["p"] = mob["home"]
 			mob["target"] = -1
 			mob["returning"] = false
+			mob["hurt_by"] = {}
 		return
 	if mob["target"] != -1 and not _can_chase(mob, int(mob["target"])):
 		_give_up(mob)
@@ -250,6 +285,7 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 		if _flat(mob["p"], mob["home"]) < 0.5:
 			mob["returning"] = false
 			mob["hp"] = float(kind["life"])
+			mob["hurt_by"] = {}
 		return
 	if mob["target"] == -1:
 		mob["target"] = _nearest_prey(mob)
@@ -306,12 +342,87 @@ func _give_up(mob: Dictionary) -> void:
 	mob["returning"] = _flat(mob["p"], mob["home"]) >= 0.5 or float(mob["hp"]) < float(mob["kind"]["life"])
 
 
+# --- progression ------------------------------------------------------------
+
+## Shares a dead monster's XP among the players who damaged it, by damage dealt.
+func _reward(mob: Dictionary) -> void:
+	var total := 0.0
+	for peer_id in mob["hurt_by"]:
+		total += float(mob["hurt_by"][peer_id])
+	for peer_id in mob["hurt_by"]:
+		var fighter: Dictionary = fighters.get(peer_id, {})
+		if fighter.is_empty() or total <= 0.0:
+			continue
+		var full := Rules.kill_xp(fighter["level"], mob["kind"]["level"], mob["kind"]["tier"], kill_xp_share, xp_base, xp_exponent)
+		var gain := int(round(full * float(mob["hurt_by"][peer_id]) / total))
+		if full > 0.0:
+			grant_xp(peer_id, maxi(gain, 1))
+	mob["hurt_by"] = {}
+
+
+## Adds `gain` XP to `peer_id`; on a new level, rescales its stats, refills its life and
+## tells everyone nearby.
+func grant_xp(peer_id: int, gain: int) -> void:
+	var fighter: Dictionary = fighters.get(peer_id, {})
+	if fighter.is_empty() or gain <= 0:
+		return
+	var before: int = fighter["level"]
+	var result := Rules.add_xp(before, fighter["xp"], gain, xp_base, xp_exponent)
+	fighter["level"] = result["level"]
+	fighter["xp"] = result["xp"]
+	fighter["dirty"] = true
+	_realtime.send(peer_id, CHANNEL, {"op": "xp", "gain": gain, "level": fighter["level"], "xp": fighter["xp"],
+		"next": Rules.xp_to_next(fighter["level"], xp_base, xp_exponent)})
+	if fighter["level"] == before:
+		return
+	fighter["stats"] = Rules.class_stats(fighter["class"], fighter["level"])
+	if fighter["dead_ms"] == 0:
+		fighter["hp"] = float(fighter["stats"]["life"])
+	var here: Variant = _world.position_of(peer_id)
+	if here != null:
+		_broadcast_near(here, {"op": "level", "who": "p%d" % peer_id, "level": fighter["level"],
+			"hp": int(ceil(fighter["hp"])), "max": fighter["stats"]["life"]})
+
+
+## The saved level and XP of the character `peer_id` plays. A character already fighting
+## under another peer id (it rejoined before its old connection was dropped) hands its
+## progress over, so nothing earned is lost to an older save.
+func _load_progress(peer_id: int, key: String) -> Dictionary:
+	var progress := {"key": key, "level": 1, "xp": 0}
+	if key.is_empty():
+		return progress
+	for other_id in fighters.keys():
+		if other_id != peer_id and fighters[other_id]["key"] == key:
+			progress["level"] = fighters[other_id]["level"]
+			progress["xp"] = fighters[other_id]["xp"]
+			_save(fighters[other_id], 0)
+			fighters.erase(other_id)
+			return progress
+	if _documents == null:
+		return progress
+	var saved: Variant = _documents.read_document(key, {})
+	if saved is Dictionary:
+		progress["level"] = clampi(int(Rules._number(saved.get("level"), 1.0)), 1, Rules.MAX_LEVEL)
+		progress["xp"] = clampi(int(Rules._number(saved.get("xp"), 0.0)), 0,
+			maxi(Rules.xp_to_next(progress["level"], xp_base, xp_exponent) - 1, 0))
+	return progress
+
+
+## Writes a fighter's level and XP when they changed. Kept dirty to retry when the write fails.
+func _save(fighter: Dictionary, now_ms: int) -> void:
+	if not fighter["dirty"] or _documents == null or str(fighter["key"]).is_empty():
+		return
+	fighter["saved_ms"] = now_ms
+	if _documents.write_document(fighter["key"], {"level": fighter["level"], "xp": fighter["xp"]}):
+		fighter["dirty"] = false
+
 # --- views ------------------------------------------------------------------
 
 ## What `peer_id` sees: its own life, then nearby monsters and players, nearest first.
 func snapshot_for(peer_id: int) -> Dictionary:
 	var fighter: Dictionary = fighters[peer_id]
-	var me := {"hp": int(ceil(fighter["hp"])), "max": fighter["stats"]["life"], "dead": fighter["dead_ms"] != 0}
+	var me := {"hp": int(ceil(fighter["hp"])), "max": fighter["stats"]["life"], "dead": fighter["dead_ms"] != 0,
+		"lvl": fighter["level"]}
 	var here: Variant = _world.position_of(peer_id)
 	if here == null:
 		return {"op": "snap", "me": me, "mobs": [], "players": []}
@@ -325,7 +436,7 @@ func snapshot_for(peer_id: int) -> Dictionary:
 	for entry in near.slice(0, MAX_SNAPSHOT_MOBS):
 		var mob: Dictionary = entry[1]
 		shown.append({"id": mob["id"], "k": mob["k"], "n": mob["kind"]["name"], "p": _array(mob["p"]),
-			"hp": int(ceil(mob["hp"])), "max": mob["kind"]["life"]})
+			"hp": int(ceil(mob["hp"])), "max": mob["kind"]["life"], "lvl": mob["kind"]["level"]})
 	var others: Array = []
 	for other_id in fighters:
 		var there: Variant = _world.position_of(other_id)
@@ -335,7 +446,7 @@ func snapshot_for(peer_id: int) -> Dictionary:
 	var players: Array = []
 	for entry in others.slice(0, MAX_SNAPSHOT_PLAYERS):
 		var other: Dictionary = fighters[entry[1]]
-		players.append({"id": entry[1], "hp": int(ceil(other["hp"])), "max": other["stats"]["life"]})
+		players.append({"id": entry[1], "hp": int(ceil(other["hp"])), "max": other["stats"]["life"], "lvl": other["level"]})
 	return {"op": "snap", "me": me, "mobs": shown, "players": players}
 
 

@@ -3,7 +3,8 @@ extends SceneTree
 # Combat rules and the combat module, with stand-ins for the realtime transport and the
 # world-network "world.players" service so time and positions are exact:
 # formulas, attack checks (safe zone, range, cooldown, bad input), monster aggro, chase,
-# leash and respawn, player death and respawn, regeneration, snapshots and leaving.
+# leash and respawn, player death and respawn, regeneration, snapshots, leaving, and
+# progression (XP curve, kill rewards split by damage, level-ups, saving and loading).
 # Run: godot --headless --path godot/server --script tests/combat_test.gd
 
 const Rules := preload("res://modules/combat/rules.gd")
@@ -16,6 +17,7 @@ class FakeWorld:
 	var places := {}
 	var classes := {}
 	var homes_sent: Array = []
+	var keys := {}
 
 	func in_world(peer_id: int) -> bool:
 		return places.has(peer_id)
@@ -25,6 +27,9 @@ class FakeWorld:
 
 	func class_of(peer_id: int) -> String:
 		return str(classes.get(peer_id, ""))
+
+	func key_of(peer_id: int) -> String:
+		return "" if not places.has(peer_id) else str(keys.get(peer_id, "p_char%d" % (100 + peer_id)))
 
 	func name_of(_peer_id: int) -> String:
 		return "Tester"
@@ -59,6 +64,22 @@ class FakeRealtime:
 		return sent.filter(func(entry): return entry["to"] == peer_id and entry["msg"].get("op") == op)
 
 
+class FakeDocuments:
+	var docs := {}
+	var writes := 0
+	var fail := false
+
+	func read_document(key: String, fallback: Variant) -> Variant:
+		return docs.get(key, fallback)
+
+	func write_document(key: String, value: Variant) -> bool:
+		if fail:
+			return false
+		writes += 1
+		docs[key] = value
+		return true
+
+
 class FakeServices:
 	var services := {}
 
@@ -75,8 +96,9 @@ func check(condition: bool, message: String) -> void:
 func _initialize() -> void:
 	test_rules()
 	test_module()
+	test_progression()
 	if failures == 0:
-		print("PASS: combat rules, attacks, monsters, death, respawn, regeneration and snapshots")
+		print("PASS: combat rules, attacks, monsters, death, respawn, regeneration, snapshots and progression")
 	quit(0 if failures == 0 else 1)
 
 
@@ -301,3 +323,104 @@ func test_module() -> void:
 	check(combat.fighters.is_empty(), "leaving forgets the fighter")
 	combat.module_stop({})
 	check(not realtime.channels.has("combat"), "stopping releases the channel")
+
+
+func test_progression() -> void:
+	# The curve: placeholder costs to 69, 6% growth after, nothing at the cap.
+	check(Rules.xp_to_next(1, 100.0, 1.5) == 100 and Rules.xp_to_next(4, 100.0, 1.5) == 800, "early costs follow base * level ^ exponent")
+	var cost69 := Rules.xp_to_next(69, 100.0, 1.5)
+	check(Rules.xp_to_next(70, 100.0, 1.5) == int(round(100.0 * pow(69.0, 1.5) * 1.06)), "level 70 costs 6% more than level 69")
+	check(Rules.xp_to_next(139, 100.0, 1.5) > cost69 * 50 and Rules.xp_to_next(140, 100.0, 1.5) == 0, "late levels grow; the cap has no next level")
+	# Rewards: 20% of a level at level 1, tier multipliers, falloff on weak monsters, none at the cap.
+	check(is_equal_approx(Rules.kill_xp(1, 1, "regular", 1.0, 100.0, 1.5), 20.0), "a level-1 kill is 20% of the next level")
+	check(is_equal_approx(Rules.kill_xp(1, 1, "boss", 1.0, 100.0, 1.5), 40.0), "bosses give twice as much")
+	check(is_equal_approx(Rules.kill_xp(140, 140, "world", 1.0, 100.0, 1.5), 0.0), "no XP at the cap")
+	var fair := Rules.kill_xp(20, 20, "regular", 1.0, 100.0, 1.5)
+	check(is_equal_approx(Rules.kill_xp(20, 13, "regular", 1.0, 100.0, 1.5), fair * 0.8), "monsters 7 levels below give 20% less")
+	check(is_equal_approx(Rules.kill_xp(60, 1, "regular", 1.0, 100.0, 1.5), Rules.kill_xp(60, 60, "regular", 1.0, 100.0, 1.5) * 0.1), "falloff stops at 10%")
+	check(Rules.monster_kind({"damage": [1, 2], "tier": "dragon"})["tier"] == "regular", "unknown tiers are regular")
+	# Adding XP: overflow crosses several levels; the cap discards the rest.
+	check(Rules.add_xp(1, 0, 99, 100.0, 1.5) == {"level": 1, "xp": 99}, "below the cost stays at the level")
+	check(Rules.add_xp(1, 50, 100 + 283 + 10 - 50, 100.0, 1.5) == {"level": 3, "xp": 10}, "overflow advances several levels")
+	check(Rules.add_xp(139, 0, 1 << 40, 100.0, 1.5) == {"level": 140, "xp": 0}, "XP beyond the cap is discarded")
+
+	# The module: two players share a kill by damage, level up, and their progress is saved.
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
+	var config: Dictionary = manifest["config"]["defaults"].duplicate(true)
+	config["safe_half_extent"] = 1.0
+	config["kill_xp_share"] = 10.0  # two level-1 costs per kill, so one shared kill can level a player
+	config["spawns"] = [{"kind": "scrap_raider", "p": [0.0, 0.1, -50.0], "count": 1, "radius": 0.0}]
+	var world := FakeWorld.new()
+	var realtime := FakeRealtime.new()
+	var documents := FakeDocuments.new()
+	documents.docs["p_char102"] = {"level": 3, "xp": 7}
+	var services := FakeServices.new()
+	services.services = {"core.realtime": realtime, "world.players": world}
+	var combat := Combat.new()
+	combat.rng.seed = 5
+	check(combat.module_start({"id": "combat", "services": services, "config": config, "documents": documents}) == true, "starts with a document store")
+	world.places[1] = Vector3(0, 0.1, -48)
+	world.places[2] = Vector3(1, 0.1, -48)
+	world.classes[1] = "Warrior"
+	world.classes[2] = "Warrior"
+	combat.realtime_join(1, "ann", {"op": "join"})
+	combat.realtime_join(2, "bob", {"op": "join"})
+	check(combat.fighters[1]["level"] == 1 and combat.fighters[2]["level"] == 3 and combat.fighters[2]["xp"] == 7, "saved progress is loaded")
+	check(realtime.ops(2, "ready")[0]["msg"]["level"] == 3 and realtime.ops(2, "ready")[0]["msg"]["next"] == Rules.xp_to_next(3, 100.0, 1.5), "ready carries level and the next cost")
+	check(combat.fighters[2]["stats"]["life"] == Rules.class_stats("Warrior", 3)["life"], "stats follow the saved level")
+	check(combat.snapshot_for(1)["players"][0]["lvl"] == 3 and combat.snapshot_for(1)["me"]["lvl"] == 1, "snapshots carry levels")
+
+	var raider: Dictionary = combat.mobs[0]
+	var now := 1000
+	var turn := 0
+	while raider["dead_ms"] == 0 and now < 200000:
+		var attacker := 1 if turn % 3 != 2 else 2  # ann deals about two thirds of the damage
+		combat.fighters[attacker]["swing_ms"] = 0
+		combat.fighters[1]["hp"] = 260.0
+		combat.fighters[2]["hp"] = 400.0
+		combat.attack(attacker, raider["id"], now)
+		now += 2000
+		turn += 1
+	check(raider["dead_ms"] != 0, "the shared raider died")
+	var ann_gain: Array = realtime.ops(1, "xp")
+	var bob_gain: Array = realtime.ops(2, "xp")
+	check(ann_gain.size() == 1 and bob_gain.size() == 1, "both attackers earn XP")
+	var ann_full := Rules.kill_xp(1, 1, "regular", 10.0, 100.0, 1.5)
+	var bob_full := Rules.kill_xp(3, 1, "regular", 10.0, 100.0, 1.5)
+	check(ann_gain[0]["msg"]["gain"] / ann_full > 1.2 * bob_gain[0]["msg"]["gain"] / bob_full, "the bigger share of damage earns more")
+	check(absf(ann_gain[0]["msg"]["gain"] / ann_full + bob_gain[0]["msg"]["gain"] / bob_full - 1.0) < 0.02, "the shares add up to one kill")
+	check(combat.fighters[1]["level"] == 2 and realtime.ops(1, "level").size() == 1, "ann levels up and it is announced")
+	check(realtime.ops(2, "level").any(func(entry): return entry["msg"]["who"] == "p1"), "players nearby see the level-up")
+	check(combat.fighters[1]["stats"]["life"] == Rules.class_stats("Warrior", 2)["life"] and combat.fighters[1]["hp"] == float(combat.fighters[1]["stats"]["life"]), "a level-up rescales stats and refills life")
+	check(raider["hurt_by"].is_empty(), "credit is cleared after the reward")
+
+	# Saving: while changed, at most every save_seconds; never for nothing; failures retry.
+	var writes := documents.writes
+	now += 30000
+	combat.step(0.1, now)
+	check(documents.writes == writes + 2 and documents.docs["p_char101"]["level"] == 2, "changed progress is saved")
+	combat.step(0.1, now + 25000)
+	check(documents.writes == writes + 2, "unchanged progress is not written again")
+	combat.grant_xp(2, 3)
+	documents.fail = true
+	combat.step(0.1, now + 25000)
+	check(combat.fighters[2]["dirty"], "a failed save stays pending")
+	documents.fail = false
+	combat.step(0.1, now + 50000)
+	check(not combat.fighters[2]["dirty"] and documents.docs["p_char102"]["xp"] == combat.fighters[2]["xp"], "the next save succeeds")
+	combat.grant_xp(1, 5)
+	combat.realtime_leave(1, "ann")
+	check(not combat.fighters.has(1) and documents.docs["p_char101"]["xp"] == ann_gain[0]["msg"]["xp"] + 5, "leaving saves")
+
+	# The same character rejoining under a new peer id before the old one is dropped keeps
+	# the newest progress instead of an older save.
+	combat.grant_xp(2, 4)
+	var bob_xp: int = combat.fighters[2]["xp"]
+	world.places[9] = world.places[2]
+	world.classes[9] = "Warrior"
+	world.keys[9] = "p_char102"
+	combat.realtime_join(9, "bob", {"op": "join"})
+	check(not combat.fighters.has(2) and combat.fighters[9]["level"] == 3 and combat.fighters[9]["xp"] == bob_xp, "a rejoin takes over the live progress")
+	combat.grant_xp(9, 2)
+	combat.module_stop({})
+	check(documents.docs["p_char102"]["xp"] == bob_xp + 2, "stopping saves unsaved progress")

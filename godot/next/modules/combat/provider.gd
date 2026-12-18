@@ -39,6 +39,9 @@ var attacking := false
 var hp := 0
 var max_hp := 0
 var dead := false
+var level := 1
+var xp := 0
+var xp_next := 0
 var _swing_ready_in := 0.0
 var _dead_for := 0.0
 var _keys: Dictionary = {}
@@ -50,6 +53,8 @@ var _notice: Label
 var _notice_left := 0.0
 var _death_panel: PanelContainer
 var _respawn_button: Button
+var _xp_bar: ProgressBar
+var _xp_label: Label
 ## Glowing strips on the ground along the edge of the safe zone.
 var _border: Node3D
 
@@ -113,6 +118,7 @@ func _message(message: Dictionary) -> void:
 			_draw_safe_border(message.get("safe"))
 			max_hp = int(message.get("life", 0))
 			hp = max_hp
+			_set_progress(int(message.get("level", 1)), int(message.get("xp", 0)), int(message.get("next", 0)))
 		"snap":
 			_apply_snapshot(message)
 		"hit":
@@ -132,6 +138,19 @@ func _message(message: Dictionary) -> void:
 			hp = int(message.get("hp", max_hp))
 			max_hp = int(message.get("max", max_hp))
 			_set_dead(false)
+		"xp":
+			_set_progress(int(message.get("level", level)), int(message.get("xp", xp)), int(message.get("next", xp_next)))
+			if _app != null:
+				_float_text(_app.player.global_position, "+%d XP" % int(message.get("gain", 0)), Color("#c9a0ff"), 34, 2.9)
+		"level":
+			var who := str(message.get("who", ""))
+			var where: Variant = _position_of(who)
+			if where != null:
+				_float_text(where, "LEVEL %d!" % int(message.get("level", 0)), Color("#ffd36a"), 60, 3.2)
+			if who == "p%d" % _world.my_id():
+				hp = int(message.get("hp", hp))
+				max_hp = int(message.get("max", max_hp))
+				_say("Level up! You are now level %d" % int(message.get("level", level)))
 
 
 func _apply_snapshot(message: Dictionary) -> void:
@@ -159,6 +178,7 @@ func _apply_snapshot(message: Dictionary) -> void:
 			avatar.set_selected(id == target_id)
 		monsters[id].set_target(where)
 		monsters[id].set_life(int(row.get("hp", 1)), int(row.get("max", 1)))
+		monsters[id].level = int(row.get("lvl", 1))
 		seen[id] = true
 	for id in monsters.keys():
 		if not seen.has(id):
@@ -382,6 +402,29 @@ func _build_ui() -> void:
 	_respawn_button.focus_mode = Control.FOCUS_NONE
 	_respawn_button.pressed.connect(_respawn)
 	box.add_child(_respawn_button)
+	# Experience: a thin bar along the top of the action bar.
+	_xp_bar = ProgressBar.new()
+	_xp_bar.position = Vector2(100, 636)
+	_xp_bar.custom_minimum_size = Vector2(1080, 7)
+	_xp_bar.size = Vector2(1080, 7)
+	_xp_bar.show_percentage = false
+	_xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var xp_fill := StyleBoxFlat.new()
+	xp_fill.bg_color = Color("#a56bff")
+	_xp_bar.add_theme_stylebox_override("fill", xp_fill)
+	var xp_back := StyleBoxFlat.new()
+	xp_back.bg_color = Color("#0d2437d0")
+	_xp_bar.add_theme_stylebox_override("background", xp_back)
+	_ui.add_child(_xp_bar)
+	_xp_label = Label.new()
+	_xp_label.position = Vector2(1000, 612)
+	_xp_label.custom_minimum_size = Vector2(180, 20)
+	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_xp_label.add_theme_font_size_override("font_size", 14)
+	_xp_label.add_theme_color_override("font_color", Color("#d9c2ff"))
+	_xp_label.add_theme_color_override("font_outline_color", Color("#0d2437"))
+	_xp_label.add_theme_constant_override("outline_size", 5)
+	_ui.add_child(_xp_label)
 
 
 func _tick_ui(delta: float) -> void:
@@ -389,9 +432,12 @@ func _tick_ui(delta: float) -> void:
 	frame.visible = monsters.has(target_id)
 	if frame.visible:
 		var monster = monsters[target_id]
-		_target_name.text = "%s  •  %d / %d" % [monster.display_name, monster.hp, monster.max_hp]
+		_target_name.text = "Lv %d %s  •  %d / %d" % [monster.level, monster.display_name, monster.hp, monster.max_hp]
 		_target_bar.max_value = monster.max_hp
 		_target_bar.value = monster.hp
+	_xp_bar.max_value = maxi(xp_next, 1)
+	_xp_bar.value = xp if xp_next > 0 else _xp_bar.max_value
+	_xp_label.text = "Lv %d  •  %d / %d XP" % [level, xp, xp_next] if xp_next > 0 else "Lv %d  •  MAX" % level
 	_notice_left = maxf(_notice_left - delta, 0.0)
 	_notice.modulate.a = clampf(_notice_left / 0.4, 0.0, 1.0)
 	if dead:
@@ -402,7 +448,7 @@ func _tick_ui(delta: float) -> void:
 	_show_life()
 
 
-## Puts this player's life into the HUD's HP orb and character plate.
+## Puts this player's life and level into the HUD's HP orb and character plate.
 func _show_life() -> void:
 	if max_hp <= 0:
 		return
@@ -411,7 +457,11 @@ func _show_life() -> void:
 			node.value = clampf(float(hp) / max_hp, 0.0, 1.0)
 			node.queue_redraw()
 		elif node is Label and node.text.contains("\nHP "):
-			node.text = node.text.get_slice("\nHP ", 0) + "\nHP %d / %d" % [hp, max_hp]
+			var lines: PackedStringArray = node.text.split("\n")
+			if lines.size() == 3 and lines[1].begins_with("LEVEL "):
+				lines[1] = "LEVEL %d  %s" % [level, lines[1].get_slice("  ", 1)]
+			lines[lines.size() - 1] = "HP %d / %d" % [hp, max_hp]
+			node.text = "\n".join(lines)
 
 
 func _say(text: String) -> void:
@@ -510,3 +560,28 @@ func _draw_safe_border(safe: Variant) -> void:
 		strip.position = edge[0]
 		_border.add_child(strip)
 	_app.world_root.add_child(_border)
+
+
+func _set_progress(new_level: int, new_xp: int, next: int) -> void:
+	level = maxi(new_level, 1)
+	xp = maxi(new_xp, 0)
+	xp_next = maxi(next, 0)
+
+
+## A short text that rises and fades above `where` in the world.
+func _float_text(where: Vector3, text: String, color: Color, font_size: int, height: float) -> void:
+	var label := Label3D.new()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.pixel_size = 0.006
+	label.outline_size = 12
+	label.text = text
+	label.modulate = color
+	label.font_size = font_size
+	_app.world_root.add_child(label)
+	label.global_position = where + Vector3(0, height, 0)
+	var tween := label.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "position:y", label.position.y + 1.2, 1.4)
+	tween.tween_property(label, "modulate:a", 0.0, 0.8).set_delay(0.6)
+	tween.chain().tween_callback(label.queue_free)

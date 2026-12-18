@@ -17,8 +17,14 @@ player positions and sends players home. Client side: `godot/next/modules/combat
   stand in the north-east corner and two Rust Hounds in the north-west, with short aggro
   and leash ranges. For the planned map, set a 400 m safe Foundry City (`safe_center`
   [0, 0], `safe_half_extent` 200) and move `spawns` out to the wilderness.
-- Not yet: saved life (a rejoin starts at full life), experience, loot, abilities,
+- Progression: kills give XP to everyone who damaged the monster, split by damage, using
+  the BALANCE.md reward fraction and enemy tiers (monster `tier`) scaled by
+  `kill_xp_share`. Level cap 140; costs from level 70 grow 6% per level. Levels 1-69 use
+  `xp_base * level ^ xp_exponent`, a stand-in until the pinned template table is
+  imported. A level-up rescales class stats and refills life. Level and XP are saved per
+  character in the module's documents (`save_seconds`, and on leaving).
+- Not yet: saved life (a rejoin starts at full life), credits, loot, rebirth, abilities,
   monster pathing (they move in straight lines) and PvP.
-- Data: none stored.
+- Data: one document per character (`level`, `xp`), keyed by the world character key.
 - Tests: `godot/server/tests/combat_test.gd` (rules and timing with stand-in services) and
   the combat section of `godot/server/tests/world_network_test.gd` (real UDP).

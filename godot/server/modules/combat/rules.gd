@@ -36,6 +36,14 @@ const CLASSES := {
 ## Characters whose class is not listed fight as this class.
 const DEFAULT_CLASS := "Warrior"
 
+## Progression (docs/design-reference/BALANCE.md): level cap 140; level costs from 70 on
+## grow 6% per level from the level-69 cost. Kill rewards are a falling fraction of the
+## player's next-level cost, times the enemy tier.
+const MAX_LEVEL := 140
+const TEMPLATE_LEVELS := 69
+const LATE_GROWTH := 1.06
+const TIERS := {"regular": 1.0, "elite": 1.25, "enhanced": 1.5, "boss": 2.0, "uber": 3.0, "world": 4.0}
+
 
 ## The stat block of a class at `level`, with life and damage scaled by level.
 static func class_stats(class_id: String, level: int = 1) -> Dictionary:
@@ -112,6 +120,7 @@ static func monster_kind(raw: Variant) -> Dictionary:
 		"speed": clampf(_number(raw.get("speed"), 4.0), 0.0, 50.0),
 		"respawn": clampf(_number(raw.get("respawn"), 20.0), 1.0, 86400.0),
 		"level": clampi(int(_number(raw.get("level"), 1.0)), 1, 1000),
+		"tier": str(raw.get("tier", "regular")) if TIERS.has(str(raw.get("tier", "regular"))) else "regular",
 	}
 	return scaled(kind, kind["level"])
 
@@ -127,3 +136,42 @@ static func _number(value: Variant, fallback: float) -> float:
 	if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)):
 		return fallback
 	return float(value)
+
+
+# --- progression ------------------------------------------------------------
+
+## XP needed to go from `level` to the next one (0 at the cap). Levels 1-69 use
+## `base * level ^ exponent`, a configurable stand-in until the pinned template table
+## from BALANCE.md is imported; later levels grow 6% per level from the level-69 cost.
+static func xp_to_next(level: int, base: float, exponent: float) -> int:
+	if level >= MAX_LEVEL:
+		return 0
+	var early := mini(maxi(level, 1), TEMPLATE_LEVELS)
+	var cost := base * pow(float(early), exponent)
+	if level > TEMPLATE_LEVELS:
+		cost *= pow(LATE_GROWTH, level - TEMPLATE_LEVELS)
+	return maxi(int(round(cost)), 1)
+
+
+## The XP for killing a monster of `monster_level` and `tier` at `level`, before sharing:
+## `0.20 - 0.12 * (level - 1) / 139` of the next-level cost, times the tier multiplier and
+## `share` (how much of an encounter one monster is). Monsters more than 5 levels below
+## the player give 10% less per extra level, down to 10%. Nothing at the level cap.
+static func kill_xp(level: int, monster_level: int, tier: String, share: float, base: float, exponent: float) -> float:
+	if level >= MAX_LEVEL:
+		return 0.0
+	var fraction := 0.20 - 0.12 * float(maxi(level, 1) - 1) / float(MAX_LEVEL - 1)
+	var gap := level - monster_level
+	var falloff := 1.0 if gap <= 5 else maxf(0.1, 1.0 - 0.1 * (gap - 5))
+	return xp_to_next(level, base, exponent) * fraction * float(TIERS.get(tier, 1.0)) * share * falloff
+
+
+## Adds `gain` XP to a character at `level` with `xp` toward the next level. Overflow
+## advances several levels; XP beyond the cap is discarded. Returns {"level", "xp"}.
+static func add_xp(level: int, xp: int, gain: int, base: float, exponent: float) -> Dictionary:
+	level = clampi(level, 1, MAX_LEVEL)
+	xp = maxi(xp, 0) + maxi(gain, 0)
+	while level < MAX_LEVEL and xp >= xp_to_next(level, base, exponent):
+		xp -= xp_to_next(level, base, exponent)
+		level += 1
+	return {"level": level, "xp": 0 if level >= MAX_LEVEL else xp}

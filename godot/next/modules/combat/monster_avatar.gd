@@ -11,6 +11,7 @@ const BAR_CELLS := 12
 var id := 0
 var kind := ""
 var display_name := ""
+var level := 1
 var hp := 1
 var max_hp := 1
 var target_position := Vector3.ZERO

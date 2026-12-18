@@ -27,7 +27,8 @@ extends RefCounted
 ## knows where to connect.
 ## Service "world.players" (this module): other server modules, such as combat, read where
 ## players are and send them home through `in_world`, `position_of`, `class_of`, `name_of`,
-## `spawn_point` and `send_home`. Peer ids are the realtime peer ids, the same on every channel.
+## `key_of`, `spawn_point` and `send_home`. Peer ids are the realtime peer ids, the same on
+## every channel.
 
 const CHANNEL := "world"
 const RESPAWN_SECONDS := 5.0
@@ -242,6 +243,12 @@ func class_of(peer_id: int) -> String:
 
 
 ## The name of the character `peer_id` plays, or "" when it is not in the world.
+## A stable key for the character `peer_id` plays (the same every session), usable as a
+## module document key; "" when it is not in the world.
+func key_of(peer_id: int) -> String:
+	return str(_players[peer_id]["key"]) if _players.has(peer_id) else ""
+
+
 func name_of(peer_id: int) -> String:
 	return str(_players[peer_id]["name"]) if _players.has(peer_id) else ""
 
