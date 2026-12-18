@@ -81,6 +81,12 @@ func _initialize() -> void:
 	var catalog := FileAccess.open(directory.path_join("catalog.json"), FileAccess.WRITE)
 	catalog.store_string(JSON.stringify(["res://modules/world-network/manifest.json", "res://modules/combat/manifest.json"]))
 	catalog.close()
+	# Widen interest only in this fixture so the west gate is visible from spawn.
+	var settings := directory.path_join("test-config.json")
+	var config := FileAccess.open(settings,FileAccess.WRITE)
+	config.store_string(JSON.stringify({"combat":{"interest_radius":300.0}}))
+	config.close()
+	OS.set_environment("MODULE_CONFIG",settings)
 	service = load("res://auth_http.gd").new()
 	service.path = directory
 	service.use_worker = false
@@ -99,6 +105,9 @@ func _initialize() -> void:
 	test_endpoint()
 	test_world()
 	realtime.stop()
+	service.ctx.modules.host.disable("world-network")
+	service.ctx.modules.host.services.unregister_owner("core")
+	service.ctx.modules.core_services.clear()
 	service.free()
 	if failures == 0:
 		print("PASS: realtime channel and world network")
@@ -205,6 +214,15 @@ func test_world() -> void:
 	a.send({"ch": "combat", "op": "join"})
 	check(until(func() -> bool: return a.last("combat", "ready").get("class") == "Mage", [a, b]), "combat ready carries the character's class")
 	check(until(func() -> bool: return int(a.last("combat", "snap").get("me", {}).get("max", 0)) == 150, [a, b]), "combat snapshots carry own life")
+	b.send({"ch":"combat","op":"join"})
+	check(until(func() -> bool: return not b.last("combat","snap").is_empty(), [a,b]), "second combat connection")
+	var ids := {}
+	for row in a.last("combat","snap").get("mobs",[]):
+		if row.k.begins_with("infected_"): ids[row.id] = row.k
+	check(ids.size() >= 2,"infected ground and flying encounters are replicated")
+	for row in b.last("combat","snap").get("mobs",[]):
+		if ids.get(row.id)==row.k: ids.erase(row.id)
+	check(ids.is_empty(),"both peers see identical infected species for each slot")
 	a.send({"ch": "combat", "op": "attack", "target": 1})
 	check(until(func() -> bool: return a.last("combat", "denied").get("reason") == "safe", [a, b]), "no attacks from the safe city")
 

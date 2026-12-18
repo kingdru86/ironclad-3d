@@ -137,6 +137,19 @@ func place_monsters(kinds: Variant, spawns: Variant) -> String:
 		var chance := Rules._number(group.get("chance"), 0.0)
 		if not checked.has(alternate) or chance < 0.0 or chance > 1.0:
 			return "invalid alternate spawn kind or chance"
+		# Optional server-authored display variants share a single stat template.
+		var variants: Variant = group.get("variants", {})
+		if not variants is Dictionary or variants.size()>128 or (not variants.is_empty() and group.has("alternate")):
+			return "invalid spawn variants"
+		var choices := {}
+		for key in variants:
+			if not key is String or not key.is_valid_identifier() or key.length()>48 or checked.has(key):
+				return "invalid spawn variant id"
+			if not variants[key] is String or variants[key].strip_edges().is_empty() or variants[key].length()>32:
+				return "invalid spawn variant name"
+			var stats: Dictionary = checked[group.kind].duplicate()
+			stats.name = variants[key]
+			choices[key] = stats
 		var at: Variant = group.get("p")
 		if typeof(at) != TYPE_ARRAY or at.size() != 3 or not Rules._numbers(at):
 			return "every spawn needs a position [x, y, z]"
@@ -149,7 +162,7 @@ func place_monsters(kinds: Variant, spawns: Variant) -> String:
 			var kind: Dictionary = checked[str(group["kind"])]
 			mobs.append({"id": mobs.size() + 1, "k": str(group["kind"]), "kind": kind, "home": home, "p": home,
 				"hp": float(kind["life"]), "target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false, "hurt_by": {},
-				"pool": pool, "base": str(group["kind"]), "alt": alternate, "chance": chance})
+				"variants": choices.keys(), "pool": pool if choices.is_empty() else choices, "base": str(group["kind"]), "alt": alternate, "chance": chance})
 			_roll_spawn(mobs.back())
 	return ""
 
@@ -157,6 +170,8 @@ func place_monsters(kinds: Variant, spawns: Variant) -> String:
 func _roll_spawn(mob: Dictionary) -> void:
 	var alt := float(mob.chance) >= 1.0 or (float(mob.chance) > 0.0 and rng.randf() < float(mob.chance))
 	mob.k = mob.alt if alt else mob.base
+	if not mob.variants.is_empty():
+		mob.k = mob.variants[rng.randi_range(0, mob.variants.size()-1)]
 	mob.kind = mob.pool[mob.k]
 	mob.hp = float(mob.kind.life)
 	mob.swing_ms = 0

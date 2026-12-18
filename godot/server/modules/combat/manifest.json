@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "combat",
   "name": "Combat",
-  "version":"0.1.1",
+  "version":"0.1.2",
   "core_api": {
     "min": 1,
     "max": 1
@@ -14,8 +14,8 @@
   "entrypoint": "res://modules/combat/server.gd",
   "config": {
     "defaults": {
-      "safe_center": [-6.0, 6.0],
-      "safe_half_extent": 9.0,
+      "safe_center": [0.0, 0.0],
+      "safe_half_extent": 200.0,
       "range_slack_m": 1.0,
       "respawn_seconds": 5.0,
       "regen_delay": 6.0,
@@ -27,6 +27,11 @@
       "kill_xp_share": 0.25,
       "save_seconds": 20.0,
       "monsters": {
+        "undead_walker": {"name": "Zombie", "life": 114, "damage": [9, 13], "range": 1.8, "interval": 1.55, "aggro": 9, "leash": 12, "speed": 2.9, "respawn": 18},
+        "undead_brute": {"name": "Infected brute", "life": 178, "damage": [13, 17], "range": 2.4, "interval": 1.55, "aggro": 9, "leash": 12, "speed": 3.2, "respawn": 18},
+        "undead_stalker": {"name": "Infected stalker", "life": 106, "damage": [8, 12], "range": 1.65, "interval": 1.55, "aggro": 9, "leash": 12, "speed": 4.7, "respawn": 18},
+        "undead_small": {"name": "Infected small", "life": 64, "damage": [5, 9], "range": 1.15, "interval": 1.55, "aggro": 9, "leash": 12, "speed": 4.2, "respawn": 18},
+        "undead_flier": {"name": "Infected flier", "life": 48, "damage": [4, 8], "range": 1.25, "interval": 1.55, "aggro": 9, "leash": 12, "speed": 5.2, "respawn": 18},
         "scrap_raider": {"name": "Scrap Raider", "life": 140, "armor": 80, "resistance": 40, "damage": [8, 12],
           "type": "physical", "range": 2.2, "interval": 1.6, "crit": 0.05, "dodge": 0.05, "aggro": 6.0,
           "leash": 10.0, "speed": 4.5, "respawn": 12.0, "level": 1, "tier": "regular"},
@@ -38,8 +43,24 @@
           "leash": 10.0, "speed": 6.0, "respawn": 10.0, "level": 1, "tier": "regular"}
       },
       "spawns": [
-        {"kind": "scrap_raider", "p": [9.0, 0.1, -10.0], "count": 2, "radius": 2.5},
-        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-8.0, 0.1, -12.0], "count": 2, "radius": 1.5}
+        {"kind": "scrap_raider", "p": [-458, 0.1, 0]},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-590, 0.1, 0], "count": 2, "radius": 1.5},
+        {"kind": "undead_walker", "p": [-235, 0.1, 0]},
+        {"kind": "undead_walker", "p": [-380, 0.1, 0]},
+        {"kind": "undead_brute", "p": [-362, 0.1, 76], "variants": {"infected_BrownBear": "Zombie Brown Bear", "infected_Moose": "Zombie Moose", "infected_Yak": "Zombie Yak", "infected_Donkey": "Zombie Donkey"}},
+        {"kind": "undead_brute", "p": [-622, 0.1, -65], "variants": {"infected_Elk": "Zombie Elk", "infected_MuskOx": "Zombie Musk Ox", "infected_Gaur": "Zombie Gaur", "infected_Cow": "Zombie Cow"}},
+        {"kind": "undead_brute", "p": [-738, 0.1, 90], "variants": {"infected_Bison": "Zombie Bison", "infected_Caribou": "Zombie Caribou", "infected_Horse": "Zombie Horse"}},
+        {"kind": "undead_stalker", "p": [-259, 0.1, 0], "variants": {"infected_RoeDeer": "Zombie Roe Deer", "infected_FallowDeer": "Zombie Fallow Deer", "infected_AxisDeer": "Zombie Axis Deer", "infected_Pronghorn": "Zombie Pronghorn", "infected_SpectacledBear": "Zombie Spectacled Bear", "infected_Goat": "Zombie Goat", "infected_RustHound": "Zombie Rust Hound"}},
+        {"kind": "undead_stalker", "p": [-482, 0.1, -76], "variants": {"infected_Ibex": "Zombie Ibex", "infected_Cougar": "Zombie Cougar", "infected_BlackBear": "Zombie Black Bear", "infected_Leopard": "Zombie Leopard", "infected_SnowLeopard": "Zombie Snow Leopard", "infected_Pig": "Zombie Pig"}},
+        {"kind": "undead_stalker", "p": [-622, 0.1, 70], "variants": {"infected_EurasianLynx": "Zombie Eurasian Lynx", "infected_MountainGoat": "Zombie Mountain Goat", "infected_TimberWolf": "Zombie Timber Wolf", "infected_StripedHyena": "Zombie Striped Hyena", "infected_SikaDeer": "Zombie Sika Deer", "infected_Alpaca": "Zombie Alpaca"}},
+        {"kind": "undead_stalker", "p": [-738, 0.1, -42], "variants": {"infected_WildBoar": "Zombie Wild Boar", "infected_Coyote": "Zombie Coyote", "infected_Bighorn": "Zombie Bighorn", "infected_Chamois": "Zombie Chamois", "infected_Sheep": "Zombie Sheep", "infected_Dog": "Zombie Dog"}},
+        {"kind": "undead_small", "p": [-322, 0.1, 0], "variants": {"infected_RedFox": "Zombie Red Fox", "infected_Raccoon": "Zombie Raccoon", "infected_Bobcat": "Zombie Bobcat", "infected_GreyFox": "Zombie Grey Fox", "infected_EuropeanWildcat": "Zombie European Wildcat"}},
+        {"kind": "undead_small", "p": [-482, 0.1, 54], "variants": {"infected_Badger": "Zombie Badger", "infected_RedPanda": "Zombie Red Panda", "infected_GoldenJackal": "Zombie Golden Jackal", "infected_Caracal": "Zombie Caracal", "infected_Rabbit": "Zombie Rabbit"}},
+        {"kind": "undead_small", "p": [-680, 0.1, 0], "variants": {"infected_ArcticFox": "Zombie Arctic Fox", "infected_Wolverine": "Zombie Wolverine", "infected_BlackBackedJackal": "Zombie Black Backed Jackal", "infected_PineMarten": "Zombie Pine Marten", "infected_Cat": "Zombie Cat"}},
+        {"kind": "undead_flier", "p": [-286, 0.1, 0], "variants": {"infected_Swallow": "Zombie Swallow", "infected_Raven": "Zombie Raven", "infected_Mallard": "Zombie Mallard", "infected_Osprey": "Zombie Osprey"}},
+        {"kind": "undead_flier", "p": [-410, 0.1, 0], "variants": {"infected_Swift": "Zombie Swift", "infected_Gull": "Zombie Gull", "infected_Goose": "Zombie Goose", "infected_Eagle": "Zombie Eagle"}},
+        {"kind": "undead_flier", "p": [-552, 0.1, 0], "variants": {"infected_Kestrel": "Zombie Kestrel", "infected_Pigeon": "Zombie Pigeon", "infected_Heron": "Zombie Heron", "infected_Kite": "Zombie Kite"}},
+        {"kind": "undead_flier", "p": [-738, 0.1, -116], "variants": {"infected_Crow": "Zombie Crow", "infected_Dove": "Zombie Dove", "infected_Hawk": "Zombie Hawk"}}
       ]
     },
     "schema": {

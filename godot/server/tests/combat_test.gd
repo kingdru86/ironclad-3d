@@ -132,7 +132,7 @@ func test_rules() -> void:
 	check(Rules.monster_kind({"damage": [1, 2], "speed": 1e12})["speed"] == 50.0, "monster settings are clamped")
 
 
-## The shipped defaults are a training yard in the client's town plaza (the player walks
+## Legacy configuration uses a training yard in the client's town plaza (the player walks
 ## within 15 m of the origin and spawns at 0, 4): the spawn is safe, every monster can be
 ## reached, stands outside the safe zone, and its leash cannot drag it off the plaza.
 func check_training_yard(config: Dictionary) -> void:
@@ -145,6 +145,7 @@ func check_training_yard(config: Dictionary) -> void:
 		check(absf(home.x) <= 14.0 and absf(home.z) <= 14.0, "monster %d stands on the plaza" % mob["id"])
 		check(not combat.in_safe_zone(home), "monster %d stands outside the safe zone" % mob["id"])
 		check(float(mob["kind"]["leash"]) <= 12.0, "monster %d stays near its post" % mob["id"])
+	combat.module_stop({})
 
 
 func start_module(world: FakeWorld, realtime: FakeRealtime, config: Dictionary) -> Combat:
@@ -160,7 +161,13 @@ func start_module(world: FakeWorld, realtime: FakeRealtime, config: Dictionary) 
 func test_module() -> void:
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
 	var shipped: Dictionary = manifest["config"]["defaults"]
-	check_training_yard(shipped)
+	var yard := shipped.duplicate(true)
+	yard.safe_center = [-6,6]
+	yard.safe_half_extent = 9
+	yard.spawns = [{"kind":"scrap_raider","p":[9,0,-10],"count":2,"radius":2.5},
+		{"kind":"rust_hound","alternate":"carrion","chance":0.25,"p":[-8,0,-12],"count":2,"radius":1.5}]
+	check_training_yard(yard)
+	check_undead(shipped)
 	# The checks below use a fixed wilderness layout so they hold whatever the shipped
 	# defaults are: a 400 m safe city, a raider camp and a hound pack north of it.
 	var defaults: Dictionary = shipped.duplicate(true)
@@ -430,6 +437,7 @@ func test_progression() -> void:
 func test_carrion() -> void:
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
 	var cfg: Dictionary = manifest.config.defaults
+	cfg.safe_half_extent = 1.0
 	cfg.spawns = [{"kind":"rust_hound", "alternate":"carrion", "chance":1.0, "p":[0,0,-10]}]
 	var world := FakeWorld.new()
 	var rt := FakeRealtime.new()
@@ -457,3 +465,32 @@ func test_carrion() -> void:
 	combat.step(0.05, 16000)
 	check(mob.k == "rust_hound" and mob.hp == 90 and mob.motion.is_empty(), "respawn rerolls species")
 	combat.module_stop({})
+
+func check_undead(cfg: Dictionary):
+	var world := FakeWorld.new()
+	var rt := FakeRealtime.new()
+	var combat := start_module(world,rt,cfg)
+	var seen := {}
+	var walker := false
+	for mob in combat.mobs:
+		check(mob.home.x < -212 and mob.home.x >= -749 and absf(mob.home.z)<150,"west spawns outside city")
+		walker = walker or mob.k=="undead_walker"
+		if mob.variants.is_empty(): continue
+		for i in 200:
+			combat._roll_spawn(mob)
+			check(mob.hp==mob.kind.life and mob.k in mob.variants,"reroll resets life and selects allowed kind")
+			seen[mob.k] = true
+	check(walker and seen.size()==66,"walker and complete animal roster")
+	var infected: Dictionary = combat.mobs.back()
+	world.places[1] = infected.home
+	combat.realtime_join(1,"tester",{"op":"join"})
+	combat.step(0.05,1000)
+	check(infected.target==1 and not rt.ops(1,"hit").is_empty(),"infected animal attacks")
+	check(combat.snapshot_for(1).mobs[0].k==infected.k,"replicated animal kind")
+	check(combat.attack(1,infected.id,2000)=="","player fights back")
+	infected.dead_ms = 3000
+	combat.step(0.05,25000)
+	check(infected.dead_ms==0 and infected.k in infected.variants,"respawn retains pool")
+	combat.module_stop({})
+	for bad in [[], {"bad path":"Zombie"}, {"bad":1}, {"rust_hound":"Conflict"}]:
+		check(Combat.new().place_monsters(cfg.monsters,[{"kind":"undead_small","p":[0,0,0],"variants":bad}])!="","invalid pool rejected")
