@@ -525,6 +525,10 @@ func show_settings():
 			header_picker.select(header_picker.item_count-1)
 	header_picker.item_selected.connect(func(index): appearance.select_header(str(header_picker.get_item_metadata(index))); show_settings())
 	content.add_child(header_picker)
+	# Graphics section, supplied by the performance-guard module when it is on.
+	var graphics = module_manager.build_ui("settings.graphics", dashboard_context("SETTINGS"))
+	if graphics != null:
+		content.add_child(graphics)
 	var activity_preferences = module_manager.build_ui("social.preferences", dashboard_context("SETTINGS"))
 	if activity_preferences != null:
 		content.add_child(activity_preferences)

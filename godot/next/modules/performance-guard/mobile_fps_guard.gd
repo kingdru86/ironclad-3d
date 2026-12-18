@@ -183,6 +183,20 @@ func react_to_fps(fps: float, memory_stressed := false) -> void:
 		_set_threshold(maxf(current_threshold - recovery_step, min_allowed_threshold))
 
 
+## Pauses the adjustments (a fixed graphics preset is in charge) and puts back what the guard
+## had hidden or thinned. The viewport's current values are left for the preset to set.
+func pause() -> void:
+	is_active = false
+	_restore_hooks()
+	_restore_hero_bias()
+
+
+## Resumes adjusting after `pause()`.
+func resume() -> void:
+	if get_viewport() != null:
+		is_active = true
+
+
 ## Stops adjusting and puts back the frame cap, the LOD threshold and any nodes this guard changed.
 func shutdown() -> void:
 	is_active = false

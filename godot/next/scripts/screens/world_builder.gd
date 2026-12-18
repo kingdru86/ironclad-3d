@@ -139,6 +139,7 @@ func build_world():
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	sun.light_energy = 1.1
 	sun.shadow_enabled = true
+	sun.add_to_group("graphics_sun")
 	app.add_child(sun)
 	var environment = WorldEnvironment.new()
 	environment.environment = Environment.new()

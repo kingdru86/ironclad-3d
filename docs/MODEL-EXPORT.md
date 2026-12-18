@@ -30,3 +30,14 @@ When the game runs on the Forward+ or Mobile renderer (a RenderingDevice exists)
 Free memory is checked every half second. Below 900 MB the detail threshold only goes up, never down, until memory recovers. Free memory is not used to pick the starting profile, because a momentary dip would otherwise lock a strong device to low detail for the whole session.
 
 The client project currently uses the **Compatibility** renderer, which has no RenderingDevice, so occlusion culling, upscaling and MSAA stay off there; LOD scaling, hero bias, memory pressure and V-Sync still work. Switching renderer changes how the whole game looks and runs on old phones and needs a test on real devices first. If FSR 2 is used, keep TAA off in Project Settings since FSR 2 does its own temporal anti-aliasing.
+
+## Graphics settings for players
+Settings > Graphics (from the `performance-guard` module) offers **Auto** (the guard adjusts detail while playing; the default for every new device), **Battery saver, Low, Medium, High and Ultra**. A preset sets the frame cap (30, 60, 90, 120 or none), the 3D resolution (50-100%), shadows (off, low, high) and anti-aliasing (off, FXAA, MSAA 2x, MSAA 4x); each can then be changed on its own and the page shows "Custom". There is also an FPS counter. Choices are saved on the device in `user://graphics.cfg`, and a hand-edited file cannot set an invalid value. The world's sun joins the group `graphics_sun` so the shadow setting reaches it; any other directional light that should follow the setting needs the same group.
+
+| Preset | Frame cap | Resolution | Shadows | Anti-aliasing |
+|---|---|---|---|---|
+| Battery saver | 30 | 70% | off | off |
+| Low | 60 | 75% | off | off |
+| Medium | 60 | 90% | low | FXAA |
+| High | 90 | 100% | high | MSAA 2x |
+| Ultra | none | 100% | high | MSAA 4x |
