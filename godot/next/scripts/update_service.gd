@@ -9,7 +9,7 @@ signal update_applied(version:String)
 signal update_failed(reason:String)
 signal mandatory_update(version:String, apk_url:String)
 
-const CURRENT_VERSION := "0.3.1"
+const CURRENT_VERSION := "0.3.3"
 var manifest_urls:Array[String]=[]
 var server_url:=""
 const DOWNLOAD_DIR := "user://updates"
