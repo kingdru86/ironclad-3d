@@ -29,6 +29,21 @@ existing code.
 Already approved by the owner (18 Dec 2026): combat, profile, messenger and the rest of social, performance-guard,
 the profile and community bundles, and the realism family.
 
+## Combat: parent, classes, and the pieces that change a hit
+
+`combat` is the parent: a hit, damage, health, death, respawn, the safe zone, the target and the shared messages.
+It works alone with plain hits. Approved by the owner on 18 Dec 2026:
+
+- `classes` is a module (the class family) and **each class is its own sub-module** under it: warrior, trojan, archer,
+  mage, paladin, assassin. A class supplies its stats, growth per level and attack style. Adding a class means adding
+  one folder; removing one leaves the others. A character whose class is missing fights as the default class.
+- Pieces that change how a hit works are sub-modules of the combat parent, each asking the parent to adjust a hit:
+  `critical`, `attack-speed`, `stats`, `elements` (later one per realm), `mana-magic`, `progression` (experience, levels).
+- Sub-modules never call each other. Order and stacking are settled by the parent's hit pipeline.
+- The existing combat code (branch `feature/combat-pve`, written earlier by Claude) is split into these pieces without
+  changing its behaviour, tests, routes or stored data. The first step is a full read, then a split proposal for the
+  owner to approve.
+
 ## Naming
 
 Parent `combat`, children `combat-critical`, `combat-attack-speed`, `combat-elements`. Realism follows the same
@@ -45,7 +60,7 @@ One module per commit, behaviour unchanged, its tests kept green, most valuable 
 
 | Order | Module | Parent keeps | Sub-modules to split out |
 |---|---|---|---|
-| 1 | combat (on the combat branch, not yet merged here) | hit, damage, health, death, respawn | critical, attack-speed, stats, elements (per realm), mana-magic, classes, progression |
+| 1 | combat (branch `feature/combat-pve`, not yet merged) | hit, damage, health, death, respawn | classes (one sub-module per class), critical, attack-speed, stats, elements, mana-magic, progression |
 | 2 | performance-guard (client) | profile detection, settings storage | fps-guard, graphics-presets, lod-tools, battle-test |
 | 3 | messenger (client 1,224 lines) | the window, buddy-list frame, shared message rules | im, rooms, friends, reports |
 | 4 | notifications | store and read state | bell UI, per-type rules, delivery |

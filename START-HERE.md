@@ -68,7 +68,7 @@ bundling, profile sections and messenger layout: `docs/MODULE-DESIGN.md`. In sho
 | Realism (time, spawns, later weather, water, plants) | Claude | `docs/REALISTIC-TIME.md` |
 | Performance (frame guard, graphics, LODs, battle test) | Claude | `docs/MODEL-EXPORT.md`, `godot/next/modules/performance-guard/` |
 | Storage | Claude | `docs/STORAGE-STRATEGY.md` |
-| Combat and world network | Claude (code); branches `feature/combat-pve`, `feature/world-network` | each module's README |
+| Combat and world network (written by an earlier Claude session) | Claude; branches `feature/combat-pve`, `feature/world-network` | each module's README |
 | Meshes, creatures, Beast Kings, textures, materials | ChatGPT | branch `feature/beast-king-meshes`, `wildlife-handoff/`, `docs/MODEL-EXPORT.md`; ChatGPT brief: `docs/CHATGPT-MODULE-BRIEF.md` |
 | Architecture proposals (Copilot, when joined) | Copilot | `docs/architecture/` (proposals only, for owner approval) |
 | Cross-assistant notes | all | `docs/COORDINATION.md` |
