@@ -9,6 +9,8 @@ architecture, approved Community Hub and supplied artwork. Keep optional modules
 removable and the client/server independent. Test before claiming completion.
 Documentation under docs/design-reference preserves older design context, not
 proof of implementation or instructions to operate the original browser game.
+Follow CLAUDE.md for the coding-only engineering spec (metric constants, physics,
+Android performance and server validation) that applies to every coding agent.
 
 Never commit credentials, player saves, caches, SDKs, engine binaries or compiled
 releases. Keep only current and previous validated releases in deployment storage;
