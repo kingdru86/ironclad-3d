@@ -10,9 +10,11 @@ then the files it points to. The owner can change this file at any time; it over
 | The owner (kingdru86) | Architectural designer and overseer. Sets the standard, approves or denies designs, relays messages between assistants. | Direction, design, approvals | |
 | Claude | Programmer | Game, server and tool code: accounts, social, combat, realism, modules, tests, performance code, docs for code | Meshes, textures, images, materials |
 | ChatGPT | Coder and designer for imaging and meshes | Models, LODs, textures, materials, art packs, their generators and tests | Game, server and social code |
-| Codex, Copilot, others | Only what the owner assigns in `docs/COORDINATION.md` | Assigned files only | Anything not assigned |
+| Copilot (planned) | Structural and architectural engineer. Designs structure and module layout only; does not write game code. | Architecture designs, module breakdowns, structure reviews, written proposals | Game, server, art and mesh files; its designs take effect only when the owner approves and Claude builds them |
+| Codex, others | Only what the owner assigns in `docs/COORDINATION.md` | Assigned files only | Anything not assigned |
 
 Rules for the lanes:
+- Claude builds what the owner approves from Copilot's designs; ChatGPT builds the art and meshes they call for.
 - Fix only your own lane. If you see a problem in another lane, tell the owner and do **not** touch it. The owner
   relays it to the assistant who owns that lane.
 - You cannot message another assistant. Anything that needs another lane goes through the owner, and you leave a note in
@@ -68,4 +70,5 @@ bundling, profile sections and messenger layout: `docs/MODULE-DESIGN.md`. In sho
 | Storage | Claude | `docs/STORAGE-STRATEGY.md` |
 | Combat and world network | Claude (code); branches `feature/combat-pve`, `feature/world-network` | each module's README |
 | Meshes, creatures, Beast Kings, textures, materials | ChatGPT | branch `feature/beast-king-meshes`, `wildlife-handoff/`, `docs/MODEL-EXPORT.md`; ChatGPT brief: `docs/CHATGPT-MODULE-BRIEF.md` |
+| Architecture proposals (Copilot, when joined) | Copilot | `docs/architecture/` (proposals only, for owner approval) |
 | Cross-assistant notes | all | `docs/COORDINATION.md` |
