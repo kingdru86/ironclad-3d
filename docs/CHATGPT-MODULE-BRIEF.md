@@ -1,3 +1,5 @@
+> The shared rules now live in START-HERE.md at the repository root. Read that file first; this brief only adds the art and mesh details.
+
 # Brief for ChatGPT: building art and mesh packs as parent and sub-modules
 
 Paste the block below into ChatGPT, or tell it to read this file and docs/MODULE-DESIGN.md in kingdru86/ironclad-3d.
