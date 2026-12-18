@@ -50,5 +50,6 @@ jobs:
       - run: godot --headless --path godot/next --script res://tests/realism_hub_test.gd
       - run: godot --headless --path godot/build/server --script res://tests/realistic_spawns_test.gd
       - run: python tools/test_modules_cli.py
+      - run: python tools/test_class_template.py
       - run: python tools/modules.py validate
       - run: docker compose -f godot/compose.yaml config -q

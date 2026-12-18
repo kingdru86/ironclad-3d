@@ -37,6 +37,8 @@ It works alone with plain hits. Approved by the owner on 18 Dec 2026:
 - `classes` is a module (the class family) and **each class is its own sub-module** under it: warrior, trojan, archer,
   mage, paladin, assassin. A class supplies its stats, growth per level and attack style. Adding a class means adding
   one folder; removing one leaves the others. A character whose class is missing fights as the default class.
+- New classes are added from a text template: fill in `docs/classes/CLASS-TEMPLATE.txt` (fifteen questions), run
+  `python tools/class_template.py add FILE`, and the class file lands in `godot/server/classes/`. See that folder's README.
 - Pieces that change how a hit works are sub-modules of the combat parent, each asking the parent to adjust a hit:
   `critical`, `attack-speed`, `stats`, `elements` (later one per realm), `mana-magic`, `progression` (experience, levels).
 - Sub-modules never call each other. Order and stacking are settled by the parent's hit pipeline.
