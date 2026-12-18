@@ -7,7 +7,26 @@ varying float species;
 varying float height;
 varying vec3 pos;
 void vertex() {
-	stage = grow(VERTEX, MODEL_MATRIX[3].xyz, INSTANCE_CUSTOM.b, growth_phase);
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	vec4 form = plant_form(INSTANCE_CUSTOM.a, UV2);
+	if (INSTANCE_CUSTOM.g > 4.5) {
+		// A continuous runner must still meet both neighbours at the seam.
+		form = FORMS[int(INSTANCE_CUSTOM.a)];
+		float along = VERTEX.z - origin.z;
+		float envelope = max(0.0,1.0-0.25*along*along);
+		VERTEX.x = origin.x + (VERTEX.x-origin.x)*form.x + envelope*form.z;
+		VERTEX.z += envelope*form.w*0.086;
+	} else {
+		vec2 pivot = (MODEL_MATRIX * vec4(UV2.x,0.0,UV2.y,1.0)).xz;
+		vec2 delta = VERTEX.xz - pivot;
+		float turn = form.w + (VERTEX.y-origin.y)*form.z;
+		vec2 axis = vec2(cos(turn),sin(turn));
+		VERTEX.xz = pivot + mat2(axis,vec2(-axis.y,axis.x))*delta*form.x;
+		VERTEX.x += (VERTEX.y-origin.y)*form.z;
+	}
+	tint_shift = form.w * 0.045;
+	VERTEX.y = origin.y+(VERTEX.y-origin.y)*form.y;
+	stage = grow(VERTEX, origin, INSTANCE_CUSTOM.b, growth_phase);
 	species = INSTANCE_CUSTOM.g;
 	corn = float(abs(species - 1.0) < 0.5);
 	float scale_y = mix(0.78,2.04,corn);
@@ -22,7 +41,7 @@ void vertex() {
 	pos = VERTEX;
 	height = clamp(VERTEX.y / scale_y,0.0,1.0);
 	float phase = dot(pos.xz,vec2(0.17,0.095)) - TIME * 1.8;
-	if (species < 4.5 || UV.y == 1.0) VERTEX.xz += vec2(1.0,0.36) * sin(phase) * height * height * mix(0.037,0.113,corn);
+	if (species < 4.5 || (UV.y > 0.5 && UV.y < 1.5)) VERTEX.xz += vec2(1.0,0.36) * sin(phase) * height * height * mix(0.037,0.113,corn);
 }
 void fragment() {
 	vec3 face = normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
@@ -76,5 +95,19 @@ void fragment() {
 	}
 	if (stage == 2.0 && UV.y > 1.5 && UV.y < 8.5 && species != 4.0) {
 		ALBEDO = mix(ALBEDO, vec3(0.09,0.24,0.034)*(0.72+0.55*speck), 0.78);
+	}
+	if (UV.y > 0.5 && UV.y < 1.5) {
+		float side = abs(UV.x-0.5);
+		float detail = 1.0-smoothstep(4.0,13.0,length(VERTEX));
+		float axial = fract(UV.y)*2.5;
+		float line = corn > 0.5 ? UV.x*13.0 : (axial-side*0.45)*8.0;
+		float vein = 1.0-smoothstep(0.015,0.105,abs(fract(line)-0.5));
+		ALBEDO *= vec3(1.0+tint_shift,1.0+0.48*tint_shift,1.0-tint_shift);
+		ALBEDO *= 0.88 + axial*0.17 + detail*(0.18*vein+0.2*rib);
+	} else if (UV.y > 1.5 && UV.y < 8.5) {
+		ALBEDO *= vec3(1.0+tint_shift,1.0-tint_shift*0.66,1.0);
+		if (species == 3.0) {
+			ALBEDO *= 0.84+texture(grain,pos.xy*7.0+pos.zy*4.0).r*0.3;
+		}
 	}
 }

@@ -4,6 +4,12 @@ render_mode cull_disabled, specular_disabled, world_vertex_coords;
 uniform sampler2D heads : repeat_enable, filter_linear_mipmap;
 varying float ripeness;
 void vertex() {
+	vec4 form = plant_form(INSTANCE_CUSTOM.a, UV2);
+	tint_shift = form.w*0.05;
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	VERTEX.x += form.z*(VERTEX.y-origin.y);
+	VERTEX.y = origin.y + (VERTEX.y-origin.y)*form.y;
+	UV.x = UV.x/form.x + form.w;
 	stage = grow(VERTEX, MODEL_MATRIX[3].xyz, INSTANCE_CUSTOM.b, growth_phase);
 	float height = 1.0 - UV.y;
 	float phase = dot(VERTEX.xz,vec2(0.17,0.095)) - TIME * 1.8;
@@ -33,5 +39,7 @@ void fragment() {
 		vec3 green = mix(vec3(0.045,0.12,0.015),vec3(0.24,0.39,0.06),1.0-UV.y);
 		ALBEDO = mix(green*(ripeness+strand), ALBEDO, stage == 2.0 ? 0.48 : 0.0);
 	}
+	float awn = sin(UV.x*540.0+UV.y*37.0)*0.06*(1.0-UV.y);
+	ALBEDO *= vec3(1.0+tint_shift,1.0+tint_shift*0.55,1.0-tint_shift) * (1.0+awn);
 	ROUGHNESS = 0.89;
 }

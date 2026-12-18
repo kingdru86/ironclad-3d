@@ -115,7 +115,7 @@ const LEAF_FAMILY := [0,1,2,3,4, 2,2,0,1,0, 2,4,3,3,4]
 static func tree_species(code: int) -> int:
 	return 5 * floori((code-1)/50.0) + floori(float((code-1)%25)/5.0)
 
-func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := Surface.PLASTER, rotation := Basis.IDENTITY, code := 0, section := 0):
+func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := Surface.PLASTER, rotation := Basis.IDENTITY, code := 0, section := 0, cultivar := 0):
 	var cell := 14 if surface == Surface.SPRAY else (24 if surface == Surface.CROP else 100)
 	if surface == Surface.CROWN:
 		var species := tree_species(code)
@@ -134,7 +134,7 @@ func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := S
 	if not batches.has(key):
 		batches[key] = []
 	var basis := rotation * Basis.from_scale(size)
-	batches[key].append([Transform3D(basis, pos), color, surface, code, section])
+	batches[key].append([Transform3D(basis, pos), color, surface, code, section, cultivar])
 
 func solid(pos: Vector3, size: Vector3, color: Color, surface := Surface.PLASTER, code := 0):
 	var kind := "trunk" if surface == Surface.BARK else "box"
@@ -185,7 +185,7 @@ func finish():
 		for i in instances.size():
 			mesh.set_instance_transform(i, instances[i][0])
 			mesh.set_instance_color(i, instances[i][1].srgb_to_linear())
-			mesh.set_instance_custom_data(i, Color(instances[i][2], instances[i][3], instances[i][4]))
+			mesh.set_instance_custom_data(i, Color(instances[i][2], instances[i][3], instances[i][4],instances[i][5]))
 		var group := MultiMeshInstance3D.new()
 		group.multimesh = mesh
 		group.material_override = turf if key.w == 1 else material
@@ -193,6 +193,7 @@ func finish():
 		if instances[0][2] == Surface.CROP:
 			var crop: String = shapes.keys()[key.z]
 			group.set_meta("crop",crop)
+			group.extra_cull_margin = 0.85
 			group.material_override = wheat if crop == "wheat" else plants
 			group.visibility_range_end = 135
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -205,7 +206,7 @@ func finish():
 				far_mesh.instance_count = instances.size()
 				for i in instances.size():
 					far_mesh.set_instance_transform(i, instances[i][0])
-					far_mesh.set_instance_custom_data(i, Color(instances[i][2], instances[i][3], instances[i][4]))
+					far_mesh.set_instance_custom_data(i, Color(instances[i][2], instances[i][3], instances[i][4],instances[i][5]))
 				distant.multimesh = far_mesh
 				distant.extra_cull_margin = group.extra_cull_margin
 				distant.material_override = plants

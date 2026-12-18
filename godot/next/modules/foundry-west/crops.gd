@@ -6,6 +6,13 @@ const BEDS := [["pumpkin","potato"],["soybean",["cantaloupe","watermelon"]],["wh
 const PLANTS := {"soybean":0,"corn":1,"tomato":2,"cotton":3,"potato":4,"cantaloupe":5,"watermelon":6,"pumpkin":7}
 const HEIGHTS := {"soybean":0.78,"corn":2.04,"wheat":1.04,"tomato":1.28,"cotton":1.12,"potato":0.56,"cantaloupe":1.0,"watermelon":1.0,"pumpkin":1.0}
 
+# A row-specific permutation cycles through all ten forms before repeating.
+# The plant pivot in UV2 further offsets each plant within the row mesh.
+static func form_at(field: int, row: int, side: int, segment: int) -> int:
+	var seed_id := hash(Vector3i(field,row,side))
+	var stride: int = [1,3,7,9][seed_id % 4]
+	return (seed_id % 10 + stride*segment) % 10
+
 static func build(kind: String, distant := false) -> ArrayMesh:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -21,6 +28,7 @@ static func build(kind: String, distant := false) -> ArrayMesh:
 	rng.seed = 824 if corn else 617
 	for i in count:
 		var base := Vector3(rng.randf_range(-0.12,0.12),0,(i+0.5)*4.0/count-2)
+		mesh.set_uv2(Vector2(base.x,base.z))
 		var h := rng.randf_range(0.88,1.08)
 		var top := base + Vector3.UP*h
 		for side in [Vector3.RIGHT, Vector3.BACK]:
@@ -57,7 +65,11 @@ static func build(kind: String, distant := false) -> ArrayMesh:
 			for j in [-1,0,1]:
 				_ribbon(mesh,top,top+Vector3(0.084*j,0.09-absf(j)*0.03,0),Vector3.RIGHT*0.016,Vector3.ZERO,2)
 			var cob := base.lerp(top,0.54)
-			_ribbon(mesh,cob,cob+Vector3(0.1,0.14,0),Vector3.RIGHT*0.05,Vector3.RIGHT*0.024,2)
+			var ear := cob+Vector3(0.1,0.14,0)
+			for axis in [Vector3.RIGHT,Vector3.BACK]:
+				_ribbon(mesh,cob,ear,axis*0.048,axis*0.021,2)
+				for side in [-1,1]:
+					_ribbon(mesh,cob,ear.lerp(cob,0.28)+axis*side*0.077,axis*0.044,Vector3.ZERO,1)
 		else:
 			for j in [-1,1]:
 				_ribbon(mesh,base.lerp(top,0.56),base.lerp(top,0.41)+Vector3(0.072*j,0,0),Vector3.RIGHT*0.018,Vector3.ZERO,2)
@@ -72,7 +84,13 @@ static func _ribbon(mesh: SurfaceTool, a: Vector3, b: Vector3, w: Vector3, v: Ve
 	var points := [a-w,a+w,b-v,b+v]
 	for i in indices:
 		var point_tip: bool = (i < 2 and w == Vector3.ZERO) or (i >= 2 and v == Vector3.ZERO)
-		mesh.set_uv(Vector2(0.5 if point_tip else float(i % 2),kind))
+		var tag := float(kind)
+		if kind == 1:
+			# Encode distance along the leaf for vein detail without another texture.
+			tag += 0.2 if i >= 2 else 0.0
+			if v == Vector3.ZERO:
+				tag += 0.2
+		mesh.set_uv(Vector2(0.5 if point_tip else float(i % 2),tag))
 		mesh.set_normal(Vector3.UP)
 		mesh.add_vertex(points[i])
 
@@ -85,6 +103,7 @@ static func _bush_row(mesh: SurfaceTool, kind: String, distant: bool):
 	var vertical := Vector3.UP / float(HEIGHTS[kind])
 	for i in count:
 		var root := Vector3(rng.randf_range(-0.07,0.07),0,(i+0.5)*4.0/count-2)
+		mesh.set_uv2(Vector2(root.x,root.z))
 		var top := root + Vector3.UP * rng.randf_range(0.87,1.06)
 		var angle := rng.randf_range(0,TAU)
 		_ribbon(mesh,root,top,Vector3.RIGHT*0.018,Vector3.RIGHT*0.005,0)
@@ -122,6 +141,10 @@ static func _bush_row(mesh: SurfaceTool, kind: String, distant: bool):
 				elif kind == "tomato":
 					_ribbon(mesh,tip,center,out*0.007,out*0.004,9)
 					_ball(mesh,center,vertical,0.064,tag)
+					var cap := center + vertical*0.064
+					for k in 5:
+						var ray := side.rotated(Vector3.UP,TAU*k/5.0)
+						_ribbon(mesh,cap,cap+ray*0.045-vertical*0.016,ray.cross(Vector3.UP)*0.012,Vector3.ZERO,9)
 				else:
 					for lobe in 3:
 						_ball(mesh,center+out.rotated(Vector3.UP,TAU*lobe/3)*0.032,vertical,0.046,tag)
@@ -131,8 +154,16 @@ static func _ball(mesh: SurfaceTool, center: Vector3, up: Vector3, radius: float
 		var dir := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/5)
 		var edge := center+dir*radius*0.809
 		var width := dir.cross(Vector3.UP)*radius*0.588
-		_ribbon(mesh,center-up*radius,edge,Vector3.ZERO,width,tag)
-		_ribbon(mesh,edge,center+up*radius,width,Vector3.ZERO,tag)
+		if tag == 3:
+			var lower := edge.lerp(center,0.26)-up*radius*0.65
+			var upper := lower+up*radius*1.3
+			_ribbon(mesh,center-up*radius,lower,Vector3.ZERO,width*0.74,tag)
+			_ribbon(mesh,lower,edge,width*0.74,width,tag)
+			_ribbon(mesh,edge,upper,width,width*0.74,tag)
+			_ribbon(mesh,upper,center+up*radius,width*0.74,Vector3.ZERO,tag)
+		else:
+			_ribbon(mesh,center-up*radius,edge,Vector3.ZERO,width,tag)
+			_ribbon(mesh,edge,center+up*radius,width,Vector3.ZERO,tag)
 
 # Vine rows are modeled directly in metres. Both detail levels share anchors.
 const RADII := {
@@ -145,6 +176,7 @@ static func _vine_row(mesh: SurfaceTool, kind: String, distant: bool):
 	var previous := Vector3(0,0.025,-2)
 	for i in 16:
 		var root := Vector3(sin(i*PI/4.0)*0.15,0.025,-2+(i+1)*0.25)
+		mesh.set_uv2(Vector2(root.x,root.z))
 		var side := Vector3.RIGHT if i%2 else Vector3.LEFT
 		var direction := side.rotated(Vector3.UP,0.45*sin(i*2.3))
 		var width := direction.cross(Vector3.UP)

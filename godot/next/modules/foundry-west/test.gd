@@ -17,6 +17,7 @@ func check(ok: bool, message: String):
 		printerr("FAIL: ", message)
 
 func verify():
+	check_plant_forms()
 	var bare := Baseline.new()
 	root.add_child(bare)
 	bare.show_game()
@@ -176,3 +177,33 @@ func check_growth(clock):
 	root.add_child(reopened)
 	check(clock.phase == reopened.phase, "reloaded clock resumes current phase")
 	reopened.free()
+
+func check_plant_forms():
+	const G = preload("res://modules/foundry-west/geometry.gd")
+	const Detail = preload("res://modules/foundry-west/detailing.gd")
+	const Crops = preload("res://modules/foundry-west/crops.gd")
+	var scene := Node3D.new()
+	var g := G.new(scene)
+	g.shapes["wheat"] = Detail.wheat_mesh()
+	for x in G.FIELDS:
+		for side in [-1,1]:
+			Detail.field(g,x,side)
+	var combinations := {}
+	for key in g.batches:
+		var crop: String = g.shapes.keys()[key.z]
+		if crop not in Crops.HEIGHTS:
+			continue
+		for data in g.batches[key]:
+			check(data[5] >= 0 and data[5] < 10, "valid plant profile")
+			combinations[Vector3i(key.z,data[4],data[5])] = true
+	check(combinations.size() == 360, "ten profiles per crop in every growth band")
+	for crop in Crops.PLANTS:
+		var pivots := {}
+		for point in g.shapes[crop].surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]:
+			pivots[point] = true
+		check(pivots.size() > 1, crop+" independent plant anchors")
+		for point in g.distant_crops[crop].surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]:
+			if not pivots.has(point):
+				check(false, crop+" mismatched distance anchor")
+				break
+	scene.free()

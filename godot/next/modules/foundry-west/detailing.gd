@@ -89,6 +89,7 @@ static func wheat_mesh() -> ArrayMesh:
 
 static func _strip(mesh: SurfaceTool, p: Vector3, direction: Vector3, h: float, u: float):
 	for uv in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+		mesh.set_uv2(Vector2(p.x,p.z))
 		mesh.set_uv(Vector2(uv.x * 0.5 + u,uv.y))
 		mesh.set_normal(Vector3.UP)
 		mesh.add_vertex(p + direction * (uv.x-0.5) + Vector3.UP * (1.0-uv.y)*h)
@@ -105,7 +106,7 @@ static func field(g: Geometry, x: int, side: int):
 			rotation = Basis(Vector3.UP, PI)
 		for segment in 31:
 			var height := scale_y * (1.0 + 0.085 * sin(row * 1.7 + segment))
-			g.part(Vector3(x+row,0.02,side*(25+segment*4)),Vector3(1,height,1),Color.WHITE,crop,S.CROP,rotation,Crops.PLANTS.get(crop,0),section)
+			g.part(Vector3(x+row,0.02,side*(25+segment*4)),Vector3(1,height,1),Color.WHITE,crop,S.CROP,rotation,Crops.PLANTS.get(crop,0),section,Crops.form_at(x,row,side,segment))
 	# Leave a six-metre gap in the frontage for carts.
 	for half in [-1,1]:
 		for i in 15:

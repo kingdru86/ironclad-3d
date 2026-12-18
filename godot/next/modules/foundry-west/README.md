@@ -1,4 +1,4 @@
-# Foundry West 1.8.0
+# Foundry West 1.9.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -182,3 +182,23 @@ client resumes the current phase without writing a save. Devices with clock
 skew can disagree. This visual cycle grants no items. Before enabling harvest,
 replace it with server-owned planting and maturity state, validate range and
 eligibility on the server, and award inventory and mark harvested atomically.
+
+## 1.9.0 • Ten plant forms per crop
+
+Each four-metre batch instance carries a deterministic starting profile in
+custom alpha. The row seed selects a stride coprime to ten, so each run of
+ten segments uses every profile. UV2 stores a local root or wheat-strip
+pivot. The shader varies individual plants around those pivots. Vines vary
+as connected runners, tapering their displacement to zero at segment ends.
+The same profile and anchors apply to near and simplified row meshes.
+
+The ten width, height, lean and twist profiles live in growth.gdshaderinc.
+Adjust them there within the crop culling margin. UV.y values 1 through
+1.4 encode leaf length for side veins. Corn adds husks, tomatoes have
+rounded shoulders and green caps, and cotton uses finer surface grain.
+Wheat blade density and grain highlights vary across the strips. These are
+visual variations of the same crops, with no changes to yield or inventory.
+
+The scene test checks the 360 crop, section and profile combinations and
+matching distance anchors. Check the appearance in Compatibility rendering
+and measure frame times on a phone before increasing geometry further.
