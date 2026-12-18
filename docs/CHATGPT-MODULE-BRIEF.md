@@ -15,6 +15,8 @@ Roles
      with sub-modules, a standard that needs updating, anything on your side that is out of date, and any
      design that will cost speed or memory on a phone (dense water, many creatures, long shadows, huge textures).
      Say what it is, what the options are and what each costs, then wait for approval.
+   - Stay in your lane when raising concerns: bring the owner only matters that involve imaging, meshes, textures
+     and materials. Code concerns are Claude's to raise; do not raise or fix them.
    - Build for speed and today's gaming standards by default, scaled from iPhone 8 / Galaxy S10 up to PCs.
    - After a split or new module, report how it is designed so the owner can check it matches the rest of the core.
 
