@@ -1,7 +1,8 @@
 extends "res://modules/messenger/messenger_window.gd"
 ## A private conversation with one friend, in its own window.
-## The owner (messenger_desktop.gd) polls the server, passes the messages to `show_thread`
-## and supplies `send_message` and `report_message`. This window never talks to the server itself.
+## The im part (im/provider.gd) polls the server, passes the messages to `show_thread`
+## and supplies `send_message`. Other parts may add controls to `tools` (the reports part adds
+## REPORT LAST). This window never talks to the server itself.
 
 var peer := ""
 var log: RichTextLabel
@@ -11,10 +12,8 @@ var _messages: Array = []
 var _signature := ""
 var poll_in := 0.0
 var send_message: Callable
-var report_message: Callable
-## What the reporter can pick as the reason. The chosen text is saved with the report.
-const REPORT_REASONS := ["Harassment", "Spam", "Scam or phishing", "Inappropriate content", "Other"]
-var _reason_picker: OptionButton
+## A row under the text box where other parts add their controls. Hidden while empty.
+var tools: HBoxContainer
 
 
 ## Creates the log, the text box and the buttons for a conversation with `friend`.
@@ -40,13 +39,8 @@ func build(friend: String) -> void:
 	input.text_submitted.connect(func(_text): _send())
 	row.add_child(input)
 	row.add_child(style.button("SEND", _send))
-	var tools := HBoxContainer.new()
+	tools = HBoxContainer.new()
 	body.add_child(tools)
-	_reason_picker = OptionButton.new()
-	for reason in REPORT_REASONS:
-		_reason_picker.add_item(reason)
-	tools.add_child(_reason_picker)
-	tools.add_child(style.button("REPORT LAST", _report_last))
 	input.grab_focus.call_deferred()
 
 
@@ -102,14 +96,10 @@ func _send() -> void:
 	poll_in = 0.3
 
 
-## Asks the owner to report the newest message from the other player that still exists, with
-## the reason chosen in the picker.
-## The result of the report arrives later through the owner, which shows it as a notice.
-func _report_last() -> void:
+## The newest message from the other player that has not been deleted, or {} when there is none.
+func newest_from_peer() -> Dictionary:
 	for index in range(_messages.size() - 1, -1, -1):
 		var message: Dictionary = _messages[index]
 		if not message.get("mine", false) and not message.get("deleted", false):
-			report_message.call(peer, int(message.get("id", 0)), REPORT_REASONS[_reason_picker.selected])
-			show_notice("Sending report…")
-			return
-	show_notice("There is no message from %s to report." % peer)
+			return message
+	return {}

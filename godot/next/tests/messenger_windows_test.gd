@@ -5,8 +5,8 @@ extends SceneTree
 ## member selection surviving a refresh, and a closed window being freed.
 
 const MessengerStyle = preload("res://modules/messenger/messenger_style.gd")
-const ChatWindow = preload("res://modules/messenger/chat_window.gd")
-const RoomWindow = preload("res://modules/messenger/room_window.gd")
+const ChatWindow = preload("res://modules/messenger/im/chat_window.gd")
+const RoomWindow = preload("res://modules/messenger/rooms/room_window.gd")
 
 var failures := 0
 
@@ -38,7 +38,6 @@ func _check_chat(style) -> void:
 	window.build("ann")
 	var sent := []
 	window.send_message = func(peer, text): sent.append([peer, text])
-	window.report_message = func(_peer, _id, _reason): pass
 	window.show_thread([
 		{"id": 1, "mine": false, "body": "hi [b]there[/b]", "deleted": false, "at": 0},
 		{"id": 2, "mine": true, "body": "hello", "deleted": false, "at": 60},

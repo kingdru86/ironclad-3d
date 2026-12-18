@@ -55,8 +55,9 @@ pattern: `realism` with `realistic-time`, `realistic-spawns` (later weather, wat
 
 `realism` (parent) → `realistic-time` (provides the `realism.clock` service) → `realistic-spawns` (uses it).
 Remove the clock and spawns hide nothing; remove the parent and both stay off.
-
-## Plan to bring existing modules to the standard
+Done so far: combat on branch `feature/combat-family`; performance-guard on branch `feature/performance-guard-family`
+(see `godot/next/modules/performance-guard/README.md`); messenger on branch `feature/messenger-family`
+(see `godot/next/modules/messenger/README.md`).
 
 One module per commit, behaviour unchanged, its tests kept green, most valuable first.
 

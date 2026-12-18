@@ -1,0 +1,1 @@
+{"id": "messenger-reports", "version": "1.0.0", "core_api_min": 1, "core_api_max": 1, "dependencies": ["messenger"], "capabilities": ["messenger-reports"], "client_entrypoint": "res://modules/messenger/reports/provider.gd", "server_entrypoint": "", "migration_namespace": "messenger-reports"}

@@ -1,6 +1,6 @@
 extends "res://modules/messenger/messenger_window.gd"
 ## A public chat room: the conversation on the left, who is inside on the right.
-## The owner (messenger_desktop.gd) polls the server and passes each reply to `show_messages`;
+## The rooms part (rooms/provider.gd) polls the server and passes each reply to `show_messages`;
 ## this window only reports what the player types or clicks through the callables below.
 
 var room_id := ""
@@ -20,6 +20,8 @@ var befriend: Callable
 var set_topic: Callable
 var kick: Callable
 var friends: Array = []
+## Hidden by the owner when no part can send friend requests.
+var befriend_button: Button
 var _last_shown_id := 0
 
 
@@ -53,7 +55,8 @@ func build(id: String, display_name: String, own_name: String) -> void:
 	style.style_list(members)
 	members.item_activated.connect(_open_member)
 	side.add_child(members)
-	side.add_child(style.button("ADD FRIEND", _befriend_selected))
+	befriend_button = style.button("ADD FRIEND", _befriend_selected)
+	side.add_child(befriend_button)
 	var row := HBoxContainer.new()
 	body.add_child(row)
 	input = LineEdit.new()
