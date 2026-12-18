@@ -34,6 +34,7 @@ func verify():
 	app.show_game()
 	await physics_frame
 	var player: CharacterBody3D = app.player
+	check_light(app.world_root.get_node("Daylight"))
 	check(app.world_root.get_meta("flora_forms")==600,"ten forms for each of 60 plants")
 	var plans = app.world_builder.environment_provider.plans
 	check(plans.size()==24,"furnished residences")
@@ -359,3 +360,22 @@ func check_surface(part: MeshInstance3D):
 		if not vertices[i].is_finite() or not normals[i].is_normalized():
 			check(false,"invalid animal vertex or normal in "+part.get_parent().name)
 			break
+
+func check_light(clock):
+	var light: DirectionalLight3D = clock.sun
+	var start: float = clock.hour
+	check(light.shadow_enabled,"sun casts shadows")
+	clock.set_hour(8.0)
+	var am := light.global_basis.z
+	clock.set_hour(12.0)
+	check(light.global_basis.z.y>am.y,"shorter shadows at noon")
+	var noon: float = light.light_energy
+	clock.set_hour(16.0)
+	check(light.global_basis.z.x*am.x<0.0,"shadow direction reverses")
+	clock.set_hour(21.0)
+	check(light.light_energy>0 and light.light_energy<noon,"weaker moonlight")
+	check(clock.sky_env.sky.sky_material.get_shader_parameter("daylight")==0.0,"night sky")
+	clock.set_hour(23.99)
+	clock._process(1.2)
+	check(is_equal_approx(clock.hour,0.01),"visual day wraps")
+	clock.set_hour(start)

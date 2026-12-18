@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled, cull_disabled;
+render_mode cull_disabled;
 #include "res://modules/foundry-west/ground.gdshaderinc"
 #include "res://modules/foundry-west/timber.gdshaderinc"
 uniform sampler2D canopy : repeat_enable, filter_linear_mipmap;
@@ -48,6 +48,7 @@ void fragment() {
 	float bump = 0.002 * fleck;
 	float range_fade = 1.0 - smoothstep(8.0, 36.0, length(VERTEX));
 	float rough = 0.93;
+	SPECULAR = 0.24;
 	float closeup = 1.0-smoothstep(3.0,14.0,length(VERTEX));
 	float dust = texture(grain,uv*6.35+0.12*n).r;
 	float grain_delta = (dust-0.5)*closeup;
@@ -74,7 +75,8 @@ void fragment() {
 			} else {
 				float rust = smoothstep(0.58,0.81,0.45*n+0.35*fleck+0.20*dust);
 				base = mix(base,vec3(0.29,0.087,0.021),rust);
-				rough = 0.48+rust*0.42;
+				rough = 0.42+rust*0.48;
+				METALLIC = 0.61*(1.0-rust);
 			}
 			float line = smoothstep(0.88,0.99,t);
 			float profile = cut == 4 ? sqrt(max(0.0,4.0*t*(1.0-t))) : t;
@@ -91,6 +93,7 @@ void fragment() {
 		base *= 0.42 + 0.58 * fibre + 0.18 * fleck - 0.31 * join * range_fade;
 		bump += 0.004 * fibre - 0.004 * join;
 	} else if (surface > 14.5) {
+		SPECULAR = 0.63;
 		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		vec2 pane = abs(fract(uv*vec2(2.1,1.85)+0.02*fleck)-0.5);
 		float lead = smoothstep(0.46,0.49,max(pane.x,pane.y));
@@ -110,7 +113,8 @@ void fragment() {
 		float pits = smoothstep(0.61,0.78,dust)*closeup;
 		base *= 1.0-0.45*oxide*pits;
 		bump += 0.002 * oxide - 0.002*pits;
-		rough = 0.45 + 0.38 * oxide;
+		rough = 0.38 + 0.5 * oxide;
+		METALLIC = 0.68*(1.0-oxide);
 	} else if (surface > 11.5) {
 		paving_finish(uv,true,int(tree_form),n,fleck,range_fade,base,bump,rough);
 	} else if ((surface > 10.5 && surface < 11.5)) {
@@ -122,7 +126,8 @@ void fragment() {
 		float resolved = 1.0-smoothstep(0.18,0.62,fwidth(branch));
 		base *= 1.0+closeup*(0.62*rib+0.24*vein*resolved+0.21*UV2.x+0.41*(fleck-0.5));
 		bump = 0.0006*closeup*(rib+vein*resolved*0.35);
-		rough = 0.68;
+		rough = 0.64+0.1*fleck;
+		BACKLIGHT = 0.21*base;
 	} else if (surface < 0.5) {
 		base *= 0.59 + 0.22 * n + 0.13 * fleck;
 		base *= 1.0+0.49*grain_delta;
@@ -213,6 +218,7 @@ void fragment() {
 		bump += fibre * 0.0006;
 		base *= 0.42 + 0.06 * fibre + 0.63 * rings + 0.31 * fleck;
 		bump += 0.006 * rings;
+		rough = 0.67+0.17*rings;
 	} else if (surface < 4.5) {
 		float gravel = smoothstep(0.61, 0.78, fleck);
 		float rut = abs(abs(abs(world.x) < 5.0 ? world.x : world.z) - 0.86);
@@ -245,5 +251,5 @@ void fragment() {
 	vec3 grad = dFdx(bump) * a + dFdy(bump) * b;
 	NORMAL = normalize(NORMAL - range_fade * sign(det) * grad / max(abs(det), 0.0000001));
 	ALBEDO = base;
-	ROUGHNESS = rough;
+	ROUGHNESS = clamp(rough,0.12,1.0);
 }

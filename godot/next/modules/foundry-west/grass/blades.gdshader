@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled, world_vertex_coords;
+#include "res://modules/foundry-west/fibres.gdshaderinc"
+render_mode cull_disabled, world_vertex_coords;
 void vertex() {
 	vec2 p = VERTEX.xz;
 	float dist = distance(CAMERA_POSITION_WORLD.xz, p);
@@ -17,5 +18,8 @@ void fragment() {
 	float stripes = sin(UV.x*19.0+UV.y*0.83);
 	float straw = smoothstep(0.74,1.0,UV.y);
 	ALBEDO *= vec3(1.0+0.22*straw,1.0,1.0-0.18*straw)*(1.0+visible*(0.13*stripes+0.22*ridge));
-	ROUGHNESS = 0.84-0.15*ridge;
+	NORMAL = fibre_normal(VERTEX,NORMAL,visible*(0.00042*ridge+0.00011*stripes));
+	SPECULAR = 0.17;
+	BACKLIGHT = 0.15*ALBEDO;
+	ROUGHNESS = 0.82-0.16*ridge;
 }

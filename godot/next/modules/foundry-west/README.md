@@ -1,4 +1,4 @@
-# Foundry West 1.14.0
+# Foundry West 1.15.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -320,3 +320,24 @@ extra paint maps, screen-space passes or changes to movement timing.
 Check with the module scene test for mesh and gameplay regressions.
 Verify detail with a rendered Compatibility run. Profile actual mobile
 devices separately before changing draw ranges.
+
+## 1.15.0 • Daylight and surface response
+
+World providers can optionally implement configure_lighting(parent, sun,
+environment) after build_environment. Foundry West attaches Daylight to
+the session root and reuses the core directional light. One local preview
+day takes 24 minutes and starts at 10:00. This visual clock has no effect
+on crop progression or server time. set_hour accepts fractional hours.
+
+A rotating directional source changes shadow angle and length. It fades
+to zero before changing over to cool moonlight. The same phase controls
+sky, ambient and fog colours. Two shadow cascades cover the first 48 m.
+Near grass, flowers, crops, foliage, birds and animals cast two-sided
+shadows. Distant simplified crop meshes and the water plane do not cast.
+Water receives light and shadows and responds to the current sun angle.
+
+Leaf ribs, kernels and blade ridges use filtered normal detail. Surface
+roughness controls highlights on masonry, metal, timber, glass and plants.
+Curved ears, irises, lashes, mane strands, rounded wing and tail feathers
+use the existing animation pivots. No new texture downloads are required.
+Check cost on target hardware, particularly near dense fields.

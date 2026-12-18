@@ -165,9 +165,15 @@ func _animal(kind: String, spec: Array):
 		Vector4(reach,0,0.151,0.126),Vector4(reach+0.11,0,0,0)],skin)
 	if horse:
 		MeshKit._link(head,Vector3(-0.084,0.28,0),poll+Vector3(-0.11,0.06,0),0.13,0.079,DARK)
-		for j in 10:
-			var root := poll*(0.25+0.075*j)+Vector3(-0.14,0.054,0)
-			MeshKit._link(head,root,root+Vector3(-0.105,0.08,0.021*sin(j)),0.055,0.006,DARK)
+		for j in 64:
+			var t := j/64.0
+			var root := poll*(0.24+0.77*t)+Vector3(-0.132,0.057,0.047*sin(j*3.8))
+			var crest := root+Vector3(-0.143,0.126,0.088+0.047*sin(j))
+			var end := root+Vector3(-0.096,-0.13-0.057*sin(j*2.1),0.25-0.081*t)
+			MeshKit.strand(head,root,crest,end,0.023,DARK.lightened(0.045*sin(j)*sin(j)))
+		for j in 19:
+			var root := poll+Vector3(0,0.211,0.062*sin(j))
+			MeshKit.strand(head,root,root+Vector3(0.2,0.11,0),poll+Vector3(0.212,0.07+0.059*sin(3.1*j),0.084*sin(j)),0.016,DARK)
 	MeshKit._part(head,poll,Vector3(0.226,0.245,0.169),skin,10)
 	if kind=="goat":
 		MeshKit._link(head,nose,nose+Vector3(-0.04,-0.32,0),0.084,0.01,DARK)
@@ -189,7 +195,7 @@ func _animal(kind: String, spec: Array):
 	elif kind=="cow":
 		MeshKit._part(head,nose,Vector3(0.22,0.152,0.228),Color("ce9285"))
 	else:
-		MeshKit._part(head,nose,Vector3(0.16,0.119,0.136),skin if kind=="pig" else Color("473538"))
+		MeshKit._part(head,nose,Vector3(0.16,0.119,0.136),skin if kind=="pig" else Color("473538"),10)
 	for side in [-1,1]:
 		var ear := poll+Vector3(-0.04,0.14,side*0.084)
 		if broad: ear = poll+Vector3(-0.03,0.21,side*0.165)
@@ -201,8 +207,7 @@ func _animal(kind: String, spec: Array):
 		if kind=="donkey": height=0.44
 		if kind=="rabbit": height=0.81
 		var tip := ear+Vector3(-0.14 if height>0.3 else 0.045,height,side*(0.09 if height>0 else 0.26))
-		MeshKit._link(head,ear,tip,0.103,0.018,skin)
-		MeshKit._link(head,ear+Vector3.RIGHT*0.075,tip.lerp(ear,0.14)+Vector3.RIGHT*0.032,0.044,0.009,Color("bb8578"))
+		MeshKit.ear(head,ear-Vector3.UP*0.049,tip,skin)
 		if kind in ["cow","goat"]:
 			var horn := poll+Vector3(-0.04,0.17,side*0.09)
 			var joint := horn+Vector3(-0.072,0.18,side*0.14)
@@ -210,12 +215,25 @@ func _animal(kind: String, spec: Array):
 			MeshKit._link(head,joint,joint+Vector3(-0.19,0.18,0) if kind=="goat" else joint+Vector3(0.1,0.1,side*0.18),0.044,0.003,CREAM)
 		if kind=="pig":
 			MeshKit._part(head,nose+Vector3(0.2,0.014,side*0.07),Vector3.ONE*0.026,DARK)
+		if horse or kind in ["cow","goat"]:
+			for j in 9:
+				var lip := nose+Vector3(0.11,-0.013-j*0.006,side*0.087)
+				MeshKit.strand(head,lip,lip+Vector3(0.04,0.005,side*0.043),lip+Vector3(0.08+0.018*sin(j),-0.006*j,side*0.071),0.0016,Color("b19776"))
 		if kind in ["cat","rabbit"]:
 			for j in [-1,0,1]:
 				MeshKit._link(head,nose+Vector3(0.08,0,side*0.1),nose+Vector3(0.16,0.05*j,side*0.44),0.006,0.002,CREAM)
 		var eye := poll+(Vector3(0.254,0.042,side*0.191) if broad else Vector3(0.123,0.018,side*0.143))
-		MeshKit._part(head,eye,Vector3(0.046,0.038,0.036),Color("110f0e"))
-		MeshKit._part(head,eye+Vector3(0.024,0.019,side*0.026),Vector3.ONE*0.011,Color.WHITE)
+		var out := Vector3(0.56 if broad else 0.33,0,side*0.83).normalized()
+		var iris := Color("ac934a") if kind=="cat" else Color("644126")
+		MeshKit._part(head,eye-out*0.009,Vector3(0.063,0.048,0.039),skin.darkened(0.2),8)
+		MeshKit._part(head,eye,Vector3(0.049,0.035,0.038),Color("19120e"),9)
+		MeshKit._part(head,eye+out*0.024,Vector3(0.03,0.027,0.022),iris)
+		var pupil := Vector3(0.009,0.022,0.01) if kind=="cat" else Vector3(0.024,0.013,0.014)
+		MeshKit._part(head,eye+out*0.037,pupil,Color("08070a"))
+		MeshKit._part(head,eye+out*0.049+Vector3(0.004,0.011,0),Vector3.ONE*0.006,Color.WHITE)
+		for j in 6:
+			var root := eye+Vector3(-0.036+j*0.012,0.027,side*0.017)
+			MeshKit.strand(head,root,root+out*0.02,root+out*0.025+Vector3(-0.015,0.009,0),0.002,DARK)
 		if not pet and kind!="pig":
 			var nostril := Vector3(0.164,0.02,side*0.139) if kind=="cow" else Vector3(0.086,0.02,side*0.106)
 			MeshKit._part(head,nose+nostril,Vector3(0.041,0.026,0.029),DARK)
@@ -236,5 +254,6 @@ func _finish(s: SurfaceTool, parent: Node3D):
 	if parent in necks and coat.get_shader_parameter("pattern") in [2,3]:
 		part.material_override = coat.duplicate()
 		part.material_override.set_shader_parameter("pattern",0)
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	part.visibility_range_end = 73
 	parent.add_child(part)

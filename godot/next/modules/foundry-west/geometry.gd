@@ -197,7 +197,7 @@ func finish():
 			group.extra_cull_margin = 0.85
 			group.material_override = wheat if crop == "wheat" else plants
 			group.visibility_range_end = 135
-			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 			if distant_crops.has(crop):
 				var distant := MultiMeshInstance3D.new()
 				var far_mesh := MultiMesh.new()
@@ -218,5 +218,5 @@ func finish():
 				root.add_child(distant)
 		if instances[0][2] == Surface.SPRAY:
 			group.visibility_range_end = 65 if mesh.mesh == shapes.willow else 34
-			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		root.add_child(group)

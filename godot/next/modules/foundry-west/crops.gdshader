@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled, world_vertex_coords;
+#include "res://modules/foundry-west/fibres.gdshaderinc"
+render_mode cull_disabled, world_vertex_coords;
 #include "res://modules/foundry-west/growth.gdshaderinc"
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 varying float corn;
@@ -48,6 +49,7 @@ void fragment() {
 	vec3 up = mat3(VIEW_MATRIX) * vec3(0.0,1.0,0.0);
 	vec3 rind_normal = NORMAL;
 	NORMAL = normalize(mix(up,face * sign(dot(up,face)),0.42));
+	float relief = 0.0;
 	float speck = texture(grain,pos.xy + pos.zy*0.81).r;
 	float pores = texture(grain,(pos.xy+pos.zy*0.51)*6.4).r-0.5;
 	float nearby = 1.0-smoothstep(2.0,9.0,length(VERTEX));
@@ -108,12 +110,17 @@ void fragment() {
 		ALBEDO *= 0.88 + axial*0.17 + detail*(0.31*vein+0.31*rib);
 		ALBEDO *= 1.0+nearby*(0.58*pores+0.26*side);
 		ROUGHNESS -= 0.16*rib;
+		relief = detail*(0.0014*rib+0.00054*vein);
+		BACKLIGHT = 0.18*ALBEDO;
 	} else if (UV.y > 1.5 && UV.y < 8.5) {
 		ALBEDO *= vec3(1.0+tint_shift,1.0-tint_shift*0.66,1.0);
 		ALBEDO *= 1.0+nearby*(0.53*pores+0.32*(speck-0.5));
 		ROUGHNESS += 0.17*nearby*pores;
+		relief = nearby*(0.00065*pores+0.001*speck);
 		if (species == 3.0) {
 			ALBEDO *= 0.84+texture(grain,pos.xy*7.0+pos.zy*4.0).r*0.3;
 		}
 	}
+	NORMAL = fibre_normal(VERTEX,NORMAL,relief);
+	SPECULAR = mix(0.18,0.44,1.0-smoothstep(0.41,0.76,ROUGHNESS));
 }

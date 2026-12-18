@@ -20,6 +20,8 @@ void fragment() {
 	float shaft = 1.0-smoothstep(0.01,0.07,abs(lateral));
 	float layer = 0.18*shaft-0.33*fringe+0.35*(barbs-0.5);
 	float feathered = 1.0-smoothstep(0.21,0.35,-p.z);
+	float comb = 573.0*(uv.y-0.46*abs(lateral)*0.08)+3.0*barbs;
+	layer += 0.11*sin(comb)*(1.0-smoothstep(1.0,3.1,fwidth(comb)));
 	float relief = fine*feathered*(0.00085*layer+0.00036*soft);
 	NORMAL = fibre_normal(VERTEX,NORMAL,relief);
 	ALBEDO = COLOR.rgb*(0.88+0.22*soft+fine*(0.45*(barbs-0.5)+feathered*layer));

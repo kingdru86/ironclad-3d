@@ -20,6 +20,10 @@ void fragment() {
 	vec3 tone = COLOR.rgb;
 	float tufts = texture(grain,flow*vec2(0.56,3.65)+0.04*curl).r;
 	float nap = 0.58*(hair-0.5)+0.28*(curl-0.5)+0.43*(tufts-0.5);
+	// Fine guard hairs follow the coat flow, filtered at subpixel widths.
+	float strand = 890.0*flow.y+12.0*tufts+2.5*curl;
+	float resolved = 1.0-smoothstep(1.1,3.1,fwidth(strand));
+	nap += 0.115*sin(strand)*resolved;
 	float height = 0.0012*nap;
 	float sheen = 0.07;
 	if (torso) {

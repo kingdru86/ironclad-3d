@@ -118,6 +118,8 @@ func build_world():
 	environment.environment.ambient_light_energy = 0.7
 	if environment_provider != null:
 		player.bounds = environment_provider.build_environment(world_root, environment.environment)
+		if environment_provider.has_method("configure_lighting"):
+			environment_provider.configure_lighting(world_root,sun,environment.environment)
 	app.add_child(environment)
 	build_player()
 

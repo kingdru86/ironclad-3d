@@ -55,6 +55,12 @@ func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	return land.grow(-1)
 
+func configure_lighting(parent: Node3D, sun: DirectionalLight3D, env: Environment):
+	var daylight := preload("res://modules/foundry-west/daylight.gd").new()
+	daylight.name = "Daylight"
+	daylight.bind(sun,env)
+	parent.add_child(daylight)
+
 func build_map(hud: Control, player: CharacterBody3D, status: Label):
 	var map := Map.new()
 	map.player = player

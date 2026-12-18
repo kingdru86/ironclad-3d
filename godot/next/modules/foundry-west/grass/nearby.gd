@@ -87,7 +87,7 @@ func _patch(key: Vector2i):
 	var patch := MultiMeshInstance3D.new()
 	patch.multimesh = batch
 	patch.material_override = mat
-	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	patch.extra_cull_margin = 0.15
 	add_child(patch)
 	return patch

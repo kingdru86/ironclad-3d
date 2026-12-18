@@ -62,3 +62,66 @@ static func loft(s: SurfaceTool, origin: Vector3, axis: Vector3, stations: Array
 			for k in faces:
 				s.set_normal(normals[k])
 				s.add_vertex(points[k])
+
+# A folded pinna with a concave inner face, a rolled rim and a convex back.
+static func ear(s: SurfaceTool, root: Vector3, tip: Vector3, fur: Color):
+	var axis := (tip-root).normalized()
+	var width := axis.cross(Vector3.RIGHT).normalized()
+	var facing := width.cross(axis)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	const N := 16
+	const ROWS := 10
+	for j in ROWS+1:
+		var t := float(j)/ROWS
+		var radius := 0.098*sqrt(maxf(0,1.0-(2*t-1)*(2*t-1)))*(1.1-0.48*t)
+		var center := root.lerp(tip,t)+facing*0.03*sin(PI*t)
+		for i in N:
+			var a := TAU*i/N
+			var x := sin(a)
+			var y := cos(a)
+			var cup := smoothstep(0.0,0.95,y)
+			var depth := 0.62*y-0.79*cup*cup
+			points.append(center+radius*(width*x+facing*depth))
+			var pink := fur.lerp(Color("bf816f"),0.76)
+			colors.append(fur.lerp(pink,cup*smoothstep(0.06,0.43,t)).srgb_to_linear())
+	for j in ROWS+1:
+		for i in N:
+			var across := points[j*N+(i+1)%N]-points[j*N+(i+N-1)%N]
+			var along := points[mini(ROWS,j+1)*N+i]-points[maxi(0,j-1)*N+i]
+			var n := along.cross(across).normalized()
+			if j==0 or j==ROWS: n = -axis if j==0 else axis
+			normals.append(n)
+	for j in ROWS:
+		for i in N:
+			var a := j*N+i
+			var b := j*N+(i+1)%N
+			var indices := [a,b,a+N,b,b+N,a+N]
+			if j==0: indices=[b,b+N,a+N]
+			if j==ROWS-1: indices=[a,b,a+N]
+			for k in indices:
+				s.set_color(colors[k])
+				s.set_normal(normals[k])
+				s.add_vertex(points[k])
+
+# Tapered curved strand for mane locks, forelock and lashes.
+static func strand(s: SurfaceTool,start: Vector3,control: Vector3,end: Vector3,width: float,tint: Color):
+	var v := (end-start).normalized()
+	var side := v.cross(Vector3.RIGHT if absf(v.z)>0.95 else Vector3.BACK).normalized()
+	var n := v.cross(side)
+	s.set_normal(n)
+	s.set_color(tint.srgb_to_linear())
+	var last := start
+	var radius := width
+	for step in 4:
+		var t := (step+1)*0.25
+		var p := start.lerp(control,t).lerp(control.lerp(end,t),t)
+		var r := width*(1.0-t*t)
+		for pt in [last-side*radius,last+side*radius,p-side*r]:
+			s.add_vertex(pt)
+		if step<3:
+			for pt in [p-side*r,last+side*radius,p+side*r]:
+				s.add_vertex(pt)
+		last = p
+		radius = r

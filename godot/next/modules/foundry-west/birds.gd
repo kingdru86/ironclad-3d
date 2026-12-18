@@ -78,7 +78,7 @@ static func model(id: int, form: int, close := false) -> MeshInstance3D:
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	bird.material_override = mat
-	bird.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bird.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	bird.set_meta("length",length)
 	var nose := Vector3.FORWARD*length*0.51
 	var tail := Vector3.BACK*length*0.34
@@ -135,7 +135,13 @@ static func model(id: int, form: int, close := false) -> MeshInstance3D:
 			MeshKit._link(feet,ankle,ankle+(Vector3.FORWARD*0.084+side*toe*0.026)*length,0.012*length,0.004*length,bill)
 		if id in [5,8,9]:
 			_tri(feet,ankle,ankle+Vector3(-0.039,-0.01,-0.087)*length,ankle+Vector3(0.039,-0.01,-0.087)*length,bill)
-		_tri(body,tail*0.55,Vector3.BACK*length*0.52,Vector3.BACK*(length*0.54+float(spec[4]))+side*length*0.17,base)
+		if close:
+			for j in 5:
+				var f := j*0.25
+				var end := Vector3.BACK*(length*(0.57-0.048*f)+float(spec[4])*f)+side*length*0.146*f
+				_feather(body,tail*0.59,end,length*0.033,base.darkened(0.046*j))
+		else:
+			_tri(body,tail*0.55,Vector3.BACK*length*0.52,Vector3.BACK*(length*0.54+float(spec[4]))+side*length*0.17,base)
 		var wing := SurfaceTool.new()
 		wing.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var elbow := side*span*0.54+Vector3.UP*span*0.09
@@ -152,16 +158,16 @@ static func model(id: int, form: int, close := false) -> MeshInstance3D:
 			var width := (Vector3.BACK+side*0.4)*length*(0.046 if close else 0.08)
 			var feather := base.darkened(0.11+0.21*t)
 			var mid := base_point.lerp(point,0.75)+Vector3.UP*length*0.009
+			if close:
+				_feather(wing,base_point,point,length*(0.049+0.017*t),feather)
+				continue
 			_tri(wing,base_point,mid-width,mid+width,feather)
 			_tri(wing,mid-width,point,mid+width,feather.lightened(0.035))
-			if close:
-				var shaft := mid+Vector3.UP*length*0.004
-				_tri(wing,base_point,shaft-width*0.08,shaft+width*0.08,feather.lightened(0.18))
 		wing.index()
 		var part := MeshInstance3D.new()
 		part.mesh = wing.commit()
 		part.material_override = mat
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		bird.add_child(part)
 	var legs := MeshInstance3D.new()
 	legs.mesh = feet.commit()
@@ -176,3 +182,25 @@ static func _tri(s: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,color: Color):
 		s.set_normal(Vector3.UP)
 		s.set_color(color.srgb_to_linear())
 		s.add_vertex(p)
+
+# Cambered vanes with rounded ends and a narrow, lighter rachis.
+static func _feather(s: SurfaceTool,base: Vector3,tip: Vector3,width: float,tint: Color):
+	var across := (tip-base).cross(Vector3.UP).normalized()*width
+	var prev := base
+	var half := across*0.34
+	for j in 5:
+		var t: float = [0.42,0.76,0.92,0.985,1.0][j]
+		var size: float = [0.89,1.0,0.83,0.42,0.0][j]
+		var mid := base.lerp(tip,t)+Vector3.UP*(width*0.36*sin(t*PI))
+		var edge := across*size
+		for side in [-1,1]:
+			var c := tint.lightened(0.028) if side>0 else tint
+			var a: Vector3 = prev+side*half-Vector3.UP*half.length()*0.22
+			var b: Vector3 = mid+side*edge-Vector3.UP*edge.length()*0.22
+			_tri(s,prev,a,mid,c)
+			if j<4: _tri(s,a,b,mid,c)
+		if j<3:
+			var shaft := prev+Vector3.UP*width*0.019
+			_tri(s,shaft-across*0.044,shaft+across*0.044,mid+Vector3.UP*width*0.019,tint.lightened(0.14))
+		prev=mid
+		half=edge

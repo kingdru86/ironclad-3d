@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
+#include "res://modules/foundry-west/fibres.gdshaderinc"
+render_mode cull_disabled;
 uniform sampler2D grain: repeat_enable,filter_linear_mipmap;
 varying vec3 p;
 varying flat float form;
@@ -21,5 +22,8 @@ void fragment(){
 	float ribs = 1.0-smoothstep(0.01,0.15,abs(fract(channels)-0.5));
 	float sharp = 1.0-smoothstep(0.18,0.62,fwidth(channels));
 	ALBEDO *= 1.0+sharp*(0.3*ribs+0.24*vein+0.36*(noise_value-0.5));
-	ROUGHNESS = 0.89-0.16*vein;
+	NORMAL = fibre_normal(VERTEX,NORMAL,sharp*(0.00082*vein+0.00038*ribs+0.00019*noise_value));
+	SPECULAR = 0.21;
+	BACKLIGHT = 0.19*ALBEDO;
+	ROUGHNESS = 0.78-0.16*vein;
 }

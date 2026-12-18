@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled, world_vertex_coords;
+#include "res://modules/foundry-west/fibres.gdshaderinc"
+render_mode cull_disabled, world_vertex_coords;
 #include "res://modules/foundry-west/growth.gdshaderinc"
 uniform sampler2D heads : repeat_enable, filter_linear_mipmap;
 varying float ripeness;
@@ -44,5 +45,8 @@ void fragment() {
 	float husk = (UV.y+abs(stalk)*0.05)*28.0;
 	float kernel = sin(husk*6.283185)*(1.0-smoothstep(0.12,0.45,fwidth(husk)));
 	ALBEDO *= 1.0+0.17*kernel*(1.0-root)*smoothstep(0.35,0.82,seed);
-	ROUGHNESS = 0.89;
+	NORMAL = fibre_normal(VERTEX,NORMAL,0.0012*seed+0.00048*kernel*(1.0-root));
+	SPECULAR = 0.19;
+	BACKLIGHT = 0.16*ALBEDO;
+	ROUGHNESS = 0.86-0.12*seed;
 }

@@ -55,7 +55,7 @@ func populate(g,land):
 		var patch := MultiMeshInstance3D.new()
 		patch.multimesh = mm
 		patch.material_override = mat
-		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		patch.visibility_range_end = 46 if key.x>=30 else 88
 		g.root.add_child(patch)
 	g.root.set_meta("flora_forms",forms.size())
