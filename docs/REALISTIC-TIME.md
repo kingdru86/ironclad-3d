@@ -41,8 +41,8 @@ Future realism features (weather, water, nature, animals, pathing) follow the sa
 `realistic-spawns` is a second sub-module of Realism. It reads the clock through the `realism.clock` service that
 Realistic Time provides and answers `GET /v1/spawns/active` with the creature kinds that are out in the current phase.
 Rules are a list of `kind:when` entries in its config (`any`, `day`, `night`, or phases joined with `+`). The defaults use
-the kind ids of the combat module: the Zombie walker is out always; birds, small infected, Carrion and raiders by day;
-stalkers and brutes at night; Rust Hounds from evening to pre-dawn. Change them with `MODULE_CONFIG`.
+the kind ids of the combat module: the Zombie walker is out always; birds, small infected and Carrion by day;
+stalkers, brutes, Scrap Raiders and Rust Hounds at night (the raiders and hounds share the rusted look). Change them with `MODULE_CONFIG`.
 
 A kind with no rule is always out. With Realistic Time off there is no clock, so nothing is hidden. The combat module is
 not edited: when its owner wants phase-based spawns, its respawn step asks the `realistic-spawns` service or route first

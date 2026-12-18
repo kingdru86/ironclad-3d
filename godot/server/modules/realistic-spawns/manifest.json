@@ -23,10 +23,10 @@
         "undead_small:day",
         "undead_flier:day",
         "carrion:day",
-        "scrap_raider:day",
-        "undead_stalker:night",
+                "undead_stalker:night",
         "undead_brute:night",
-        "rust_hound:evening+late_evening+midnight+pre_dawn"
+        "scrap_raider:night",
+        "rust_hound:night"
       ]
     },
     "schema": {

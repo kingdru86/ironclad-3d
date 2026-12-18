@@ -92,6 +92,8 @@ try:
     code, out = request('/v1/spawns/active', token=token)
     assert code == 200 and out['clock'] and out['phase'] in ('morning', 'mid_morning', 'afternoon', 'late_afternoon', 'evening', 'late_evening', 'midnight', 'pre_dawn'), out
     assert 'undead_walker' in out['active'] and ('undead_stalker' in out['active']) == (out['phase'] in ('evening', 'late_evening', 'midnight', 'pre_dawn')), out
+    night = out['phase'] in ('evening', 'late_evening', 'midnight', 'pre_dawn')
+    assert ('rust_hound' in out['active']) == night and ('scrap_raider' in out['active']) == night, out
     assert ('undead_flier' in out['active']) == (out['phase'] in ('morning', 'mid_morning', 'afternoon', 'late_afternoon')), out
     assert request('/v1/spawns/active')[0] == 401 and request('/v1/spawns/active', {'x': 1}, token)[0] == 404
     assert request('/v1/realism/status')[0] == 401 and request('/v1/realism/other', token=token)[0] == 404
