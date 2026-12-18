@@ -207,8 +207,12 @@ func _staff() -> void:
 	await process_frame
 	check(transport.calls[0][0] == "/v1/admin/accounts", "the console opens on accounts")
 	transport.completed.emit({"ok": true, "path": "/v1/admin/accounts",
-		"accounts": [{"username": "ann", "user_id": "u1", "user_level": 10}, "junk", {"username": "bob", "user_id": "u2", "user_level": 30}]})
+		"accounts": [{"username": "ann", "user_id": "u1", "user_level": 10, "permission_overrides": {"grant": ["audit.read"], "deny": []}}, "junk", {"username": "bob", "user_id": "u2", "user_level": 30}]})
 	check(texts(page).contains("ann") and texts(page).contains("bob"), "accounts are listed")
+	press(page, "PERMISSIONS")
+	check(texts(page).contains("audit.read: granted"), "the current override is shown")
+	press(page, "DENY")
+	check(transport.calls.back()[0] == "/v1/admin/account/permissions" and transport.calls.back()[1]["effect"] == "deny", "a permission button sends the effect")
 	press(page, "MODERATOR")
 	check(transport.calls.back()[0] == "/v1/admin/account/level", "a level button asks the server to change the level")
 	check(transport.calls.back()[1]["user_level"] == 30 and transport.calls.back()[1]["user_id"] == "u1", "with that account and level")
@@ -220,6 +224,9 @@ func _staff() -> void:
 		asked.append(call[0])
 	check("/v1/messages/reports" in asked and "/v1/activity/reports" in asked, "the reports tab asks for both kinds")
 	transport.completed.emit({"ok": true, "path": "/v1/activity/reports", "reports": [{"id": "r1", "author": "cat", "reason": "spam"}, 5]})
+	transport.completed.emit({"ok": true, "path": "/v1/messages/reports", "reports": [{"id": "9-ann-3", "accused": "bob", "reason": "Spam"}]})
+	press(page, "CLOSE REPORT")
+	check(transport.calls.back() == ["/v1/messages/reports/resolve", {"report_id": "9-ann-3"}], "closing a message report names it")
 	press(page, "REMOVE CONTENT")
 	check(transport.calls.back()[1] == {"report_id": "r1", "remove_content": true}, "removing content names the report")
 	press(page, "MODULES")

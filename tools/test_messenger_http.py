@@ -152,6 +152,14 @@ try:
     assert request('/v1/messages/reports', token=ann)[0] == 403
     code, result = request('/v1/messages/reports', token=root_token)
     assert code == 200 and result['reports'][-1]['body'] == 'something rude' and result['reports'][-1]['reporter'] == 'ann', result
+    report_id = result['reports'][-1]['id']
+    assert request('/v1/messages/reports/resolve', {'report_id': report_id}, ann)[0] == 403
+    assert request('/v1/messages/reports/resolve', {'report_id': 7}, root_token)[0] == 400
+    assert request('/v1/messages/reports/resolve', {'report_id': 'nope'}, root_token)[0] == 404
+    count = len(result['reports'])
+    assert request('/v1/messages/reports/resolve', {'report_id': report_id}, root_token)[0] == 200
+    assert len(request('/v1/messages/reports', token=root_token)[1]['reports']) == count - 1
+    assert request('/v1/messages/reports/resolve', {'report_id': report_id}, root_token)[0] == 404
 
     # --- blocks ---------------------------------------------------------------
     expect(200, '/v1/friends/block', {'user_id': ann_id}, bob)

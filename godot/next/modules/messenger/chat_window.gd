@@ -12,6 +12,9 @@ var _signature := ""
 var poll_in := 0.0
 var send_message: Callable
 var report_message: Callable
+## What the reporter can pick as the reason. The chosen text is saved with the report.
+const REPORT_REASONS := ["Harassment", "Spam", "Scam or phishing", "Inappropriate content", "Other"]
+var _reason_picker: OptionButton
 
 
 ## Creates the log, the text box and the buttons for a conversation with `friend`.
@@ -39,6 +42,10 @@ func build(friend: String) -> void:
 	row.add_child(style.button("SEND", _send))
 	var tools := HBoxContainer.new()
 	body.add_child(tools)
+	_reason_picker = OptionButton.new()
+	for reason in REPORT_REASONS:
+		_reason_picker.add_item(reason)
+	tools.add_child(_reason_picker)
 	tools.add_child(style.button("REPORT LAST", _report_last))
 	input.grab_focus.call_deferred()
 
@@ -95,13 +102,14 @@ func _send() -> void:
 	poll_in = 0.3
 
 
-## Asks the owner to report the newest message from the other player that still exists.
+## Asks the owner to report the newest message from the other player that still exists, with
+## the reason chosen in the picker.
 ## The result of the report arrives later through the owner, which shows it as a notice.
 func _report_last() -> void:
 	for index in range(_messages.size() - 1, -1, -1):
 		var message: Dictionary = _messages[index]
 		if not message.get("mine", false) and not message.get("deleted", false):
-			report_message.call(peer, int(message.get("id", 0)))
+			report_message.call(peer, int(message.get("id", 0)), REPORT_REASONS[_reason_picker.selected])
 			show_notice("Sending report…")
 			return
 	show_notice("There is no message from %s to report." % peer)

@@ -8,7 +8,12 @@ const TABS := ["accounts", "audit", "reports", "modules"]
 ## Levels an administrator may assign (the server rejects reserved levels).
 const LEVELS := {"Player": 10, "Staff": 20, "Moderator": 30}
 
+## Permissions an administrator can grant, deny or clear for one account. The two that control
+## levels and permissions are locked to administrators by the server and are not listed.
+const GRANTABLE := ["accounts.read", "audit.read", "reports.review", "content.moderate", "server.manage"]
+
 var _tab := "accounts"
+var _perm_target := ""
 var _body: VBoxContainer
 var _filter: LineEdit
 var _accounts: Array = []
@@ -63,12 +68,15 @@ func handle_reply(result: Dictionary) -> void:
 		_draw_reports("POST REPORTS", _list(result.get("reports")), true)
 	elif path == "/v1/admin/modules" and _tab == "modules":
 		_draw_modules(_list(result.get("modules")))
+	elif path == "/v1/admin/account/permissions":
+		say("Permission changed.")
+		show_tab("accounts")
 	elif path == "/v1/admin/account/level":
 		say("Level changed.")
 		show_tab("accounts")
 	elif path == "/v1/admin/modules":
 		show_tab("modules")
-	elif path == "/v1/activity/reports/resolve":
+	elif path == "/v1/activity/reports/resolve" or path == "/v1/messages/reports/resolve":
 		say("Report closed.")
 		show_tab("reports")
 
@@ -110,9 +118,27 @@ func _draw_account_rows() -> void:
 		var user_id := str(account.get("user_id", account.get("id", "")))
 		for level_name in LEVELS:
 			items.append(button(level_name.to_upper(), func(): ask("/v1/admin/account/level", {"user_id": user_id, "user_level": LEVELS[level_name]})))
+		items.append(button("PERMISSIONS", func(): _perm_target = "" if _perm_target == user_id else user_id; _draw_account_rows()))
 		_body.add_child(row(items))
+		if user_id != "" and user_id == _perm_target:
+			_draw_permissions(user_id, _dict(account.get("permission_overrides")))
 	if shown == 0:
 		_body.add_child(label("No accounts match.", 12, "muted"))
+
+
+## One row per grantable permission with its current override (granted, denied or default) and
+## buttons to change it. The server refuses changes it does not allow and audits the rest.
+func _draw_permissions(user_id: String, overrides: Dictionary) -> void:
+	for permission in GRANTABLE:
+		var current := "default"
+		if typeof(overrides.get("grant")) == TYPE_ARRAY and permission in overrides["grant"]:
+			current = "granted"
+		elif typeof(overrides.get("deny")) == TYPE_ARRAY and permission in overrides["deny"]:
+			current = "denied"
+		var items: Array = [label("  %s: %s" % [permission, current], 12, "muted")]
+		for effect in ["grant", "deny", "clear"]:
+			items.append(button(effect.to_upper(), func(): ask("/v1/admin/account/permissions", {"user_id": user_id, "permission": permission, "effect": effect})))
+		_body.add_child(row(items))
 
 
 func _draw_audit(entries: Array) -> void:
@@ -127,7 +153,8 @@ func _draw_audit(entries: Array) -> void:
 		_body.add_child(label("The audit log is empty.", 12, "muted"))
 
 
-## Adds one titled group of reports. Post reports can be closed here, optionally removing the post.
+## Adds one titled group of reports. Message reports can be closed; post reports can be dismissed
+## or have the post removed. Closing a message report does not change the message.
 func _draw_reports(title: String, reports: Array, resolvable: bool) -> void:
 	_body.add_child(section(title))
 	for raw in reports:
@@ -136,12 +163,14 @@ func _draw_reports(title: String, reports: Array, resolvable: bool) -> void:
 		var text := label("%s: %s" % [who, str(report.get("reason", ""))], 12)
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_body.add_child(text)
+		var id := str(report.get("id", ""))
 		if resolvable:
-			var id := str(report.get("id", ""))
 			_body.add_child(row([
 				button("DISMISS", func(): ask("/v1/activity/reports/resolve", {"report_id": id})),
 				button("REMOVE CONTENT", func(): ask("/v1/activity/reports/resolve", {"report_id": id, "remove_content": true})),
 			]))
+		else:
+			_body.add_child(row([button("CLOSE REPORT", func(): ask("/v1/messages/reports/resolve", {"report_id": id}))]))
 	if reports.is_empty():
 		_body.add_child(label("No open reports.", 12, "muted"))
 
