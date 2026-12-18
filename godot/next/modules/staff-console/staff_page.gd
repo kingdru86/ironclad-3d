@@ -1,189 +1,110 @@
 extends "res://scripts/module_page.gd"
-## The staff console: four tabs (Accounts, Audit log, Reports, Modules) that call the server's
-## existing staff routes. This page only displays what the server returns and sends the
-## requested change; the server decides who is allowed to do what and records every change in
-## the audit log. Replies that are not dictionaries or lists are ignored.
+## The staff console page: a heading, one button per tab, and the body the chosen tab fills.
+## The tabs come from the parts (see provider.gd). This page only displays what the server
+## returns and sends the requested change; the server decides who is allowed to do what and
+## records every change in the audit log.
+##
+## The permission gate: when the signed-in account's permissions are known, a tab is shown only
+## to accounts holding one of the permissions it names. When they are not known, every tab shows
+## and the server's refusal is shown instead.
 
-const TABS := ["accounts", "audit", "reports", "modules"]
-## Levels an administrator may assign (the server rejects reserved levels).
-const LEVELS := {"Player": 10, "Staff": 20, "Moderator": 30}
+const NO_TABS_TEXT := "No staff tools are switched on."
+const NO_ACCESS_TEXT := "Your account has no staff tools."
 
-## Permissions an administrator can grant, deny or clear for one account. The two that control
-## levels and permissions are locked to administrators by the server and are not listed.
-const GRANTABLE := ["accounts.read", "audit.read", "reports.review", "content.moderate", "server.manage"]
+## The tabs shown, as [{id, title, part}], in order.
+var tabs: Array = []
+## The tab being shown, or "".
+var current := ""
+## Where the chosen tab draws.
+var body: VBoxContainer
+var _tab_row: HBoxContainer
+var _empty_text := ""
 
-var _tab := "accounts"
-var _perm_target := ""
-var _body: VBoxContainer
-var _filter: LineEdit
-var _accounts: Array = []
+
+## Keeps the parts' tabs the account may use. Called once, after `start`.
+func setup(parts: Array, account) -> void:
+	var held = account.get("permissions") if typeof(account) == TYPE_DICTIONARY else null
+	for part in parts:
+		var tab: Dictionary = part.staff_tab()
+		if typeof(held) == TYPE_ARRAY and not allowed(tab.get("permissions", []), held):
+			continue
+		tabs.append({"id": str(tab["id"]), "title": str(tab.get("title", tab["id"])), "part": part})
+	if parts.is_empty():
+		_empty_text = NO_TABS_TEXT
+	elif tabs.is_empty():
+		_empty_text = NO_ACCESS_TEXT
+
+
+## True when `needed` is empty or `held` contains one of its permissions.
+static func allowed(needed: Array, held: Array) -> bool:
+	if needed.is_empty():
+		return true
+	for permission in needed:
+		if permission in held:
+			return true
+	return false
 
 
 ## Builds the heading, the tab buttons and the empty body that tabs fill.
 func _ready() -> void:
 	add_child(heading("STAFF CONSOLE"))
-	var tabs: Array = []
-	for id in TABS:
-		tabs.append(button(id.to_upper(), show_tab.bind(id)))
-	add_child(row(tabs))
-	_body = VBoxContainer.new()
-	_body.add_theme_constant_override("separation", 6)
-	add_child(_body)
+	var buttons: Array = []
+	for tab in tabs:
+		buttons.append(button(tab.title.to_upper(), show_tab.bind(tab.id)))
+	_tab_row = row(buttons)
+	add_child(_tab_row)
+	body = VBoxContainer.new()
+	body.add_theme_constant_override("separation", 6)
+	add_child(body)
+	if _empty_text != "":
+		body.add_child(label(_empty_text, 12, "muted"))
 
 
-## Switches tab and asks the server for that tab's data.
+## Shows the first tab, if there is one.
+func open_first_tab() -> void:
+	if not tabs.is_empty():
+		show_tab(tabs[0].id)
+
+
+## Switches tab and lets its part ask the server for the tab's data. Unknown ids do nothing.
 func show_tab(id: String) -> void:
-	if id not in TABS:
+	var tab := _tab(id)
+	if tab.is_empty():
 		return
-	_tab = id
+	current = id
 	say("")
-	if _body != null:
-		clear(_body)
-	match id:
-		"accounts":
-			ask("/v1/admin/accounts", {}, HTTPClient.METHOD_GET)
-		"audit":
-			ask("/v1/admin/audit?limit=40", {}, HTTPClient.METHOD_GET)
-		"reports":
-			ask("/v1/messages/reports", {}, HTTPClient.METHOD_GET)
-			ask("/v1/activity/reports", {}, HTTPClient.METHOD_GET)
-		"modules":
-			ask("/v1/admin/modules", {}, HTTPClient.METHOD_GET)
+	if body != null:
+		clear(body)
+	tab.part.staff_open(self)
 
 
-## Draws a reply into the tab it belongs to. Failed replies show the server's message.
+## Failed replies show the server's message; successful ones go to the parts until one handles it.
 func handle_reply(result: Dictionary) -> void:
 	if not result.get("ok", false):
 		say(str(result.get("message", result.get("error", "That did not work."))))
 		return
-	var path := str(result.get("path", ""))
-	if path == "/v1/admin/accounts" and _tab == "accounts":
-		_accounts = _list(result.get("accounts"))
-		_draw_accounts()
-	elif path.begins_with("/v1/admin/audit") and _tab == "audit":
-		_draw_audit(_list(result.get("entries")))
-	elif path == "/v1/messages/reports" and _tab == "reports":
-		_draw_reports("MESSAGE REPORTS", _list(result.get("reports")), false)
-	elif path == "/v1/activity/reports" and _tab == "reports":
-		_draw_reports("POST REPORTS", _list(result.get("reports")), true)
-	elif path == "/v1/admin/modules" and _tab == "modules":
-		_draw_modules(_list(result.get("modules")))
-	elif path == "/v1/admin/account/permissions":
-		say("Permission changed.")
-		show_tab("accounts")
-	elif path == "/v1/admin/account/level":
-		say("Level changed.")
-		show_tab("accounts")
-	elif path == "/v1/admin/modules":
-		show_tab("modules")
-	elif path == "/v1/activity/reports/resolve" or path == "/v1/messages/reports/resolve":
-		say("Report closed.")
-		show_tab("reports")
+	for tab in tabs:
+		if tab.part.staff_reply(self, result):
+			return
+
+
+## True while the tab with this id is the one shown.
+func showing(id: String) -> bool:
+	return current == id
 
 
 ## The array under a key, or an empty one if the server sent anything else.
-func _list(value) -> Array:
+static func list_of(value) -> Array:
 	return value if typeof(value) == TYPE_ARRAY else []
 
 
 ## Only dictionaries are rows; anything else in a list is skipped.
-func _dict(value) -> Dictionary:
+static func dict_of(value) -> Dictionary:
 	return value if typeof(value) == TYPE_DICTIONARY else {}
 
 
-func _draw_accounts() -> void:
-	clear(_body)
-	_filter = field("Search by name")
-	_filter.text_changed.connect(func(_text): _draw_account_rows())
-	_body.add_child(_filter)
-	_draw_account_rows()
-
-
-## Draws the accounts whose name contains the search text (at most 40 rows).
-func _draw_account_rows() -> void:
-	for child in _body.get_children():
-		if child != _filter:
-			child.queue_free()
-	var needle := _filter.text.strip_edges().to_lower()
-	var shown := 0
-	for raw in _accounts:
-		var account := _dict(raw)
-		var name := str(account.get("username", account.get("display_name", "")))
-		if name == "" or (needle != "" and not name.to_lower().contains(needle)):
-			continue
-		shown += 1
-		if shown > 40:
-			break
-		var items: Array = [label("%s  (level %d)" % [name, int(account.get("user_level", 0))], 13)]
-		var user_id := str(account.get("user_id", account.get("id", "")))
-		for level_name in LEVELS:
-			items.append(button(level_name.to_upper(), func(): ask("/v1/admin/account/level", {"user_id": user_id, "user_level": LEVELS[level_name]})))
-		items.append(button("PERMISSIONS", func(): _perm_target = "" if _perm_target == user_id else user_id; _draw_account_rows()))
-		_body.add_child(row(items))
-		if user_id != "" and user_id == _perm_target:
-			_draw_permissions(user_id, _dict(account.get("permission_overrides")))
-	if shown == 0:
-		_body.add_child(label("No accounts match.", 12, "muted"))
-
-
-## One row per grantable permission with its current override (granted, denied or default) and
-## buttons to change it. The server refuses changes it does not allow and audits the rest.
-func _draw_permissions(user_id: String, overrides: Dictionary) -> void:
-	for permission in GRANTABLE:
-		var current := "default"
-		if typeof(overrides.get("grant")) == TYPE_ARRAY and permission in overrides["grant"]:
-			current = "granted"
-		elif typeof(overrides.get("deny")) == TYPE_ARRAY and permission in overrides["deny"]:
-			current = "denied"
-		var items: Array = [label("  %s: %s" % [permission, current], 12, "muted")]
-		for effect in ["grant", "deny", "clear"]:
-			items.append(button(effect.to_upper(), func(): ask("/v1/admin/account/permissions", {"user_id": user_id, "permission": permission, "effect": effect})))
-		_body.add_child(row(items))
-
-
-func _draw_audit(entries: Array) -> void:
-	clear(_body)
-	for raw in entries:
-		var entry := _dict(raw)
-		var line := "%s  %s  %s" % [str(entry.get("actor", "")), str(entry.get("action", "")), str(entry.get("target", ""))]
-		var text := label(line, 12)
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_body.add_child(text)
-	if entries.is_empty():
-		_body.add_child(label("The audit log is empty.", 12, "muted"))
-
-
-## Adds one titled group of reports. Message reports can be closed; post reports can be dismissed
-## or have the post removed. Closing a message report does not change the message.
-func _draw_reports(title: String, reports: Array, resolvable: bool) -> void:
-	_body.add_child(section(title))
-	for raw in reports:
-		var report := _dict(raw)
-		var who := str(report.get("accused", report.get("author", "")))
-		var text := label("%s: %s" % [who, str(report.get("reason", ""))], 12)
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_body.add_child(text)
-		var id := str(report.get("id", ""))
-		if resolvable:
-			_body.add_child(row([
-				button("DISMISS", func(): ask("/v1/activity/reports/resolve", {"report_id": id})),
-				button("REMOVE CONTENT", func(): ask("/v1/activity/reports/resolve", {"report_id": id, "remove_content": true})),
-			]))
-		else:
-			_body.add_child(row([button("CLOSE REPORT", func(): ask("/v1/messages/reports/resolve", {"report_id": id}))]))
-	if reports.is_empty():
-		_body.add_child(label("No open reports.", 12, "muted"))
-
-
-func _draw_modules(modules: Array) -> void:
-	clear(_body)
-	for raw in modules:
-		var module := _dict(raw)
-		var id := str(module.get("id", ""))
-		if id == "":
-			continue
-		var enabled: bool = str(module.get("state", "")) == "enabled"
-		_body.add_child(row([
-			label("%s  (%s)" % [id, "on" if enabled else "off"], 13),
-			button("TURN OFF" if enabled else "TURN ON", func(): ask("/v1/admin/modules", {"id": id, "enabled": not enabled})),
-		]))
+func _tab(id: String) -> Dictionary:
+	for tab in tabs:
+		if tab.id == id:
+			return tab
+	return {}

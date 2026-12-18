@@ -202,7 +202,14 @@ func dict_with(source: Dictionary, key: String, value) -> Dictionary:
 
 func _staff() -> void:
 	var transport := FakeTransport.new()
-	var page = StaffProvider.new().build_page(context(transport))
+	var staff = StaffProvider.new()
+	staff.module_enable(null)
+	var staff_parts: Array = []
+	for part in ["accounts", "audit", "reports", "modules"]:
+		var provider = load("res://modules/staff-console/%s/provider.gd" % part).new()
+		provider.module_enable(null)
+		staff_parts.append(provider)
+	var page = staff.build_page(context(transport))
 	root.add_child(page)
 	await process_frame
 	check(transport.calls[0][0] == "/v1/admin/accounts", "the console opens on accounts")
@@ -235,3 +242,6 @@ func _staff() -> void:
 	check(transport.calls.back() == ["/v1/admin/modules", {"id": "groups", "enabled": false}], "turning a module off sends its id")
 	transport.completed.emit({"ok": true, "path": "/v1/other", "accounts": 5})
 	page.queue_free()
+	for provider in staff_parts:
+		provider.module_disable(null)
+	staff.module_disable(null)

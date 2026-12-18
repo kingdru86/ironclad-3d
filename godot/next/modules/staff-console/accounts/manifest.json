@@ -1,0 +1,1 @@
+{"id": "staff-console-accounts", "version": "1.0.0", "core_api_min": 1, "core_api_max": 1, "dependencies": ["staff-console"], "capabilities": ["staff-console-accounts"], "client_entrypoint": "res://modules/staff-console/accounts/provider.gd", "server_entrypoint": "", "migration_namespace": "staff-console-accounts"}

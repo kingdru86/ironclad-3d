@@ -15,6 +15,10 @@
   "res://modules/library/manifest.json",
   "res://modules/showcase/manifest.json",
   "res://modules/staff-console/manifest.json",
+  "res://modules/staff-console/accounts/manifest.json",
+  "res://modules/staff-console/audit/manifest.json",
+  "res://modules/staff-console/reports/manifest.json",
+  "res://modules/staff-console/modules/manifest.json",
   "res://modules/performance-guard/manifest.json",
   "res://modules/realism/manifest.json",
   "res://modules/realism/time/manifest.json"
