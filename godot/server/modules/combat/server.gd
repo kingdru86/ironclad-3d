@@ -1,0 +1,382 @@
+extends RefCounted
+## Combat (PvE): monsters in the wilderness, player attacks, damage, death and respawn.
+## The server decides every outcome; clients only ask to attack.
+##
+## Needs the world-network module: positions come from its "world.players" service, so a
+## player can only hit what the server agrees is in reach. Runs on the core realtime
+## channel "combat" (same UDP connection and peer ids as "world").
+##
+## Rules enforced here:
+##   - A player joins combat only after joining the world; its class picks its stat block
+##     (rules.gd; unknown classes fight as Warriors). Life is full on every join: it is not
+##     saved yet.
+##   - An attack is accepted only when the attacker is alive and outside the safe zone, the
+##     target monster is alive, the ground distance is within the class range plus
+##     `range_slack_m`, and the class swing interval has passed since the last accepted
+##     attack. Refused attacks are answered with "denied" and a reason.
+##   - Monsters wait at home, chase the nearest living player outside the safe zone within
+##     their aggro radius (or whoever hit them), attack in range on their own interval, give
+##     up and walk home at full life when the target is dead, gone or in the safe zone, or
+##     when they are pulled further than their leash from home. Dead monsters come back at
+##     home after their respawn time. Monsters move in straight lines; there is no pathing.
+##   - Players regain `regen_per_second` of their life each second after `regen_delay`
+##     seconds without taking damage. A dead player cannot attack and monsters ignore it;
+##     after `respawn_seconds` it may ask to respawn, which restores its life and sends it
+##     to the world spawn point.
+##
+## Messages on channel "combat" (JSON objects; positions are [x, y, z] in metres):
+##   client: {"op":"join"}                     after joining "world"
+##           {"op":"attack","target":<monster id>}
+##           {"op":"respawn"}
+##   server: {"op":"ready","class","life","range","interval","respawn","safe":{"center":[x,z],"half_extent"}}
+##           {"op":"snap","me":{"hp","max","dead"},"mobs":[{"id","k","n","p","hp","max"}],
+##                    "players":[{"id","hp","max"}]}       unreliable, nearest first
+##           {"op":"hit","src","dst","amount","crit","dodged","hp","max"}
+##                    src/dst are "p<peer id>" for players and "m<monster id>" for monsters
+##           {"op":"die","who"}  {"op":"denied","reason"}  {"op":"respawned","hp","max"}
+
+const Rules := preload("res://modules/combat/rules.gd")
+const CHANNEL := "combat"
+const MAX_SNAPSHOT_MOBS := 12
+const MAX_SNAPSHOT_PLAYERS := 8
+## Attacks arriving this much earlier than the swing interval are still accepted, so
+## network jitter does not eat a player's swings.
+const SWING_GRACE_MS := 100
+
+var _realtime
+var _world
+var rng := RandomNumberGenerator.new()
+## Settings, read from the manifest defaults or MODULE_CONFIG in module_start.
+var safe_center := Vector2.ZERO
+var safe_half_extent := 200.0
+var range_slack_m := 1.0
+var respawn_seconds := 5.0
+var regen_delay := 6.0
+var regen_per_second := 0.04
+var interest_radius := 60.0
+var snapshot_seconds := 0.1
+
+## peer id -> {"class", "stats", "hp" (float), "dead_ms" (0 alive), "swing_ms", "hurt_ms"}
+var fighters: Dictionary = {}
+## Every monster: {"id", "k" (kind id), "kind", "home", "p", "hp", "target" (peer id or -1),
+##                 "swing_ms", "dead_ms" (0 alive), "returning"}
+var mobs: Array = []
+var _since_snapshot := 0.0
+
+
+## Reads the settings, places the monsters and claims the "combat" channel.
+func module_start(context: Dictionary) -> Variant:
+	_realtime = context["services"].get_service("core.realtime")
+	_world = context["services"].get_service("world.players")
+	if _realtime == null or _world == null:
+		return "core.realtime and world.players are required"
+	var config: Dictionary = context["config"]
+	var center: Variant = config.get("safe_center", [0.0, 0.0])
+	if typeof(center) == TYPE_ARRAY and center.size() == 2 and Rules._numbers(center):
+		safe_center = Vector2(float(center[0]), float(center[1]))
+	safe_half_extent = clampf(Rules._number(config.get("safe_half_extent"), 200.0), 0.0, 100000.0)
+	range_slack_m = clampf(Rules._number(config.get("range_slack_m"), 1.0), 0.0, 10.0)
+	respawn_seconds = clampf(Rules._number(config.get("respawn_seconds"), 5.0), 0.0, 600.0)
+	regen_delay = clampf(Rules._number(config.get("regen_delay"), 6.0), 0.0, 600.0)
+	regen_per_second = clampf(Rules._number(config.get("regen_per_second"), 0.04), 0.0, 1.0)
+	interest_radius = clampf(Rules._number(config.get("interest_radius"), 60.0), 5.0, 1000.0)
+	snapshot_seconds = 1.0 / clampf(Rules._number(config.get("snapshot_hz"), 10.0), 1.0, 30.0)
+	var problem := place_monsters(config.get("monsters", {}), config.get("spawns", []))
+	if not problem.is_empty():
+		return problem
+	fighters.clear()
+	if not _realtime.register_channel(context["id"], CHANNEL, self):
+		return "the realtime channel \"combat\" is already taken"
+	return true
+
+
+func module_stop(_context: Dictionary) -> void:
+	if _realtime != null:
+		_realtime.unregister_channel(CHANNEL)
+	fighters.clear()
+	mobs.clear()
+
+
+## Builds the monster list from kind definitions and spawn groups. Returns "" or a problem.
+## A spawn group {"kind", "p": [x, y, z], "count", "radius"} puts `count` monsters evenly
+## on a circle of `radius` metres around `p`.
+func place_monsters(kinds: Variant, spawns: Variant) -> String:
+	mobs.clear()
+	if not kinds is Dictionary or typeof(spawns) != TYPE_ARRAY:
+		return "monsters must be an object and spawns a list"
+	var checked := {}
+	for kind_id in kinds:
+		var kind: Dictionary = Rules.monster_kind(kinds[kind_id])
+		if kind.is_empty():
+			return "monster kind '%s' is invalid" % kind_id
+		checked[str(kind_id)] = kind
+	for group in spawns:
+		if not group is Dictionary or not checked.has(str(group.get("kind", ""))):
+			return "every spawn needs a known kind"
+		var at: Variant = group.get("p")
+		if typeof(at) != TYPE_ARRAY or at.size() != 3 or not Rules._numbers(at):
+			return "every spawn needs a position [x, y, z]"
+		var count := clampi(int(Rules._number(group.get("count"), 1.0)), 1, 200)
+		var radius := clampf(Rules._number(group.get("radius"), 0.0), 0.0, 500.0)
+		for index in count:
+			var angle := TAU * index / count
+			var home := Vector3(float(at[0]) + cos(angle) * radius, float(at[1]), float(at[2]) + sin(angle) * radius)
+			var kind: Dictionary = checked[str(group["kind"])]
+			mobs.append({"id": mobs.size() + 1, "k": str(group["kind"]), "kind": kind, "home": home, "p": home,
+				"hp": float(kind["life"]), "target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false})
+	return ""
+
+
+# --- realtime ---------------------------------------------------------------
+
+func realtime_join(peer_id: int, _user: String, message: Dictionary) -> Variant:
+	if message.get("op", "") != "join":
+		return "Join combat first."
+	if not _world.in_world(peer_id):
+		return "Join the world first."
+	var class_id: String = _world.class_of(peer_id)
+	var stats: Dictionary = Rules.class_stats(class_id)
+	fighters[peer_id] = {"class": class_id if Rules.CLASSES.has(class_id) else Rules.DEFAULT_CLASS, "stats": stats,
+		"hp": float(stats["life"]), "dead_ms": 0, "swing_ms": 0, "hurt_ms": 0}
+	_realtime.send(peer_id, CHANNEL, {"op": "ready", "class": fighters[peer_id]["class"], "life": stats["life"],
+		"range": stats["range"], "interval": stats["interval"], "respawn": respawn_seconds,
+		"safe": {"center": [safe_center.x, safe_center.y], "half_extent": safe_half_extent}})
+	return true
+
+
+func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
+	var fighter: Dictionary = fighters.get(peer_id, {})
+	if fighter.is_empty():
+		return
+	match message.get("op", ""):
+		"attack":
+			var reason := attack(peer_id, message.get("target"), Time.get_ticks_msec())
+			if not reason.is_empty():
+				_realtime.send(peer_id, CHANNEL, {"op": "denied", "reason": reason})
+		"respawn":
+			respawn(peer_id, Time.get_ticks_msec())
+
+
+func realtime_leave(peer_id: int, _user: String) -> void:
+	fighters.erase(peer_id)
+	for mob in mobs:
+		if mob["target"] == peer_id:
+			_give_up(mob)
+
+
+func realtime_tick(delta: float) -> void:
+	step(delta, Time.get_ticks_msec())
+	_since_snapshot += delta
+	if _since_snapshot >= snapshot_seconds:
+		_since_snapshot = 0.0
+		for peer_id in fighters:
+			_realtime.send(peer_id, CHANNEL, snapshot_for(peer_id), false)
+
+
+# --- rules in time ----------------------------------------------------------
+
+## One player attack at server time `now_ms`. Returns "" when it was carried out, or why not.
+func attack(peer_id: int, target: Variant, now_ms: int) -> String:
+	var fighter: Dictionary = fighters.get(peer_id, {})
+	if fighter.is_empty() or fighter["dead_ms"] != 0:
+		return "dead"
+	if typeof(target) not in [TYPE_INT, TYPE_FLOAT]:
+		return "target"
+	var mob: Dictionary = mob_by_id(int(target))
+	if mob.is_empty() or mob["dead_ms"] != 0:
+		return "target"
+	var here: Variant = _world.position_of(peer_id)
+	if here == null:
+		return "target"
+	if in_safe_zone(here):
+		return "safe"
+	if _flat(here, mob["p"]) > float(fighter["stats"]["range"]) + range_slack_m:
+		return "range"
+	if now_ms < int(fighter["swing_ms"]) - SWING_GRACE_MS:
+		return "cooldown"
+	fighter["swing_ms"] = now_ms + int(float(fighter["stats"]["interval"]) * 1000.0)
+	var outcome: Dictionary = Rules.resolve(fighter["stats"], mob["kind"], rng)
+	mob["hp"] = maxf(float(mob["hp"]) - outcome["amount"], 0.0)
+	if mob["target"] == -1 and not mob["returning"]:
+		mob["target"] = peer_id
+	_announce_hit("p%d" % peer_id, "m%d" % mob["id"], outcome, mob["hp"], mob["kind"]["life"], mob["p"])
+	if mob["hp"] <= 0.0:
+		mob["dead_ms"] = now_ms
+		mob["target"] = -1
+		_broadcast_near(mob["p"], {"op": "die", "who": "m%d" % mob["id"]})
+	return ""
+
+
+## Brings a dead player back at the spawn point once `respawn_seconds` have passed.
+func respawn(peer_id: int, now_ms: int) -> bool:
+	var fighter: Dictionary = fighters.get(peer_id, {})
+	if fighter.is_empty() or fighter["dead_ms"] == 0 or now_ms - int(fighter["dead_ms"]) < respawn_seconds * 1000.0:
+		return false
+	fighter["dead_ms"] = 0
+	fighter["hp"] = float(fighter["stats"]["life"])
+	fighter["hurt_ms"] = 0
+	_world.send_home(peer_id)
+	_realtime.send(peer_id, CHANNEL, {"op": "respawned", "hp": fighter["stats"]["life"], "max": fighter["stats"]["life"]})
+	return true
+
+
+## Advances monsters and life regeneration by `delta` seconds, at server time `now_ms`.
+func step(delta: float, now_ms: int) -> void:
+	for peer_id in fighters.keys():
+		if not _world.in_world(peer_id):
+			realtime_leave(peer_id, "")
+	for mob in mobs:
+		_step_mob(mob, delta, now_ms)
+	for fighter in fighters.values():
+		if fighter["dead_ms"] == 0 and now_ms - int(fighter["hurt_ms"]) >= regen_delay * 1000.0:
+			var life := float(fighter["stats"]["life"])
+			fighter["hp"] = minf(life, float(fighter["hp"]) + life * regen_per_second * delta)
+
+
+func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
+	var kind: Dictionary = mob["kind"]
+	if mob["dead_ms"] != 0:
+		if now_ms - int(mob["dead_ms"]) >= float(kind["respawn"]) * 1000.0:
+			mob["dead_ms"] = 0
+			mob["hp"] = float(kind["life"])
+			mob["p"] = mob["home"]
+			mob["target"] = -1
+			mob["returning"] = false
+		return
+	if mob["target"] != -1 and not _can_chase(mob, int(mob["target"])):
+		_give_up(mob)
+	if mob["returning"]:
+		mob["p"] = _toward(mob["p"], mob["home"], float(kind["speed"]) * delta)
+		if _flat(mob["p"], mob["home"]) < 0.5:
+			mob["returning"] = false
+			mob["hp"] = float(kind["life"])
+		return
+	if mob["target"] == -1:
+		mob["target"] = _nearest_prey(mob)
+		if mob["target"] == -1:
+			return
+	var prey: Dictionary = fighters[mob["target"]]
+	var there: Vector3 = _world.position_of(mob["target"])
+	var distance := _flat(mob["p"], there)
+	if distance > float(kind["range"]):
+		mob["p"] = _toward(mob["p"], there, minf(float(kind["speed"]) * delta, distance - float(kind["range"]) * 0.8))
+		return
+	if now_ms < int(mob["swing_ms"]):
+		return
+	mob["swing_ms"] = now_ms + int(float(kind["interval"]) * 1000.0)
+	var outcome: Dictionary = Rules.resolve(kind, prey["stats"], rng)
+	prey["hp"] = maxf(float(prey["hp"]) - outcome["amount"], 0.0)
+	if outcome["amount"] > 0:
+		prey["hurt_ms"] = now_ms
+	_announce_hit("m%d" % mob["id"], "p%d" % mob["target"], outcome, prey["hp"], prey["stats"]["life"], there)
+	if prey["hp"] <= 0.0:
+		prey["dead_ms"] = now_ms
+		_broadcast_near(there, {"op": "die", "who": "p%d" % mob["target"]})
+		_give_up(mob)
+
+
+## True while `mob` may keep chasing `peer_id`: alive, in the world, outside the safe zone
+## and with the monster inside its leash.
+func _can_chase(mob: Dictionary, peer_id: int) -> bool:
+	var prey: Dictionary = fighters.get(peer_id, {})
+	var there: Variant = _world.position_of(peer_id)
+	return not prey.is_empty() and prey["dead_ms"] == 0 and there != null and not in_safe_zone(there) \
+		and _flat(mob["p"], mob["home"]) <= float(mob["kind"]["leash"])
+
+
+## The nearest living player outside the safe zone within the monster's aggro radius, or -1.
+func _nearest_prey(mob: Dictionary) -> int:
+	var best := -1
+	var best_distance := float(mob["kind"]["aggro"])
+	for peer_id in fighters:
+		if fighters[peer_id]["dead_ms"] != 0:
+			continue
+		var there: Variant = _world.position_of(peer_id)
+		if there == null or in_safe_zone(there):
+			continue
+		var distance := _flat(mob["p"], there)
+		if distance <= best_distance:
+			best = peer_id
+			best_distance = distance
+	return best
+
+
+func _give_up(mob: Dictionary) -> void:
+	mob["target"] = -1
+	mob["returning"] = _flat(mob["p"], mob["home"]) >= 0.5 or float(mob["hp"]) < float(mob["kind"]["life"])
+
+
+# --- views ------------------------------------------------------------------
+
+## What `peer_id` sees: its own life, then nearby monsters and players, nearest first.
+func snapshot_for(peer_id: int) -> Dictionary:
+	var fighter: Dictionary = fighters[peer_id]
+	var me := {"hp": int(ceil(fighter["hp"])), "max": fighter["stats"]["life"], "dead": fighter["dead_ms"] != 0}
+	var here: Variant = _world.position_of(peer_id)
+	if here == null:
+		return {"op": "snap", "me": me, "mobs": [], "players": []}
+	var near: Array = []
+	for mob in mobs:
+		var distance := _flat(here, mob["p"])
+		if mob["dead_ms"] == 0 and distance <= interest_radius:
+			near.append([distance, mob])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var shown: Array = []
+	for entry in near.slice(0, MAX_SNAPSHOT_MOBS):
+		var mob: Dictionary = entry[1]
+		shown.append({"id": mob["id"], "k": mob["k"], "n": mob["kind"]["name"], "p": _array(mob["p"]),
+			"hp": int(ceil(mob["hp"])), "max": mob["kind"]["life"]})
+	var others: Array = []
+	for other_id in fighters:
+		var there: Variant = _world.position_of(other_id)
+		if other_id != peer_id and there != null and _flat(here, there) <= interest_radius:
+			others.append([_flat(here, there), other_id])
+	others.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var players: Array = []
+	for entry in others.slice(0, MAX_SNAPSHOT_PLAYERS):
+		var other: Dictionary = fighters[entry[1]]
+		players.append({"id": entry[1], "hp": int(ceil(other["hp"])), "max": other["stats"]["life"]})
+	return {"op": "snap", "me": me, "mobs": shown, "players": players}
+
+
+func mob_by_id(id: int) -> Dictionary:
+	return mobs[id - 1] if id >= 1 and id <= mobs.size() else {}
+
+
+func in_safe_zone(position: Vector3) -> bool:
+	return absf(position.x - safe_center.x) <= safe_half_extent and absf(position.z - safe_center.y) <= safe_half_extent
+
+
+func _announce_hit(source: String, target: String, outcome: Dictionary, hp: float, life: int, where: Vector3) -> void:
+	var crit := false
+	var dodged := true
+	for hit in outcome["hits"]:
+		crit = crit or hit["crit"]
+		dodged = dodged and hit["dodged"]
+	_broadcast_near(where, {"op": "hit", "src": source, "dst": target, "amount": outcome["amount"], "crit": crit,
+		"dodged": dodged, "hp": int(ceil(hp)), "max": life})
+
+
+## Sends a reliable message to every fighter within interest_radius of `where`.
+func _broadcast_near(where: Vector3, message: Dictionary) -> void:
+	for peer_id in fighters:
+		var there: Variant = _world.position_of(peer_id)
+		if there != null and _flat(there, where) <= interest_radius:
+			_realtime.send(peer_id, CHANNEL, message)
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## `from` moved `step` metres toward `to` on the ground plane, never past it.
+static func _toward(from: Vector3, to: Vector3, step: float) -> Vector3:
+	var gap := Vector2(to.x - from.x, to.z - from.z)
+	if step <= 0.0 or gap.length() < 0.0001:
+		return from
+	var moved := gap.limit_length(step)
+	return Vector3(from.x + moved.x, from.y, from.z + moved.y)
+
+
+static func _array(position: Vector3) -> Array:
+	return [snappedf(position.x, 0.01), snappedf(position.y, 0.01), snappedf(position.z, 0.01)]

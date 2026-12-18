@@ -46,6 +46,46 @@ var _last_sent := Vector3.INF
 var _last_yaw := 0.0
 var _retry_in := 0.0
 var _label: Label
+## channel -> Callable(message) for other modules' channels on the same connection.
+var _listeners: Dictionary = {}
+## Goes up by one every time the server welcomes the player into the world, so other
+## modules know to join their own channels again after a reconnect.
+var session := 0
+
+
+# --- for other modules (for example combat) --------------------------------------
+
+## Delivers every message of `channel` to `handler`. One handler per channel.
+func listen(channel: String, handler: Callable) -> void:
+	_listeners[channel] = handler
+
+
+func unlisten(channel: String) -> void:
+	_listeners.erase(channel)
+
+
+## True while the player is in the shared world.
+func is_online() -> bool:
+	return phase == "online"
+
+
+## This player's id in the world (the same on every channel), or -1.
+func my_id() -> int:
+	return _my_id
+
+
+## Where another player is drawn, or null when it is unknown or out of range.
+func position_of_other(id: int) -> Variant:
+	var node = _others.get(id, {}).get("node")
+	return node.global_position if node != null and is_instance_valid(node) and node.visible else null
+
+
+## Sends on another module's channel while online. False when not online.
+func send(channel: String, message: Dictionary, reliable := true) -> bool:
+	if phase != "online" or channel == CHANNEL:
+		return false
+	_link.send(channel, message, reliable)
+	return true
 
 
 func module_enable(_manager) -> bool:
@@ -163,8 +203,11 @@ func _tls_options() -> TLSOptions:
 
 func _pump(delta: float) -> void:
 	for message in _link.poll():
-		if message.get("ch", "") == CHANNEL:
+		var channel := str(message.get("ch", ""))
+		if channel == CHANNEL:
 			_world_message(message)
+		elif _listeners.has(channel) and _listeners[channel].is_valid():
+			_listeners[channel].call(message)
 	if _link.state == "ready" and not _joined:
 		_joined = true
 		_link.send(CHANNEL, {"op": "join", "character": character_name})
@@ -188,6 +231,7 @@ func _world_message(message: Dictionary) -> void:
 			for card in message.get("players", []):
 				_add_other(card)
 			phase = "online"
+			session += 1
 			_last_sent = Vector3.INF
 		"add":
 			_add_other(message)

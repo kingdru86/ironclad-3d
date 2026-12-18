@@ -1,0 +1,135 @@
+extends SceneTree
+
+## The combat client module inside the real app shell, with a stand-in for the
+## world-network connection: it joins combat when the world welcomes the player, draws
+## the monsters the server reports, targets and attacks them (only within range and on
+## the class interval), shows hits and life, and handles death and respawn.
+
+const Combat := preload("res://modules/combat/provider.gd")
+
+var failures := 0
+
+
+class FakeWorld:
+	var online := true
+	var session := 1
+	var sent: Array = []
+	var handler: Callable
+
+	func listen(_channel: String, callable: Callable) -> void:
+		handler = callable
+
+	func unlisten(_channel: String) -> void:
+		handler = Callable()
+
+	func is_online() -> bool:
+		return online
+
+	func my_id() -> int:
+		return 7
+
+	func position_of_other(_id: int) -> Variant:
+		return null
+
+	func send(channel: String, message: Dictionary, _reliable := true) -> bool:
+		sent.append([channel, message])
+		return true
+
+	func ops(op: String) -> Array:
+		return sent.filter(func(entry): return entry[1].get("op") == op)
+
+	func deliver(message: Dictionary) -> void:
+		message["ch"] = "combat"
+		handler.call(message)
+
+
+func _initialize() -> void:
+	call_deferred("verify")
+
+
+func check(condition: bool, message: String) -> void:
+	if not condition:
+		failures += 1
+		printerr("FAIL: " + message)
+
+
+func verify() -> void:
+	var app = load("res://scripts/bootstrap.gd").new()
+	root.add_child(app)
+	await process_frame
+	app.show_game()
+	await process_frame
+	var world := FakeWorld.new()
+	var combat := Combat.new()
+	combat.world_override = world
+	combat.app_tick(0.016, app)
+	check(world.ops("join").size() == 1, "joins combat once the world is online")
+	combat.app_tick(0.016, app)
+	check(world.ops("join").size() == 1, "joins only once per world session")
+	world.deliver({"op": "ready", "class": "Warrior", "life": 260, "range": 2.5, "interval": 1.2, "respawn": 5.0})
+	check(combat.max_hp == 260, "ready sets life")
+
+	# Monsters from a snapshot appear in the world; missing ones disappear.
+	app.player.global_position = Vector3(0, 0.1, 0)
+	world.deliver({"op": "snap", "me": {"hp": 250, "max": 260, "dead": false}, "mobs": [
+		{"id": 3, "k": "scrap_raider", "n": "Scrap Raider", "p": [1.5, 0.1, 0.0], "hp": 140, "max": 140},
+		{"id": 4, "k": "rust_hound", "n": "Rust Hound", "p": [0.0, 0.1, 9.0], "hp": 90, "max": 90},
+		{"id": "bad", "p": [0, 0, 0]}, {"id": 5, "p": ["x", 0, 0]}]})
+	check(combat.monsters.size() == 2 and combat.hp == 250, "snapshot draws valid monsters and own life")
+	check(combat.monsters[3].get_parent() == app.world_root, "monsters live in the world")
+
+	# Attack picks the nearest monster, sends one request, then waits for the interval.
+	combat._start_attack()
+	check(combat.target_id == 3 and combat.attacking, "attacking without a target picks the nearest monster")
+	check(world.ops("attack").size() == 1 and world.ops("attack")[0][1]["target"] == 3, "one attack request is sent")
+	combat.app_tick(0.1, app)
+	check(world.ops("attack").size() == 1, "no second request before the interval")
+	world.deliver({"op": "hit", "src": "p7", "dst": "m3", "amount": 25, "crit": true, "dodged": false, "hp": 115, "max": 140})
+	check(combat.monsters[3].hp == 115, "a hit updates the monster's life")
+	check(app.world_root.find_children("*", "Label3D", true, false).any(func(label): return label.text == "25!"), "a critical hit shows a floating number")
+	for _frame in 15:
+		combat.app_tick(0.1, app)
+	check(world.ops("attack").size() == 2, "auto-attack swings again after the interval")
+
+	# Out of range: no request, a notice instead.
+	combat._cycle_target()
+	check(combat.target_id == 4 and not combat.attacking, "Tab picks the next monster and stops attacking")
+	combat._swing_ready_in = 0.0
+	combat._start_attack()
+	check(world.ops("attack").size() == 2 and combat._notice.text == "Too far away", "out-of-range attacks are not sent")
+
+	# Refusals stop the attack where retrying cannot help.
+	world.deliver({"op": "denied", "reason": "safe"})
+	check(not combat.attacking and combat._notice.text.contains("Foundry"), "a safe-zone refusal stops attacking and says why")
+
+	# The HUD shows own life.
+	world.deliver({"op": "hit", "src": "m3", "dst": "p7", "amount": 40, "crit": false, "dodged": false, "hp": 210, "max": 260})
+	combat.app_tick(0.016, app)
+	check(app.ui.find_children("*", "Label", true, false).any(func(label): return label.text.ends_with("HP 210 / 260")), "the character plate shows current life")
+
+	# Death: movement stops, the respawn button waits, then asks the server.
+	world.deliver({"op": "die", "who": "p7"})
+	check(combat.dead and not app.movement_enabled and combat._death_panel.visible, "death stops movement and shows the respawn panel")
+	combat.app_tick(1.0, app)
+	check(combat._respawn_button.disabled, "respawn waits for the server's delay")
+	for _frame in 5:
+		combat.app_tick(1.0, app)
+	check(not combat._respawn_button.disabled, "respawn becomes available")
+	combat._respawn()
+	check(world.ops("respawn").size() == 1, "respawn is requested")
+	world.deliver({"op": "respawned", "hp": 260, "max": 260})
+	check(not combat.dead and app.movement_enabled and not combat._death_panel.visible, "respawn restores movement")
+
+	# A killed monster disappears; going offline clears everything; a new session rejoins.
+	world.deliver({"op": "die", "who": "m3"})
+	check(not combat.monsters.has(3), "dead monsters are removed")
+	world.online = false
+	combat.app_tick(0.016, app)
+	check(combat.monsters.is_empty() and not is_instance_valid(combat._ui), "offline clears monsters and the HUD")
+	world.online = true
+	world.session = 2
+	combat.app_tick(0.016, app)
+	check(world.ops("join").size() == 2, "a new world session joins combat again")
+	if failures == 0:
+		print("PASS: combat client targeting, attacks, hits, life, death and respawn")
+	quit(0 if failures == 0 else 1)

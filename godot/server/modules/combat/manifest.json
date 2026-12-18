@@ -1,0 +1,52 @@
+{
+  "manifest_version": 2,
+  "id": "combat",
+  "name": "Combat",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "world-network": "^0.1.0"
+  },
+  "uses": ["core.realtime", "world.players"],
+  "entrypoint": "res://modules/combat/server.gd",
+  "config": {
+    "defaults": {
+      "safe_center": [0.0, 0.0],
+      "safe_half_extent": 200.0,
+      "range_slack_m": 1.0,
+      "respawn_seconds": 5.0,
+      "regen_delay": 6.0,
+      "regen_per_second": 0.04,
+      "interest_radius": 60.0,
+      "snapshot_hz": 10.0,
+      "monsters": {
+        "scrap_raider": {"name": "Scrap Raider", "life": 140, "armor": 80, "resistance": 40, "damage": [8, 12],
+          "type": "physical", "range": 2.2, "interval": 1.6, "crit": 0.05, "dodge": 0.05, "aggro": 14.0,
+          "leash": 40.0, "speed": 4.5, "respawn": 20.0, "level": 1},
+        "rust_hound": {"name": "Rust Hound", "life": 90, "armor": 40, "resistance": 30, "damage": [6, 9],
+          "type": "physical", "range": 2.0, "interval": 1.0, "crit": 0.05, "dodge": 0.10, "aggro": 18.0,
+          "leash": 45.0, "speed": 6.0, "respawn": 15.0, "level": 1}
+      },
+      "spawns": [
+        {"kind": "scrap_raider", "p": [0.0, 0.1, -240.0], "count": 4, "radius": 12.0},
+        {"kind": "rust_hound", "p": [40.0, 0.1, -265.0], "count": 3, "radius": 8.0}
+      ]
+    },
+    "schema": {
+      "safe_center": "array",
+      "safe_half_extent": "float",
+      "range_slack_m": "float",
+      "respawn_seconds": "float",
+      "regen_delay": "float",
+      "regen_per_second": "float",
+      "interest_radius": "float",
+      "snapshot_hz": "float",
+      "monsters": "dictionary",
+      "spawns": "array"
+    }
+  },
+  "migration_namespace": "combat"
+}

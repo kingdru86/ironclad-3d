@@ -25,6 +25,9 @@ extends RefCounted
 ##           {"op":"correct","p":[...]}                  adopt this position
 ## HTTP: GET /v1/world/endpoint -> {"available", "port", "secure", "protocol"} so the client
 ## knows where to connect.
+## Service "world.players" (this module): other server modules, such as combat, read where
+## players are and send them home through `in_world`, `position_of`, `class_of`, `name_of`,
+## `spawn_point` and `send_home`. Peer ids are the realtime peer ids, the same on every channel.
 
 const CHANNEL := "world"
 const RESPAWN_SECONDS := 5.0
@@ -84,6 +87,9 @@ func module_start(context: Dictionary) -> Variant:
 	_peer_of_user.clear()
 	if not _realtime.register_channel(context["id"], CHANNEL, self):
 		return "the realtime channel \"world\" is already taken"
+	if not context["services"].register(context["id"], "world.players", self):
+		_realtime.unregister_channel(CHANNEL)
+		return "the service \"world.players\" is already taken"
 	return true
 
 
@@ -216,6 +222,41 @@ func _place(peer_id: int, state: Dictionary, position: Vector3) -> void:
 	state["moved_ms"] = Time.get_ticks_msec()
 	state["dirty"] = true
 	_realtime.send(peer_id, CHANNEL, {"op": "correct", "p": _array(position)})
+
+
+# --- service "world.players" ---------------------------------------------------
+
+## True while `peer_id` has joined the world.
+func in_world(peer_id: int) -> bool:
+	return _players.has(peer_id)
+
+
+## The last accepted position of `peer_id`, or null when it is not in the world.
+func position_of(peer_id: int) -> Variant:
+	return _players[peer_id]["p"] if _players.has(peer_id) else null
+
+
+## The class of the character `peer_id` plays, or "" when it is not in the world.
+func class_of(peer_id: int) -> String:
+	return str(_players[peer_id]["class"]) if _players.has(peer_id) else ""
+
+
+## The name of the character `peer_id` plays, or "" when it is not in the world.
+func name_of(peer_id: int) -> String:
+	return str(_players[peer_id]["name"]) if _players.has(peer_id) else ""
+
+
+## Where characters appear when they have no saved place.
+func spawn_point() -> Vector3:
+	return spawn
+
+
+## Moves `peer_id` to the spawn point on the server's authority. False when it is not in the world.
+func send_home(peer_id: int) -> bool:
+	if not _players.has(peer_id):
+		return false
+	_place(peer_id, _players[peer_id], spawn)
+	return true
 
 
 ## The players within interest_radius of `peer_id`, nearest first, at most MAX_SNAPSHOT_PLAYERS.

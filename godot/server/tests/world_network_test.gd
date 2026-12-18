@@ -79,7 +79,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	OS.set_environment("HTTP_MODULE_CATALOG", directory.path_join("catalog.json"))
 	var catalog := FileAccess.open(directory.path_join("catalog.json"), FileAccess.WRITE)
-	catalog.store_string(JSON.stringify(["res://modules/world-network/manifest.json"]))
+	catalog.store_string(JSON.stringify(["res://modules/world-network/manifest.json", "res://modules/combat/manifest.json"]))
 	catalog.close()
 	service = load("res://auth_http.gd").new()
 	service.path = directory
@@ -200,6 +200,14 @@ func test_world() -> void:
 	check(until(func() -> bool: return a.last("world", "add").get("name") == "Bram", [a, b]), "others are told about the newcomer")
 	var a_id := int(welcome_a.id)
 
+	# Combat rides on the same connection and reads positions from world-network.
+	check(service.ctx.modules.host.is_enabled("combat"), "the combat module starts beside world-network")
+	a.send({"ch": "combat", "op": "join"})
+	check(until(func() -> bool: return a.last("combat", "ready").get("class") == "Mage", [a, b]), "combat ready carries the character's class")
+	check(until(func() -> bool: return int(a.last("combat", "snap").get("me", {}).get("max", 0)) == 150, [a, b]), "combat snapshots carry own life")
+	a.send({"ch": "combat", "op": "attack", "target": 1})
+	check(until(func() -> bool: return a.last("combat", "denied").get("reason") == "safe", [a, b]), "no attacks from the safe city")
+
 	# Legal movement is accepted and shared.
 	pump(0.5, [a, b])
 	a.send({"ch": "world", "op": "move", "p": [2.0, 0.1, 4.0], "y": 1.0}, false)
@@ -269,7 +277,9 @@ func test_world() -> void:
 	pump(0.3, [c])
 	check(call_as(carol, "GET", "/v1/world/endpoint").code == 404, "the endpoint is gone while the module is off")
 	check(not realtime._channels.has("world"), "the channel is released")
+	check(service.ctx.modules.host.state_of("combat") == "blocked" and not realtime._channels.has("combat"), "combat stops while world-network is off")
 	service.ctx.modules.set_enabled("world-network", true)
+	check(service.ctx.modules.host.is_enabled("combat") and realtime._channels.has("combat"), "combat comes back with world-network")
 	c.send({"ch": "world", "op": "join", "character": "Cora"})
 	check(until(func() -> bool: return c.inbox.filter(func(m): return m.get("op") == "welcome").size() == 2, [c]), "after re-enabling, the same connection can join again")
 	c.close()
