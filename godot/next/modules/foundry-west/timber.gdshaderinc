@@ -10,7 +10,13 @@ void wood_finish(sampler2D source, vec2 p, float seed, float fade,
 	float phase = plane.y*370.0 + warp*3.2 + 1.4*sin(plane.x*3.0);
 	float grain = texture(source,plane*vec2(0.19,4.8)).r;
 	float rings = sin(phase)*(1.0-smoothstep(1.3,3.1,fwidth(phase)));
-	float split = smoothstep(0.67,0.83,grain);
+	// Latewood follows the warped ring path. Interrupt checks at fibre ends.
+	float pore = texture(source,plane*vec2(0.61,12.8)).r;
+	float late = smoothstep(0.55,0.94,rings)*(0.48+0.52*pore);
+	float split = smoothstep(0.63,0.79,grain)*smoothstep(0.39,0.63,warp+0.21*pore);
+	float ray = smoothstep(0.64,0.81,pore)*(1.0-split);
+	colour *= 1.0+fade*(vec3(0.27,0.25,0.20)*ray-vec3(0.12,0.19,0.22)*late);
+	height += fade*(0.00045*late-0.0006*ray-0.0018*split);
 	float dark = 0.38*split+knot*(0.26+0.17*cos(radius*93.0));
 	colour *= 1.0+fade*(0.52*(grain-0.5)+0.115*rings-dark);
 	height += fade*(0.002*grain+0.00034*rings-0.002*dark);

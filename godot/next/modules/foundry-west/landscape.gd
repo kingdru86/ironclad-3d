@@ -140,6 +140,7 @@ func shore_distance(p: Vector2) -> float:
 	return (v*Vector2(0.78,1.0)).length()+1.6*sin(v.x*0.25)*cos(v.y*0.23)
 
 func _pond(g: Geometry):
+	g.turf.set_shader_parameter("basin",Vector3(POND.x,POND.y,LEVEL))
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in 101:

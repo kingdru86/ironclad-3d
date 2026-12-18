@@ -6,9 +6,13 @@ uniform sampler2D albedo_tile : source_color, repeat_enable, filter_linear_mipma
 uniform sampler2D normal_tile : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D roughness_tile : repeat_enable, filter_linear_mipmap;
 uniform sampler2D variation : repeat_enable, filter_linear_mipmap;
+uniform vec3 basin;
+varying float elevation;
 varying vec2 metres;
 void vertex() {
-	metres = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	metres = world.xz;
+	elevation = world.y;
 }
 void fragment() {
 	vec2 uv = metres * 0.5;
@@ -57,12 +61,29 @@ void fragment() {
 		float clods = smoothstep(0.46,0.71,grit+0.15*(dirt-0.5))*nearby;
 		ALBEDO *= 1.0+soil*(0.46*clods-0.13*nearby);
 		relief += soil * (0.05 * furrow + 0.009 * grit + 0.008*clods);
+		// Confine the sand to the actual basin. The hill mesh and the
+		// pond meet at basin.z even where the shoreline curves.
+		vec2 radial = (metres-basin.xy)*vec2(0.78,1.0);
+		float shore = elevation-basin.z;
+		float bank = (1.0-smoothstep(21.0,24.0,length(radial)))*
+			(1.0-smoothstep(0.38,0.99,shore+0.46*breakup));
+		float wet = 1.0-smoothstep(0.015,0.26,shore+0.105*breakup);
+		float phase = 34.0*length(radial)+4.2*dirt+1.4*grit;
+		float ridges = sin(phase)*(1.0-smoothstep(1.1,3.1,fwidth(phase)));
+		float grains = texture(variation,metres*9.0).r-0.5;
+		float gravel = smoothstep(0.62,0.81,grit+0.26*grains);
+		vec3 sand = mix(vec3(0.53,0.375,0.201),vec3(0.18,0.116,0.063),wet);
+		sand *= 0.79+0.32*dirt+nearby*(0.62*grains+0.08*ridges-0.34*gravel);
+		ALBEDO = mix(ALBEDO,sand,bank);
+		ROUGHNESS = mix(ROUGHNESS,0.89-0.54*wet+0.06*grains,bank);
+		detail *= 1.0-bank;
+		relief = mix(relief,nearby*(0.003*ridges+0.0007*grains+0.004*gravel),bank);
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 u = cross(dy, NORMAL);
 		vec3 v = cross(NORMAL, dx);
 		float det = dot(dx,u);
-		detail -= max(weight,soil) * sign(det) * (dFdx(relief) * u + dFdy(relief) * v) / max(abs(det),0.000001);
+		detail -= max(bank,max(weight,soil)) * sign(det) * (dFdx(relief) * u + dFdy(relief) * v) / max(abs(det),0.000001);
 	}
 	NORMAL = normalize(NORMAL + 0.72 * (detail - NORMAL * dot(detail, NORMAL)));
 }

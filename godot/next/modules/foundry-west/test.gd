@@ -250,7 +250,21 @@ func check_catalog():
 			var bird := Birds.model(kind,form)
 			check(bird.mesh!=null and bird.get_child_count()==3,"bird body, wings and feet")
 			bird.free()
+		var near := Birds.model(kind,4,true)
+		for side in 2:
+			var wing: Mesh = near.get_child(side).mesh
+			check(wing.surface_get_array_index_len(0)>3*500,"layered flight feathers")
+			var tilted := 0
+			for normal in wing.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]:
+				if normal.y<0.995: tilted+=1
+			check(tilted>50,"cambered vane normals")
+		near.free()
 	check(signatures.size()==225,"distinct room layouts")
+	const Land = preload("res://modules/foundry-west/landscape.gd")
+	var land := Land.new()
+	land._pond(g)
+	check(g.turf.get_shader_parameter("basin")==Vector3(Land.POND.x,Land.POND.y,Land.LEVEL),"sand and water share the basin")
+	land.grass.free()
 	scene.free()
 
 func check_materials():

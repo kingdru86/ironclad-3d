@@ -1,4 +1,4 @@
-# Foundry West 1.24.0
+# Foundry West 1.25.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -481,3 +481,15 @@ The render test freezes actor transforms and compares contraction extremes on al
 ### Maximum close-up detail in 1.24.0
 
 At tier zero every animal, including birds, can use up to 50,000 triangles. Lower tiers retain their size-dependent budgets. A worker estimates exact costs for each primitive, increases contour resolution and skips collapsed triangles at the poles. Remaining capacity is spent on complete extra rings. The maximum applies when the subject fills the camera, including during desktop inspection. Mobile continues to start at tier one. Imported animals keep native Godot LODs. Test with test_detail.gd.
+
+### Animal proportions and surface response in 1.25.0
+
+Wildlife uses family-specific rib depth, flank taper, cranial scale and limb mass. The seven torso stations preserve the existing mesh refinement delta. Head attachments follow the same transform. The pasture builder aligns lower legs to their actual hooves and narrows the bridge from the poll to the muzzle. These edits affect rendered geometry only. The movement, contact solver and network data are unchanged.
+
+Guard locks can inherit an outward normal from the pelt, including when the strand is mirrored. Fur direction curves at the shoulder. Rosettes open across the flanks and narrow into spots along the limbs. Pig skin uses fine pores, creases and sparse bristles. The imported horse keeps its original maps with adjusted normal response.
+
+Resident wings layer flight feathers and shorter coverts over a reduced web. Each vane is one replayable recipe. At full detail it uses five curved sections and a raised shaft. Lower tiers remove the shaft and reduce sections. Distant overhead flocks keep their simpler geometry. The configured low-tier triangle counts are targets. The minimum topology of the feet, body and flight surfaces can exceed them.
+
+Mill Pond passes its center and water height to the turf shader. Wet sand, grit and ripple relief fade into grass. Only the water mesh uses moving capillary normals and an approximate sky tint. There is no screen read or extra reflection pass. Timber uses latewood and checks, while stone bedding varies per block and ends at mortar.
+
+Run test.gd for wing relief and basin alignment, test_detail.gd for all five tiers, and test_anatomy.gd under the Compatibility renderer for deformation. Inspect the pond near (-415, 4, -188) and compare wet and dry banks under a low sun. Check the shoulders on both sides of a moving wolf for reversed normals.

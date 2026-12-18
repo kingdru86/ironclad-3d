@@ -119,9 +119,16 @@ void paving_finish(vec2 uv, bool brick, int style, float grain, float grit,
 	pores += (brick ? -0.13*pit : 0.18*vein)-0.18*broken;
 	relief += fade*(0.0006*vein-0.0012*pit-0.0025*broken);
 	vec3 block = colour*tint*pores*(0.81+0.37*batch);
+	// Sedimentary layers stop at mortar joints and change dip per block.
+	float bed = (uv.y+(batch-0.5)*0.58*uv.x)*95.0+grain*6.7+grit*1.2+batch*11.0;
+	float band = sin(bed)*(1.0-smoothstep(1.1,3.05,fwidth(bed)));
+	float seam = smoothstep(0.49,0.95,band)*smoothstep(0.31,0.64,grain);
+	float mineral = (brick ? 0.0 : 1.0)*mortar;
+	block *= 1.0+mineral*(vec3(0.16,0.13,0.075)*seam+0.047*band-0.16*pit);
+	relief += fade*mineral*(0.00052*seam-0.0014*pit);
 	vec3 joint = brick ? vec3(0.27,0.206,0.146) : vec3(0.108,0.098,0.082);
 	joint *= 0.68+0.57*grit;
 	colour = mix(colour*tint*0.88,mix(joint,block,mortar),fade);
 	relief += fade*((brick ? 0.004 : 0.008)*bevel+0.003*grain-0.002*chips);
-	rough = 0.97-0.12*bevel+0.035*grit;
+	rough = 0.96-0.12*bevel+0.035*grit-0.12*mineral*seam;
 }
