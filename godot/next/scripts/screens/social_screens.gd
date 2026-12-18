@@ -506,6 +506,11 @@ func show_settings():
 			feedback.text = "Unable to save appearance."
 	)
 	add_button("ACCOUNT & SECURITY", app.show_security)
+	# Staff only: the console appears for accounts holding a staff permission and when the module is on.
+	var held = auth.account.get("permissions", [])
+	var is_staff: bool = typeof(held) == TYPE_ARRAY and (held.has("accounts.read") or held.has("audit.read") or held.has("content.moderate"))
+	if is_staff and module_manager.has_ui("page.staff"):
+		add_button("STAFF CONSOLE", func(): show_module_page("STAFF CONSOLE", "page.staff", "The staff console is not available."))
 	add_title("Client updates", 18, appearance.accent())
 	add_title("Header artwork", 18, appearance.color_for("#f2f5f3"))
 	var header_picker = OptionButton.new()
