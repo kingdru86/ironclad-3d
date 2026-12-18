@@ -37,7 +37,7 @@ func run():
 				if not normal.is_finite() or normal.length()<0.95:
 					check(false,key+" normals")
 					break
-		check(triangles>=150000 and triangles<=200000 and part.mesh.get_surface_count()==2,key+" budget")
+		check(triangles>=150000 and triangles<=200000 and part.mesh.get_surface_count()==3,key+" budget")
 		match key:
 			"great_bear": check(is_equal_approx(size.y,30.0),key)
 			"great_bear_reared": check(is_equal_approx(size.y,55.0),key)
@@ -83,6 +83,9 @@ func run():
 			var target := int([triangles,75000,35000,15000,5000][tier])
 			check(abs(count-target)<target*.04,key+" triangle budget "+str(tier))
 			check(part.get_active_material(0).normal_enabled,key+" relief")
+			check(part.mesh.get_surface_count()==3,key+" hide, glow and enamel")
+			var enamel := part.get_active_material(2) as StandardMaterial3D
+			check(enamel != null and enamel.roughness < 0.3 and not enamel.emission_enabled and enamel.vertex_color_use_as_albedo,key+" polished surface")
 			check(rig==model.get_node("Skeleton3D"),key+" same skeleton")
 		model.get_node("AnimationPlayer").stop()
 		model.free()

@@ -10,7 +10,7 @@ from scipy.interpolate import PchipInterpolator
 
 OUT = Path(__file__).resolve().parents[1] / 'godot/next/modules/beast-kings'
 A = np.asarray
-dark, ivory, gold = '16202a', 'ebd9a4', 'cd8537'
+dark, ivory, gold = '16202a', '@a48455/faf2d4', 'cd8537'
 parts = []
 rng = np.random.default_rng(713)
 
@@ -40,11 +40,11 @@ def sweep(rows, color, n=10, steps=2, axis=(0, 0, 1), grain=.06):
     triangles = np.vstack([np.c_[i, j, i+n], np.c_[j, j+n, i+n]])
     for ring in [index[0, ::-1], index[-1]]:
         triangles = np.vstack([triangles, [[ring[0], b, c] for b, c in zip(ring[1:-1], ring[2:])]])
-    shades = color.lstrip('!').split('/')
+    shades = color.lstrip('!@').split('/')
     rgb = A([list(bytes.fromhex(s)) for s in shades])/255
     t = np.linspace(0, 1, len(path))[:, None, None]
     col = np.clip((rgb[0]*(1-t)+rgb[-1]*t)*(1+noise), 0, 1)**1.85
-    parts.append((points.reshape(-1, 3), triangles, col.reshape(-1, 3), color.startswith('!'), n))
+    parts.append((points.reshape(-1, 3), triangles, col.reshape(-1, 3), 2 if color.startswith('@') else int(color.startswith('!')), n))
 
 
 def oval(x, y, z, a, b, c, color, n=10):
@@ -132,7 +132,7 @@ def export(name,level,geometry,rig,floor,scale,target):
     doc['animations'] = [anim]
     total = 0
     used = set()
-    for glow in [False, True]:
+    for glow in range(3):
         vertices, faces, colors, tex = [], [], [], []
         offset = 0
         for points, tris, col, hot, uv, sides in geometry:
@@ -169,9 +169,9 @@ def export(name,level,geometry,rig,floor,scale,target):
         normals = merged[inverse]
         normals[np.linalg.norm(normals,axis=1)<1e-8]=[0,1,0]
         rgb = np.vstack(colors)
-        material = dict(name='Veins' if glow else 'Hide',
-                        pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=.32 if glow else .78))
-        if glow:
+        material = dict(name=['Hide', 'Veins', 'Enamel'][glow],
+                        pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=[.78, .32, .24][glow]))
+        if glow == 1:
             material['emissiveFactor'] = (rgb.mean(0)*.86).tolist()
         doc['materials'].append(material)
         attrs = dict(POSITION=field(v, '<f4', 5126, 'VEC3'), NORMAL=field(unit(normals), '<f4', 5126, 'VEC3'),
@@ -199,6 +199,18 @@ def paw(x, y, z, r, fur, toes=4):
         front = x+(.99-.32*abs(dz)/r)*r
         oval(front, y-.27*r, z+dz, .58*r, .55*r, .31*r, fur, 7)
         spike((front+.32*r, y-.25*r, z+dz), (front+.96*r, y-.73*r, z+dz), .16*r, '634836/e7d6ad', (0, .14*r, 0))
+
+
+def eye(x, y, z, side, glow, slit=False):
+    # The cornea, pupil and catchlight sit on the outward-facing iris.
+    oval(x, y, z*side, .72, .51, .47, glow, 12)
+    oval(x+.27, y, (z+.37)*side, .13 if slit else .33, .45 if slit else .36, .16, '@090b13', 12)
+    oval(x+.39, y+.16, (z+.48)*side, .082, .083, .068, '@f9ffff', 8)
+    for lid in [-1, 1]:
+        sweep([(x-.83,y+.11,(z-.09)*side,.09),
+               (x-.25,y+lid*.47,(z+.18)*side,.14),
+               (x+.32,y+lid*.41,(z+.25)*side,.12),
+               (x+.76,y-.09,(z+.02)*side,.055)], '241e21/111820', 8)
 
 
 def mammal(wolf=False, upright=False):
@@ -241,22 +253,35 @@ def mammal(wolf=False, upright=False):
         for j in range(5):
             for k in range(5):
                 origin = A([x-7+j*1.8, y+2-k*1.75, s*(5.8-.18*(j-2)**2-.21*(k-2)**2)])
-                spike(origin, origin+[-3.7+rng.random(), -2.6-k*.26, s*1.8], 1.5, mane, flat=.72)
+                spike(origin, origin+[-3.7+rng.random(), -2.6-k*.26+sin(j*5+k), s*(1.54+.37*cos(j+k))], 1.25, mane, bend=(0,-.23,s*.56), flat=.65)
     oval(x, y, 0, 5.8, 5.1, 5, fur, 18)
     sn = 10 if wolf else 8.2
     sweep([(x+2, y, 0, 3, 3.9), (x+5, y-.9, 0, 2.3, 3),
-           (x+sn, y-1.2, 0, 1.45, 2.1)], bib, 14, 3)
-    oval(x+sn, y-.7, 0, 1.1, 1.2, 2, dark)
+           (x+sn, y-1.2, 0, 1.45, 2.1)], bib, 12, 3)
+    sweep([(x+sn-.87,y-.6,0,.82,1.6),(x+sn+.13,y-.68,0,1.04,1.93),
+           (x+sn+.89,y-.87,0,.81,1.32),(x+sn+1.13,y-.98,0,.44,.5)], '@33323a/18151b', 16, 3, grain=.018)
     oval(x+5, y-3, 0, sn*.45, 1.1, 2.35, '30161c')
     oval(x+5, y-4, 0, sn*.45, .94, 2.45, fur)
     for s in [-1, 1]:
+        oval(x+sn+.79,y-.68,s*1.13,.24,.31,.57,'@070507',12)
+        oval(x+sn-1.6,y-1.58,s*1.48,1.94,1.16,1.11,bib,12)
+        for i in range(7):
+            a = x+sn-1.55+.54*sin(i*2.4)
+            h = y-1.92+.12*i
+            sweep([(a,h,2.38*s,.061),(a+.33,h+.06,2.9*s,.037),
+                   (a-.35*i,h-.15-.12*i,(3.6+.15*i)*s,.008)],'645345/efe0ca',5)
         if wolf:
+            spike((x+.15,y+4,s*3.5),(x-1.75,y+8.4,s*4.72),1.35,'33252b/936f6b',flat=.62,n=9)
             spike((x-1, y+3, s*3), (x-2, y+9, s*4.8), 2.35, '354656/799ab8', flat=.68, n=10)
         else:
             oval(x-1, y+4, s*3.7, 1.5, 1.8, 1.6, '4a3126')
+            oval(x+.13,y+4.23,s*3.8,.46,1.23,1.09,'392325/24191b')
         oval(x+4, y+.85, s*3.37, 1.2, .92, .79, dark)
-        oval(x+4.6, y+1, s*3.69, .69, .48, .48, glow)
-        spike((x+5.3, y+1.44, s*2.4), (x, y+2.5, s*5.6), 1, mane)
+        eye(x+4.6, y+.86, 3.79, s, glow)
+        sweep([(x+5.3,y+1.2,s*2.7,.23),(x+4,y+1.68,s*3.63,.67),
+               (x+2,y+2.04,s*4.4,.54),(x-.7,y+1.85,s*5.12,.14)],mane,11)
+        sweep([(x+2,y-2.37,s*2.97,.17),(x+5,y-2.49,s*2.35,.32),
+               (x+sn-1,y-2.5,s*2.02,.21),(x+sn,y-2.12,s*1.38,.08)],'@1b1012/372024',9)
         for k in range(4):
             spike((x+sn-1-k, y-2, s*2), (x+sn-1.3-k, y-(4 if k==0 else 3), s*2), .43, ivory)
     # Tectonic outcrops and ice blades overlap the spine and shoulders.
@@ -300,14 +325,20 @@ def reptile_head(x, y, scale, snake):
     oval(1.6, -1.64, 0, 5.3, .82, 3.3, skin)
     for s in [-1, 1]:
         oval(2, 1.8, 3.89*s, 1.15, 1, .63, dark)
-        oval(2.3, 1.9, 4.35*s, .75, .6, .43, glow)
-        oval(2.58, 1.88, 4.68*s, .15, .53, .12, dark, 7)
-        oval(5.9, 1.3, 1.9*s, .48, .22, .45, dark)
-        spike((3, 2.5, 3*s), (-4, 4.4, 4.9*s), 1.2, skin)
-        for i in range(6):
-            a = 5.1-i*1.04
-            z = (3.62-max(0, a-1)*.27)*s
-            spike((a, -.36, z), (a-.48, -3 if i==0 and snake else -1.65, z), .38, ivory)
+        eye(2.3, 1.84, 4.35, s, glow, True)
+        oval(5.9, 1.48, 1.82*s, .59, .33, .52, skin)
+        oval(6.08, 1.56, 2.05*s, .38, .21, .34, '@100c0d')
+        sweep([(3.4,2.28,3.2*s,.32),(2,2.66,3.88*s,.6),
+               (-.4,3.14,3.89*s,.81),(-4,4.4,4.9*s,.05)],skin,11)
+        for i in range(9):
+            a = 5.9-i*.87
+            z = (3.77-max(0, a-1)*.27)*s
+            plate = ('28637a/52b49f' if snake else '5c3933/975638')
+            oval(a,.04+.08*sin(i),z,.56,.52,.38,plate,8)
+            oval(a-.3,-1.49,z*.83,.48,.42,.33,skin,8)
+            if i < 7:
+                length = 2.63 if i==1 and snake else 1.03+.28*sin(i*2)
+                spike((a,-.28,z),(a-.35,-.28-length,z*.94),.32,ivory,(.12,0,0),n=9)
         if snake:
             for i in range(4):
                 spike((-2, 2-i, 3*s), (-10+i, 7-i*2.7, s*7), 1.27, '15465f/73d7bc')
@@ -354,13 +385,17 @@ def roc():
            (4, 22, 0, 6), (6, 27, 0, 4.5)], '182238/506085', 18, 4)
     oval(7, 28, 0, 6, 5.1, 5, 'b5cee1', 18)
     sweep([(10, 28, 0, 2.7, 3.7), (14, 28, 0, 2.1, 2.4), (16, 27, 0, 1.2),
-           (16, 24, 0, .1)], 'f2be5b/473021', 12, 3)
+           (16, 24, 0, .1)], '@f2be5b/473021', 12, 3)
     for i in range(-5, 6):
         spike((-5, 13, i*.7), (-27+abs(i)*1.3, 5, i*2.6), 2.2, '182032/71809e', flat=1.4)
     for s in [-1, 1]:
         oval(10, 29, s*3.9, 1.26, 1, .67, dark)
-        oval(10.5, 29.1, s*4.23, .74, .69, .46, '!ffcf52')
-        spike((12, 29.6, 2.9*s), (-1, 34, s*7), 1.55, 'edf5ff/8296bc')
+        eye(10.54,28.9,4.58,s,'!ffae32')
+        oval(13.32,28.77,s*2.43,.72,.4,.3,'@d7a249')
+        oval(13.49,28.8,s*2.63,.46,.21,.17,'@261a19')
+        sweep([(10,27,3.1*s,.08),(13,26.95,2.52*s,.18),
+               (15.2,26.35,1.55*s,.13),(16,25.2,.68*s,.04)],'@311c1c',9)
+        spike((12, 29.74, 3.56*s), (-1, 33, s*6), .92, 'edf5ff/8296bc')
         for j in range(7):
             spike((5, 28-j*1.3, s*3.5), (-5, 24-j*1.7, s*8), 2.1, 'deebfa/819abb')
         sweep([(1, 14, s*4, 3.8), (2, 9, s*4, 2.55), (0, 6, s*4, 1.4),

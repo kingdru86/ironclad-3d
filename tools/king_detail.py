@@ -17,7 +17,8 @@ def budgets(parts, target):
         for i in range(3):
             for op in (np.argmax,np.argmin):
                 active[op([p[0][:,i][op(p[0][:,i])] for p in parts])]=True
-        active[next(i for i,p in enumerate(parts) if p[3])]=True
+        for material in (1,2):
+            active[max((i for i,p in enumerate(parts) if p[3]==material),key=size.__getitem__)]=True
     low, high = .01, 10.
     for _ in range(26):
         ratio = (low+high)/2

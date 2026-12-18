@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.3.0
+# The Five Beast Kings • 0.4.0
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -25,12 +25,12 @@ These are visual studies only. They do not add collision, AI, drops, quests or l
 
 | Rest pose | LOD0 triangles | Joints |
 |---|---:|---:|
-| Bear | 159,976 | 150 |
-| Reared Bear | 159,986 | 150 |
-| Wolf | 159,972 | 150 |
+| Bear | 160,000 | 150 |
+| Reared Bear | 159,996 | 150 |
+| Wolf | 159,980 | 150 |
 | Komodo | 175,000 | 180 |
 | Roc | 179,990 | 250 |
-| Serpent | 199,496 | 300 |
+| Serpent | 199,488 | 300 |
 
 Each LOD uses four skin influences per vertex. Articulated chains include the spine, jaws, limbs and species-specific tail, wings or coils. Secondary controls follow the nearest primary driver. The breathing test covers small displacements only. Large motion such as a dive or uncoiling needs a separate skinning review.
 
@@ -55,3 +55,7 @@ The generator checks the serpent centreline and diameter, close-up joint use and
 ### Shared budgets
 
 Keep `res://scripts/mesh_detail.gd` and `res://scripts/mesh_budgets.json` with the pack. The client reads the zoom thresholds and mobile minimum at startup. The generator uses the king triangle row and the three species overrides from that same file. Changing the triangle counts of prebuilt assets requires regeneration. Camera zoom always selects existing assets automatically.
+
+### Facial anatomy and materials
+
+Each tier now has three surfaces. Plain vertex paint uses textured hide, a leading `!` in the generator marks luminous veins and irises, and `@` selects low-roughness non-emissive enamel for moist tissue, teeth and beaks. This adds one draw per visible King per material pass. Keep the ordering stable when regenerating. At long range the simplifier retains a representative of each surface while omitting small details. The Kings have contoured lids, pupil shapes and layered brows. Mammal whiskers grow from short-haired muzzle pads. The two reptiles have overlapping labial scales and uneven tooth lengths.
