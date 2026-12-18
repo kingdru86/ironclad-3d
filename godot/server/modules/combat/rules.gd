@@ -51,21 +51,27 @@ static func mitigation(defender: Dictionary, damage_type: String, attacker_level
 ## Resolves one swing of `attacker` against `defender`. `rng` makes it repeatable in tests.
 ## `modifiers` are objects with `combat_modify_hit(attacker, defender, hit, rng)`, called in
 ## order for every hit that was not dodged; they may change `hit["amount"]` (a float before
-## rounding) and set `hit["crit"]`. `hit["type"]` is the damage type, for modifiers that act per realm.
+## rounding) and set `hit["crit"]`. `hit["type"]` is the damage type and `hit["reduce"]` the share of
+## damage that got through mitigation (so a modifier that adds raw damage can mitigate it too).
+## `mitigator` (an object with `combat_mitigation(defender, type, attacker_level) -> float`, the share of
+## damage blocked) replaces the parent's own armor/resistance formula when given.
 ## Returns {"amount": total damage, "hits": [{"amount", "crit", "dodged", "lucky"}, ...]}; `lucky` is
 ## true when a part rolled a lucky hit, for effect parts to read (the client message does not carry it).
-static func resolve(attacker: Dictionary, defender: Dictionary, rng: RandomNumberGenerator, modifiers: Array = []) -> Dictionary:
+static func resolve(attacker: Dictionary, defender: Dictionary, rng: RandomNumberGenerator, modifiers: Array = [], mitigator: Object = null) -> Dictionary:
 	var total: int = 0
 	var hits: Array = []
 	var damage_type: String = str(attacker.get("type", "physical"))
-	var reduce: float = 1.0 - mitigation(defender, damage_type, int(attacker.get("level", 1)))
+	var attacker_level: int = int(attacker.get("level", 1))
+	var blocked: float = mitigation(defender, damage_type, attacker_level) if mitigator == null \
+		else float(mitigator.call("combat_mitigation", defender, damage_type, attacker_level))
+	var reduce: float = 1.0 - clampf(blocked, 0.0, 0.95)
 	for _swing in maxi(int(attacker.get("hits", 1)), 1):
 		if rng.randf() < minf(float(defender.get("dodge", 0.0)), MAX_DODGE):
 			hits.append({"amount": 0, "crit": false, "dodged": true})
 			continue
 		var low: float = float(attacker["damage"][0])
 		var high: float = float(attacker["damage"][1])
-		var hit: Dictionary = {"amount": rng.randf_range(minf(low, high), maxf(low, high)) * reduce, "crit": false, "type": damage_type}
+		var hit: Dictionary = {"amount": rng.randf_range(minf(low, high), maxf(low, high)) * reduce, "crit": false, "type": damage_type, "reduce": reduce}
 		for modifier: Object in modifiers:
 			modifier.call("combat_modify_hit", attacker, defender, hit, rng)
 		var dealt: int = maxi(int(round(float(hit["amount"]))), 1)

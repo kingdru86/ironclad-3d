@@ -1,16 +1,17 @@
 extends RefCounted
-## Combat: Vitality, a sub-module of `combat`. Returns life to a player when their swing lands on
-## a monster:
-##   lifesteal         share of the damage dealt returned as life (0 to MAX_LIFESTEAL)
-##   life_on_lucky_hit flat life for each lucky hit in the swing (needs combat-damage's lucky roll)
-## Both are stat rows on the player's stat block; life never goes above its maximum, and a dead
-## player is not healed. Plain life regeneration per second (`life_regen`) is a row the parent
-## reads itself. Stores nothing.
+## Combat: Vitality, a sub-module of `combat`. Returns life to a player when their swing lands on a
+## monster, using the original IRONCLAD hit effects:
+##   life_on_hit   flat life per damaging swing, times the player's `heal`
+##   Lucky Repair  each lucky hit (see combat-damage) restores 1.5% of maximum life times `heal`
+##   lifesteal     share of the damage dealt returned as life (0 to MAX_LIFESTEAL)
+## Life never goes above its maximum and a dead player is not healed. Plain life regeneration per
+## second is the `life_regen` row the parent reads itself. Stores nothing.
 ##
 ## Switched off, a hit heals nobody.
 
 const MAX_LIFESTEAL: float = 0.3
-const MAX_LIFE_ON_LUCKY_HIT: float = 100000.0
+const LUCKY_REPAIR_SHARE: float = 0.015
+const MAX_LIFE_ON_HIT: float = 100000.0
 
 var _core: Object
 var _id: String = ""
@@ -33,14 +34,14 @@ func module_stop(_context: Dictionary) -> void:
 
 ## Hook for the parent: heals `fighter` for one swing that dealt `dealt` damage.
 func combat_player_hit(_peer_id: int, fighter: Dictionary, outcome: Dictionary, dealt: float) -> void:
-	if fighter["dead_ms"] != 0:
+	if fighter["dead_ms"] != 0 or dealt <= 0.0:
 		return
 	var stats: Dictionary = fighter["stats"]
-	var heal: float = dealt * clampf(float(stats.get("lifesteal", 0.0)), 0.0, MAX_LIFESTEAL)
-	var per_lucky: float = clampf(float(stats.get("life_on_lucky_hit", 0.0)), 0.0, MAX_LIFE_ON_LUCKY_HIT)
-	if per_lucky > 0.0:
-		for hit: Dictionary in outcome["hits"]:
-			if hit.get("lucky", false):
-				heal += per_lucky
+	var healing: float = maxf(float(stats.get("heal", 1.0)), 0.0)
+	var heal: float = clampf(float(stats.get("life_on_hit", 0.0)), 0.0, MAX_LIFE_ON_HIT) * healing
+	heal += dealt * clampf(float(stats.get("lifesteal", 0.0)), 0.0, MAX_LIFESTEAL)
+	for hit: Dictionary in outcome["hits"]:
+		if hit.get("lucky", false):
+			heal += float(stats["life"]) * LUCKY_REPAIR_SHARE * healing
 	if heal > 0.0:
 		fighter["hp"] = minf(float(stats["life"]), float(fighter["hp"]) + heal)

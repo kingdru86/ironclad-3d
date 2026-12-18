@@ -663,87 +663,103 @@ func _services_of(combat: Combat, world: FakeWorld, realtime: FakeRealtime) -> F
 	return services
 
 
-## One swing of `attacker` against `defender` through the given modifier parts; returns the first hit's amount.
-func one_hit(attacker: Dictionary, defender: Dictionary, modifiers: Array, seed_value: int = 3) -> int:
+## One swing of `attacker` against `defender` through the given modifier parts (and an optional
+## mitigation part); returns the first hit's amount.
+func one_hit(attacker: Dictionary, defender: Dictionary, modifiers: Array, seed_value: int = 3, mitigator: Object = null) -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	return int(Rules.resolve(attacker, defender, rng, modifiers)["hits"][0]["amount"])
+	return int(Rules.resolve(attacker, defender, rng, modifiers, mitigator)["hits"][0]["amount"])
 
 
-## Attributes, damage buckets, realm defense and the crit_damage row.
+## Counts, over `count` swings, the hits for which `predicate` is true.
+func count_hits(attacker: Dictionary, defender: Dictionary, modifiers: Array, count: int, seed_value: int, predicate: Callable) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var matched := 0
+	for _i in count:
+		if predicate.call(Rules.resolve(attacker, defender, rng, modifiers)["hits"][0]):
+			matched += 1
+	return matched
+
+
+## Attributes, damage rules, layered defense, and the crit_damage row.
 func test_stat_parts() -> void:
-	# Attributes: class base plus gain per level, bonus points added, junk ignored.
+	# Attributes: ten of each, plus the class profile once per ten levels, plus bonus points.
 	var warrior: Dictionary = Attributes.attributes_of("Warrior", 1)
-	check(warrior == {"strength": 24.0, "intelligence": 6.0, "willpower": 10.0, "dexterity": 10.0}, "Warrior level 1 attributes")
-	check(Attributes.attributes_of("Warrior", 11)["strength"] == 44.0, "attributes grow per level")
-	check(Attributes.attributes_of("Nobody", 1) == warrior and Attributes.attributes_of("Fighter", 1) == warrior, "unknown classes use the Warrior row")
+	check(warrior == {"strength": 18.0, "intelligence": 10.0, "willpower": 14.0, "dexterity": 10.0}, "Warrior level 1 attributes")
+	check(Attributes.attributes_of("Warrior", 10)["strength"] == 18.0 and Attributes.attributes_of("Warrior", 11)["strength"] == 26.0, "the profile adds one stage every ten levels")
+	check(Attributes.attributes_of("Nobody", 1) == warrior and Attributes.attributes_of("Fighter", 1) == warrior, "unknown classes use the Warrior profile")
 	var bonus: Dictionary = Attributes.attributes_of("Mage", 1, {"strength": 10, "bogus": 5, "intelligence": "x", "willpower": INF})
-	check(bonus["strength"] == 16.0 and bonus["intelligence"] == 26.0 and bonus["willpower"] == 14.0, "bonus points add; unknown names, text and infinity are ignored")
+	check(bonus == {"strength": 20.0, "intelligence": 18.0, "willpower": 14.0, "dexterity": 10.0}, "bonus points add; unknown names, text and infinity are ignored")
 	check(Attributes.attributes_of("Mage", 1, {"strength": 1e12})["strength"] == Attributes.MAX_POINTS, "attributes are capped")
 
-	# Attributes plugged into the parent: stat rows rise, and classes alone is unchanged.
+	# Attributes plugged into the parent: the original numbers.
 	var world := FakeWorld.new()
 	var realtime := FakeRealtime.new()
 	var combat := start_module(world, realtime, parts_config(), ["classes", "attributes"])
 	join(world, combat, 1, "Warrior")
 	var stats: Dictionary = combat.fighters[1]["stats"]
-	check(is_equal_approx(stats["armor"], 244.0) and is_equal_approx(stats["resistance"], 63.0), "Strength adds armor and Intelligence adds resistance")
-	check(is_equal_approx(stats["overpower"], 0.004) and is_equal_approx(stats["crit"], 0.054) and is_equal_approx(stats["dodge"], 0.032), "Willpower adds overpower; Dexterity adds crit and dodge")
-	check(is_equal_approx(stats["resist"]["fire"], 0.003) and stats["resist"].size() == Rules.REALMS.size(), "Intelligence adds a resist to every realm")
-	check(combat.fighters[1]["attributes"]["strength"] == 24.0 and stats["life"] == 260, "the fighter keeps its attributes; life is untouched")
+	check(stats["life"] == 270, "Warrior life is 260 plus 4%")
+	check(is_equal_approx(stats["armor"], (220.0 + 18.0 * 4.0) * 1.14), "Strength adds 4 armor a point, then the class's 14%")
+	check(is_equal_approx(stats["damage"][0], 22.0 * 1.18) and is_equal_approx(stats["damage"][1], 30.0 * 1.18), "the primary attribute adds 1% damage a point")
+	check(is_equal_approx(stats["crit"], 0.07) and is_equal_approx(stats["dodge"], 0.045), "Dexterity adds 0.2% crit and 0.15% dodge a point")
+	check(is_equal_approx(stats["regen"], 22.8) and is_equal_approx(stats["heal"], 1.14), "Willpower adds 0.2 energy a second and 1% healing a point")
+	check(is_equal_approx(stats["overpower"], 0.03) and is_equal_approx(stats["overpower_power"], 1.28), "overpower is 3% with 2% power per Willpower")
+	check(stats["resist_rating"].size() == Rules.DAMAGE_TYPES.size() and is_equal_approx(stats["resist_rating"]["fire"], 40.0), "Intelligence adds 4 resistance rating a point, to every type")
 	combat.fighters[1]["bonus_attributes"] = {"strength": 100}
 	combat.set_level(1, 1)
-	check(is_equal_approx(combat.fighters[1]["stats"]["armor"], 344.0), "gear or buff points count when stats are rebuilt")
+	check(is_equal_approx(combat.fighters[1]["stats"]["armor"], (220.0 + 118.0 * 4.0) * 1.14), "gear or buff points count when stats are rebuilt")
+	combat.module_stop({})
+	combat = start_module(world, realtime, parts_config(), ["classes", "attributes"])
+	join(world, combat, 2, "Mage")
+	stats = combat.fighters[2]["stats"]
+	check(stats["life"] == 150 and is_equal_approx(stats["armor"], 100.0) and is_equal_approx(stats["damage"][0], 26.0 * 1.18 * 1.06), "Mage profile: no life or armor change, +6% damage, Intelligence primary")
 	combat.module_stop({})
 	combat = start_module(world, realtime, parts_config(), ["classes"])
 	join(world, combat, 1, "Warrior")
-	check(combat.fighters[1]["stats"]["armor"] == 220.0 and not combat.fighters[1]["stats"].has("resist"), "without attributes stats are the class block alone")
+	check(combat.fighters[1]["stats"]["armor"] == 220.0 and not combat.fighters[1]["stats"].has("resist_rating"), "without attributes stats are the class block alone")
 	combat.module_stop({})
 	combat = start_module(world, realtime, parts_config(), ["attributes"])
 	join(world, combat, 1, "Mage")
-	check(is_equal_approx(combat.fighters[1]["stats"]["armor"], 244.0), "attributes work without classes (Fighter uses the Warrior row)")
+	check(is_equal_approx(combat.fighters[1]["stats"]["armor"], (220.0 + 72.0) * 1.14), "attributes work without classes (Fighter uses the Warrior profile)")
 	combat.module_stop({})
 
-	# Damage buckets: separate buckets multiply; realm power only hits its own realm.
-	var buckets := Damage.new()
-	var fire := {"damage": [100.0, 100.0], "type": "fire", "hits": 1, "level": 1}
-	check(one_hit(fire, {}, []) == 100, "base hit without parts")
-	check(one_hit(fire, {}, [buckets]) == 100, "buckets change nothing with no stats")
+	# Damage: vulnerable, realm power, overpower and the lucky roll.
+	var rules_part := Damage.new()
+	var fire := {"damage": [100.0, 100.0], "type": "fire", "hits": 1, "level": 1, "life": 1000}
+	check(one_hit(fire, {}, []) == 100 and one_hit(fire, {}, [rules_part]) == 100, "base hit; the damage part changes nothing with no stats")
+	check(one_hit(fire, {"vulnerable": 1.0}, [rules_part]) == 120, "vulnerable targets take 20% more")
+	fire["vulnerable_multiplier"] = 1.5
+	check(one_hit(fire, {"vulnerable": 1.0}, [rules_part]) == 150 and one_hit(fire, {}, [rules_part]) == 100, "gear raises the vulnerable multiplier; no vulnerable, no bonus")
+	fire.erase("vulnerable_multiplier")
 	fire["power"] = {"fire": 0.5, "cold": 2.0}
-	check(one_hit(fire, {}, [buckets]) == 150, "realm power raises hits of its own realm")
-	check(one_hit(fire, {"vulnerable": 1.0}, [buckets]) == 180, "vulnerable multiplies on top of realm power (1.5 x 1.2)")
-	var cold_hit := {"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1, "power": {"fire": 3.0}}
-	check(one_hit(cold_hit, {}, [buckets]) == 100, "realm power ignores other damage types")
+	check(one_hit(fire, {}, [rules_part]) == 150, "realm power raises hits of its own damage type")
+	check(one_hit(fire, {"vulnerable": 1.0}, [rules_part]) == 180, "vulnerable and realm power multiply (1.5 x 1.2)")
+	check(one_hit({"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1, "power": {"fire": 3.0}}, {}, [rules_part]) == 100, "realm power ignores other damage types")
 	fire["power"] = {"fire": 99.0}
-	check(one_hit(fire, {}, [buckets]) == 400, "realm power is capped at +300%")
+	check(one_hit(fire, {}, [rules_part]) == 400, "realm power is capped at +300%")
 	fire["power"] = {}
 	fire["overpower"] = 1.0
-	var overpowered := 0
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9
-	for _i in 400:
-		if int(Rules.resolve(fire, {}, rng, [buckets])["hits"][0]["amount"]) == 150:
-			overpowered += 1
-	check(overpowered > 150 and overpowered < 250, "overpower chance is capped at 50%% and adds 50%% damage (got %d/400)" % overpowered)
-
-	# Lucky hit: rolled per landed hit, reported by resolve, no damage change.
-	var lucky_rng := RandomNumberGenerator.new()
-	lucky_rng.seed = 21
-	var lucky_count := 0
-	var lucky_swing := {"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1, "lucky_hit_chance": 0.5}
-	for _i in 400:
-		var landed: Dictionary = Rules.resolve(lucky_swing, {}, lucky_rng, [buckets])["hits"][0]
-		check(landed["amount"] == 100, "lucky hit changes no damage")
-		if landed["lucky"]:
-			lucky_count += 1
-	check(lucky_count > 150 and lucky_count < 250, "lucky hit follows its chance (got %d/400)" % lucky_count)
-	lucky_swing["lucky_hit_chance"] = 0.0
-	check(not Rules.resolve(lucky_swing, {}, lucky_rng, [buckets])["hits"][0]["lucky"], "no chance means never lucky")
-	check(not Rules.resolve(lucky_swing, {}, lucky_rng)["hits"][0]["lucky"], "without the damage part nothing is lucky")
+	check(one_hit(fire, {}, [rules_part]) == 140, "overpower adds 4% of maximum life")
+	fire["overpower_power"] = 2.0
+	check(one_hit(fire, {}, [rules_part]) == 180, "overpower power multiplies that bonus")
+	fire["overpower_power"] = 1.0
+	check(one_hit(fire, {"resistance": 600.0}, [rules_part]) == 71, "overpower damage is mitigated too (100 + 40, x 0.504)")
+	fire["overpower"] = 0.5
+	var overpowered := count_hits(fire, {}, [rules_part], 400, 9, func(landed): return landed["amount"] == 140)
+	check(overpowered > 150 and overpowered < 250, "overpower follows its chance (got %d/400)" % overpowered)
+	fire["overpower"] = 0.0
+	var lucky_base := count_hits(fire, {}, [rules_part], 600, 21, func(landed): return landed["lucky"])
+	check(lucky_base > 30 and lucky_base < 95, "a hit is lucky 10%% of the time (got %d/600)" % lucky_base)
+	fire["lucky_hit_bonus"] = 1.0
+	var lucky_boosted := count_hits(fire, {}, [rules_part], 600, 21, func(landed): return landed["lucky"])
+	check(lucky_boosted > 90 and lucky_boosted < 160, "+100%% Lucky Hit makes it 20%% (got %d/600)" % lucky_boosted)
+	check(count_hits(fire, {}, [], 50, 21, func(landed): return landed["lucky"]) == 0, "without the damage part nothing is lucky")
 
 	# crit_damage: the critical part reads the row, clamped to 1..5.
 	var critical := Critical.new()
 	var striker := {"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1, "crit": 1.0, "crit_damage": 3.0}
+	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var seen := {}
 	for _i in 100:
@@ -762,26 +778,46 @@ func test_stat_parts() -> void:
 		biggest = maxi(biggest, int(Rules.resolve(striker, {}, rng, [critical])["hits"][0]["amount"]))
 	check(biggest == 150, "no crit_damage row means x1.5")
 
-	# Realm defense: realm resist cuts realm hits, capped at 70%; physical hits ignore it.
+	# Defense: the original layered formula.
 	var defense := Defense.new()
-	fire = {"damage": [100.0, 100.0], "type": "fire", "hits": 1, "level": 1}
-	check(one_hit(fire, {"resist": {"fire": 0.5}}, [defense]) == 50, "fire resist halves a fire hit")
-	check(one_hit(fire, {"resist": {"fire": 0.95}}, [defense]) == 30, "realm resist is capped at 70%")
-	check(one_hit(fire, {"resist": {"cold": 0.5}}, [defense]) == 100, "another realm's resist does nothing")
-	check(one_hit({"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1}, {"resist": {"fire": 0.5}}, [defense]) == 100, "physical hits ignore realm resist")
-	check(one_hit(fire, {"resist": {"fire": 0.5}}, []) == 100, "without the defense part resist does nothing")
-	check(one_hit(fire, {"resist": "junk"}, [defense]) == 100, "a malformed resist is ignored")
-	check(is_equal_approx(Rules.mitigation({"armor": 600.0, "resistance": 0.0}, "fire", 1), 0.0), "realm hits ignore armor")
-	check(is_equal_approx(Rules.mitigation({"armor": 0.0, "resistance": 600.0}, "fire", 1), 600.0 / 1210.0), "realm hits use resistance")
+	check(is_equal_approx(Defense.blocked_share({"armor": 600.0}, "physical"), 600.0 / 1210.0), "armor reduction: armor / (armor + 600 + level x 10)")
+	check(is_equal_approx(Defense.blocked_share({"armor": 600.0}, "fire"), 600.0 / 1210.0), "armor reduces every damage type")
+	check(is_equal_approx(Defense.blocked_share({"armor": 600.0, "level": 11}, "fire"), 600.0 / 1310.0), "the defender's level counts")
+	check(is_equal_approx(Defense.blocked_share({"resist_rating": {"fire": 500.0}}, "fire"), 500.0 / 1005.0), "resistance: rating / (rating + 500 + level x 5)")
+	check(Defense.blocked_share({"resist_rating": {"fire": 500.0}}, "cold") == 0.0, "a rating only guards its own type")
+	check(is_equal_approx(Defense.blocked_share({"resistance": 600.0}, "fire"), 600.0 / 1105.0) and Defense.blocked_share({"resistance": 600.0}, "physical") == 0.0, "the class block's flat resistance counts for every type except physical")
+	var layered: float = 1.0 - (1.0 - 600.0 / 1210.0) * (1.0 - 500.0 / 1005.0)
+	check(is_equal_approx(Defense.blocked_share({"armor": 600.0, "resist_rating": {"fire": 500.0}}, "fire"), layered), "armor and resistance layer multiplicatively")
+	check(is_equal_approx(Defense.blocked_share({"armor": 1e9, "resist_rating": {"fire": 1e9}}, "fire"), 1.0 - 0.15 * 0.3), "armor caps at 85% and resistance at 70%")
+	check(is_equal_approx(Defense.blocked_share({"damage_reduction": 0.5}, "fire"), 0.5) and is_equal_approx(Defense.blocked_share({"damage_reduction": 2.0}, "fire"), 0.75), "other damage reduction caps at 75%")
+	check(Defense.blocked_share({"resist_rating": {"fire": -50.0}, "armor": -5.0}, "fire") == 0.0, "negative ratings do nothing")
+	check(Defense.toughness({"life": 1000, "armor": 600.0}) == int(round(1000.0 / (1.0 - 600.0 / 1210.0))), "toughness is life over the share that gets through to the weakest type")
+	var shot := {"damage": [100.0, 100.0], "type": "fire", "hits": 1, "level": 1}
+	check(one_hit(shot, {"armor": 600.0}, []) == 100 and one_hit(shot, {"armor": 600.0}, [defense], 3, defense) == 50, "with the defense part armor stops fire damage too")
+	check(one_hit(shot, {"resistance": 600.0}, [], 3, defense) == int(round(100.0 * (1.0 - 600.0 / 1105.0))), "the mitigation part replaces the parent's formula")
+	check(Rules.mitigation({"armor": 600.0}, "physical", 1) == 600.0 / 1210.0, "the parent's own formula is unchanged")
+	var blocked_count := count_hits({"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1}, {"block_chance": 1.0}, [defense], 400, 4, func(landed): return landed["amount"] == 65)
+	check(blocked_count > 150 and blocked_count < 250, "block chance is capped at 50%% and cuts a hit by 35%% (got %d/400)" % blocked_count)
+	check(one_hit(shot, {}, [defense], 3, defense) == 100, "no armor, rating or block means full damage")
+
+	# Realm damage types.
 	check(Rules.monster_kind({"damage": [1, 2], "type": "fire"})["type"] == "fire", "monsters may deal realm damage")
 	check(Rules.monster_kind({"damage": [1, 2], "type": "banana"})["type"] == "physical", "unknown damage types become physical")
 	check(Rules.monster_kind({"damage": [1, 2], "type": "magic"})["type"] == "magic", "magic is still a damage type")
 
-	# Parts plug in and out of the running parent, and the manifests agree with it.
-	combat = start_module(world, realtime, parts_config(), ["classes", "attributes", "damage", "defense"])
-	check(combat.parts.has("combat-attributes") and combat.parts.has("combat-damage") and combat.parts.has("combat-defense"), "the new parts plug in")
+	# Everything together runs, and parts plug in and out of the running parent.
+	world = FakeWorld.new()
+	realtime = FakeRealtime.new()
+	combat = start_module(world, realtime, parts_config(), ["classes", "critical", "attack-speed", "attributes", "damage", "defense", "vitality", "shields"])
+	join(world, combat, 1, "Warrior")
+	var landed_hits := 0
+	for attempt in 30:
+		combat.fighters[1]["swing_ms"] = 0
+		combat.attack(1, combat.mobs[0]["id"], 1000 + attempt * 5000)
+	landed_hits = realtime.ops(1, "hit").filter(func(entry): return entry["msg"]["src"] == "p1" and not entry["msg"]["dodged"]).size()
+	check(landed_hits > 0 and combat.mobs[0]["hp"] < combat.mobs[0]["kind"]["life"] or combat.mobs[0]["dead_ms"] != 0, "all the parts together resolve attacks")
 	parts["defense"].module_stop({})
-	check(not combat.parts.has("combat-defense") and combat.parts.has("combat-damage"), "switching one part off leaves the others")
+	check(not combat.parts.has("combat-defense") and combat.parts.has("combat-damage") and combat.mitigator() == null, "switching one part off leaves the others and the parent's own formula")
 	combat.module_stop({})
 	parts = {}
 	var parent_manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
@@ -792,7 +828,7 @@ func test_stat_parts() -> void:
 		check(catalog.has("res://modules/combat/%s/manifest.json" % folder), "%s is in the module catalog" % folder)
 
 
-## Life regeneration, lifesteal, life on lucky hit, Barrier and Fortify.
+## Life regeneration, Lucky Repair and the other hit effects, Barrier and Fortify.
 func test_life_parts() -> void:
 	var world := FakeWorld.new()
 	var realtime := FakeRealtime.new()
@@ -812,13 +848,49 @@ func test_life_parts() -> void:
 	check(combat.fighters[1]["hp"] == 260.0, "life_regen is capped at 1000 a second and at maximum life")
 	combat.module_stop({})
 
-	# Vitality: lifesteal returns a share of damage dealt; life on lucky hit adds a flat amount.
-	combat = start_module(world, realtime, config, ["classes", "vitality", "damage"])
+	# Vitality: life on hit and Lucky Repair scale with healing; lifesteal is a share of damage dealt.
+	combat = start_module(world, realtime, config, ["classes", "vitality"])
 	join(world, combat, 1, "Warrior")
-	var raider: Dictionary = combat.mobs[0]
 	var fighter: Dictionary = combat.fighters[1]
+	var vitality: Object = parts["vitality"]
+	var landed := {"hits": [{"lucky": false}]}
+	fighter["stats"]["life_on_hit"] = 10.0
+	fighter["stats"]["heal"] = 1.5
+	fighter["hp"] = 100.0
+	vitality.combat_player_hit(1, fighter, landed, 50.0)
+	check(is_equal_approx(fighter["hp"], 115.0), "life on hit is multiplied by healing")
+	fighter["stats"]["life_on_hit"] = 0.0
+	fighter["stats"]["heal"] = 1.0
+	fighter["hp"] = 100.0
+	vitality.combat_player_hit(1, fighter, {"hits": [{"lucky": true}, {"lucky": true}]}, 50.0)
+	check(is_equal_approx(fighter["hp"], 100.0 + 260.0 * 0.015 * 2.0), "each lucky hit repairs 1.5% of maximum life")
+	fighter["stats"]["heal"] = 2.0
+	fighter["hp"] = 100.0
+	vitality.combat_player_hit(1, fighter, {"hits": [{"lucky": true}]}, 50.0)
+	check(is_equal_approx(fighter["hp"], 100.0 + 260.0 * 0.015 * 2.0), "Lucky Repair is multiplied by healing")
+	fighter["stats"]["heal"] = 1.0
 	fighter["stats"]["lifesteal"] = 0.5
-	var healed := false
+	fighter["hp"] = 100.0
+	vitality.combat_player_hit(1, fighter, landed, 40.0)
+	check(is_equal_approx(fighter["hp"], 120.0), "lifesteal returns its share of the damage dealt")
+	fighter["stats"]["lifesteal"] = 9.0
+	fighter["hp"] = 100.0
+	vitality.combat_player_hit(1, fighter, landed, 100.0)
+	check(is_equal_approx(fighter["hp"], 130.0), "lifesteal is capped at 30%")
+	fighter["hp"] = 255.0
+	vitality.combat_player_hit(1, fighter, landed, 100.0)
+	check(fighter["hp"] == 260.0, "life never goes above maximum")
+	fighter["hp"] = 100.0
+	vitality.combat_player_hit(1, fighter, landed, 0.0)
+	check(fighter["hp"] == 100.0, "a swing that did no damage heals nobody")
+	fighter["dead_ms"] = 5
+	fighter["hp"] = 0.0
+	vitality.combat_player_hit(1, fighter, landed, 100.0)
+	check(fighter["hp"] == 0.0, "a dead player is not healed")
+	fighter["dead_ms"] = 0
+	# Wired through a real attack: the heal can only be at least the lifesteal share.
+	var raider: Dictionary = combat.mobs[0]
+	var steal_checked := false
 	for attempt in 40:
 		fighter["hp"] = 100.0
 		fighter["swing_ms"] = 0
@@ -826,47 +898,11 @@ func test_life_parts() -> void:
 		combat.attack(1, raider["id"], 1000 + attempt * 5000)
 		var dealt := before - float(raider["hp"])
 		if dealt > 0.0:
-			check(is_equal_approx(fighter["hp"], 100.0 + dealt * 0.5), "lifesteal returns half the damage dealt")
-			healed = true
+			check(fighter["hp"] >= 100.0 + dealt * 0.3 - 0.001, "a real swing steals life")
+			steal_checked = true
 			break
-	check(healed, "a swing landed")
-	fighter["stats"]["lifesteal"] = 9.0
-	fighter["hp"] = 100.0
-	fighter["swing_ms"] = 0
-	raider["hp"] = float(raider["kind"]["life"])
-	raider["dead_ms"] = 0
-	for attempt in 40:
-		fighter["hp"] = 100.0
-		fighter["swing_ms"] = 0
-		var before := float(raider["hp"])
-		combat.attack(1, raider["id"], 300000 + attempt * 5000)
-		var dealt := before - float(raider["hp"])
-		if dealt > 0.0:
-			check(is_equal_approx(fighter["hp"], 100.0 + dealt * 0.3), "lifesteal is capped at 30%")
-			break
-	fighter["stats"]["lifesteal"] = 0.0
-	fighter["stats"]["life_on_lucky_hit"] = 7.0
-	fighter["stats"]["lucky_hit_chance"] = 1.0
-	raider["hp"] = float(raider["kind"]["life"])
-	raider["dead_ms"] = 0
-	var lucky_healed := false
-	for attempt in 40:
-		fighter["hp"] = 100.0
-		fighter["swing_ms"] = 0
-		var before := float(raider["hp"])
-		combat.attack(1, raider["id"], 600000 + attempt * 5000)
-		if before - float(raider["hp"]) > 0.0:
-			check(is_equal_approx(fighter["hp"], 107.0), "each lucky hit returns life_on_lucky_hit")
-			lucky_healed = true
-			break
-	check(lucky_healed, "a lucky swing landed")
-	fighter["dead_ms"] = 5
-	fighter["hp"] = 0.0
-	fighter["stats"]["lifesteal"] = 0.3
-	parts["vitality"].combat_player_hit(1, fighter, {"hits": []}, 100.0)
-	check(fighter["hp"] == 0.0, "a dead player is not healed")
+	check(steal_checked, "a swing landed")
 	parts["vitality"].module_stop({})
-	fighter["dead_ms"] = 0
 	fighter["hp"] = 100.0
 	fighter["swing_ms"] = 0
 	raider["hp"] = float(raider["kind"]["life"])

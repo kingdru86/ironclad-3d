@@ -16,18 +16,18 @@ player positions and sends players home. Client side: `godot/next/modules/combat
   | `combat-critical` | `critical/` | critical strikes (chance capped at 75%, 1.5x damage) | no hit is critical |
   | `combat-attack-speed` | `attack-speed/` | each fighter's swing interval and `grace_ms` (100) | everyone swings every `base_swing_seconds`, no grace |
   | `combat-progression` | `progression/` | XP, levels, kill rewards, saving | everyone is level 1; ready reports xp 0, next 0 |
-| `combat-attributes` | `attributes/` | Strength, Intelligence, Willpower, Dexterity per class and level (plus `bonus_attributes` from gear or buffs): Strength adds armor, Intelligence adds resistance and a resist to every realm, Willpower adds overpower chance, Dexterity adds crit and dodge | stats are the class block alone |
-| `combat-damage` | `damage/` | Diablo 4 style multiplier buckets: overpower (chance up to 50%, +50% damage), vulnerable (+20% taken), per-realm `power` (up to +300%); buckets multiply with each other and with critical; also rolls `lucky_hit_chance` and flags the hit `lucky` for effect parts (no effects yet) | a hit is the roll, mitigation and any critical |
-| `combat-defense` | `defense/` | per-realm `resist` (fire, cold, lightning, poison, shadow) capped at 70% | realm hits are reduced by `resistance` only |
-| `combat-vitality` | `vitality/` | `lifesteal` (up to 30% of damage dealt returned as life) and `life_on_lucky_hit` | a hit heals nobody |
+| `combat-attributes` | `attributes/` | Strength, Intelligence, Willpower, Dexterity with the original design numbers: 10 each, plus the class profile once per ten levels, plus `bonus_attributes` from gear or buffs. Strength +4 armor, Intelligence +4 resistance rating (every type), Willpower +0.2 energy/s, +1% healing, +2% overpower power, Dexterity +0.2% crit, +0.15% dodge; the class profile sets life, armor, crit and damage percentages and the primary attribute adds 1% damage a point | stats are the class block alone |
+| `combat-damage` | `damage/` | the original hit rules beyond a roll and a crit: overpower (3% chance, adds 4% of max life x power), vulnerable (x1.2, gear can raise it), per-type `power`, and the lucky roll (10% x (1 + Lucky Hit bonus), flagged for effects) | a hit is the roll, mitigation and any critical |
+| `combat-defense` | `defense/` | the original layered defense: armor min(85%, armor/(armor+600+level x 10)) against every type, resistance min(70%, rating/(rating+500+level x 5)) per type, other reduction up to 75%, multiplied together; block (up to 50%, cuts a hit 35%); toughness | the parent's simple formula (armor for physical, resistance for the rest), no blocking |
+| `combat-vitality` | `vitality/` | `life_on_hit` and Lucky Repair (1.5% of max life per lucky hit), both times `heal`; `lifesteal` (up to 30% of damage dealt) | a hit heals nobody |
 | `combat-shields` | `shields/` | Barrier (soaks first, fades 10% of max life a second) and Fortify (soaks next, never above max life, cuts damage 10% while at least current life); `grant_barrier` and `grant_fortify` for skills and gear | all damage goes to life |
 
   Message shapes on the `combat` channel are the same with any part missing. Stat rows are
   plain numbers on a stat block, read by whichever part owns them: `crit_damage` (1.0 to 5.0,
-  read by combat-critical, default 1.5), `overpower`, `overpower_damage`, `vulnerable` and
-  `power` and `lucky_hit_chance` (combat-damage), `resist` (combat-defense), `lifesteal` and `life_on_lucky_hit` (combat-vitality), and `life_regen` (flat life per second out of combat, read by the parent). A part adds to a player's finished block
+  read by combat-critical, default 1.5), `overpower`, `overpower_power`, `vulnerable`, `vulnerable_multiplier`, `power`
+  and `lucky_hit_bonus` (combat-damage), `resist_rating`, `damage_reduction` and `block_chance` (combat-defense), `heal`, `life_on_hit` and `lifesteal` (combat-vitality), and `life_regen` (flat life per second out of combat, read by the parent). A part adds to a player's finished block
   through the `combat_stats` hook, so class, level, attributes, gear and buffs all add into one
-  number. Damage types are physical (armor), magic and the five realms (resistance).
+  number. Damage types are physical, magic and the five realms (fire, cold, lightning, poison, shadow). The parent alone reduces physical by armor and the rest by resistance; combat-defense makes armor cover every type and resistance a per-type rating.
 - Parent rules (`rules.gd`): armor/resistance mitigation, dodge, level scaling and monster
   definitions, adapted from `docs/design-reference/BALANCE.md`. Every landed hit deals at least 1.
 - Settings (manifest defaults, override with `MODULE_CONFIG`): `safe_center`,
