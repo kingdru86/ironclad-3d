@@ -123,7 +123,7 @@ try:
     stop()
     # A sub-module cannot run without its parent: with only Realistic Time installed it is not served.
     catalog = directory / 'catalog.json'
-    catalog.write_text('["res://modules/realistic-time/manifest.json"]')
+    catalog.write_text('["res://modules/realism/time/manifest.json"]')
     start({'HTTP_MODULE_CATALOG': str(catalog)})
     assert request('/v1/world/clock', token=token)[0] in (404, 503), 'no parent, no sub-module'
     assert request('/v1/profile', token=token)[0] == 200, 'core still works without the parent'

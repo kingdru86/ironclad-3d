@@ -2,8 +2,8 @@ extends SceneTree
 ## The day and night sky: the look at each time of day, how the module reads the server's answer
 ## (and refuses bad ones), keeps time between answers, and puts the world back when turned off.
 
-const SkyModel = preload("res://modules/realistic-time/sky_model.gd")
-const Provider = preload("res://modules/realistic-time/provider.gd")
+const SkyModel = preload("res://modules/realism/time/sky_model.gd")
+const Provider = preload("res://modules/realism/time/provider.gd")
 var failures := 0
 
 

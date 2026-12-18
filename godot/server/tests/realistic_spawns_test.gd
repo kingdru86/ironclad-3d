@@ -1,8 +1,8 @@
 extends SceneTree
 ## Realistic Spawns: rule parsing, phase checks, and behaviour with and without a clock.
 
-const Spawns = preload("res://modules/realistic-spawns/server.gd")
-const ClockModule = preload("res://modules/realistic-time/server.gd")
+const Spawns = preload("res://modules/realism/spawns/server.gd")
+const ClockModule = preload("res://modules/realism/time/server.gd")
 const Services = preload("res://modkit/services.gd")
 var failures := 0
 

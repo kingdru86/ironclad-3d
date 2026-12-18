@@ -3,7 +3,7 @@ extends SceneTree
 ## and the module manager switches a sub-module off with its parent.
 
 const Hub = preload("res://modules/realism/provider.gd")
-const TimeModule = preload("res://modules/realistic-time/provider.gd")
+const TimeModule = preload("res://modules/realism/time/provider.gd")
 var failures := 0
 
 

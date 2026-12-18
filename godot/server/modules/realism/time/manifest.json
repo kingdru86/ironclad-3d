@@ -10,7 +10,7 @@
   "requires": {
     "realism": "^1.0.0"
   },
-  "entrypoint": "res://modules/realistic-time/server.gd",
+  "entrypoint": "res://modules/realism/time/server.gd",
   "routes": {
     "prefix": "/v1/world/",
     "max_request_bytes": 60000

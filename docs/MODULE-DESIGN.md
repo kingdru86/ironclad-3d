@@ -49,6 +49,14 @@ Combat is first because the owner will add stats, elements, critical strikes, at
 lives on another branch, so the new parent and children are built fresh here as `combat` modules and joined later by a
 small hookup, not a rewrite.
 
+## Family folders
+
+Modules that belong together live in one folder named for the family, with the parent's own files at its top and
+each part in its own sub-folder: `godot/server/modules/realism/` holds `manifest.json` and `server.gd` for the parent,
+then `time/` and `spawns/`. The catalog lists each manifest by its path (`res://modules/realism/time/manifest.json`),
+so a part keeps its own id, switch, routes and stored data wherever its folder is. `tools/modules.py remove` finds a
+module by id, not by folder. Ten small font modules would sit as `modules/fonts/<name>/` under one `fonts` parent.
+
 ## Bundling tiny modules (owner decision, 18 Dec 2026)
 
 A module too small to stand on its own is folded into a family parent instead of staying a lone file. A family parent

@@ -2,7 +2,7 @@ extends SceneTree
 ## The world clock's arithmetic: hours, periods, boundaries, the epoch, restarts (no state) and the
 ## sliding night that makes a fixed daily login hour see every part of the sky.
 
-const Clock = preload("res://modules/realistic-time/server.gd")
+const Clock = preload("res://modules/realism/time/server.gd")
 var failures := 0
 
 

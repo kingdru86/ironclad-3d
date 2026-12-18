@@ -17,5 +17,5 @@
   "res://modules/staff-console/manifest.json",
   "res://modules/performance-guard/manifest.json",
   "res://modules/realism/manifest.json",
-  "res://modules/realistic-time/manifest.json"
+  "res://modules/realism/time/manifest.json"
 ]

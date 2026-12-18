@@ -11,7 +11,7 @@
     "realism": "^1.0.0"
   },
   "uses": ["realism.clock"],
-  "entrypoint": "res://modules/realistic-spawns/server.gd",
+  "entrypoint": "res://modules/realism/spawns/server.gd",
   "routes": {
     "prefix": "/v1/spawns/",
     "max_request_bytes": 60000

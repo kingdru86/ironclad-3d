@@ -8,7 +8,7 @@ extends RefCounted
 ## the sky. Before the first answer arrives, and when the server has no world clock, nothing is changed.
 ## Turning the module off puts the lights and environment back the way they were.
 
-const SkyModel = preload("res://modules/realistic-time/sky_model.gd")
+const SkyModel = preload("res://modules/realism/time/sky_model.gd")
 const CLOCK_PATH := "/v1/world/clock"
 const REFRESH_SECONDS := 300.0
 ## The sky is updated this many times a second; it changes slowly, so there is no need for every frame.
