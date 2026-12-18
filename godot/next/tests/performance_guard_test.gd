@@ -75,12 +75,28 @@ func verify() -> void:
 	check(is_equal_approx(hero.lod_bias, guard.hero_lod_bias), "hero meshes get the finer LOD bias")
 	# Stand-in for a modern renderer: the GPU settings are applied and undone.
 	guard._previous_viewport = {"occlusion": false, "msaa": 0, "mode": 0, "scale": 1.0}
-	guard._apply_resolution(true)
+	guard.current_tier = "SAFETY_FLOOR"
+	guard._apply_resolution()
 	check(is_equal_approx(root.scaling_3d_scale, guard.safety_resolution_scale), "the safety floor lowers the 3D resolution")
-	guard._apply_resolution(false)
-	check(is_equal_approx(root.scaling_3d_scale, 1.0), "leaving the safety floor restores it")
+	check(root.scaling_3d_mode != 0 and root.msaa_3d == Viewport.MSAA_DISABLED, "an upscaler is used and MSAA is off")
+	guard.current_tier = "BALANCED"
+	guard._apply_resolution()
+	check(is_equal_approx(root.scaling_3d_scale, 1.0) and root.scaling_3d_mode == 0, "leaving the safety floor restores full resolution")
+	guard.is_uhd_display = true
+	guard.hardware_profile = "MID"
+	check(is_equal_approx(guard.render_scale(), guard.uhd_other_scale), "a UHD screen scales a mid-range device down")
+	guard.hardware_profile = "ULTRA"
+	check(is_equal_approx(guard.render_scale(), guard.uhd_ultra_scale), "a UHD screen scales an ultra device less")
+	guard.is_uhd_display = false
 	guard._previous_viewport = {}
+	check(guard.upscaler_mode(false, false, false, false) == -1, "no RenderingDevice means no upscaler")
+	check(guard.upscaler_mode(true, false, false, false) == Viewport.SCALING_3D_MODE_FSR2, "a modern PC GPU uses FSR 2")
+	check(guard.upscaler_mode(true, true, false, false) == Viewport.SCALING_3D_MODE_FSR, "a phone uses FSR 1")
+	check(guard.upscaler_mode(true, true, true, false) == Viewport.SCALING_3D_MODE_METALFX_SPATIAL, "an Apple device uses MetalFX")
 	check(not guard.gpu_accelerated, "the headless test renderer has no RenderingDevice")
+	var before_pressure: float = guard.current_threshold
+	guard.react_to_fps(60.0, true)
+	check(guard.current_threshold > before_pressure, "memory pressure raises the threshold even at a high frame rate")
 	for _i in 20:
 		guard.react_to_fps(10.0)
 	guard.shutdown()

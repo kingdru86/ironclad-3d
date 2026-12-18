@@ -8,8 +8,10 @@ extends Node
 ##     the lowest value this device is allowed (`min_allowed_threshold`, chosen from RAM, CPU
 ##     cores and GPU name at start);
 ##   - in between: nothing changes, so the setting does not flip back and forth.
+## Low free memory (under `min_free_ram_mb`) counts like a low frame rate for as long as it lasts.
 ## At the "SAFETY_FLOOR" tier, nodes in the non-essential group are hidden, particles in the
 ## particles group are cut to 45%, and the 3D resolution drops to `safety_resolution_scale`.
+## On a UHD screen (long edge of 2560 or more) the 3D resolution is scaled down at every tier.
 ## Nodes in the hero group keep finer detail longer (`hero_lod_bias`). When the GPU is driven
 ## through a modern graphics API (a RenderingDevice exists) the guard also turns on occlusion
 ## culling and, on ULTRA devices, multisample anti-aliasing. `shutdown()` undoes all of it.
@@ -45,8 +47,17 @@ signal quality_tier_changed(new_tier: String, current_threshold: float)
 ## sharper upscaler for the safety floor. Only takes effect with the Forward+ or Mobile
 ## renderers; the Compatibility renderer has none of them, so nothing changes there.
 @export var use_gpu_features: bool = true
-## 3D resolution used at the safety floor (1.0 is full resolution).
-@export var safety_resolution_scale: float = 0.75
+## Adaptive V-Sync keeps the display's refresh rate when the game is fast and tears instead of
+## halving the frame rate when it is slow. Where the display does not support it, ordinary
+## V-Sync is used. The previous mode is restored by `shutdown()`.
+@export var use_adaptive_vsync: bool = true
+## 3D resolution at the safety floor, and on UHD screens for ULTRA and for the other profiles
+## (1.0 is full resolution).
+@export var safety_resolution_scale: float = 0.65
+@export var uhd_ultra_scale: float = 0.85
+@export var uhd_other_scale: float = 0.75
+## Free memory below this many MB counts as memory pressure.
+@export var min_free_ram_mb: int = 900
 ## Lower values keep more detail on hero meshes (bosses). 1.0 is the engine default.
 @export var hero_lod_bias: float = 0.7
 
@@ -71,6 +82,9 @@ var _reduced: Array = []
 var _hero_bias := {}
 ## True when the graphics hardware is driven through a modern API (a RenderingDevice exists).
 var gpu_accelerated := false
+## True when the screen is 2560 pixels or more along its long edge.
+var is_uhd_display := false
+var _previous_vsync := -1
 var _previous_viewport := {}
 
 
@@ -84,6 +98,7 @@ func _ready() -> void:
 		Engine.max_fps = 0
 	_detect_system_resources()
 	_apply_gpu_features()
+	_apply_vsync()
 	_apply_hero_bias()
 	is_active = true
 
@@ -147,14 +162,22 @@ func _process(delta: float) -> void:
 		return
 	_timer = 0.0
 	_apply_hero_bias()
-	react_to_fps(Engine.get_frames_per_second())
+	react_to_fps(Engine.get_frames_per_second(), is_memory_stressed())
 
 
-## Applies one frame-rate reading (see the rules at the top of this file).
-func react_to_fps(fps: float) -> void:
+## True when the system reports less free memory than `min_free_ram_mb`. Platforms that do
+## not report free memory are never treated as stressed.
+func is_memory_stressed() -> bool:
+	var available := int(OS.get_memory_info().get("available", -1))
+	return available > 0 and available / (1024 * 1024) < min_free_ram_mb
+
+
+## Applies one frame-rate reading (see the rules at the top of this file). While memory is
+## stressed the threshold only goes up, never down.
+func react_to_fps(fps: float, memory_stressed := false) -> void:
 	if fps <= 0.0:
 		return
-	if fps < min_fps_floor + 2.0:
+	if fps < min_fps_floor + 2.0 or memory_stressed:
 		_set_threshold(minf(current_threshold + drop_step, max_lod_threshold))
 	elif fps >= high_detail_fps:
 		_set_threshold(maxf(current_threshold - recovery_step, min_allowed_threshold))
@@ -170,6 +193,9 @@ func shutdown() -> void:
 	_restore_hooks()
 	_restore_hero_bias()
 	_restore_gpu_features()
+	if _previous_vsync >= 0:
+		DisplayServer.window_set_vsync_mode(_previous_vsync)
+		_previous_vsync = -1
 	current_threshold = _previous_threshold
 
 
@@ -194,7 +220,7 @@ func _evaluate_quality_tier() -> void:
 	if new_tier != current_tier:
 		current_tier = new_tier
 		_apply_group_hooks(current_tier == "SAFETY_FLOOR")
-		_apply_resolution(current_tier == "SAFETY_FLOOR")
+		_apply_resolution()
 		quality_tier_changed.emit(current_tier, current_threshold)
 
 
@@ -202,6 +228,8 @@ func _evaluate_quality_tier() -> void:
 ## without a RenderingDevice (the Compatibility renderer) or when `use_gpu_features` is false.
 func _apply_gpu_features() -> void:
 	gpu_accelerated = RenderingServer.get_rendering_device() != null
+	var screen := DisplayServer.screen_get_size()
+	is_uhd_display = maxi(screen.x, screen.y) >= 2560
 	var viewport := get_viewport()
 	if viewport == null or not use_gpu_features or not gpu_accelerated:
 		return
@@ -210,8 +238,40 @@ func _apply_gpu_features() -> void:
 		"mode": viewport.scaling_3d_mode, "scale": viewport.scaling_3d_scale,
 	}
 	viewport.use_occlusion_culling = true
-	if hardware_profile == "ULTRA":
-		viewport.msaa_3d = Viewport.MSAA_2X if OS.has_feature("mobile") else Viewport.MSAA_4X
+	_apply_resolution()
+
+
+## Switches V-Sync to adaptive when asked to and supported, remembering the old mode.
+func _apply_vsync() -> void:
+	if not use_adaptive_vsync:
+		return
+	_previous_vsync = DisplayServer.window_get_vsync_mode()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ADAPTIVE)
+	if DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_ADAPTIVE:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if _previous_vsync == DisplayServer.VSYNC_DISABLED else _previous_vsync)
+
+
+## The upscaling mode this device can use, or -1 for none (no RenderingDevice).
+## Apple devices use MetalFX spatial upscaling, PCs and tablets with a modern GPU use FSR 2,
+## phones use the cheaper FSR 1.
+func upscaler_mode(has_rendering_device: bool, is_mobile: bool, is_apple: bool, low_end_gpu: bool) -> int:
+	if not has_rendering_device:
+		return -1
+	if is_apple:
+		return Viewport.SCALING_3D_MODE_METALFX_SPATIAL
+	if not is_mobile and not low_end_gpu:
+		return Viewport.SCALING_3D_MODE_FSR2
+	return Viewport.SCALING_3D_MODE_FSR
+
+
+## The 3D resolution for the current tier: the safety scale at the safety floor, a reduced
+## scale on UHD screens, otherwise full resolution.
+func render_scale() -> float:
+	if current_tier == "SAFETY_FLOOR":
+		return safety_resolution_scale
+	if is_uhd_display:
+		return uhd_ultra_scale if hardware_profile == "ULTRA" else uhd_other_scale
+	return 1.0
 
 
 ## Puts the viewport settings back as they were before `_apply_gpu_features`.
@@ -226,18 +286,25 @@ func _restore_gpu_features() -> void:
 	_previous_viewport = {}
 
 
-## At the safety floor lowers the 3D resolution (FSR upscaling when the GPU supports it, plain
-## bilinear otherwise); at any other tier returns to the resolution from before the guard.
-func _apply_resolution(safety: bool) -> void:
+## Applies `render_scale()` with the best upscaler the device has. At full resolution the
+## original mode is kept and ULTRA devices get MSAA; below full resolution MSAA is off because
+## the upscaler does its own anti-aliasing. Does nothing unless the GPU features were applied.
+func _apply_resolution() -> void:
 	var viewport := get_viewport()
 	if viewport == null or _previous_viewport.is_empty():
 		return
-	if safety:
-		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-		viewport.scaling_3d_scale = safety_resolution_scale
-	else:
+	var scale := clampf(render_scale(), 0.5, 1.0)
+	if is_equal_approx(scale, 1.0):
 		viewport.scaling_3d_mode = _previous_viewport["mode"]
 		viewport.scaling_3d_scale = _previous_viewport["scale"]
+		var msaa_on := hardware_profile == "ULTRA"
+		viewport.msaa_3d = (Viewport.MSAA_2X if OS.has_feature("mobile") else Viewport.MSAA_4X) if msaa_on else _previous_viewport["msaa"]
+		return
+	var low_end_gpu := hardware_profile == "LOW"
+	var mode := upscaler_mode(true, OS.has_feature("mobile"), OS.get_name() in ["iOS", "macOS"], low_end_gpu)
+	viewport.scaling_3d_mode = mode
+	viewport.scaling_3d_scale = scale
+	viewport.msaa_3d = Viewport.MSAA_DISABLED
 
 
 ## Gives every mesh in the hero group the finer LOD bias. Meshes are remembered so they can

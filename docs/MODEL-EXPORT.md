@@ -20,5 +20,13 @@ The iPhone 8 and Galaxy S10 are the oldest phones the game targets. Thresholds a
 ## What LODs do and do not save
 LODs reduce **drawing cost** (triangles processed per frame). They share the model's vertex data, so a phone still holds the whole 200k-triangle model in memory. A 250k-triangle boss is a real memory cost on a 2 GB iPhone 8. If that is a problem, ship a separate lower-poly model for the LOW profile; the guard exposes `hardware_profile` for choosing it.
 
-## GPU features
-When the game runs on the Forward+ or Mobile renderer (a RenderingDevice exists) the guard turns on occlusion culling, MSAA on ULTRA devices and drops the 3D resolution with FSR upscaling at the safety floor. The client project currently uses the **Compatibility** renderer, which has none of these, so they stay off until the renderer is changed in Project Settings. That switch changes how the whole game looks and runs on old phones, so it needs a test on real devices first.
+## GPU features and display scaling
+When the game runs on the Forward+ or Mobile renderer (a RenderingDevice exists) the guard:
+- turns on occlusion culling;
+- picks an upscaler: MetalFX spatial on Apple devices, FSR 2 on PCs and tablets with a modern GPU, FSR 1 on phones;
+- renders below full resolution only when needed: at the safety floor (65%), and on UHD screens (long edge 2560 or more) at 85% for ULTRA and 75% for other devices. MSAA is used on ULTRA devices only at full resolution;
+- uses adaptive V-Sync where the display supports it and ordinary V-Sync otherwise (works in every renderer).
+
+Free memory is checked every half second. Below 900 MB the detail threshold only goes up, never down, until memory recovers. Free memory is not used to pick the starting profile, because a momentary dip would otherwise lock a strong device to low detail for the whole session.
+
+The client project currently uses the **Compatibility** renderer, which has no RenderingDevice, so occlusion culling, upscaling and MSAA stay off there; LOD scaling, hero bias, memory pressure and V-Sync still work. Switching renderer changes how the whole game looks and runs on old phones and needs a test on real devices first. If FSR 2 is used, keep TAA off in Project Settings since FSR 2 does its own temporal anti-aliasing.
