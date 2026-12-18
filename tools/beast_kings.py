@@ -408,31 +408,43 @@ def bear_head(upright,fur,bib,mane,glow):
 
 
 def serpent_head(x, y, scale):
+    # Viper profile with broad venom glands, a narrow neck, and one line
+    # between upper and lower labials. Leave horns and external teeth off.
     start = len(parts)
-    skin = '174053/28867c'
-    glow = '!25ffef'
-    sweep([(-5, 0, 0, 2.8), (-2, .5, 0, 3, 4.5), (2, .7, 0, 2.45, 4),
-           (6, .45, 0, 1.6, 2.7), (7, .3, 0, .8, 2)], skin, 18, 3)
-    oval(1.8, -1, 0, 5, .68, 3.16, '301527')
-    oval(1.6, -1.64, 0, 5.3, .82, 3.3, skin)
-    for s in [-1, 1]:
-        oval(2, 1.8, 3.89*s, 1.15, 1, .63, dark)
-        eye(2.3, 1.84, 4.35, s, glow, True)
-        oval(5.9, 1.48, 1.82*s, .59, .33, .52, skin)
-        oval(6.08, 1.56, 2.05*s, .38, .21, .34, '@100c0d')
-        sweep([(3.4,2.28,3.2*s,.32),(2,2.66,3.88*s,.6),
-               (-.4,3.14,3.89*s,.81),(-4,4.4,4.9*s,.05)],skin,11)
-        for i in range(9):
-            a = 5.9-i*.87
-            z = (3.77-max(0, a-1)*.27)*s
-            plate = '28637a/52b49f'
-            oval(a,.04+.08*sin(i),z,.56,.52,.38,plate,8)
-            oval(a-.3,-1.49,z*.83,.48,.42,.33,skin,8)
-            if i < 7:
-                length = 2.63 if i==1 else 1.03+.28*sin(i*2)
-                spike((a,-.28,z),(a-.35,-.28-length,z*.94),.32,ivory,(.12,0,0),n=9)
-        for i in range(4):
-            spike((-2, 2-i, 3*s), (-10+i, 7-i*2.7, s*7), 1.27, '15465f/73d7bc')
+    sweep([(-6.5,-.18,0,1.77,1.9),(-5.1,0,0,2.48,2.64),
+           (-3.1,.29,0,2.32,3.45),(-1,.46,0,2.24,4.36),
+           (1.1,.47,0,2.08,4.07),(3.1,.25,0,1.89,3.32),
+           (5.25,.08,0,1.52,2.68),(6.48,.02,0,1.13,2.12),
+           (6.96,-.25,0,.54,1.31),(7,-.37,0,.17,.6)],
+          '16414b/3c8278',24,3,grain=.012,skull=True)
+    # A dark ocular stripe follows the upper jaw, with a pale lip below it.
+    vertices,_,paint,_,_=parts[-1]
+    xx,yy,zz=vertices.T
+    temple=np.exp(-((yy-.49-.15*xx)/.46)**2)*np.clip((4-xx)/2,0,1)
+    paint *= 1-.82*temple[:,None]
+    lip=np.clip((-yy-.26)*1.75,0,1)*np.clip((xx+4)/2,0,1)
+    paint[:]=paint*(1-lip[:,None])+lip[:,None]*[.51,.68,.50]
+    sweep([(-4,-.86,0,.5,1.8),(-1,-1.15,0,1.11,3.94),
+           (2,-1.30,0,1,3.52),(5,-1.26,0,.72,2.53),
+           (6.55,-1,0,.36,1.82),(6.86,-.78,0,.14,.7)],
+          '386572/b7cca1',20,3,grain=.012,skull=True)
+    for s in [-1,1]:
+        # Glossy slit pupils and nostrils recessed into the scales.
+        oval(2.25,1.02,s*3.55,.99,.78,.42,'0d2026',12)
+        eye(2.38,1.02,3.78,s,'!3ce5bd',True)
+        oval(5.97,.66,1.89*s,.42,.28,.3,'3d7264')
+        oval(6.15,.74,2.04*s,.22,.15,.19,'@071315')
+        sweep([(-2.9,-.70,3.16*s,.028),(-1,-.99,3.98*s,.117),
+               (1.2,-1.11,3.87*s,.105),(3.4,-1.12,3.14*s,.092),
+               (5.5,-1.02,2.44*s,.077),(6.55,-.82,1.71*s,.088),
+               (6.85,-.69,.83*s,.09),(6.93,-.66,0,.085)],
+              '09151b',7,3,grain=0)
+    # A sensing tongue projects beyond the 12 m skull.
+    sweep([(6.65,-.68,0,.10,.22),(8.7,-.84,0,.105,.21),
+           (10.3,-1.28,0,.082,.18)],'@3a112d/ae4660',9,3,grain=0)
+    for s in [-1,1]:
+        sweep([(10.18,-1.25,.074*s,.096),(11.4,-1.53,.43*s,.069),
+               (12.7,-1.46,1.03*s,.012)],'@a43f56/e58988',7,3,grain=0)
     for v, *_ in parts[start:]:
         v[:] = v*scale+[x, y, 0]
 
@@ -599,15 +611,17 @@ def roc():
 
 
 def serpent():
+    # Make a standalone export byte-identical to the full pack.
+    rng.bit_generator.state = np.random.default_rng(1808).bit_generator.state
     # 168 metres along the coil plus the 12 m skull. The mouth faces +X.
     t = np.linspace(0, 1, 161)
     angle = 9.4*t
     r = 26-18*t
-    path = np.c_[-r*np.sin(angle), 5+14*np.exp(-t*13)+1.4*np.sin(3*angle), r*np.cos(angle)-26]
+    path = np.c_[-r*np.sin(angle), 4+13*np.exp(-(t*10)**2)+.34*np.sin(3*angle)-3.45*np.clip((t-.75)*4,0,1), r*np.cos(angle)-26]
     path -= path[0]
     path *= 168/np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
     radius = 4*np.minimum(1, (1-t)*4+.01)
-    radius[:5] = np.linspace(2.6, 4, 5)
+    radius[:11] = np.linspace(2.35, 4, 11)
     assert np.isclose(np.linalg.norm(np.diff(path, axis=0), axis=1).sum()+12, 180)
     assert radius.max()*2 == 8
     sweep(np.c_[path, radius], '183c4d/16606a', 20, 1, (0, 1, 0), 0)
@@ -620,19 +634,36 @@ def serpent():
     radial *= (1-.094*np.maximum(-height,0)**6-.044*np.maximum(height,0)**20)[:,:,None]
     rings[:] = path[:,None,:]+radial
     assert np.max(np.linalg.norm(radial,axis=2)) <= 4.00001
-    parts[0][2][:] *= (1+.34*np.maximum(-height,0)**3).reshape(-1,1)
+    # Pigment follows arc length, so the patterned saddles remain attached
+    # to the moving spine at every LOD. Keep the pale belly unpatterned.
+    arc = np.r_[0,np.cumsum(np.linalg.norm(np.diff(path,axis=0),axis=1))][:,None]
+    h = height
+    phase = arc*.58 + .41*np.sin(arc*.23) + 2.9*(1-h)+.27*np.sin(arc*1.6+4*h)
+    mask = np.clip((np.cos(phase)+.26)*2.3,0,1)
+    edge = np.exp(-((np.cos(phase)+.30)*3.4)**2)
+    belly = np.clip((-h-.36)*3.1,0,1)
+    jade = np.array([.049,.263,.236])
+    deep = np.array([.014,.063,.084])
+    coat = jade+(deep-jade)*mask[:,:,None]
+    coat += edge[:,:,None]*[.077,.115,.033]
+    coat *= (1-.28*np.maximum(h,0)[:,:,None])
+    paint = parts[0][2].reshape(rings.shape)
+    # Irregular flank ocelli and wider, transverse belly scutes.
+    spots = np.exp(-10*(h-.19)**2)*np.maximum(0,np.cos(1.9*phase+h))**2
+    coat += spots[:,:,None]*[.12,.19,.11]
+    ventral = 1-.17*np.maximum(0,np.cos(arc*2.5))**3
+    paint[:] = coat*(1-belly[:,:,None])+(belly*ventral)[:,:,None]*[.43,.59,.46]
     serpent_head(5, 0, 1)
-    tangent = unit(np.gradient(path, axis=0))
-    side = unit(np.cross([0, 1, 0], tangent))
-    up = np.cross(tangent, side)
-    for j in range(2, 155, 2):
-        for sign in [-1, 0, 1]:
-            out = up[j]*cos(sign*1.1)+side[j]*sin(sign*1.1)
-            base = path[j]+out*radius[j]*.9
-            tip = base+tangent[j]*3.25+out*(2.4 if sign==0 else 1.1)
-            spike(base, tip, radius[j]*.33, '135460/528e8e', n=5)
-            if sign or j%4==0:
-                spike(base+out*.87, tip+out*.03, .32, '!2ffae3', n=5)
+    # Small lateral photophores, recessed in the hide. Preserve the dark
+    # water affinity without a saw-toothed silhouette.
+    side = unit(np.cross([0,1,0],axial))
+    for j in range(6,146,5):
+        for sign in [-1,1]:
+            out = side[j]*sign*.95106+dorsal[j]*.30902
+            p = path[j]+out*radius[j]*.973
+            r = radius[j]*.044
+            sweep([(*(p-axial[j]*r*1.9),.03),(*p,r),(*(p+axial[j]*r*1.9),.03)],
+                  '!166470/23beaa',6,1,grain=0)
     save('WorldSerpent')
 
 

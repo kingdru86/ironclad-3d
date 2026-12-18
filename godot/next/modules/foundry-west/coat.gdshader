@@ -70,12 +70,16 @@ void fragment() {
 		tone = mix(tone,pattern==6 ? vec3(0.86,0.76,0.54) : vec3(0.035,0.024,0.018),mask);
 	}
 	if (pattern==1) {
-		// Fleece has irregular curls rather than parallel guard hairs.
-		float lock = texture(grain,uv*0.95+0.026*curl).r;
+		// Rounded locks overlap. Cream fleece carries the crimp, while
+		// the darker muzzle, ears and shins retain short guard hair.
+		float wool = smoothstep(0.39,0.72,COLOR.g);
+		float lock = texture(grain,uv*0.58+vec2(curl,mottle)*0.032).r;
 		float crimp = 1.0-abs(2.0*lock-1.0);
-		nap = 0.36*(curl-0.5)+0.16*(hair-0.5)+0.32*(crimp-0.65)+0.23*filaments;
-		height = 0.00125*crimp+0.0011*curl;
-		sheen = 0.12;
+		float roots = smoothstep(0.37,0.83,crimp+0.35*(curl-0.5));
+		nap = mix(0.44*nap,0.31*(curl-0.5)+0.21*(roots-0.55)+0.13*filaments,wool);
+		tone *= mix(vec3(1.0),vec3(1.035,1.052,1.085),wool*roots);
+		height = mix(0.32*height,0.00104*roots+0.00054*crimp+0.0003*hair,wool);
+		sheen = mix(0.045,0.115,wool);
 	} else if (pattern==2) {
 		float spot = texture(grain,uv*0.098+0.019*curl).r+0.09*(mottle-0.5);
 		tone = mix(tone,vec3(0.037,0.028,0.023),smoothstep(0.51,0.54,spot));
@@ -83,18 +87,21 @@ void fragment() {
 		float stripe = sin(uv.x*23.0+2.1*mottle+0.8*sin(uv.y*5.0));
 		tone *= 1.0-0.64*smoothstep(0.36,0.82,stripe)*smoothstep(0.82,1.55,local_pos.y);
 	} else if (pattern==4) {
-		// Bare hide with sparse bristles and shallow, soft folds.
-		float pores = texture(grain,uv*8.7).r-0.5;
-		float fold = 98.0*(uv.x+0.18*uv.y)+6.0*mottle+2.3*curl;
-		float crease = smoothstep(0.57,1.0,cos(fold))*(1.0-smoothstep(0.7,2.9,fwidth(fold)));
-		crease *= smoothstep(0.42,0.73,curl);
-		nap = 0.16*nap+0.19*pores+0.14*guard-0.13*crease;
-		tone *= vec3(0.87,1.17,1.24)*mix(vec3(1.03,0.88,0.83),vec3(1.0,1.16,1.12),mottle);
-		height = 0.00024*pores-0.0008*crease+0.00021*guard;
-		sheen = 0.035;
+		// Mottled skin, fine pores, translucent bristles and soft neck
+		// creases. The rooting disc carries an opaque vertex tag of 0.85.
+		float pores = texture(grain,uv*9.4).r-0.5;
+		float fold = 68.0*(uv.x+0.11*uv.y)+4.0*mottle+1.8*curl;
+		float crease = smoothstep(0.63,1.0,cos(fold))*(1.0-smoothstep(0.7,2.9,fwidth(fold)));
+		crease *= smoothstep(0.44,0.74,curl);
+		float bristle = guard*smoothstep(0.47,0.72,tufts);
+		nap = 0.07*nap+0.19*pores+0.26*bristle-0.085*crease;
+		tone *= mix(vec3(0.97,1.13,1.19),vec3(0.91,1.38,1.45),mottle);
+		height = 0.00032*pores-0.00095*crease+0.00028*bristle;
+		sheen = 0.027;
 	}
 	float face = abs(dot(VIEW,NORMAL));
 	float gloss = 1.0-smoothstep(0.002,0.012,max(tone.r,max(tone.g,tone.b)));
+	if (pattern==4 && abs(COLOR.a-0.85)<0.02) gloss = 0.46;
 	NORMAL = fibre_normal(VERTEX,NORMAL,height*detail*(1.0-gloss));
 	float pale = smoothstep(0.28,0.9,max(tone.r,max(tone.g,tone.b)));
 	ALBEDO = mix(tone,vec3(dot(tone,vec3(0.3,0.57,0.13))),0.19)*(0.98+0.22*mottle+detail*nap*0.91)*(1.0-0.37*pale);

@@ -81,7 +81,9 @@ func _process(delta):
 func _animal(kind: String, spec: Array, infected := false, injury := -1):
 	var horse := kind in ["horse","donkey"]
 	var fur := Color(spec[3])
-	var skin := Color("59463d") if kind=="sheep" else fur
+	var skin := Color("b3a08c") if kind=="sheep" else fur
+	var pig := kind=="pig"
+	var sheep := kind=="sheep"
 	var at := Vector3(spec[0],0,spec[1])
 	var yaw: float = spec[2]
 	var stocky := kind in ["pig","rabbit","cow","sheep","alpaca"]
@@ -117,15 +119,28 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 	# Rounded rump, tucked flank, rib cage, withers and brisket.
 	var belly := 0.54 if stocky else (0.36 if pet else 0.41)
 	var girth := 0.42 if stocky else (0.30 if pet else 0.355)
-	var wool := kind in ["sheep","alpaca"]
+	var wool := kind=="alpaca"
 	var tuck := 0.015 if stocky else (0.078 if pet else 0.06)
-	var bottom := -0.045 if kind in ["pig","rabbit"] else 0.0
-	MeshKit.loft(body,Vector3.UP*1.16,Vector3.RIGHT,[
-		Vector4(-0.965,0.01,0,0),Vector4(-0.86,0.025,belly*0.71,girth*0.77),
-		Vector4(-0.62,0.02,belly*1.05,girth*1.08),Vector4(-0.33,tuck*0.5,belly-tuck*0.87,girth*0.92),
-		Vector4(0,bottom-0.016,belly,girth),Vector4(0.32,bottom-0.035,belly*1.06,girth*1.07),
-		Vector4(0.54,0.007,belly*1.075,girth*0.99),Vector4(0.77,-0.024,belly*0.91,girth*0.71),
-		Vector4(0.91,-0.043,0,0)],fur,28 if wool else 20,5 if wool else 3,wool)
+	var bottom := -0.045 if kind=="rabbit" else 0.0
+	if pig:
+		MeshKit.loft(body,Vector3.UP*1.1,Vector3.RIGHT,[
+			Vector4(-1.0,0.06,0,0),Vector4(-0.89,0.04,0.442,0.321),
+			Vector4(-0.65,0,0.605,0.458),Vector4(-0.26,-0.04,0.681,0.503),
+			Vector4(0.12,-0.042,0.68,0.494),Vector4(0.52,0.01,0.608,0.45),
+			Vector4(0.76,0.06,0.434,0.342),Vector4(0.922,0.04,0,0)],fur,20,3)
+	elif sheep:
+		MeshKit.loft(body,Vector3.UP*1.15,Vector3.RIGHT,[
+			Vector4(-0.99,0.0,0,0),Vector4(-0.88,0,0.423,0.343),
+			Vector4(-0.63,-0.018,0.554,0.445),Vector4(-0.28,-0.066,0.598,0.481),
+			Vector4(0.15,-0.049,0.589,0.473),Vector4(0.5,0.034,0.575,0.44),
+			Vector4(0.75,0.086,0.41,0.332),Vector4(0.9,0.15,0,0)],fur,26,5,true)
+	else:
+		MeshKit.loft(body,Vector3.UP*1.16,Vector3.RIGHT,[
+			Vector4(-0.965,0.01,0,0),Vector4(-0.86,0.025,belly*0.71,girth*0.77),
+			Vector4(-0.62,0.02,belly*1.05,girth*1.08),Vector4(-0.33,tuck*0.5,belly-tuck*0.87,girth*0.92),
+			Vector4(0,bottom-0.016,belly,girth),Vector4(0.32,bottom-0.035,belly*1.06,girth*1.07),
+			Vector4(0.54,0.007,belly*1.075,girth*0.99),Vector4(0.77,-0.024,belly*0.91,girth*0.71),
+			Vector4(0.91,-0.043,0,0)],fur,28 if wool else 20,5 if wool else 3,wool)
 	for side in [-1,1]:
 		for end in [-1,1]:
 			var hip := Vector3(end*0.55,1.13,side*(0.148 if pet else 0.17))
@@ -134,6 +149,13 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 			var haunch := (0.254 if end<0 else 0.21)*(1.12 if stocky else 0.94)
 			var width := (0.21 if stocky else 0.159) if end<0 else (0.19 if stocky else 0.151)
 			var bend := hip.x-knee.x
+			if pig or sheep:
+				knee.x = hip.x+(-0.082 if end<0 else 0.015)
+				bend = hip.x-knee.x
+				foot.x = hip.x+0.018
+				foot.z = side*0.224
+				haunch *= 1.12 if pig else 0.82
+				width *= 1.06 if pig else 0.74
 			var cut: bool = (injury==1 and side==1 and end<0) or (injury==2 and side<0 and end>0)
 			var stations := [
 				Vector4(0.075,hip.x-foot.x,0.041,0.044),
@@ -145,12 +167,23 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 				Vector4(1.11,bend*0.19,haunch,width),
 				Vector4(1.34,-bend*0.64,haunch*0.73,width*0.83),
 				Vector4(1.48,0,0,0)]
+			if pig or sheep:
+				var hock := 0.086 if pig else 0.057
+				stations[0] = Vector4(0.052,-0.018,0.036,0.032)
+				stations[1] = Vector4(0.15,-0.018,hock,hock)
+				stations[2] = Vector4(0.29,bend*0.61,hock*0.85,hock*0.87)
+				stations[3] = Vector4(0.44,bend,hock*1.25,hock*1.17)
 			if cut:
 				stations = stations.slice(2 if injury==1 else 4)
 				var joint: Vector4 = stations[0]
-				MeshKit._part(body,Vector3(hip.x-joint.y,joint.x,hip.z),Vector3.ONE*joint.z,Color("611919"))
-			MeshKit.loft(body,Vector3(hip.x,0,hip.z),Vector3.UP,stations,Color(skin,0.5),12,2)
+				MeshKit._part(body,Vector3(hip.x-joint.y,joint.x,foot.z),Vector3.ONE*joint.z,Color("611919"))
+			MeshKit.loft(body,Vector3(hip.x,0,foot.z),Vector3.UP,stations,Color(skin,0.5),12,2)
 			if cut: continue
+			if pig or sheep:
+				for toe in [-1,1]:
+					var half_width := 0.044 if pig else 0.035
+					MeshKit._part(body,foot+Vector3(0.016,-0.058,toe*half_width),Vector3(0.094,0.062,half_width),Color("70534b") if pig else DARK,5)
+				continue
 			if pet:
 				MeshKit._part(body,foot+Vector3(0.068,-0.03,0),Vector3(0.18,0.1,0.102),CREAM)
 				continue
@@ -163,11 +196,13 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 		MeshKit._link(body,Vector3(-0.81,1.38,0),Vector3(-1.03,0.47,0),0.048,0.03,fur)
 		MeshKit._part(body,Vector3(-1.03,0.43,0),Vector3(0.065,0.17,0.057),DARK)
 	elif kind=="pig":
-		var last := Vector3(-0.91,1.31,0)
+		var last := Vector3(-0.88,1.38,0)
 		for j in 12:
-			var point := Vector3(-0.99-0.079*sin(j*0.77),1.36+0.079*cos(j*0.77),j*0.008)
+			var point := Vector3(-1.068-0.103*sin(j*0.77),1.46+0.132*cos(j*0.77),j*0.008)
 			MeshKit._link(body,last,point,0.022,0.022,fur)
 			last = point
+	elif sheep:
+		MeshKit._part(body,Vector3(-0.931,1.22,0),Vector3(0.112,0.214,0.106),fur,6)
 	elif kind in ["cat","dog","goat"]:
 		var last := Vector3(-0.78,1.31,0)
 		for j in (3 if kind=="goat" else 9):
@@ -197,20 +232,27 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 	var poll := Vector3(spec[5],spec[6],0)
 	var nose := poll+Vector3(0.42,-0.33,0)
 	if pet or kind=="alpaca": nose = poll+Vector3(0.32 if kind=="dog" else 0.21,-0.12,0)
-	if kind=="pig": nose = poll+Vector3(0.36,-0.135,0)
+	if pig:
+		poll = Vector3(0.433,0.015,0)
+		nose = poll+Vector3(0.409,-0.107,0)
 	if kind=="cow": nose = poll+Vector3(0.31,-0.35,0)
-	if kind=="sheep": nose = poll+Vector3(0.29,-0.24,0)
-	var broad := pet or kind in ["pig","cow"]
-	if broad:
+	if sheep:
+		poll = Vector3(0.574,0.493,0)
+		nose = poll+Vector3(0.362,-0.286,0)
+	var broad := pet or pig or kind=="cow"
+	if pet or kind=="cow":
 		MeshKit._part(head,poll,Vector3(0.26,0.258,0.209),skin,10)
 	if kind=="dog":
 		MeshKit._link(head,poll*0.54,poll*0.72,0.292,0.28,Color("943223"))
-	var reach := poll.length()
-	MeshKit.loft(head,Vector3.ZERO,poll.normalized(),[
-		Vector4(-0.18,0,0,0),Vector4(0,0,0.336,0.293),
-		Vector4(0.36*reach,0.016,0.31,0.238),
-		Vector4(0.72*reach,0.034,0.228,0.162),
-		Vector4(reach,0,0.151,0.126),Vector4(reach+0.11,0,0,0)],skin)
+	if pig or sheep:
+		_farm_head(head,pig,poll,nose,skin,fur)
+	else:
+		var reach := poll.length()
+		MeshKit.loft(head,Vector3.ZERO,poll.normalized(),[
+			Vector4(-0.18,0,0,0),Vector4(0,0,0.336,0.293),
+			Vector4(0.36*reach,0.016,0.31,0.238),
+			Vector4(0.72*reach,0.034,0.228,0.162),
+			Vector4(reach,0,0.151,0.126),Vector4(reach+0.11,0,0,0)],skin)
 	if horse:
 		MeshKit._link(head,Vector3(-0.084,0.28,0),poll+Vector3(-0.11,0.06,0),0.13,0.079,DARK)
 		for j in 64:
@@ -222,28 +264,28 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 		for j in 19:
 			var root := poll+Vector3(0,0.211,0.062*sin(j))
 			MeshKit.strand(head,root,root+Vector3(0.2,0.11,0),poll+Vector3(0.212,0.07+0.059*sin(3.1*j),0.084*sin(j)),0.016,DARK)
-	MeshKit._part(head,poll,Vector3(0.226,0.245,0.169),skin,10)
+	if not pig and not sheep:
+		MeshKit._part(head,poll,Vector3(0.226,0.245,0.169),skin,10)
 	if kind=="goat":
 		MeshKit._link(head,nose,nose+Vector3(-0.04,-0.32,0),0.084,0.01,DARK)
 	if horse:
 		# Narrow star and blaze, tapering from forehead to nose.
 		MeshKit._part(head,poll+Vector3(0.199,0.081,0),Vector3(0.032,0.065,0.046),CREAM)
 		MeshKit._link(head,poll+Vector3(0.207,0.046,0),nose+Vector3(0.072,0.091,0),0.029,0.012,CREAM)
-	if kind=="pig":
-		MeshKit._part(head,nose+Vector3(0.064,0,0),Vector3(0.053,0.117,0.136),Color("e68786"))
-	var jaw := nose-poll
-	MeshKit.loft(head,poll,jaw.normalized(),[
-		Vector4(-0.12,0,0,0),Vector4(0,0,0.21,0.169),
-		Vector4(0.37*jaw.length(),-0.015,0.207,0.175),
-		Vector4(0.74*jaw.length(),0.004,0.152,0.122),
-		Vector4(jaw.length(),0,0.094,0.095),Vector4(jaw.length()+0.063,0,0,0)],skin)
+	if not pig and not sheep:
+		var jaw := nose-poll
+		MeshKit.loft(head,poll,jaw.normalized(),[
+			Vector4(-0.12,0,0,0),Vector4(0,0,0.21,0.169),
+			Vector4(0.37*jaw.length(),-0.015,0.207,0.175),
+			Vector4(0.74*jaw.length(),0.004,0.152,0.122),
+			Vector4(jaw.length(),0,0.094,0.095),Vector4(jaw.length()+0.063,0,0,0)],skin)
 	if pet:
 		MeshKit._part(head,nose,Vector3(0.178,0.141,0.194),CREAM)
 		MeshKit._part(head,nose+Vector3(0.155,0.062,0),Vector3(0.066,0.054,0.073),DARK)
 	elif kind=="cow":
 		MeshKit._part(head,nose,Vector3(0.158,0.122,0.159),Color("ce9285"))
-	else:
-		MeshKit._part(head,nose,Vector3(0.114,0.103,0.112),skin if kind=="pig" else Color("473538"),10)
+	elif not pig and not sheep:
+		MeshKit._part(head,nose,Vector3(0.114,0.103,0.112),Color("473538"),10)
 	for side in [-1,1]:
 		var ear := poll+Vector3(-0.04,0.14,side*0.084)
 		if broad: ear = poll+Vector3(-0.03,0.158,side*0.133)
@@ -251,18 +293,19 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 		if kind=="dog":
 			MeshKit._part(head,poll+Vector3(-0.07,0.022,side*0.2),Vector3(0.142,0.267,0.074),DARK)
 			height = -0.17
-		if kind=="pig": height=0.2
+		if pig: ear = poll+Vector3(-0.089,0.193,side*0.17)
+		if sheep: ear = poll+Vector3(-0.069,0.071,side*0.142)
 		if kind=="donkey": height=0.44
 		if kind=="rabbit": height=0.81
 		var tip := ear+Vector3(-0.14 if height>0.3 else 0.045,height,side*(0.09 if height>0 else 0.26))
+		if pig: tip = poll+Vector3(0.054,0.483,side*0.352)
+		if sheep: tip = poll+Vector3(-0.108,-0.044,side*0.459)
 		MeshKit.ear(head,ear-Vector3.UP*0.049,tip,skin)
 		if kind in ["cow","goat"]:
 			var horn := poll+Vector3(-0.04,0.17,side*0.09)
 			var joint := horn+Vector3(-0.072,0.18,side*0.14)
 			MeshKit._link(head,horn,joint,0.075,0.044,CREAM)
 			MeshKit._link(head,joint,joint+Vector3(-0.19,0.18,0) if kind=="goat" else joint+Vector3(0.1,0.1,side*0.18),0.044,0.003,CREAM)
-		if kind=="pig":
-			MeshKit._part(head,nose+Vector3(0.109,0.014,side*0.056),Vector3.ONE*0.026,DARK)
 		if horse or kind in ["cow","goat"]:
 			for j in 9:
 				var lip := nose+Vector3(0.11,-0.013-j*0.006,side*0.087)
@@ -271,6 +314,8 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 			for j in [-1,0,1]:
 				MeshKit._link(head,nose+Vector3(0.08,0,side*0.1),nose+Vector3(0.16,0.05*j,side*0.44),0.006,0.002,CREAM)
 		var eye := poll+(Vector3(0.159,0.034,side*0.164) if broad else Vector3(0.123,0.018,side*0.143))
+		if pig: eye = poll+Vector3(0.173,0.048,side*0.230)
+		if sheep: eye = poll+Vector3(0.130,0.012,side*0.157)
 		var out := Vector3(0.56 if broad else 0.33,0,side*0.83).normalized()
 		var iris := Color("ac934a") if kind=="cat" else Color("644126")
 		MeshKit._part(head,eye-out*0.009,Vector3(0.063,0.048,0.039),skin.darkened(0.2),8)
@@ -280,12 +325,13 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 		MeshKit._part(head,eye,Vector3(0.049,0.035,0.038),Color("19120e"),9)
 		MeshKit._part(head,eye+out*0.024,Vector3(0.03,0.027,0.022),iris)
 		var pupil := Vector3(0.009,0.022,0.01) if kind=="cat" else Vector3(0.024,0.013,0.014)
+		if sheep: pupil = Vector3(0.027,0.006,0.01)
 		MeshKit._part(head,eye+out*0.037,pupil,Color.MAGENTA if infected else Color("08070a"))
 		MeshKit._part(head,eye+out*0.049+Vector3(0.004,0.011,0),Vector3.ONE*0.006,Color.WHITE)
 		for j in 6:
 			var root := eye+Vector3(-0.036+j*0.012,0.027,side*0.017)
 			MeshKit.strand(head,root,root+out*0.02,root+out*0.025+Vector3(-0.015,0.009,0),0.002,DARK)
-		if not pet and kind!="pig":
+		if not pet and not pig and not sheep:
 			var nostril := Vector3(0.12,0.015,side*0.092) if kind=="cow" else Vector3(0.086,0.02,side*0.106)
 			MeshKit._part(head,nose+nostril,Vector3(0.041,0.026,0.029),DARK)
 	if kind=="cow":
@@ -294,6 +340,41 @@ func _animal(kind: String, spec: Array, infected := false, injury := -1):
 	_finish(head,neck)
 	var detail = preload("res://modules/foundry-west/animal_detail.gd").new()
 	detail.attach(pivot,1.5*float(spec[4]),"")
+
+
+# Domestic profiles use the existing neck pivot, coat and LOD recipes.
+func _farm_head(head: SurfaceTool, pig: bool, poll: Vector3, nose: Vector3, skin: Color, fur: Color):
+	var reach := poll.length()
+	MeshKit.loft(head,Vector3.ZERO,poll.normalized(),[
+		Vector4(-0.15,0,0,0),Vector4(0,0,0.37,0.30),
+		Vector4(0.48*reach,0,0.34,0.28),Vector4(0.84*reach,-0.02,0.255,0.226),
+		Vector4(reach+0.08,-0.03,0,0)],fur,16,2,not pig)
+	if pig:
+		# A fleshy jowl tapers into a short nasal bridge and a flat rooting disc.
+		MeshKit.loft(head,poll,Vector3.RIGHT,[
+			Vector4(-0.31,0,0,0),Vector4(-0.13,-0.03,0.32,0.304),
+			Vector4(0.045,-0.06,0.35,0.314),Vector4(0.18,-0.095,0.279,0.255),
+			Vector4(0.28,-0.124,0.192,0.183),Vector4(0.39,-0.11,0.153,0.151),
+			Vector4(0.43,-0.11,0,0)],skin,18,3)
+		MeshKit.loft(head,nose,Vector3.RIGHT,[
+			Vector4(-0.074,0,0,0),Vector4(-0.041,0,0.155,0.17),
+			Vector4(0.014,0,0.16,0.177),Vector4(0.043,0,0.138,0.15),
+			Vector4(0.052,0,0,0)],Color(Color("d87f7a"),0.85),16,2)
+		for side in [-1,1]:
+			MeshKit._part(head,nose+Vector3(0.046,0.013,side*0.073),Vector3(0.012,0.057,0.036),Color("492629"),7)
+			var corner := poll+Vector3(0.15,-0.218,side*0.225)
+			MeshKit._link(head,corner,nose+Vector3(-0.04,-0.148,side*0.094),0.011,0.007,Color("8c4d47"),6)
+	else:
+		# A long convex bridge, woolly poll and divided upper lip.
+		MeshKit.loft(head,poll,(nose-poll).normalized(),[
+			Vector4(-0.24,0,0,0),Vector4(-0.1,0,0.224,0.174),
+			Vector4(0.08,0.015,0.223,0.192),Vector4(0.235,0.016,0.175,0.15),
+			Vector4(0.395,0.015,0.121,0.109),Vector4(0.50,0,0,0)],skin,16,3)
+		MeshKit._part(head,poll+Vector3(-0.065,0.128,0),Vector3(0.226,0.146,0.211),fur,9)
+		for side in [-1,1]:
+			MeshKit._part(head,nose+Vector3(0,-0.028,side*0.047),Vector3(0.081,0.061,0.061),Color("b19783"))
+			MeshKit._part(head,nose+Vector3(0.044,0.038,side*0.035),Vector3(0.055,0.046,0.054),Color("483a38"))
+			MeshKit._part(head,nose+Vector3(0.081,0.049,side*0.051),Vector3(0.017,0.017,0.03),DARK,5)
 
 
 func _finish(s: SurfaceTool, parent: Node3D):
