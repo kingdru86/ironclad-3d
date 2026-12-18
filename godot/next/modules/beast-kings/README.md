@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.7.0
+# The Five Beast Kings • 0.8.0
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -15,7 +15,7 @@ The wolf's ears and ice rise above its shoulder. The serpent uses a 168 m curved
 
 ## Installation and review
 
-Keep the whole folder at `res://modules/beast-kings/` including the import settings and import script. The Ironclad client catalog lists `res://modules/beast-kings/manifest.json`. For a standalone Godot art review, import the project and open any GLB as an inherited scene. The editor hook enables vertex paint on all surfaces. Each model has hide and emissive surfaces with explicit LOD files. Open the provider version for the 2K relief and tone maps. Raw GLBs include vertex paint, emissive material, UVs and skinning.
+Keep the whole folder at `res://modules/beast-kings/` including the import settings and import script. The Ironclad client catalog lists `res://modules/beast-kings/manifest.json`. For a standalone Godot art review, import the project and open any GLB as an inherited scene. The Godot editor import hook and runtime provider use the same hide material settings and external 2K textures. Keep the whole module together when inspecting it. Raw GLBs include vertex paint, emissive material, UVs and skinning.
 
 In Ironclad, request the enabled provider with capability `beast_king_models` and call `create_model("roc")` or another key above. The caller owns the returned instance and releases it with its scene. No meshes load at module enable. Unknown keys and disabled providers return null. Disable through the module manager or remove the catalog entry and pack together at a restart boundary.
 
@@ -25,12 +25,12 @@ These are visual studies only. They do not add collision, AI, drops, quests or l
 
 | Rest pose | LOD0 triangles | Joints |
 |---|---:|---:|
-| Bear | 199,982 | 150 |
-| Reared Bear | 199,968 | 150 |
-| Wolf | 199,986 | 150 |
-| Komodo | 199,988 | 180 |
-| Roc | 199,988 | 250 |
-| Serpent | 199,986 | 300 |
+| Bear | 199,960 | 150 |
+| Reared Bear | 199,992 | 150 |
+| Wolf | 199,994 | 150 |
+| Komodo | 199,994 | 180 |
+| Roc | 199,996 | 250 |
+| Serpent | 199,980 | 300 |
 
 Each LOD uses four skin influences per vertex. Articulated chains include the spine, jaws, limbs and species-specific tail, wings or coils. Secondary controls follow the nearest primary driver. The breathing test covers small displacements only. Large motion such as a dive or uncoiling needs a separate skinning review.
 
@@ -58,7 +58,7 @@ Keep `res://scripts/mesh_detail.gd` and `res://scripts/mesh_budgets.json` with t
 
 ### Facial anatomy and materials
 
-Each tier now has three surfaces. Plain vertex paint uses textured hide, a leading `!` in the generator marks luminous veins and irises, and `@` selects low-roughness non-emissive enamel for moist tissue, teeth and beaks. This adds one draw per visible King per material pass. Keep the ordering stable when regenerating. At long range the simplifier retains a representative of each surface while omitting small details. The Kings have contoured lids, pupil shapes and layered brows. Mammal whiskers grow from short-haired muzzle pads. The two reptiles have overlapping labial scales and uneven tooth lengths.
+Each tier now has three surfaces. Plain vertex paint uses textured hide, a leading `!` in the generator marks luminous veins and irises, and `@` selects low-roughness non-emissive enamel for moist tissue, teeth and beaks. This adds one draw per visible King per material pass. Keep the ordering stable when regenerating. At long range the simplifier retains a representative of each surface while omitting small details. The Kings have contoured lids, pupil shapes and layered brows. Mammal whiskers grow from short-haired muzzle pads. The serpent has overlapping labial plates. The monitor has a continuous upper lip and short recurved teeth.
 
 ### Anatomy and rest motion in 0.5.0
 
@@ -74,4 +74,12 @@ The shared King target is 200,000 triangles, with the other tiers unchanged. The
 
 ### Surface maps in 0.7.0
 
-The existing 3 m repeat uses 2048-square tone, OpenGL normal and roughness maps. The bear and wolf share a crossed undercoat with reflective guard tips. The Roc uses curved barbs, a raised shaft and split vane edges. The Komodo and Serpent share overlapping shields with a raised lip and keel. The procedural generator wraps both the spatial warp and staggered rows. Run tools/king_materials.py from the repository root, reimport in Godot, then run the module tests above. The new maps leave the rig, scales in metres and mesh tiers unchanged.
+The original 3 m repeat used 2048-square tone, OpenGL normal and roughness maps. The bear and wolf share a crossed undercoat with reflective guard tips. The Roc uses curved barbs, a raised shaft and split vane edges. The Komodo and Serpent share overlapping shields with a raised lip and keel. The procedural generator wraps both the spatial warp and staggered rows. Run tools/king_materials.py from the repository root, reimport in Godot, then run the module tests above. The new maps leave the rig, scales in metres and mesh tiers unchanged.
+
+### Hide, groom and silhouette in 0.8.0
+
+The Elder Komodo has a continuous monitor skull and lip, hooded eyes, an ear opening, loose neck folds, a forked tongue and low basalt scutes with ember seams. The axial skin weights account for the distance from the spine to the outer skin. The Dire Wolf has a continuous collar and muzzle, curved ears and narrower guard locks. The groom follows the surface tangent and blends the lighting normals along each lock. The ice crystals are separate from the mane.
+
+All five Kings use three shared 2048-square material families with mipmaps. Staggered, irregular scale cells replace the rigid shield grid. Directional hair groups and feather barbs have separate pigment and roughness. The generator follows surface distance over curved sections. Nominal repeat lengths are 10.5 m on the Komodo, 7 m on the serpent, 7.2 m on the wolf, 7.8 m on bears and 6.5 m on the Roc. Circumferential repeats round to whole tiles. Polished enamel remains a separate surface. The optional module, authored triangle limits, texture count, rig sizes and mobile tier policy are unchanged.
+
+After regeneration, let Godot finish importing before reviewing the models. Use test.gd to compare imported and runtime finishes on each of the five tiers. Use render_test.gd for breathing and tier transitions. Inspect the snout and jaw, the profile at tier 1 and the distant silhouette at tier 3 under the same lighting. An external GLB viewer displays vertex paint without the Godot texture bindings.

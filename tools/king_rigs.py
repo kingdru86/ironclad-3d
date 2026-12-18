@@ -24,6 +24,7 @@ class Rig:
         self.names, self.points, self.parents = [], [], []
         self.flex = {}
         self.snake = name == 'WorldSerpent'
+        self.monitor = name == 'ElderKomodo'
         reared = name == 'GreatBearReared'
         if self.snake:
             spine = parts[0][0].reshape(-1, 20, 3).mean(1)
@@ -123,6 +124,23 @@ class Rig:
 
     def weights(self, vertices):
         dist, indices = self.tree.query(vertices,k=5)
+        if self.monitor:
+            # The loose hide sits far above the central joints. Include the
+            # closest axial driver in the thorax blend under the dorsal plates.
+            axial = np.arange(19)  # spine and base of the tail
+            mask = (vertices[:,0]>-10)&(vertices[:,0]<14)&(abs(vertices[:,2])<3.5)
+            d,j = cKDTree(self.points[axial]).query(vertices[mask])
+            d *= .56
+            chosen = indices[mask]
+            scores = dist[mask]
+            same = chosen==j[:,None]
+            scores[same] *= .56
+            absent = ~same.any(axis=1)
+            scores[absent,-1] = np.minimum(d[absent],scores[absent,-1])
+            chosen[absent,-1] = np.where(d[absent]<dist[mask][absent,-1],j[absent],chosen[absent,-1])
+            order = scores.argsort(axis=1)
+            indices[mask] = np.take_along_axis(chosen,order,axis=1)
+            dist[mask] = np.take_along_axis(scores,order,axis=1)
         w = np.maximum(0,1-dist[:,:4]/np.maximum(dist[:,4:],1e-8))**2
         w[:,0]+=1e-5
         return indices[:,:4], w / w.sum(axis=1,keepdims=True)

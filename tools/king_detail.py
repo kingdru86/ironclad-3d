@@ -39,7 +39,7 @@ def budgets(parts, target):
     return shape
 
 
-def refine(part, shape):
+def refine(part, shape, repeat_m=3):
     v, _, rgb, hot, sides = part
     rows, cols = shape
     src = v.reshape(-1,sides,3)
@@ -52,11 +52,13 @@ def refine(part, shape):
                          for ch in padded.transpose(2,0,1)],axis=-1)
     xyz = sample(src)
     col = np.clip(sample(color),0,1)
-    center = xyz.mean(1)
-    arc = np.r_[0,np.cumsum(np.linalg.norm(np.diff(center,axis=0),axis=1))]
+    # Follow surface distance around a rounded snout instead of squashing
+    # the last several rings into the length of their centre line.
+    travel = np.linalg.norm(np.diff(xyz,axis=0),axis=-1).mean(1)
+    arc = np.r_[0,np.cumsum(travel)]
     perimeter = np.linalg.norm(xyz-np.roll(xyz,1,axis=1),axis=2).sum(1).max()
-    repeats = max(1,round(perimeter/3))
-    uv = np.stack([a/sides*repeats, np.broadcast_to(arc[:,None]/3,t.shape)],-1)
+    repeats = max(1,round(perimeter/repeat_m))
+    uv = np.stack([a/sides*repeats, np.broadcast_to(arc[:,None]/repeat_m,t.shape)],-1)
     idx = np.arange(rows*cols).reshape(rows,cols)
     i,j=idx[:-1].ravel(),np.roll(idx[:-1],-1,axis=1).ravel()
     faces=[np.c_[i,j,i+cols],np.c_[j,j+cols,i+cols]]
@@ -65,9 +67,9 @@ def refine(part, shape):
     return xyz.reshape(-1,3),np.vstack(faces),col.reshape(-1,3),hot,uv.reshape(-1,2),cols
 
 
-def groom(part, seed, count, bird):
-    # Tapered four-sided locks planted on the actual skin. Flow toward the
-    # tail and down the cheeks, with an outward curve near the tips.
+def groom(part, seed, count, species):
+    # Use the same five triangles per lock. Finer tips follow the coat
+    # tangent and disperse into the underlying texture at their roots.
     v, f, color, _, _, _ = part
     rand=np.random.default_rng(seed)
     a,b,c=v[f].transpose(1,0,2)
@@ -78,19 +80,31 @@ def groom(part, seed, count, bird):
     root=(v[f[pick]]*q[:,:,None]).sum(1)
     shade=(color[f[pick]]*q[:,:,None]).sum(1)
     n=normal[pick]/area[pick,None]
-    flow=np.array([-.72,-1.,0.])+rand.normal(0,.16,n.shape)
+    x,y,z=root.T
+    bird=species=='Roc'
+    wolf=species=='DireWolf'
+    # Less downward flow along the spine. Guard hairs fan outward on the cheeks.
+    flow=np.tile([-.85,-.96,0.],(count,1))
+    length=rand.uniform(.52,1.42,(count,1))
+    if wolf:
+        collar=np.exp(-((x-10)/5.0)**2-((y-19)/6.4)**2)
+        flow[:,0]=-1.05+.64*(y<13)
+        flow[:,1]=-.38-.72*(y<15)-.26*collar
+        flow[:,2]=.22*np.sign(z)*collar
+        length[:,0]*=(.62+.63*collar)*np.clip((20-x)/5,.12,1)
+    flow+=rand.normal(0,.12,n.shape)
     side=np.cross(n,flow)
     side/=np.maximum(np.linalg.norm(side,axis=1,keepdims=True),1e-8)
     d=np.cross(side,n)
-    length=rand.uniform(.56,1.7,(count,1))*(1.25 if bird else 1.)
-    radius=length*(.23 if bird else .13)
-    base=root-.08*n
-    mid=root+(.54*d+.22*n)*length
-    tip=root+(d+.32*n)*length
-    pts=np.stack([base-side*radius,base+side*radius,mid-side*radius*.68,
-                  mid+side*radius*.68,tip,mid+n*radius*.45],axis=1)
+    radius=length*(.21 if bird else .065)
+    base=root-.034*n
+    mid=root+(.49*d+.113*n)*length
+    tip=root+(d+.155*n)*length
+    pts=np.stack([base-side*radius,base+side*radius,mid-side*radius*.54,
+                  mid+side*radius*.54,tip,mid+n*radius*.17],axis=1)
     tri=np.array([[0,1,5],[1,3,5],[3,4,5],[4,2,5],[2,0,5]])
     tri=tri[None,:,:]+np.arange(count)[:,None,None]*6
-    col=shade[:,None,:]*np.array([.63,.65,1.,1.12,1.48,1.24])[None,:,None]
-    uv=np.tile([[0,0],[.1,0],[0,.3],[.1,.3],[.05,.6],[.05,.3]],(count,1))
+    col=shade[:,None,:]*np.array([.86,.91,.98,1.03,1.18,1.07])[None,:,None]
+    uv=np.array([[0,0],[.032,0],[.007,.13],[.025,.13],[.016,.27],[.016,.13]])
+    uv=(uv[None]+rand.random((count,1,2))).reshape(-1,2)
     return pts.reshape(-1,3),tri.reshape(-1,3)[:,::-1],col.reshape(-1,3).clip(0,1),False,uv,0

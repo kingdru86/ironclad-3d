@@ -89,6 +89,17 @@ func run():
 			if tier==0: check(active.size()==expected,key+" all joints weighted")
 			check(active.has(anchor),key+" skinned muscle driver "+str(tier))
 			var skin := part.get_active_material(0) as StandardMaterial3D
+			var imported := part.mesh.surface_get_material(0) as StandardMaterial3D
+			var family := "scale" if key in ["elder_komodo","world_serpent"] else ("plume" if key=="roc" else "pelt")
+			var path := "res://modules/beast-kings/"+family
+			check(skin.albedo_texture.resource_path==path+"_tone.png",key+" pigment")
+			check(skin.normal_texture.resource_path==path+"_normal.png",key+" relief source")
+			check(skin.roughness_texture.resource_path==path+"_rough.png",key+" roughness source")
+			check(skin.metallic_specular<=0.22 and skin.roughness==1.0,key+" dry hide")
+			check(imported.albedo_texture==skin.albedo_texture and imported.normal_texture==skin.normal_texture
+				and imported.roughness_texture==skin.roughness_texture and imported.normal_enabled
+				and is_equal_approx(imported.normal_scale,skin.normal_scale)
+				and is_equal_approx(imported.metallic_specular,skin.metallic_specular),key+" imported and runtime materials")
 			check(skin.roughness_texture!=skin.albedo_texture,key+" independent roughness")
 			for map in [skin.albedo_texture,skin.normal_texture,skin.roughness_texture]:
 				check(map!=null and map.get_size()==Vector2(2048,2048),key+" 2K maps")

@@ -19,12 +19,16 @@ def unit(v):
     return v / np.maximum(1e-10, np.linalg.norm(v, axis=-1, keepdims=True))
 
 
-def sweep(rows, color, n=10, steps=2, axis=(0, 0, 1), grain=.06):
+def sweep(rows, color, n=10, steps=2, axis=(0, 0, 1), grain=.06, skull=False):
     """Sections along a curved spine, with independent depth and breadth."""
     raw = A([(*r, r[-1]) if len(r) == 4 else r for r in rows], float)
     v = PchipInterpolator(np.arange(len(raw)), raw)(np.linspace(0, len(raw)-1, (len(raw)-1)*steps+1))
     path = v[:, :3]
     tangent = unit(np.gradient(path, axis=0))
+    if skull:
+        # A steep stop before the nasal bridge would fold tangent-aligned
+        # rings back into the forehead. Slice skulls in coronal planes.
+        tangent[:] = (1,0,0)
     if np.max(abs(tangent @ A(axis))) > .995:
         axis = np.eye(3)[np.argmin(np.max(abs(tangent), axis=0))]
     u = unit(np.cross(axis, tangent))
@@ -64,7 +68,10 @@ def save(name, height=None, length=None, span=None, shoulder=None):
     for level, target in enumerate(tiers):
         locks = [9600,1800,470,0,0][level] if name not in ['WorldSerpent','ElderKomodo'] else 0
         shapes = budgets(parts,target-locks*5)
-        refined = [refine(part,shape) for part,shape in zip(parts,shapes) if shape[0]]
+        # Keep the tile large enough for the monitor's granules and the
+        # mammal undercoat to survive at third-person camera distances.
+        repeat = {'ElderKomodo':10.5,'DireWolf':7.2,'WorldSerpent':7.0,'Roc':6.5}.get(name,7.8)
+        refined = [refine(part,shape,repeat) for part,shape in zip(parts,shapes) if shape[0]]
         if locks:
             main = [i for i,part in enumerate(parts) if part[4]>=13 and not part[3]
                     and np.ptp(part[0],axis=0).max()>6]
@@ -72,7 +79,7 @@ def save(name, height=None, length=None, span=None, shoulder=None):
             per_patch, remainder = divmod(locks,len(main))
             for rank,i in enumerate(main):
                 count = per_patch + int(level==0 and rank<remainder)
-                refined.append(groom(refined[lookup[i]],i+24,count,name=='Roc'))
+                refined.append(groom(refined[lookup[i]],i+24,count,name))
         if level==0:
             pts = np.concatenate([p[0] for p in refined])
             scale = np.ones(3)
@@ -141,6 +148,7 @@ def export(name,level,geometry,rig,floor,scale,target):
     used = set()
     for glow in range(3):
         vertices, faces, colors, tex = [], [], [], []
+        tufts = []
         offset = 0
         for points, tris, col, hot, uv, sides in geometry:
             if hot != glow:
@@ -154,6 +162,14 @@ def export(name,level,geometry,rig,floor,scale,target):
                 uv = np.vstack([uv,uv[seam]+[round(uv[:,0].max()*sides/(sides-1)),0]])
                 points = np.vstack([points,points[seam]])
                 col = np.vstack([col,col[seam]])
+            else:
+                # Smooth each tapered lock in the same direction
+                # as the underlying pelt. Never faceted like a crystal.
+                locks = points.reshape(-1,6,3)
+                side = locks[:,1]-locks[:,0]
+                direction = locks[:,4]-locks[:,5]
+                n = unit(np.cross(direction,side)/scale)
+                tufts.append((offset,np.repeat(n,6,axis=0)))
             tex.append(uv)
             vertices.append((points-[0, floor, 0])*scale)
             colors.append(col)
@@ -175,9 +191,11 @@ def export(name,level,geometry,rig,floor,scale,target):
         np.add.at(merged,inverse,normals)
         normals = merged[inverse]
         normals[np.linalg.norm(normals,axis=1)<1e-8]=[0,1,0]
+        for start, normal in tufts:
+            normals[start:start+len(normal)] = normal
         rgb = np.vstack(colors)
         material = dict(name=['Hide', 'Veins', 'Enamel'][glow],
-                        pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=[.78, .32, .24][glow]))
+                        pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=[.90, .52, .24][glow]))
         if glow == 1:
             material['emissiveFactor'] = (rgb.mean(0)*.86).tolist()
         doc['materials'].append(material)
@@ -236,8 +254,8 @@ def mammal(wolf=False, upright=False):
                (5, 16.5, 0, 7.4, 6), (10, 17, 0, 5.7), (13, 19, 0, 3)], fur, 22, 4)
     shoulder = max(p[1] for p in parts[0][0])
     if wolf:
-        sweep([(-13, 18, 0, 1.2), (-18, 16, 0, 2.3), (-21, 10, 1, 2.7), (-24, 7, 2, 2),
-               (-28, 6, 3, .06)], '3b566b/d6f4ff', 12, 3)
+        sweep([(-13,18,0,1.2),(-18,16,0,2.3),(-21,10,1,2.7),(-24,7,2,1.91),
+               (-28,6,3,.06)],'3b566b/c3dce8',17,4)
     for s in [-1, 1]:
         r = 2.4 if wolf else 3.25
         z = s*(4.6 if wolf else 5.2)
@@ -258,44 +276,10 @@ def mammal(wolf=False, upright=False):
                    (7,16,z,r*1.53,r*1.17),(5.6,12,z,r*1.03,r*.81),
                    (6,10,z,r*.87),(x,5.4,z,r*.48),(x,4,z,r*.55), (x, 2, z, r*.7)], fur, 14, 3)
             paw(x+.5, 2, z, r*.84, fur, 5 if not wolf else 4)
-    x, y = (2, 45) if upright else (14, 21)
-    oval(x-4, y-2, 0, 8, 7.6, 6.6, fur, 18)
-    oval(x-.6, y-4.4, 0, 5.5, 5.4, 4.6, bib, 14)
-    for s in [-1, 1]:
-        for j in range(5):
-            for k in range(5):
-                origin = A([x-7+j*1.8, y+2-k*1.75, s*(5.8-.18*(j-2)**2-.21*(k-2)**2)])
-                spike(origin, origin+[-3.7+rng.random(), -2.6-k*.26+sin(j*5+k), s*(1.54+.37*cos(j+k))], 1.25, mane, bend=(0,-.23,s*.56), flat=.65)
-    oval(x, y, 0, 5.8, 5.1, 5, fur, 18)
-    sn = 10 if wolf else 8.2
-    sweep([(x+2, y, 0, 3, 3.9), (x+5, y-.9, 0, 2.3, 3),
-           (x+sn, y-1.2, 0, 1.45, 2.1)], bib, 12, 3)
-    sweep([(x+sn-.87,y-.6,0,.82,1.6),(x+sn+.13,y-.68,0,1.04,1.93),
-           (x+sn+.89,y-.87,0,.81,1.32),(x+sn+1.13,y-.98,0,.44,.5)], '@33323a/18151b', 16, 3, grain=.018)
-    oval(x+5, y-3, 0, sn*.45, 1.1, 2.35, '30161c')
-    oval(x+5, y-4, 0, sn*.45, .94, 2.45, fur)
-    for s in [-1, 1]:
-        oval(x+sn+.79,y-.68,s*1.13,.24,.31,.57,'@070507',12)
-        oval(x+sn-1.6,y-1.58,s*1.48,1.94,1.16,1.11,bib,12)
-        for i in range(7):
-            a = x+sn-1.55+.54*sin(i*2.4)
-            h = y-1.92+.12*i
-            sweep([(a,h,2.38*s,.061),(a+.33,h+.06,2.9*s,.037),
-                   (a-.35*i,h-.15-.12*i,(3.6+.15*i)*s,.008)],'645345/efe0ca',5)
-        if wolf:
-            spike((x+.15,y+4,s*3.5),(x-1.75,y+8.4,s*4.72),1.35,'33252b/936f6b',flat=.62,n=9)
-            spike((x-1, y+3, s*3), (x-2, y+9, s*4.8), 2.35, '354656/799ab8', flat=.68, n=10)
-        else:
-            oval(x-1, y+4, s*3.7, 1.5, 1.8, 1.6, '4a3126')
-            oval(x+.13,y+4.23,s*3.8,.46,1.23,1.09,'392325/24191b')
-        oval(x+4, y+.85, s*3.37, 1.2, .92, .79, dark)
-        eye(x+4.6, y+.86, 3.79, s, glow)
-        sweep([(x+5.3,y+1.2,s*2.7,.23),(x+4,y+1.68,s*3.63,.67),
-               (x+2,y+2.04,s*4.4,.54),(x-.7,y+1.85,s*5.12,.14)],mane,11)
-        sweep([(x+2,y-2.37,s*2.97,.17),(x+5,y-2.49,s*2.35,.32),
-               (x+sn-1,y-2.5,s*2.02,.21),(x+sn,y-2.12,s*1.38,.08)],'@1b1012/372024',9)
-        for k in range(4):
-            spike((x+sn-1-k, y-2, s*2), (x+sn-1.3-k, y-(4 if k==0 else 3), s*2), .43, ivory)
+    if wolf:
+        wolf_head()
+    else:
+        bear_head(upright,fur,bib,mane,glow)
     # Tectonic outcrops and ice blades overlap the spine and shoulders.
     for j in range(8):
         for s in [-1, 0, 1]:
@@ -307,8 +291,8 @@ def mammal(wolf=False, upright=False):
                 tip = [-3, 3+j*.8, s*1.6]
             if wolf:
                 tip = A(tip)*rng.uniform(.58, 1.12)
-                spike(base, base+tip, 1.65, '28475c/95eaff', flat=.56)
-                spike(base+[0, 0, .65], base+tip, .29, glow)
+                spike(base, base+tip, 1.22, '28475c/95eaff', flat=.46)
+                spike(base+[0, 0, .48 if s>=0 else -.48], base+tip, .155, glow)
             else:
                 base[0] += rng.uniform(-.84, .84)
                 base[1] += rng.uniform(-1, 1)
@@ -327,10 +311,106 @@ def mammal(wolf=False, upright=False):
         save('GreatBearReared' if upright else 'GreatBear', 55 if upright else 30)
 
 
-def reptile_head(x, y, scale, snake):
+def wolf_head():
+    # Collar, cranial vault, stop, nasal bridge and whisker pads. The
+    # taper is continuous across the face, without a seam at the muzzle.
+    sweep([(3,17,0,4.9,4.35),(6,18.4,0,6.78,5.84),(9,19.68,0,7.26,6.38),
+           (12,20.2,0,6.1,5.64),(15,20.92,0,4.65,4.69),(17.6,20.9,0,3.53,3.98),
+           (19.0,20.32,0,2.48,3.16),(21.0,20.09,0,2.06,2.73),
+           (23.15,19.86,0,1.7,2.37),(24.21,19.82,0,1.26,1.84),(24.73,19.8,0,.51,.73)],
+          '4b677d/8499ac',32,5,grain=.015,skull=True)
+    v,_,col,_,_=parts[-1]
+    x,y,z=v.T
+    # Taper the mane into a pale bib. A charcoal cap flows into the bridge.
+    t=np.clip((20.4-y+.9*np.cos(.91*x)+.32*np.sin(x*2.4+z))*.44,0,1)
+    mask=np.exp(-((x-18.32)/1.78)**2-((y-21.42)/1.47)**2)
+    pale=np.clip(.5+.45*np.tanh(x-18)+t*.57,0,1)
+    frost=np.clip((1.9-abs(y-19.4))*.45,0,1)*np.clip(x-18,0,1)
+    col[:]=col*(1-.48*mask[:,None])*(1-.36*np.clip((y-21)/4,0,1)[:,None])
+    col[:]+=np.array([.47,.50,.49])*(t*pale+.24*frost)[:,None]
+    # Underjaw curves back up into the neck behind the lip.
+    sweep([(12,17.2,0,2.28,2.9),(15.8,17.46,0,1.67,3.36),
+           (19,17.42,0,1.22,2.52),(22.2,17.23,0,.83,1.87),
+           (23.95,17.4,0,.44,1.26),(24.28,17.55,0,.17,.42)],'98afbe/d6dadd',16,3)
+    sweep([(15.6,18.36,0,.45,2.6),(18,18.47,0,.77,2.76),
+           (21.6,18.1,0,.58,2.09),(23.77,18.13,0,.39,1.56),
+           (24.25,18.4,0,.15,.45)],'221e29/241a21',14,3)
+    sweep([(22.96,20.48,0,.55,1.37),(23.75,20.61,0,1.04,1.94),
+           (24.52,20.52,0,1.03,1.72),(25.04,20.3,0,.68,1.27),
+           (25.2,20,0,.23,.67)],'@393c45/141720',18,3,grain=.027)
+    for s in [-1,1]:
+        # Ear shell and recessed warmer inner ear.
+        sweep([(12.9,23.66,3.11*s,1.91,2.12),(12.42,25.43,3.59*s,1.44,1.84),
+               (11.91,27.4,4.14*s,.85,1.23),(11.58,29.45,4.7*s,.36,.57),
+               (11.56,30.1,4.9*s,.054,.10)],'59768c/253545',16,3,grain=.024)
+        sweep([(14.18,24.39,3.79*s,.37,1.07),(13.64,25.75,3.9*s,.30,1.24),
+               (12.47,27.8,4.34*s,.21,.69),(11.92,29.28,4.7*s,.038,.12)],'6a5861/282434',11,3)
+        # Place a narrow socket and curved lids along the sloping temple.
+        sweep([(16.37,22.1,4.1*s,.16),(17.78,21.70,3.74*s,.67,.34),
+               (18.66,21.3,3.42*s,.49,.24),(19.42,20.5,2.86*s,.07)],'263542/1e2632',12)
+        oval(18.08,21.64,4.00*s,.62,.43,.41,'!54e6fc',13)
+        oval(18.3,21.61,4.31*s,.202,.315,.123,'@08101a',11)
+        oval(18.5,21.74,4.4*s,.059,.071,.048,'@ebfeff',8)
+        for sign in [-1,1]:
+            sweep([(17.28,21.84,4.02*s,.056),(17.89,21.71+sign*.41,4.23*s,.115),
+                   (18.42,21.58+sign*.38,4.19*s,.109),(18.78,21.31,3.73*s,.062)],
+                  '233444/162433',9)
+        sweep([(15.2,22.44,s*4.25,.25),(16.87,22.68,s*4.03,.52,.42),
+               (18.14,22.32,s*3.77,.3,.28),(19.4,21.74,s*2.83,.042)],
+              '71899a/b4cad6',11,3)
+        oval(24.82,20.56,s*1.21,.29,.29,.32,'@070a0d',11)
+        sweep([(16.45,18.98,s*3.28,.087),(18.3,18.62,s*2.91,.154),
+               (20.28,18.42,s*2.21,.132),(22.96,18.27,s*1.78,.11),
+               (24.01,18.35,s*1,.044)],'201b1f/30212a',8)
+        spike((22.1,18.77,s*1.88),(21.92,17.04,s*1.91),.314,ivory,(.12,0,0))
+        for k in range(8):
+            a=21.08+1.6*((k*.37)%1)
+            h=19.28+.31*sin(k*2.17)
+            sweep([(a,h,2.05*s,.019),(a+.18,h+.06,(2.9+.11*cos(k))*s,.013),
+                   (a-1.8+.17*k,h-.19-.091*k,(4.31+.41*sin(k))*s,.004)],'675b53/bdb6a2',5)
+
+
+def bear_head(upright,fur,bib,mane,glow):
+    x, y = (2, 45) if upright else (14, 21)
+    oval(x-4, y-2, 0, 8, 7.6, 6.6, fur, 18)
+    oval(x-.6, y-4.4, 0, 5.5, 5.4, 4.6, bib, 14)
+    for s in [-1, 1]:
+        for j in range(5):
+            for k in range(5):
+                origin = A([x-7+j*1.8, y+2-k*1.75, s*(5.8-.18*(j-2)**2-.21*(k-2)**2)])
+                spike(origin, origin+[-2.1+rng.random(), -1.87-k*.18+sin(j*5+k), s*(.67+.21*cos(j+k))], .58, mane, bend=(0,-.23,s*.56), flat=.65)
+    oval(x, y, 0, 5.8, 5.1, 5, fur, 18)
+    sn = 8.2
+    sweep([(x+2, y, 0, 3, 3.9), (x+5, y-.9, 0, 2.3, 3),
+           (x+sn, y-1.2, 0, 1.45, 2.1)], bib, 12, 3)
+    sweep([(x+sn-.87,y-.6,0,.82,1.6),(x+sn+.13,y-.68,0,1.04,1.93),
+           (x+sn+.89,y-.87,0,.81,1.32),(x+sn+1.13,y-.98,0,.44,.5)], '@33323a/18151b', 16, 3, grain=.018)
+    oval(x+5, y-3, 0, sn*.45, 1.1, 2.35, '30161c')
+    oval(x+5, y-4, 0, sn*.45, .94, 2.45, fur)
+    for s in [-1, 1]:
+        oval(x+sn+.79,y-.68,s*1.13,.24,.31,.57,'@070507',12)
+        oval(x+sn-1.6,y-1.58,s*1.48,1.94,1.16,1.11,bib,12)
+        for i in range(7):
+            a = x+sn-1.55+.54*sin(i*2.4)
+            h = y-1.92+.12*i
+            sweep([(a,h,2.38*s,.061),(a+.33,h+.06,2.9*s,.037),
+                   (a-.35*i,h-.15-.12*i,(3.6+.15*i)*s,.008)],'645345/efe0ca',5)
+        oval(x-1, y+4, s*3.7, 1.5, 1.8, 1.6, '4a3126')
+        oval(x+.13,y+4.23,s*3.8,.46,1.23,1.09,'392325/24191b')
+        oval(x+4, y+.85, s*3.37, 1.2, .92, .79, dark)
+        eye(x+4.6, y+.86, 3.79, s, glow)
+        sweep([(x+5.3,y+1.2,s*2.7,.23),(x+4,y+1.68,s*3.63,.67),
+               (x+2,y+2.04,s*4.4,.54),(x-.7,y+1.85,s*5.12,.14)],mane,11)
+        sweep([(x+2,y-2.37,s*2.97,.17),(x+5,y-2.49,s*2.35,.32),
+               (x+sn-1,y-2.5,s*2.02,.21),(x+sn,y-2.12,s*1.38,.08)],'@1b1012/372024',9)
+        for k in range(4):
+            spike((x+sn-1-k, y-2, s*2), (x+sn-1.3-k, y-(4 if k==0 else 3), s*2), .43, ivory)
+
+
+def serpent_head(x, y, scale):
     start = len(parts)
-    skin = '174053/28867c' if snake else '342934/664238'
-    glow = '!25ffef' if snake else '!ff7f15'
+    skin = '174053/28867c'
+    glow = '!25ffef'
     sweep([(-5, 0, 0, 2.8), (-2, .5, 0, 3, 4.5), (2, .7, 0, 2.45, 4),
            (6, .45, 0, 1.6, 2.7), (7, .3, 0, .8, 2)], skin, 18, 3)
     oval(1.8, -1, 0, 5, .68, 3.16, '301527')
@@ -345,30 +425,90 @@ def reptile_head(x, y, scale, snake):
         for i in range(9):
             a = 5.9-i*.87
             z = (3.77-max(0, a-1)*.27)*s
-            plate = ('28637a/52b49f' if snake else '5c3933/975638')
+            plate = '28637a/52b49f'
             oval(a,.04+.08*sin(i),z,.56,.52,.38,plate,8)
             oval(a-.3,-1.49,z*.83,.48,.42,.33,skin,8)
             if i < 7:
-                length = 2.63 if i==1 and snake else 1.03+.28*sin(i*2)
+                length = 2.63 if i==1 else 1.03+.28*sin(i*2)
                 spike((a,-.28,z),(a-.35,-.28-length,z*.94),.32,ivory,(.12,0,0),n=9)
-        if snake:
-            for i in range(4):
-                spike((-2, 2-i, 3*s), (-10+i, 7-i*2.7, s*7), 1.27, '15465f/73d7bc')
-        else:
-            spike((5, -1.18, 0), (11, -2, s), .24, '891b30', (0, -.7, 0))
+        for i in range(4):
+            spike((-2, 2-i, 3*s), (-10+i, 7-i*2.7, s*7), 1.27, '15465f/73d7bc')
     for v, *_ in parts[start:]:
         v[:] = v*scale+[x, y, 0]
 
 
+def monitor_head():
+    # Swept brow, flat crown, deep jaw hinge and blunt, narrowing snout.
+    # The eyelids and lips are separate contours so that the jaw can flex.
+    skin='645441/9b805d'
+    sweep([(13,8.55,0,2.35,2.6),(16,9.2,0,3.22,3.69),(18,9.57,0,2.91,3.84),
+           (20,9.71,0,2.44,3.51),(22,9.44,0,1.87,2.9),(24.5,9.22,0,1.55,2.42),
+           (25.8,9.06,0,1.18,1.89),(26.36,8.96,0,.77,1.07),
+           (26.57,8.92,0,.28,.22)],skin,28,4,grain=.018,skull=True)
+    v,_,pigment,_,_=parts[-1]
+    x,y,z=v.T
+    y-=.33*np.maximum(y-11,0)
+    # Flatten the maxilla below the eye, expanding the cheek into the
+    # lip. Keep the jaw hinge and folds continuous with the surrounding skin.
+    lip=np.clip((9.7-y)*.72,0,1)*np.clip((x-16)*.45,0,1)
+    z*=1+.21*lip
+    y+=lip*(np.maximum(7.77-y,0)+.07*np.cos(x*2.04))
+    pigment*=1+.32*lip[:,None]
+    pigment*=1+.15*np.sin(x*1.52+y*2.45+np.cos(z*4))[:,None]
+
+    sweep([(15,7.65,0,1.27,2.74),(18,7.5,0,.82,3.27),(21,7.55,0,.60,2.77),
+           (24.4,7.55,0,.42,1.98),(26,7.64,0,.24,1.24),(26.41,7.82,0,.08,.25)],
+          '271a1b/321f1c',20,3)
+    sweep([(14,7.45,0,1.48,2.42),(17.6,7.11,0,1.57,3.46),(20,7.06,0,1.22,3.24),
+           (22,7.03,0,.87,2.71),(24.3,6.97,0,.68,2.12),(25.75,7.21,0,.41,1.32),
+           (26.1,7.31,0,.21,.39)],'776449/baa078',22,4,grain=.021)
+    for s in [-1,1]:
+        # Dark ear canal, a recessed amber iris, and hooded orbital ridges.
+        oval(16.86,9.62,s*3.68,.38,.5,.12,'241d19',10)
+        oval(20.86,10.47,s*2.96,.91,.56,.43,'2d241f',14)
+        oval(21.07,10.51,s*3.17,.51,.375,.32,'!e98d27',14)
+        oval(21.21,10.50,s*3.422,.205,.241,.113,'@110e0b',10)
+        oval(21.34,10.59,s*3.503,.055,.05,.047,'@fff7ce',8)
+        for lid in [-1,1]:
+            sweep([(19.95,10.43,s*3.37,.045),(20.62,10.49+lid*.34,s*3.39,.122),
+                   (21.23,10.49+lid*.37,s*3.33,.108),(21.83,10.51,s*3,.038)],'34291f/675540',9)
+        sweep([(17.43,10.77,s*3.0,.21),(19.6,11.13,s*2.89,.49),
+               (20.85,11.04,s*2.96,.33),(22.23,10.54,s*2.46,.12)],skin,12)
+        oval(25.08,9.83,s*1.89,.54,.29,.23,'8d7654',10)
+        oval(25.22,9.89,s*2.04,.325,.144,.13,'241a14',10)
+        for i in range(9):
+            x=24.68-.63*i
+            z=(1.92+.247*(24.8-x))*s
+            spike((x,8.01,z),(x-.14,7.56+.085*sin(2*i),z*.97),.116,ivory,n=8)
+    sweep([(24.6,7.59,0,.17,.36),(26.52,7.60,0,.12,.3),(28.9,7.22,0,.10,.22)],
+          '@553142/b67b78',10)
+    for s in [-1,1]:
+        spike((28.72,7.23,0),(30.7,7.01,s*.81),.105,'@a86764',bend=(0,-.23,s*.05),flat=.65)
+
+
 def komodo():
-    skin = '211f29/524039'
-    sweep([(-36, 1, 4, .11), (-30, 1.3, 2, 1), (-22, 2, -2, 2),
-           (-10, 4.9, 0, 3.8, 4), (-3, 5.5, 0, 4.6, 6), (5, 6, 0, 4.4, 6),
-           (12, 6.4, 0, 3.6, 4), (17, 8, 0, 3.2)], skin, 20, 4)
-    reptile_head(19, 8, 1, False)
-    for s in [-1, 1]:
-        sweep([(12,6,2*s,.35),(15,5.2,2.3*s,1.2,.71),(19,5.5,2*s,.72),(21,6.2,1.9*s,.16)],skin,11)
-        sweep([(-7,5,4*s,.2),(-3,4.65,5.88*s,.51),(4,4.8,5.93*s,.47),(10,6,4.5*s,.18)],skin,9)
+    skin='494136/837556'
+    sweep([(-36,1,4,.11),(-30,1.3,2,1),(-22,2,-2,2),(-15,3.3,-1,3.06,2.98),
+           (-10,4.9,0,3.8,4),(-3,5.65,0,4.75,5.57),(4,5.94,0,4.86,5.87),
+           (9,6.45,0,4.36,5.29),(12,7.17,0,3.72,4.23),(15,8.26,0,3.27,3.33),
+           (18,9.1,0,2.91,3.27)],skin,32,9,grain=.027)
+    # Countershading and broken ochre bands live in the paint, not the light.
+    body=parts[0][0].reshape(-1,32,3)
+    rgb=parts[0][2].reshape(body.shape)
+    x,y,z=body.transpose(2,0,1)
+    dorsal=np.cos(np.arange(32)*pi/16)
+    bands=np.sin(x*1.32+1.43*np.sin(z*.68)+.38*y)
+    rgb*=np.clip(1-.39*dorsal+.13*bands+.11*np.sin(4*x+y*3+z),.48,1.66)[:,:,None]
+    # Skin gathers beneath the throat and creases where the neck turns.
+    neck=np.exp(-((x-13)/3.9)**2)
+    fold=np.sin(4.3*x-1.1*y+.51*np.cos(2*y)+.45*z)
+    z*=1+.062*neck*fold
+    y-=np.clip(-dorsal,0,1)**2*neck*(1.52+.28*fold)
+    rgb*=1+(.18*neck*fold)[:,:,None]
+    flank=np.exp(-((x-1)/8.7)**2-((y-4.9)/1.19)**2)
+    z*=1+.047*flank*np.sin(y*5.14+.45*x)
+    monitor_head()
+    for s in [-1,1]:
         for end in [-1, 1]:
             x = 2+end*7
             sweep([(x,6,s*3,2.2),(x-end,5,s*6,2.64,2.24),(x-2*end,4,s*8,1.97),
@@ -380,23 +520,27 @@ def komodo():
                 sweep([(x+1,1,s*(9+toe*.45),.47),(x+reach,.61,s*(9+toe*.91),.33),
                        (x+reach+.81,.39,s*(9+toe*1.22),.18)],skin,8)
                 spike((x+reach+.63,.4,s*(9+toe*1.15)),(x+reach+1.36,.15,s*(9+toe*1.31)),.23,'@342626/afa27a',(0,.17,0))
-    for j in range(17):
-        x = -21+j*2.25
-        h = max(1, 5.4-.012*(x-2)**2)
-        for k in range(-3, 4):
-            a = k*.49
-            z = h*sin(a)-max(0, -x-11)*.16
-            p = A([x, min(6, 6+(x+5)*.21)+h*.78*cos(a), z])
-            up = A([-.4, cos(a), sin(a)])
-            r = (.42+h*.18)*(1-.1*abs(k))
-            top = p+up*r*(4.2 if k==0 else 2.3)
-            spike(p, top, r, '672c25/29232c', n=7)
-            spike(p+[r*1.03, 0, 0], top+[.1, 0, 0], r*.35, '!ff4a06/ff9a16')
-            if k in (-3, 3) and -10<x<13:
-                for m in range(3):
-                    b = p+[0, -1-m*.8, np.sign(k)*r*.66]
-                    b[2] *= .90
-                    spike(b, b+[-1.9, -.42, np.sign(k)*.66], .88, 'a14d29/5c372d')
+    # Follow the actual contour rather than laying a second shell on it.
+    # Low basalt scutes shelter narrow molten fissures along the spine.
+    for j in range(18,81,3):
+        for k in [-2,0,2]:
+            p=body[j+int(k!=0),k].copy()
+            p[1]-=.19
+            height=(.64 if k else 1.19)*(.78+.22*sin(j*3.28+k))
+            width=.91 if k==0 else .62
+            x,y,z=p
+            sweep([(x-1.31,y-.18*height,z,.042,.075),(x-.69,y+.41*height,z,.52*height,.77*width),
+                   (x-.03,y+.18*height,z,.61*height,width),(x+.68,y-.18,z,.21,.38*width)],
+                  '54372a/342722',10,2,grain=.12)
+            # Fine ember channels cross the outer faces of a few plates.
+            if k and j%6==0:
+                sign=np.sign(k)
+                sweep([(x-.18,y+.83*height,z,.026),(x-.41,y+.63*height,z+sign*.37,.053),
+                       (x-.19,y+.29*height,z+sign*.58,.071),(x+.24,y+.09*height,z+sign*.59,.026)],
+                      '!fd4909/ffb41d',5,1)
+            sweep([(x-1.09,y+.21*height,z,.012),(x-.62,y+.91*height,z+.13,.077),
+                   (x-.26,y+.93*height,z-.14,.082),(x+.26,y+.49*height,z,.033)],
+                  '!d84a0b/ff9722',5,1)
     save('ElderKomodo', 16, 65)
 
 
@@ -477,7 +621,7 @@ def serpent():
     rings[:] = path[:,None,:]+radial
     assert np.max(np.linalg.norm(radial,axis=2)) <= 4.00001
     parts[0][2][:] *= (1+.34*np.maximum(-height,0)**3).reshape(-1,1)
-    reptile_head(5, 0, 1, True)
+    serpent_head(5, 0, 1)
     tangent = unit(np.gradient(path, axis=0))
     side = unit(np.cross([0, 1, 0], tangent))
     up = np.cross(tangent, side)
