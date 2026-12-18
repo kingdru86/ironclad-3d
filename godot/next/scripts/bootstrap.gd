@@ -85,10 +85,10 @@ func _ready():
 	register_core_modules()
 	register_manifests()
 	add_child(world_root)
-	build_world()
 	player.use_input_actions = true
 	player.bounds = Rect2(-15.0, -15.0, 30.0, 30.0)
 	player.respawn_position = Vector3(0, 0.1, 4)
+	build_world()
 	camera_rig.target = player
 	add_child(camera_rig)
 	camera_rig.reset_view()

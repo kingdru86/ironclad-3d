@@ -90,7 +90,39 @@ func street_lamp(pos:Vector3):
 	cube(pos + Vector3.UP*2.03, Vector3(0.32, 0.08, 0.32), Color("#f6c96b"))
 
 
+var environment_provider
+
+
 func build_world():
+	# One world per session. Catalog order defines priority.
+	for entry in module_manager.list_modules():
+		if entry.state != "enabled" or "world_environment" not in entry.capabilities:
+			continue
+		var provider = module_manager.modules[entry.id].provider
+		if provider != null and provider.has_method("build_environment"):
+			environment_provider = provider
+			break
+	if environment_provider == null:
+		_baseline_geometry()
+	var sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, -30, 0)
+	sun.light_energy = 1.1
+	sun.shadow_enabled = true
+	app.add_child(sun)
+	var environment = WorldEnvironment.new()
+	environment.environment = Environment.new()
+	environment.environment.background_mode = Environment.BG_COLOR
+	environment.environment.background_color = Color("#8db7c7")
+	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.environment.ambient_light_color = Color.WHITE
+	environment.environment.ambient_light_energy = 0.7
+	if environment_provider != null:
+		player.bounds = environment_provider.build_environment(world_root, environment.environment)
+	app.add_child(environment)
+	build_player()
+
+
+func _baseline_geometry():
 	solid_cube(Vector3(0, -0.2, 0), Vector3(34, 0.4, 34), Color("#59745d"))
 	for x in range(-14, 15, 4):
 		cube(Vector3(x, 0.015, 0), Vector3(0.1, 0.03, 32), Color("#c9b483"))
@@ -135,20 +167,6 @@ func build_world():
 		cube(Vector3(x, 0.18, 8), Vector3(0.3, 0.08, 0.3), Color("#e2a85f"))
 	for z in [-1.5, 1.5]:
 		cube(Vector3(10, 1.4, z), Vector3(5, 2.8, 0.1), Color("#77b8bd"))
-	var sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, -30, 0)
-	sun.light_energy = 1.1
-	sun.shadow_enabled = true
-	app.add_child(sun)
-	var environment = WorldEnvironment.new()
-	environment.environment = Environment.new()
-	environment.environment.background_mode = Environment.BG_COLOR
-	environment.environment.background_color = Color("#8db7c7")
-	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color.WHITE
-	environment.environment.ambient_light_energy = 0.7
-	app.add_child(environment)
-	build_player()
 
 
 func build_player():

@@ -161,7 +161,11 @@ func show_game():
 	status.position = Vector2(20, 115)
 	status.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
 	hud.add_child(status)
-	add_hud_panel(hud, Vector2(1010, 20), Vector2(250, 150), "SHARKTOOTH ISLAND", "MINIMAP\nFoundry City\nSafe settlement\nN  •  3,500m world")
+	var environment = app.world_builder.environment_provider
+	if environment != null and environment.has_method("build_map"):
+		environment.build_map(hud, player, status)
+	else:
+		add_hud_panel(hud, Vector2(1010, 20), Vector2(250, 150), "SHARKTOOTH ISLAND", "MINIMAP\nFoundry City\nSafe settlement\nN  •  3,500m world")
 	add_hud_panel(hud, Vector2(1010, 185), Vector2(250, 142), "PARTY", "Solo expedition\nInvite players from Social\nWorld chat: connected")
 	var chat_lines := "[World] Welcome to Foundry City\n[System] Wilderness routes are open\n[Tip] Gather resources to craft"
 	add_hud_panel(hud, Vector2(20, 500), Vector2(290, 100), "WORLD CHAT", chat_lines)

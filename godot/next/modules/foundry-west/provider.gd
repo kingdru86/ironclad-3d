@@ -1,0 +1,163 @@
+extends RefCounted
+
+const Geometry = preload("res://modules/foundry-west/geometry.gd")
+const Map = preload("res://modules/foundry-west/map.gd")
+const Timber := Color("4c3530")
+const Stone := Color("737580")
+const Brass := Color("dda354")
+const City := WorldConfig.SAFE_CITY_FOOTPRINT_M
+const Chunk := SectorIndex.CHUNK_SIZE_M
+var footprints := []
+
+func build_environment(parent: Node3D, env: Environment) -> Rect2:
+	var g := Geometry.new(parent)
+	var land := Rect2(-1.5 * Chunk, -0.5 * Chunk, 2 * Chunk, Chunk)
+	g.solid(Vector3(-Chunk / 2, -0.5, 0), Vector3(land.size.x, 1, land.size.y), Color("769451"))
+	g.part(Vector3(0, -0.04, 0), Vector3(City.x, 0.1, City.y), Color("94877a"), "box", Geometry.Surface.PAVING)
+	g.part(Vector3(-250, -0.03, 0), Vector3(1000, 0.1, 10), Color("b59367"), "box", Geometry.Surface.DIRT)
+	g.part(Vector3(0, -0.025, 0), Vector3(10, 0.1, 500), Color("b59367"), "box", Geometry.Surface.DIRT)
+	g.part(Vector3(0, -0.01, 0), Vector3(15.4, 0.1, 18), Color("9e978e"), "box", Geometry.Surface.PAVING)
+	_city(g)
+	_farms(g)
+	preload("res://modules/foundry-west/landscape.gd").new().plant(g)
+	g.finish()
+	footprints = g.footprints
+	env.fog_enabled = true
+	env.fog_density = 0.004
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	var sky := ProceduralSkyMaterial.new()
+	sky.sky_top_color = Color("376696")
+	sky.sky_horizon_color = Color("ffe7c4")
+	sky.ground_horizon_color = sky.sky_horizon_color
+	env.sky.sky_material = sky
+	env.tonemap_exposure = 0.78
+	env.fog_light_color = env.background_color
+	env.ambient_light_energy = 0.46
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	return land.grow(-1)
+
+func build_map(hud: Control, player: CharacterBody3D, status: Label):
+	var map := Map.new()
+	map.player = player
+	map.status = status
+	map.footprints = footprints
+	hud.add_child(map)
+
+func _city(g: Geometry):
+	for side in [-1, 1]:
+		for half in [-1, 1]:
+			g.solid(Vector3(side * 199, 3, half * 102), Vector3(2, 6, 196), Stone)
+			g.solid(Vector3(half * 102, 3, side * 199), Vector3(196, 6, 2), Stone)
+			g.solid(Vector3(side * 197, 5, half * 7), Vector3(6, 10, 6), Stone)
+			g.solid(Vector3(half * 7, 5, side * 197), Vector3(6, 10, 6), Stone)
+		g.solid(Vector3(side * 197, 6, 0), Vector3(5, 3, 8), Timber)
+		g.solid(Vector3(0, 6, side * 197), Vector3(8, 3, 5), Timber)
+	var lots := ["farmhouse", "apartment", "clinic", "blacksmith", "manor", "tannery"]
+	var halls := WorldConfig.CLASS_GUILDHALLS
+	for row in 6:
+		var z: int = [-152, -86, -26, 26, 86, 152][row]
+		for col in 8:
+			var x: int = [-166, -117, -67, -24, 24, 67, 117, 166][col]
+			var kind: String = lots[(row + col) % lots.size()]
+			var size: Vector3 = WorldConfig.BUILDING_DIMENSIONS[kind]
+			var title := ""
+			if row in [1, 2, 3] and col in [3, 4]:
+				var spec: Dictionary = halls[(row - 1) * 2 + col - 3]
+				size = spec.size
+				title = spec.name
+			elif row == 2 and col == 2:
+				title = "Foundry Bank"
+			elif row == 2 and col == 5:
+				title = "Market Hall"
+			var open := col in [3, 4] or (col in [2, 5] and row in [1, 2, 3, 4]) or (row == 2 and col in [0, 7])
+			_house(g, Vector3(x, 0, z), size, open, title)
+			if kind == "blacksmith" and title.is_empty():
+				for offset in [-3, 0, 3]:
+					g.part(Vector3(x + offset, 10, z), Vector3(1.6, 13 + offset, 1.6), Color("844b3e"))
+	for x in range(-180, 181, 20):
+		for side in [-1, 1]:
+			var p := Vector3(x, 0, side * 6)
+			if x == 0:
+				p.x = side * 6
+			g.solid(p + Vector3.UP * 2, Vector3(0.24, 4, 0.24), Timber)
+			g.part(p + Vector3.UP * 4, Vector3(0.55, 0.75, 0.55), Color("ffcc73"))
+			g.part(p + Vector3.UP * 4.5, Vector3(0.8, 0.32, 0.8), Timber, "pine")
+			g.part(p + Vector3(0.55, 2.8, 0), Vector3(0.92, 1.6, 0.09), Color("9b2739"))
+			g.part(p + Vector3(0.55, 3.6, 0), Vector3(1.3, 0.12, 0.15), Brass)
+
+func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := ""):
+	var w := size.x
+	var d := size.z
+	var h := size.y - minf(2.4, size.y - 3.8)
+	var front := 1 if p.z < 0 else -1
+	var face := p + Vector3(0, 0, front * (d / 2 - 0.15))
+	var plaster := Color("c4aa86") if open else Color("9a8b84")
+	g.footprints.append(Rect2(Vector2(p.x, p.z) - Vector2(w, d) / 2, Vector2(w, d)))
+	if open:
+		var door := WorldConfig.STANDARD_DOOR
+		var wing := (w - door.x) / 2
+		for side in [-1, 1]:
+			g.solid(p + Vector3(side * (w / 2 - 0.15), h / 2, 0), Vector3(0.3, h, d - 0.6), plaster)
+			g.solid(face + Vector3(side * (wing + door.x) / 2, h / 2, 0), Vector3(wing, h, 0.3), plaster)
+		g.solid(p + Vector3(0, h / 2, -front * (d / 2 - 0.15)), Vector3(w, h, 0.3), plaster)
+		g.solid(face + Vector3(0, (h + door.y) / 2, 0), Vector3(door.x, h - door.y, 0.3), Timber)
+		g.solid(p + Vector3.UP * 3.65, Vector3(w - 0.6, 0.3, d - 0.6), Timber)
+	else:
+		g.solid(p + Vector3.UP * h / 2, Vector3(w, h, d), plaster)
+		g.part(face + Vector3(0, 1.25, front * 0.17), Vector3(1.6, 2.5, 0.1), Timber)
+	for x in [-w / 2, -0.91, 0.91, w / 2]:
+		g.part(face + Vector3(x, h / 2, front * 0.2), Vector3(0.22, h, 0.25), Timber)
+	for side in [-1, 1]:
+		for y in [0.36, h - 0.22]:
+			g.part(p + Vector3(side * w / 2, y, 0), Vector3(0.26, 0.38, d), Timber)
+		for bay in range(-int(d / 2) + 3, int(d / 2), 5):
+			var pane := p + Vector3(side * (w / 2 + 0.1), 2, bay)
+			g.part(pane, Vector3(0.2, 2, 1.55), Timber)
+			g.part(pane + Vector3.RIGHT * side * 0.12, Vector3(0.1, 1.7, 1.28), Brass)
+			g.part(pane + Vector3.RIGHT * side * 0.2, Vector3(0.1, 1.75, 0.1), Timber)
+			g.part(pane + Vector3.RIGHT * side * 0.2, Vector3(0.1, 0.1, 1.3), Timber)
+	for level in range(0, floori(h - 2), 4):
+		for side in [-1, 1]:
+			var glass := face + Vector3(side * w * 0.28, level + 1.8, front * 0.2)
+			g.part(glass, Vector3(1.45, 1.8, 0.14), Timber)
+			g.part(glass + Vector3(0, 0, front * 0.09), Vector3(1.2, 1.52, 0.08), Brass)
+			g.part(glass + Vector3(0, 0, front * 0.15), Vector3(0.1, 1.6, 0.08), Timber)
+	for y in [0.36, h - 0.22]:
+		for side in [-1, 1]:
+			g.part(face + Vector3(side * (w + 2) / 4, y, front * 0.21), Vector3((w - 2) / 2, 0.38, 0.22), Timber)
+	g.part(p + Vector3.UP * h, Vector3(w + 0.6, 0.3, d + 0.6), Timber)
+	g.part(p + Vector3.UP * (size.y + h) / 2, Vector3(w + 1, size.y - h, d + 1), Color("344955") if open else Color("963f30"), "gable")
+	if title != "":
+		g.part(face + Vector3(0, 3.12, front * 0.4), Vector3(6, 0.8, 0.2), Timber)
+		g.sign_at(face + Vector3(0, 3.12, front * 0.52), title, front > 0)
+
+func _farms(g: Geometry):
+	_house(g, Vector3(-500, 0, -30), WorldConfig.BUILDING_DIMENSIONS.lumber_mill, true, "Old Mill Cellar")
+	_house(g, Vector3(-500, 0, 30), WorldConfig.BUILDING_DIMENSIONS.barn_silo, true, "Granary")
+	g.part(Vector3(-500, -0.017, 0), Vector3(4, 0.1, 36), Color("b59367"), "box", Geometry.Surface.DIRT)
+	g.solid(Vector3(-512, 7, -28), Vector3(6, 14, 6), Color("ded0a6"))
+	g.part(Vector3(-512, 16, -28), Vector3(10, 4, 10), Color("803e30"), "pine")
+	var rotor := Node3D.new()
+	rotor.position = Vector3(-512, 10, -24)
+	g.root.add_child(rotor)
+	for i in 4:
+		var arm := Node3D.new()
+		arm.rotation.z = i * PI / 2
+		rotor.add_child(arm)
+		for blade in [false, true]:
+			var piece := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(1.3, 5, 0.12) if blade else Vector3(0.24, 8, 0.24)
+			piece.mesh = box
+			piece.position = Vector3(0.7, 5.4, 0) if blade else Vector3(0, 4, 0)
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color("e5cda1") if blade else Timber
+			piece.material_override = mat
+			arm.add_child(piece)
+	rotor.create_tween().set_loops().tween_property(rotor, "rotation:z", TAU, 18.0).from(0.0)
+	for x in [-680, -565, -420, -305]:
+		for side in [-1, 1]:
+			g.part(Vector3(x, -0.016, side * 85), Vector3(90, 0.1, 130), Color("735139"), "box", Geometry.Surface.DIRT)
+			for row in range(-42, 43, 2):
+				g.part(Vector3(x + row, 0.4, side * 85), Vector3(1.1, 1.15 + 0.25 * sin(row * 1.7), 126), Color("c8a044"), "box", Geometry.Surface.CROP)

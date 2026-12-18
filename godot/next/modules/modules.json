@@ -2,6 +2,7 @@
   "res://modules/core-auth/manifest.json",
   "res://modules/core-social/manifest.json",
   "res://modules/core-world/manifest.json",
+  "res://modules/foundry-west/manifest.json",
   "res://modules/admin/manifest.json",
   "res://modules/zodiac-themes/manifest.json",
   "res://modules/profile-avatars/manifest.json",
