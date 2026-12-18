@@ -1,4 +1,4 @@
-# Actor Motion 1.0.5
+# Actor Motion 1.0.6
 
 Optional visual module for Godot 4.7.2. Install this folder and list its manifest after core-world in modules/modules.json. Disable actor-motion at restart for the baseline figures. No server module, persistence or migrations are needed. Removing the module leaves movement, collision, targeting and damage unchanged.
 
@@ -29,3 +29,12 @@ Optional anchor metadata `dress_model` is a trusted local Callable taking the re
 Non-player imported rigs use the shared medium target to bias Godot's native screen-space LOD selection. The original imported triangle count remains the upper bound. This leaves player detail unchanged.
 
 The Rust Hound uses clip phase for chest, shoulder and hip deformation and a filtered directional coat. A dress_model callback may return its replacement ShaderMaterial to receive the same contraction parameter. The infected hound has a reduced range.
+
+### Rust Hound close-ups in 1.0.6
+
+The shared living and infected mesh now has 50,000 triangles, retaining four normalized weights, all 75 joints and the original animation data. To rebuild from the original mesh in a clean checkout with NumPy, run from the repository root.
+
+```sh
+git show cb95f4f:godot/next/modules/actor-motion/RustHound.glb > /tmp/original-hound.glb
+python3 tools/refine_hound.py /tmp/original-hound.glb
+```

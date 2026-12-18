@@ -39,6 +39,14 @@ func _verify() -> void:
 		for clip in ["Walk","Run","Idle","Jump","Fall","Land","Attack","Hurt","Down"]:
 			check(item.anim.has_animation(clip), clip)
 		if item.kind in ["rust_hound","infected_RustHound"]:
+			var part: MeshInstance3D = rig.find_children("*","MeshInstance3D",true,false)[0]
+			var arrays := part.mesh.surface_get_arrays(0)
+			check(arrays[Mesh.ARRAY_INDEX].size()==150000,"50k hound")
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			for i in range(0,weights.size(),4):
+				if absf(weights[i]+weights[i+1]+weights[i+2]+weights[i+3]-1.0)>0.001:
+					check(false,"hound skin normalization")
+					break
 			var skin: ShaderMaterial = item.tissue
 			check(skin!=null and skin.get_shader_parameter("contraction") is Vector2,"hound tissue response")
 			if item.kind=="infected_RustHound": check(skin.get_shader_parameter("morph")==2,"decayed skin")

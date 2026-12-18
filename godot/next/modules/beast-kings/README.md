@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.5.0
+# The Five Beast Kings • 0.6.0
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -25,12 +25,12 @@ These are visual studies only. They do not add collision, AI, drops, quests or l
 
 | Rest pose | LOD0 triangles | Joints |
 |---|---:|---:|
-| Bear | 159,994 | 150 |
-| Reared Bear | 159,990 | 150 |
-| Wolf | 160,000 | 150 |
-| Komodo | 174,974 | 180 |
-| Roc | 179,988 | 250 |
-| Serpent | 199,490 | 300 |
+| Bear | 199,982 | 150 |
+| Reared Bear | 199,968 | 150 |
+| Wolf | 199,986 | 150 |
+| Komodo | 199,988 | 180 |
+| Roc | 199,988 | 250 |
+| Serpent | 199,986 | 300 |
 
 Each LOD uses four skin influences per vertex. Articulated chains include the spine, jaws, limbs and species-specific tail, wings or coils. Secondary controls follow the nearest primary driver. The breathing test covers small displacements only. Large motion such as a dive or uncoiling needs a separate skinning review.
 
@@ -54,7 +54,7 @@ The generator checks the serpent centreline and diameter, close-up joint use and
 
 ### Shared budgets
 
-Keep `res://scripts/mesh_detail.gd` and `res://scripts/mesh_budgets.json` with the pack. The client reads the zoom thresholds and mobile minimum at startup. The generator uses the king triangle row and the three species overrides from that same file. Changing the triangle counts of prebuilt assets requires regeneration. Camera zoom always selects existing assets automatically.
+Keep `res://scripts/mesh_detail.gd` and `res://scripts/mesh_budgets.json` with the pack. The client reads the zoom thresholds and mobile minimum at startup. The generator uses the king triangle row and any optional species overrides from that same file. Changing the triangle counts of prebuilt assets requires regeneration. Camera zoom always selects existing assets automatically.
 
 ### Facial anatomy and materials
 
@@ -67,3 +67,7 @@ The bear and wolf have shaped hocks, Achilles tendons, forearms and lateral thig
 The deterministic material generator uses periodic coordinates for the 2048 px textures. Pelt includes long guard hairs, feathers have split vanes, and staggered scutes have raised keels. Each family now has an additional single-channel roughness texture. Profile residency on target phones before increasing the mobile cap.
 
 [Godot Compatibility render sheet](../../../../docs/creature-anatomy.jpg) includes all six King poses with a 1.8 m player and selected fauna at independent camera scales. The fauna are frozen at the contraction test extreme.
+
+### Maximum close-up detail in 0.6.0
+
+The shared King target is 200,000 triangles, with the other tiers unchanged. The bear, wolf and Roc reserve 9,600 tapered locks each at tier zero. Scaled species spend the full budget on surface contours. Whole contours leave a small remainder. Run test.gd to check each native mesh against the configured ceiling.

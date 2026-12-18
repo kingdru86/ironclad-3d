@@ -21,11 +21,17 @@ static func _link(s: SurfaceTool,a: Vector3,b: Vector3,r: float,t: float,c: Colo
 
 static func _ring(s: SurfaceTool,a: Vector3,b: Vector3,u: Vector3,v: Vector3,r: float,t: float,c: Color,center: Vector3,radii: Vector3, count := 10):
 	s.set_color(c.srgb_to_linear())
+	# Skip collapsed triangles at sphere poles and tapered tips in the
+	# close-up mesh. Preserve legacy vertex counts for the base recipes.
+	var indices := [0,1,2,2,1,3]
+	if s.has_meta("close_up"):
+		if is_zero_approx(r): indices = [2,1,3]
+		elif is_zero_approx(t): indices = [0,1,2]
 	for i in count:
 		var angle := TAU*i/count
 		var d := u*cos(angle)+v*sin(angle)
 		var e := u*cos(angle+TAU/count)+v*sin(angle+TAU/count)
-		for k in [0,1,2,2,1,3]:
+		for k in indices:
 			var radial := d if k<2 else e
 			var p := a+radial*r if k%2==0 else b+radial*t
 			var n := radial if radii==Vector3.ZERO else (p-center)/(radii*radii)

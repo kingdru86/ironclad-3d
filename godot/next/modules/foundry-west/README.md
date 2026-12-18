@@ -1,4 +1,4 @@
-# Foundry West 1.23.0
+# Foundry West 1.24.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -477,3 +477,7 @@ Wildlife uses lofted limb cross sections and a family-dependent abdominal tuck. 
 Run Godot 4.7 with a display from godot/next using
 `godot --rendering-method gl_compatibility --resolution 640x360 --fixed-fps 30 --script modules/foundry-west/test_anatomy.gd`.
 The render test freezes actor transforms and compares contraction extremes on all 40 wildlife species, 10 livestock types, 15 bird species and an infected wolf. Combine with test.gd, test_detail.gd, test_species.gd and test_injuries.gd. Physical device performance and species-by-species artistic review are separate checks.
+
+### Maximum close-up detail in 1.24.0
+
+At tier zero every animal, including birds, can use up to 50,000 triangles. Lower tiers retain their size-dependent budgets. A worker estimates exact costs for each primitive, increases contour resolution and skips collapsed triangles at the poles. Remaining capacity is spent on complete extra rings. The maximum applies when the subject fills the camera, including during desktop inspection. Mobile continues to start at tier one. Imported animals keep native Godot LODs. Test with test_detail.gd.

@@ -37,6 +37,9 @@ func run():
 				if not normal.is_finite() or normal.length()<0.95:
 					check(false,key+" normals")
 					break
+		var policy: Dictionary = preload("res://scripts/mesh_detail.gd").settings
+		var target_close := int(policy.king_close.get(Pack.MODELS[key],policy.triangles.king[0]))
+		check(triangles<=target_close and triangles>=target_close*0.99,key+" close-up budget")
 		check(triangles>=150000 and triangles<=200000 and part.mesh.get_surface_count()==3,key+" budget")
 		match key:
 			"great_bear": check(is_equal_approx(size.y,30.0),key)

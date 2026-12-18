@@ -44,6 +44,9 @@ func run():
 			for part in detail.parts:
 				var m = part.mesh
 				total+=maxi(m.surface_get_array_index_len(0),m.surface_get_array_len(0))/3
+			if tier==0:
+				var cap := int(Policy.settings.triangles[detail.profile][0])
+				check(total<=cap and total>=cap*0.98,kind+" close-up budget")
 			counts.append(total)
 			if tier>0: check(total<counts[tier-1],kind+" falling triangle count")
 		print(kind," ",detail.profile," ",counts)

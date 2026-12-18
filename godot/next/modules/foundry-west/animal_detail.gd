@@ -17,12 +17,50 @@ var job: GeometryJob
 
 class GeometryJob extends RefCounted:
 	var arrays := []
-	func run(commands: Array, density: float):
+	# The components scale differently. Estimate without allocating vertex
+	# arrays, then spend leftover triangles on the next whole contour.
+	static func cost(cmd: Array, d: float) -> int:
+		match cmd[0].get_method():
+			&"_part":
+				var steps := maxi(3,roundi(cmd[4]*d))
+				return 4*(steps-1)*(steps-1)
+			&"_link":
+				var caps := int(not is_zero_approx(cmd[3]))+int(not is_zero_approx(cmd[4]))
+				return caps*maxi(4,roundi(cmd[6]*d))
+			&"loft":
+				var rings: int = (cmd[3].size()-1)*maxi(1,roundi(cmd[6]*d))
+				return 2*maxi(5,roundi(cmd[5]*d))*(rings-1)
+			&"ear":
+				return 2*maxi(5,roundi(16*d))*(maxi(3,roundi(10*d))-1)
+			&"strand":
+				return 2*clampi(roundi(4*d),1,6)-1
+			_: return 1 # Fixed wing vanes.
+
+	func run(commands: Array, density: float, target: int):
+		var high := 8.0
+		var remaining := 0
+		if target>0:
+			density = 0.0
+			for iteration in 14:
+				var mid := (density+high)*0.5
+				var total := 0
+				for recipe in commands:
+					for cmd in recipe: total += cost(cmd,mid)
+				if total>target: high = mid
+				else:
+					density = mid
+					remaining = target-total
 		for recipe in commands:
 			var surface := SurfaceTool.new()
 			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 			surface.set_meta("density",density)
+			if target>0: surface.set_meta("close_up",true)
 			for command in recipe:
+				if target>0:
+					var extra := cost(command,high)-cost(command,density)
+					var use_high := extra>0 and extra<=remaining
+					surface.set_meta("density",high if use_high else density)
+					if use_high: remaining-=extra
 				var args: Array = command.duplicate()
 				var build: Callable = args[0]
 				args[0] = surface
@@ -76,7 +114,7 @@ func select(tier: int):
 		var density := clampf(sqrt(float(target)/baseline),0.24,3.5)
 		job = GeometryJob.new()
 		pending = tier
-		task = WorkerThreadPool.add_task(job.run.bind(recipes,density))
+		task = WorkerThreadPool.add_task(job.run.bind(recipes,density,target if tier==0 else 0))
 		return
 	for i in parts.size(): parts[i].mesh = cache[tier][i]
 	level = tier

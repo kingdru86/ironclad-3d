@@ -62,15 +62,17 @@ def save(name, height=None, length=None, span=None, shoulder=None):
     tiers = policy['triangles']['king']
     tiers[0] = policy['king_close'].get(name, tiers[0])
     for level, target in enumerate(tiers):
-        locks = [5600,1800,470,0,0][level] if name not in ['WorldSerpent','ElderKomodo'] else 0
+        locks = [9600,1800,470,0,0][level] if name not in ['WorldSerpent','ElderKomodo'] else 0
         shapes = budgets(parts,target-locks*5)
         refined = [refine(part,shape) for part,shape in zip(parts,shapes) if shape[0]]
         if locks:
             main = [i for i,part in enumerate(parts) if part[4]>=13 and not part[3]
                     and np.ptp(part[0],axis=0).max()>6]
             lookup = np.cumsum(shapes[:,0]>0)-1
-            for i in main:
-                refined.append(groom(refined[lookup[i]],i+24,locks//len(main),name=='Roc'))
+            per_patch, remainder = divmod(locks,len(main))
+            for rank,i in enumerate(main):
+                count = per_patch + int(level==0 and rank<remainder)
+                refined.append(groom(refined[lookup[i]],i+24,count,name=='Roc'))
         if level==0:
             pts = np.concatenate([p[0] for p in refined])
             scale = np.ones(3)
