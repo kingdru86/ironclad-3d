@@ -169,6 +169,7 @@ try:
     assert request('/v1/groups/list', token=bob)[1]['invitations'][0]['name'] == 'Inner Circle'
     assert [n['kind'] for n in inbox(bob)].count('group') == 1, 'the invitation arrives as a notification'
     assert request('/v1/groups/invite', {'id': private['id'], 'user_id': cat_id}, bob)[0] == 404, 'only the owner invites'
+    assert request('/v1/groups/invite', {'id': private['id'], 'user_id': root_id}, ann)[0] == 403, 'only friends can be invited'
     expect(200, '/v1/groups/join', {'id': private['id']}, bob)
     assert request('/v1/groups/create', {'name': 'raid team'}, bob)[0] == 409, 'names are unique ignoring case'
     for bad in [{'name': 'ab'}, {'name': 'x' * 33}, {'name': 5}, {'name': 'ok name', 'visibility': 'secret'}, {'name': 'bell \x07 name'},

@@ -4,7 +4,8 @@ extends RefCounted
 ## Rules, all enforced here and never by the client:
 ##   - Anyone may join a "public" group. A group set to "invite" can only be joined by a player
 ##     the owner invited; players who are neither invited nor members cannot even see it.
-##   - Only the owner invites, removes members, edits the description or deletes the group.
+##   - Only the owner invites, and only friends, so invitations cannot be used to pester strangers.
+##     The owner also edits the description and deletes the group.
 ##     The owner cannot leave; they delete the group instead. Moderators ("content.moderate")
 ##     can delete any group.
 ##   - Nobody joins, is invited to, or sees a group whose owner they have blocked (or who blocked
@@ -196,6 +197,8 @@ func _invite(viewer: String, body: Dictionary, context: Dictionary) -> Dictionar
 	var target: String = _api.resolve_user(_text(body.get("user_id"), 40))
 	if target.is_empty() or target == viewer or _api.is_blocked(viewer, target):
 		return _fail(404, "Player not found.")
+	if not _api.are_friends(viewer, target):
+		return _fail(403, "You can only invite your friends.")
 	if target in group["members"] or target in group["invited"]:
 		return {"code": 200, "body": {"ok": true}}
 	if group["invited"].size() >= MAX_INVITED:
