@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "id": "combat-defense",
+  "name": "Combat: Realm Defense",
+  "version": "1.0.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "combat": "^0.2.1"
+  },
+  "uses": ["combat.core"],
+  "entrypoint": "res://modules/combat/defense/server.gd",
+  "config": {
+    "defaults": {},
+    "schema": {}
+  },
+  "migration_namespace": "combat-defense"
+}

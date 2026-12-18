@@ -12,11 +12,24 @@ extends RefCounted
 ##     grace. Without it every player swings every `base_swing_seconds`, with no grace.
 ##   - combat-progression (progression/): XP, levels, kill rewards and saving them. Without it
 ##     everyone stays level 1 and "ready" reports xp 0 and next 0.
+##   - combat-vitality (vitality/): lifesteal and life on lucky hit. Without it a hit heals nobody.
+##   - combat-shields (shields/): Barrier and Fortify, which soak monster damage before life.
+##     Without it all damage goes to life.
+##   - combat-attributes (attributes/): Strength, Intelligence, Willpower and Dexterity, which feed
+##     armor, resistances, overpower, critical chance and dodge. Without it stats are class only.
+##   - combat-damage (damage/): damage multiplier buckets: overpower, vulnerable and per-realm
+##     power. Without it a hit is just the roll, mitigation and any critical.
+##   - combat-defense (defense/): per-realm resistances (fire, cold, lightning, poison, shadow)
+##     capped at 70%. Without it realm hits are reduced by `resistance` only.
 ## A sub-module calls `add_part(id, self)` when it starts and `remove_part(id)` when it stops.
 ## The parent then calls whichever of these hooks the part has (a part implements only the ones
 ## for its job; a missing part means the parent's default, never an error):
 ##   combat_class(requested: String) -> Dictionary        {"id", "stats"} or {} (first part wins)
-##   combat_modify_hit(attacker, defender, hit, rng)      changes one landed hit (every part)
+##   combat_stats(stats, fighter)                         adds to a player's finished stat block (every part)
+##   combat_player_hit(peer_id, fighter, outcome, dealt)  after a player's swing landed on a monster (every part)
+##   combat_absorb(fighter, amount) -> float              damage left after a part soaks some (chained, every part)
+##   combat_modify_hit(attacker, defender, hit, rng)      changes one landed hit (every part); `hit` holds
+##                                                        "amount", "crit" and "type" (the damage type)
 ##   combat_swing_seconds(fighter) -> float               seconds between swings (first part wins)
 ##   combat_swing_grace_ms() -> int                       early-arrival allowance (first part wins)
 ##   combat_fighter_joining(peer_id, fighter)             before stats are computed (every part)
@@ -73,7 +86,7 @@ const FALLBACK_FIGHTER := {"life": 260, "armor": 220, "resistance": 60, "damage"
 	"hits": 1, "range": 2.5, "interval": 1.2, "crit": 0.05, "dodge": 0.03}
 ## Every hook a part may implement. `_hooks` keeps, per hook, the parts that have it, in the
 ## order they were added, so the simulation step allocates nothing to find them.
-const HOOKS := ["combat_class", "combat_modify_hit", "combat_swing_seconds", "combat_swing_grace_ms",
+const HOOKS := ["combat_class", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_swing_seconds", "combat_swing_grace_ms",
 	"combat_fighter_joining", "combat_ready_fields", "combat_fighter_leaving", "combat_monster_killed",
 	"combat_tick", "combat_parent_stopping"]
 
@@ -188,6 +201,22 @@ func class_block(requested: String) -> Dictionary:
 	return {"id": FALLBACK_CLASS, "stats": FALLBACK_FIGHTER}
 
 
+## The stat block of `fighter` at its level: its class block scaled, then every part's
+## `combat_stats` hook adds to it (attributes, gear and buffs all add into the same numbers).
+func build_stats(fighter: Dictionary) -> Dictionary:
+	var stats: Dictionary = Rules.scaled(class_block(str(fighter["class"]))["stats"], int(fighter["level"]))
+	for part: Object in _hooks["combat_stats"]:
+		part.call("combat_stats", stats, fighter)
+	return stats
+
+
+## What is left of `amount` damage to `fighter` after every shield part soaked some.
+func absorb_damage(fighter: Dictionary, amount: float) -> float:
+	for part: Object in _hooks["combat_absorb"]:
+		amount = maxf(float(part.call("combat_absorb", fighter, amount)), 0.0)
+	return amount
+
+
 ## Seconds between two swings of `fighter`.
 func swing_seconds(fighter: Dictionary) -> float:
 	for part: Object in _hooks["combat_swing_seconds"]:
@@ -209,7 +238,7 @@ func set_level(peer_id: int, level: int) -> void:
 	if fighter.is_empty():
 		return
 	fighter["level"] = maxi(level, 1)
-	fighter["stats"] = Rules.scaled(class_block(fighter["class"])["stats"], fighter["level"])
+	fighter["stats"] = build_stats(fighter)
 	if fighter["dead_ms"] == 0:
 		fighter["hp"] = float(fighter["stats"]["life"])
 	var here: Variant = _world.position_of(peer_id)
@@ -290,7 +319,7 @@ func realtime_join(peer_id: int, _user: String, message: Dictionary) -> Variant:
 	for part: Object in _hooks["combat_fighter_joining"]:
 		part.call("combat_fighter_joining", peer_id, fighter)
 	fighter["level"] = maxi(int(fighter["level"]), 1)
-	fighter["stats"] = Rules.scaled(block["stats"], fighter["level"])
+	fighter["stats"] = build_stats(fighter)
 	fighter["hp"] = float(fighter["stats"]["life"])
 	fighters[peer_id] = fighter
 	var ready := {"op": "ready", "class": fighter["class"], "level": fighter["level"], "xp": 0, "next": 0,
@@ -359,6 +388,8 @@ func attack(peer_id: int, target: Variant, now_ms: int) -> String:
 	var outcome: Dictionary = Rules.resolve(fighter["stats"], mob["kind"], rng, _hooks["combat_modify_hit"])
 	var dealt := minf(float(outcome["amount"]), float(mob["hp"]))
 	mob["hp"] = maxf(float(mob["hp"]) - outcome["amount"], 0.0)
+	for part: Object in _hooks["combat_player_hit"]:
+		part.call("combat_player_hit", peer_id, fighter, outcome, dealt)
 	if dealt > 0.0:
 		mob["hurt_by"][peer_id] = float(mob["hurt_by"].get(peer_id, 0.0)) + dealt
 	if mob["target"] == -1 and not mob["returning"]:
@@ -399,7 +430,8 @@ func step(delta: float, now_ms: int) -> void:
 	for fighter in fighters.values():
 		if fighter["dead_ms"] == 0 and now_ms - int(fighter["hurt_ms"]) >= regen_delay * 1000.0:
 			var life := float(fighter["stats"]["life"])
-			fighter["hp"] = minf(life, float(fighter["hp"]) + life * regen_per_second * delta)
+			fighter["hp"] = minf(life, float(fighter["hp"]) + life * regen_per_second * delta
+				+ clampf(float(fighter["stats"].get("life_regen", 0.0)), 0.0, 1000.0) * delta)
 
 
 func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
@@ -440,7 +472,7 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 	if mob.k != "carrion":
 		mob["swing_ms"] = now_ms + int(float(kind["interval"]) * 1000.0)
 	var outcome: Dictionary = Rules.resolve(kind, prey["stats"], rng, _hooks["combat_modify_hit"])
-	prey["hp"] = maxf(float(prey["hp"]) - outcome["amount"], 0.0)
+	prey["hp"] = maxf(float(prey["hp"]) - absorb_damage(prey, float(outcome["amount"])), 0.0)
 	if outcome["amount"] > 0:
 		prey["hurt_ms"] = now_ms
 	_announce_hit("m%d" % mob["id"], "p%d" % mob["target"], outcome, prey["hp"], prey["stats"]["life"], there)

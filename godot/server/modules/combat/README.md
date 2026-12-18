@@ -16,8 +16,18 @@ player positions and sends players home. Client side: `godot/next/modules/combat
   | `combat-critical` | `critical/` | critical strikes (chance capped at 75%, 1.5x damage) | no hit is critical |
   | `combat-attack-speed` | `attack-speed/` | each fighter's swing interval and `grace_ms` (100) | everyone swings every `base_swing_seconds`, no grace |
   | `combat-progression` | `progression/` | XP, levels, kill rewards, saving | everyone is level 1; ready reports xp 0, next 0 |
+| `combat-attributes` | `attributes/` | Strength, Intelligence, Willpower, Dexterity per class and level (plus `bonus_attributes` from gear or buffs): Strength adds armor, Intelligence adds resistance and a resist to every realm, Willpower adds overpower chance, Dexterity adds crit and dodge | stats are the class block alone |
+| `combat-damage` | `damage/` | Diablo 4 style multiplier buckets: overpower (chance up to 50%, +50% damage), vulnerable (+20% taken), per-realm `power` (up to +300%); buckets multiply with each other and with critical; also rolls `lucky_hit_chance` and flags the hit `lucky` for effect parts (no effects yet) | a hit is the roll, mitigation and any critical |
+| `combat-defense` | `defense/` | per-realm `resist` (fire, cold, lightning, poison, shadow) capped at 70% | realm hits are reduced by `resistance` only |
+| `combat-vitality` | `vitality/` | `lifesteal` (up to 30% of damage dealt returned as life) and `life_on_lucky_hit` | a hit heals nobody |
+| `combat-shields` | `shields/` | Barrier (soaks first, fades 10% of max life a second) and Fortify (soaks next, never above max life, cuts damage 10% while at least current life); `grant_barrier` and `grant_fortify` for skills and gear | all damage goes to life |
 
-  Message shapes on the `combat` channel are the same with any part missing.
+  Message shapes on the `combat` channel are the same with any part missing. Stat rows are
+  plain numbers on a stat block, read by whichever part owns them: `crit_damage` (1.0 to 5.0,
+  read by combat-critical, default 1.5), `overpower`, `overpower_damage`, `vulnerable` and
+  `power` and `lucky_hit_chance` (combat-damage), `resist` (combat-defense), `lifesteal` and `life_on_lucky_hit` (combat-vitality), and `life_regen` (flat life per second out of combat, read by the parent). A part adds to a player's finished block
+  through the `combat_stats` hook, so class, level, attributes, gear and buffs all add into one
+  number. Damage types are physical (armor), magic and the five realms (resistance).
 - Parent rules (`rules.gd`): armor/resistance mitigation, dodge, level scaling and monster
   definitions, adapted from `docs/design-reference/BALANCE.md`. Every landed hit deals at least 1.
 - Settings (manifest defaults, override with `MODULE_CONFIG`): `safe_center`,
@@ -38,6 +48,12 @@ player positions and sends players home. Client side: `godot/next/modules/combat
   character in the parent's documents (namespace `combat`, as before the split), every
   `save_seconds`, on leaving and when combat stops. Overrides of these four settings now go
   under `combat-progression` in `MODULE_CONFIG`; left under `combat` they stop it starting.
+- Not built yet (they need skills or abilities to have any effect): mana and the other class
+  resources, more lucky hit effects (only life on lucky hit exists), vulnerable sources (nothing
+  applies it yet), movement speed, and telling clients their Barrier and Fortify amounts. Nothing
+  grants Barrier or Fortify yet. Gear and buffs do not exist yet, so
+  nothing sets `bonus_attributes`, `power` or `resist`; the Attribute numbers are first-pass and
+  need balance review.
 - Not yet: saved life (a rejoin starts at full life), credits, loot, rebirth, abilities,
   monster pathing (they move in straight lines) and PvP.
 - Data: one document per character (`level`, `xp`), keyed by the world character key.

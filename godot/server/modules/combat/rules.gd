@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Formulas, adapted from docs/design-reference/BALANCE.md:
 ##   - Level multiplier for life and damage: 1 + (level - 1) x 0.004.
-##   - Mitigation: physical damage is reduced by armor, magic damage by resistance, each
+##   - Mitigation: physical damage is reduced by armor, every other type by resistance, each
 ##     min(MAX_MITIGATION, value / (value + 600 + attacker level x 10)).
 ##   - Dodge is rolled first (capped at MAX_DODGE): a dodged attack does nothing.
 ##   - Hit modifiers (such as critical strikes) may then change each landed hit.
@@ -16,6 +16,10 @@ extends RefCounted
 
 const MAX_MITIGATION := 0.85
 const MAX_DODGE := 0.5
+## Damage types. "physical" is reduced by armor; every other type by resistance. The five realms
+## are what combat-defense and combat-damage give their own resistance and power to.
+const REALMS := ["fire", "cold", "lightning", "poison", "shadow"]
+const DAMAGE_TYPES := ["physical", "magic", "fire", "cold", "lightning", "poison", "shadow"]
 ## Enemy tiers a monster may declare. Progression reads them as reward multipliers; the parent
 ## only checks that a monster names a known tier.
 const TIERS := {"regular": 1.0, "elite": 1.25, "enhanced": 1.5, "boss": 2.0, "uber": 3.0, "world": 4.0}
@@ -38,7 +42,7 @@ static func level_multiplier(level: int) -> float:
 ## The share of incoming damage of `damage_type` that `defender` blocks, against an
 ## attacker of `attacker_level`.
 static func mitigation(defender: Dictionary, damage_type: String, attacker_level: int) -> float:
-	var value: float = float(defender.get("resistance" if damage_type == "magic" else "armor", 0.0))
+	var value: float = float(defender.get("armor" if damage_type == "physical" else "resistance", 0.0))
 	if value <= 0.0:
 		return 0.0
 	return minf(MAX_MITIGATION, value / (value + 600.0 + maxi(attacker_level, 1) * 10.0))
@@ -47,24 +51,26 @@ static func mitigation(defender: Dictionary, damage_type: String, attacker_level
 ## Resolves one swing of `attacker` against `defender`. `rng` makes it repeatable in tests.
 ## `modifiers` are objects with `combat_modify_hit(attacker, defender, hit, rng)`, called in
 ## order for every hit that was not dodged; they may change `hit["amount"]` (a float before
-## rounding) and set `hit["crit"]`.
-## Returns {"amount": total damage, "hits": [{"amount", "crit", "dodged"}, ...]}.
+## rounding) and set `hit["crit"]`. `hit["type"]` is the damage type, for modifiers that act per realm.
+## Returns {"amount": total damage, "hits": [{"amount", "crit", "dodged", "lucky"}, ...]}; `lucky` is
+## true when a part rolled a lucky hit, for effect parts to read (the client message does not carry it).
 static func resolve(attacker: Dictionary, defender: Dictionary, rng: RandomNumberGenerator, modifiers: Array = []) -> Dictionary:
 	var total: int = 0
 	var hits: Array = []
-	var reduce: float = 1.0 - mitigation(defender, str(attacker.get("type", "physical")), int(attacker.get("level", 1)))
+	var damage_type: String = str(attacker.get("type", "physical"))
+	var reduce: float = 1.0 - mitigation(defender, damage_type, int(attacker.get("level", 1)))
 	for _swing in maxi(int(attacker.get("hits", 1)), 1):
 		if rng.randf() < minf(float(defender.get("dodge", 0.0)), MAX_DODGE):
 			hits.append({"amount": 0, "crit": false, "dodged": true})
 			continue
 		var low: float = float(attacker["damage"][0])
 		var high: float = float(attacker["damage"][1])
-		var hit: Dictionary = {"amount": rng.randf_range(minf(low, high), maxf(low, high)) * reduce, "crit": false}
+		var hit: Dictionary = {"amount": rng.randf_range(minf(low, high), maxf(low, high)) * reduce, "crit": false, "type": damage_type}
 		for modifier: Object in modifiers:
 			modifier.call("combat_modify_hit", attacker, defender, hit, rng)
 		var dealt: int = maxi(int(round(float(hit["amount"]))), 1)
 		total += dealt
-		hits.append({"amount": dealt, "crit": bool(hit["crit"]), "dodged": false})
+		hits.append({"amount": dealt, "crit": bool(hit["crit"]), "dodged": false, "lucky": bool(hit.get("lucky", false))})
 	return {"amount": total, "hits": hits}
 
 
@@ -81,7 +87,7 @@ static func monster_kind(raw: Variant) -> Dictionary:
 		"armor": clampf(_number(raw.get("armor"), 0.0), 0.0, 100000.0),
 		"resistance": clampf(_number(raw.get("resistance"), 0.0), 0.0, 100000.0),
 		"damage": [maxf(float(damage[0]), 0.0), maxf(float(damage[1]), 0.0)],
-		"type": "magic" if str(raw.get("type", "physical")) == "magic" else "physical",
+		"type": str(raw.get("type", "physical")) if DAMAGE_TYPES.has(str(raw.get("type", "physical"))) else "physical",
 		"hits": clampi(int(_number(raw.get("hits"), 1.0)), 1, 5),
 		"range": clampf(_number(raw.get("range"), 2.0), 0.5, 50.0),
 		"interval": clampf(_number(raw.get("interval"), 1.5), 0.2, 30.0),
