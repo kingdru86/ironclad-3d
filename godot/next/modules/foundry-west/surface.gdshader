@@ -45,15 +45,20 @@ void fragment() {
 	float n = texture(grain, uv * 0.18).r;
 	float fleck = texture(grain,uv*(1.43+0.045*finish_id)+finish_id*0.117).r;
 	vec3 base = COLOR.rgb;
-	float bump = 0.002 * fleck;
+	float bump = 0.0014 * fleck;
 	float range_fade = 1.0 - smoothstep(8.0, 36.0, length(VERTEX));
 	float rough = 0.93;
 	SPECULAR = 0.24;
 	float closeup = 1.0-smoothstep(3.0,14.0,length(VERTEX));
-	float dust = texture(grain,uv*6.35+0.12*n).r;
+	// A small warp keeps pores clustered without stretching them across
+	// the larger grain. Use pigment for grit and reserve relief for joints.
+	// Trunk and crown have their own fine samples. Reuse their flecks
+	// for roughness. The material ID is flat across each primitive.
+	bool tree = (surface > 8.5 && surface < 9.5) || (surface > 4.5 && surface < 5.5);
+	float dust = tree ? fleck : texture(grain,uv*4.85+0.025*n).r;
 	float grain_delta = (dust-0.5)*closeup;
-	base *= 1.0+0.29*grain_delta;
-	bump += 0.00085*grain_delta;
+	base *= 1.0+0.38*grain_delta;
+	bump += 0.00042*grain_delta;
 	if (surface > 16.5) {
 		// Siding IDs select ten cuts and ten weathering profiles.
 		int cut = int(tree_form);
@@ -106,13 +111,13 @@ void fragment() {
 		float edge = smoothstep(0.34,0.46,max(pane.x,pane.y));
 		EMISSION += mix(vec3(0.014,0.024,0.023),vec3(0.115,0.196,0.265),sky)*(1.0-lead)*(0.8+0.2*streak);
 		EMISSION *= 1.0-0.55*lead;
-		rough = 0.19+edge*0.24+grain_delta*0.12;
+		rough = 0.18+edge*0.29+grain_delta*0.15;
 	} else if (surface > 13.5) {
 		float oxide = smoothstep(0.59, 0.76, n * 0.75 + fleck * 0.25);
 		base = mix(base, vec3(0.25,0.08,0.035), oxide);
 		float pits = smoothstep(0.61,0.78,dust)*closeup;
-		base *= 1.0-0.45*oxide*pits;
-		bump += 0.002 * oxide - 0.002*pits;
+		base *= 1.0-0.56*oxide*pits;
+		bump += 0.0015 * oxide - 0.0011*pits;
 		rough = 0.38 + 0.5 * oxide;
 		METALLIC = 0.68*(1.0-oxide);
 	} else if (surface > 11.5) {
@@ -124,13 +129,13 @@ void fragment() {
 		float branch = (UV2.y-0.21*UV2.x)*7.0;
 		float vein = 1.0-smoothstep(0.015,0.115,abs(fract(branch)-0.5));
 		float resolved = 1.0-smoothstep(0.18,0.62,fwidth(branch));
-		base *= 1.0+closeup*(0.62*rib+0.24*vein*resolved+0.21*UV2.x+0.41*(fleck-0.5));
-		bump = 0.0006*closeup*(rib+vein*resolved*0.35);
+		base *= 1.0+closeup*(0.67*rib+0.31*vein*resolved+0.21*UV2.x+0.41*(fleck-0.5));
+		bump = 0.00075*closeup*(rib+vein*resolved*0.48);
 		rough = 0.64+0.1*fleck;
 		BACKLIGHT = 0.21*base;
 	} else if (surface < 0.5) {
 		base *= 0.59 + 0.22 * n + 0.13 * fleck;
-		base *= 1.0+0.49*grain_delta;
+		base *= 1.0+0.61*grain_delta;
 		bump += 0.005 * n + 0.0015*grain_delta;
 	} else if (surface > 8.5 && surface < 9.5) {
 		// Cylinder side wraps once. Integer repeats keep the grain continuous.
@@ -145,22 +150,22 @@ void fragment() {
 		float ring = (1.0 - smoothstep(0.025, 0.105, radius)) * range_fade;
 		bark.x += knot.x * ring * 1.2;
 		float knot_detail = ring * (0.4 + 0.3 * cos(radius * 246.0));
-		bark.x += 0.025 * growth + 0.005 * texture(grain, bark * 3.0).r;
+		bark.x += 0.016 * growth;
 		float flake = texture(grain, bark * vec2(2.0, 0.91)).r;
 		float fibre = texture(grain, bark * vec2(6.0, 1.75)).r;
 		float ridge = smoothstep(0.22, 0.69, flake * 0.78 + growth * 0.22);
 		float crack = smoothstep(0.26, 0.61, fibre);
-		float splits = texture(grain, bark * vec2(12.0, 2.1) + fibre * 0.06).r;
+		float splits = texture(grain, bark * vec2(12.0, 1.55) + fibre * 0.014).r;
 		float grain_line = smoothstep(0.25, 0.46, splits);
 		float plates = smoothstep(0.27, 0.47, flake + 0.12 * (fibre - 0.5));
-		base *= 0.61 + 0.24 * plates + 0.23 * grain_line + 0.11 * fleck;
-		base *= 0.58 + 0.36 * ridge + 0.14 * crack + 0.17 * growth;
+		base *= 0.69 + 0.21 * plates + 0.20 * grain_line + 0.11 * fleck;
+		base *= 0.64 + 0.32 * ridge + 0.13 * crack + 0.17 * growth;
 		bump = 0.008 * ridge + 0.0015 * crack + 0.0007 * fibre + 0.0011 * grain_line + 0.002 * plates;
 		if (!birch) {
 			float fissure = smoothstep(0.54,0.78,0.65*(1.0-flake)+0.35*(1.0-fibre));
-			float thread = texture(grain,bark*vec2(23.0,2.7)+growth*0.22).r;
-			base *= 1.0+closeup*(0.85*(thread-0.5)-0.44*fissure+0.27*plates);
-			bump += closeup*(0.0024*thread-0.005*fissure);
+			float thread = texture(grain,bark*vec2(21.0,2.4)+growth*0.037).r;
+			base *= 1.0+closeup*(1.03*(thread-0.5)-0.42*fissure+0.26*plates);
+			bump += closeup*(0.0015*thread-0.006*fissure);
 			base *= 1.0 - 0.63 * knot_detail;
 			bump -= 0.005 * knot_detail;
 		}
@@ -208,8 +213,8 @@ void fragment() {
 		float seam = smoothstep(0.42, 0.495, max(edge.x, edge.y));
 		base *= mix(0.69, 0.48 + shade * 0.4 - seam * 0.33, range_fade) + 0.21 * fleck;
 		float lip = smoothstep(0.65,0.94,fract(tile.y))*(1.0-seam);
-		base *= 1.0+range_fade*(0.17*lip-0.23*smoothstep(0.65,0.84,fleck));
-		bump += 0.006 * n - 0.013 * seam + 0.008*lip;
+		base *= 1.0+range_fade*(0.23*lip-0.29*smoothstep(0.65,0.84,fleck));
+		bump += 0.004 * n - 0.009 * seam + 0.010*lip;
 	} else if (surface < 3.5) {
 		vec2 timber = uv * vec2(1.85, 0.068);
 		float rings = texture(grain, timber + n * 0.045).r;
@@ -235,8 +240,8 @@ void fragment() {
 		float leaves = dot(weights, vec3(texture(canopy, grid.zy)[channel],
 			texture(canopy, grid.xz)[channel], texture(canopy, grid.xy)[channel]));
 		base *= (0.71 + tip * 0.47) * (0.49 + 0.65 * n) * (0.22 + 1.32 * leaves);
-		base *= 1.0+closeup*(0.43*(fleck-0.5)+0.28*(leaves-0.5));
-		bump = 0.018 * (leaves + n)+0.002*fleck;
+		base *= 1.0+closeup*(0.31*(fleck-0.5)+0.47*(leaves-0.5));
+		bump = 0.014 * (leaves + n)+0.0014*fleck;
 		rough = 0.84-0.13*leaves*closeup;
 	} else {
 		base *= (0.5 + 0.75 * tip) * (0.37 + n * 0.82 + fleck * 0.37);

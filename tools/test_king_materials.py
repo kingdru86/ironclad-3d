@@ -21,7 +21,7 @@ class KingTextures(unittest.TestCase):
 
     def test_surface_maps(self):
         for size, folder in ((2048, tiles.out), (1024, tiles.out / "maps_1024")):
-            for family in ("pelt", "plume"):
+            for family in ("pelt", "plume", "scale"):
                 for role in ("tone", "rough", "normal"):
                     path = folder / f"{family}_{role}.png"
                     with self.subTest(path=path), Image.open(path) as image:

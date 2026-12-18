@@ -16,11 +16,7 @@ func run():
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-45,35,0)
 	root.add_child(sun)
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.065
-	var tile := noise.get_seamless_image(256,256)
-	tile.generate_mipmaps()
-	var grain := ImageTexture.create_from_image(tile)
+	var grain := preload("res://modules/foundry-west/grain.png")
 	var flyers := {}
 	for i in Birds.TYPES.size():
 		flyers[Birds.TYPES[i][0]] = i

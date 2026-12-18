@@ -1,6 +1,7 @@
 extends RefCounted
 ## Group scenery by district and primitive so distant districts can be culled.
 const Finish = preload("res://scripts/texture_detail.gd")
+const GRAIN := preload("res://modules/foundry-west/grain.png")
 const FIELDS := [-680, -565, -420, -305]
 enum Surface { PLASTER, PAVING, GRASS, WOOD, DIRT, CROWN, BLADE, CROP, TILE, BARK, MASONRY, SPRAY, BRICK, BOARD, IRON, GLASS, STAVE, SIDING }
 
@@ -18,11 +19,7 @@ func _init(parent: Node3D):
 	root = parent
 	material.shader = preload("res://modules/foundry-west/surface.gdshader")
 	material.set_shader_parameter("canopy", preload("res://modules/foundry-west/canopy.png"))
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.075
-	var texture := noise.get_seamless_image(256, 256)
-	texture.generate_mipmaps()
-	material.set_shader_parameter("grain", ImageTexture.create_from_image(texture))
+	material.set_shader_parameter("grain", GRAIN)
 	turf.shader = preload("res://modules/foundry-west/grass/turf.gdshader")
 	turf.set_shader_parameter("fields", Vector4(FIELDS[0],FIELDS[1],FIELDS[2],FIELDS[3]))
 	turf.set_shader_parameter("variation", material.get_shader_parameter("grain"))

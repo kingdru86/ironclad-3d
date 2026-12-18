@@ -16,10 +16,10 @@ void sky() {
 	vec2 uv = ray.xz/(elevation+0.095)*0.055 - vec2(0.0014,0.00051)*TIME;
 	float cloud = texture(cloud_noise,uv).r*0.62 + texture(cloud_noise,uv*2.45+0.27).r*0.26 + texture(cloud_noise,uv*6.3).r*0.12;
 	float wisp = texture(cloud_noise,uv*vec2(7.4,16.3)+0.52).r-0.5;
-	cloud += 0.087*wisp*smoothstep(0.12,0.43,elevation);
+	cloud += 0.12*wisp*smoothstep(0.12,0.43,elevation);
 	float rim = texture(cloud_noise,uv+sun.xz*0.011).r;
 	float cover = smoothstep(0.48,0.68,cloud)*smoothstep(0.015,0.24,elevation);
-	vec3 light = mix(vec3(0.48,0.57,0.69),vec3(1.48,1.42,1.30),smoothstep(-0.23,0.24,cloud-rim+0.12*wisp));
+	vec3 light = mix(vec3(0.48,0.57,0.69),vec3(1.48,1.42,1.30),smoothstep(-0.23,0.24,cloud-rim+0.16*wisp));
 	// Denser cloud cores transmit less sun at a grazing angle.
 	light *= 1.0-0.24*smoothstep(0.55,0.86,cloud)*(1.0-0.55*angle);
 	light *= mix(vec3(0.047,0.066,0.106),mix(vec3(1.0,0.56,0.36),vec3(1.0),noon),daylight);

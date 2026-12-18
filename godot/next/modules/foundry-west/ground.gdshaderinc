@@ -33,12 +33,12 @@ void earth_finish(vec2 metres, float zone, float grain, float grit, float rut, f
 	float aggregate = max(shoulder,0.12+0.26*weights.z+0.62*weights.w);
 	colour *= 1.0-0.27*flakes_mask+0.12*(grit-0.5);
 	colour += vec3(0.24,0.2,0.158)*fines*(0.65+aggregate);
-	colour *= 0.53+0.36*grain+0.36*grit-0.18*rut-0.12*clay*crust;
+	colour *= 0.50+0.38*grain+0.40*grit-0.18*rut-0.12*clay*crust;
 	colour = mix(colour,vec3(0.45,0.398,0.33)*(0.5+0.7*grain),aggregate*stones);
 	relief = mix(0.012*flakes,0.009*grain,weights.x) - 0.003*clay*crust;
 	relief += 0.004*grit + 0.005*aggregate*stones - 0.022*rut;
 	colour *= mix(vec3(1.07,1.06,1.03),vec3(0.69,0.73,0.79),wet);
-	relief += 0.003*fines-0.002*flakes_mask;
+	relief += 0.004*fines-0.003*flakes_mask;
 	relief *= 1.0-0.32*wet;
 	rough = 0.78-0.24*wet+0.15*weights.y+0.06*grit-0.12*rut;
 }
@@ -115,19 +115,19 @@ void paving_finish(vec2 uv, bool brick, int style, float grain, float grit,
 	float vein = 1.0-smoothstep(0.008,0.039,inclusion);
 	float broken = (1.0-smoothstep(0.003,0.026,distance_in))*pit;
 	mortar *= 1.0-0.82*broken;
-	float pores = 0.56+0.41*grain+0.33*grit-0.19*chips;
-	pores += (brick ? -0.13*pit : 0.18*vein)-0.18*broken;
-	relief += fade*(0.0006*vein-0.0012*pit-0.0025*broken);
+	float pores = 0.53+0.48*grain+0.32*grit-0.21*chips;
+	pores += (brick ? -0.15*pit : 0.22*vein)-0.18*broken;
+	relief += fade*(0.00044*vein-0.0009*pit-0.0025*broken);
 	vec3 block = colour*tint*pores*(0.81+0.37*batch);
 	// Sedimentary layers stop at mortar joints and change dip per block.
 	float bed = (uv.y+(batch-0.5)*0.58*uv.x)*95.0+grain*6.7+grit*1.2+batch*11.0;
 	float band = sin(bed)*(1.0-smoothstep(1.1,3.05,fwidth(bed)));
 	float seam = smoothstep(0.49,0.95,band)*smoothstep(0.31,0.64,grain);
 	float mineral = (brick ? 0.0 : 1.0)*mortar;
-	block *= 1.0+mineral*(vec3(0.16,0.13,0.075)*seam+0.047*band-0.16*pit);
+	block *= 1.0+mineral*(vec3(0.20,0.16,0.095)*seam+0.067*band-0.16*pit);
 	relief += fade*mineral*(0.00052*seam-0.0014*pit);
 	vec3 joint = brick ? vec3(0.27,0.206,0.146) : vec3(0.108,0.098,0.082);
-	joint *= 0.68+0.57*grit;
+	joint *= 0.63+0.64*grit;
 	colour = mix(colour*tint*0.88,mix(joint,block,mortar),fade);
 	relief += fade*((brick ? 0.004 : 0.008)*bevel+0.003*grain-0.002*chips);
 	rough = 0.96-0.12*bevel+0.035*grit-0.12*mineral*seam;

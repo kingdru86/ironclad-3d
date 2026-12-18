@@ -34,12 +34,12 @@ void fragment(){
 		texture(noise_map,position_xz.yx*vec2(1.1,0.51)-drift.yx*1.7).r)-0.5;
 	float nearby = 1.0-smoothstep(4.0,23.0,length(VERTEX));
 	nearby_glint = nearby;
-	vec2 slope = gradient+(chop*0.29+short_wave*0.27*nearby)*smoothstep(0.0,0.28,depth);
+	vec2 slope = gradient+(chop*0.27+short_wave*0.23*nearby)*smoothstep(0.0,0.28,depth);
 	// Sub-mesh capillary ripples. Attenuate each train at its pixel limit.
 	vec2 ripple = vec2(dot(position_xz,vec2(37.0,13.0)),dot(position_xz,vec2(49.0,-27.0)))
 		-vec2(19.8,23.8)*TIME+chop*2.6;
 	vec2 peaks = cos(ripple)*(1.0-smoothstep(vec2(1.0),vec2(3.1),fwidth(ripple)));
-	slope += nearby*smoothstep(0.0,0.18,depth)*(0.057*peaks.x*vec2(1.0,0.35)+0.031*peaks.y*vec2(1.0,-0.55));
+	slope += nearby*smoothstep(0.0,0.18,depth)*(0.064*peaks.x*vec2(1.0,0.35)+0.037*peaks.y*vec2(1.0,-0.55));
 	vec3 n = normalize(vec3(-slope.x,1.0,-slope.y));
 	NORMAL = mat3(VIEW_MATRIX)*n;
 	float fresnel = pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0);
@@ -50,7 +50,7 @@ void fragment(){
 	float foam = 1.0-smoothstep(0.0,0.074,abs(depth-0.046+chop.y*0.14-1.7*rise));
 	foam *= smoothstep(0.11,0.62,0.43+short_wave.x+chop.x);
 	ALBEDO = mix(water,sky_tint,0.045+0.87*fresnel)+vec3(foam*0.19);
-	ALBEDO *= 1.0+0.22*nearby*short_wave.y;
+	ALBEDO *= 1.0+0.3*nearby*short_wave.y;
 	// Blend into wet sand without a screen texture or transparent pass.
 	float shallows = smoothstep(0.0,0.14,depth+0.026*chop.x);
 	ALBEDO = mix(vec3(0.18,0.116,0.063)*(0.96+0.42*short_wave.y),ALBEDO,shallows);
@@ -69,7 +69,7 @@ void light() {
 	float peak = smoothstep(-0.006,0.046,rise)*smoothstep(0.0,0.15,depth);
 	float sheen = pow(alignment,34.0)*0.055;
 	// Fine facets merge into a wider, dimmer sun path with distance.
-	float sparkle = pow(alignment,mix(145.0,455.0,nearby_glint))*mix(0.47,1.48,nearby_glint);
+	float sparkle = pow(alignment,mix(125.0,390.0,nearby_glint))*mix(0.42,1.32,nearby_glint);
 	DIFFUSE_LIGHT += LIGHT_COLOR*ATTENUATION*facing/PI;
 	SPECULAR_LIGHT += LIGHT_COLOR*ATTENUATION*facing*(sheen+sparkle)*(0.028+peak);
 }

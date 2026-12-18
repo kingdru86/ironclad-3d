@@ -27,6 +27,13 @@ func run():
 	var world := Geometry.new(owner)
 	for layer in ["albedo_tile","normal_tile","roughness_tile"]:
 		measure(world.turf.get_shader_parameter(layer))
+	# Track the shared grain separately so the existing 15-map audit is comparable.
+	var grain: Image = world.material.get_shader_parameter("grain").get_image()
+	if not grain or grain.get_format()!=Image.FORMAT_L8 or grain.get_mipmap_count()!=8 or grain.get_data_size()!=87381:
+		printerr("Expected one 256px linear grain mask with a full mip chain")
+		failures += 1
+	else:
+		print("Shared grain bytes ",grain.get_data_size())
 	owner.free()
 	# One representative per shared family. Count the packed ORM only once.
 	for kind in ["BayHorse","DireWolf","WorldSerpent","Roc"]:

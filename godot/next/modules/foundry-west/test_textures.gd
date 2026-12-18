@@ -22,6 +22,15 @@ func _initialize():
 	check(Finish.choose(fallback,"ground","economy")==fallback,"missing variant fallback")
 	var owner := Node3D.new()
 	var world := Geometry.new(owner)
+	var grain := Geometry.GRAIN
+	check(grain.get_size()==Vector2(256,256),"grain dimensions")
+	check(world.material.get_shader_parameter("grain")==grain,"scenery grain")
+	check(world.plants.get_shader_parameter("grain")==grain,"crop grain")
+	check(world.turf.get_shader_parameter("variation")==grain,"terrain grain")
+	var pack = preload("res://modules/foundry-west/provider.gd").new()
+	var infected = pack.monster_appearance("infected_TimberWolf",1,1)
+	check(infected.material.get_shader_parameter("grain")==grain,"shared infected grain")
+	infected.free()
 	for channel in ["normal","albedo","roughness"]:
 		var path: String = "res://modules/foundry-west/grass/1024_"+channel+".png"
 		var tex: Texture2D = world.turf.get_shader_parameter(channel+"_tile")

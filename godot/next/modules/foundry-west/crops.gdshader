@@ -107,16 +107,16 @@ void fragment() {
 		float line = corn > 0.5 ? UV.x*13.0 : (axial-side*0.45)*8.0;
 		float vein = 1.0-smoothstep(0.015,0.105,abs(fract(line)-0.5));
 		ALBEDO *= vec3(1.0+tint_shift,1.0+0.48*tint_shift,1.0-tint_shift);
-		ALBEDO *= 0.88 + axial*0.17 + detail*(0.31*vein+0.31*rib);
+		ALBEDO *= 0.88 + axial*0.17 + detail*(0.36*vein+0.4*rib);
 		ALBEDO *= 1.0+nearby*(0.58*pores+0.26*side);
 		ROUGHNESS -= detail*(0.12*rib+0.06*vein);
-		relief = detail*(0.0014*rib+0.00054*vein);
+		relief = detail*(0.0017*rib+0.00063*vein);
 		BACKLIGHT = 0.18*ALBEDO;
 	} else if (UV.y > 1.5 && UV.y < 8.5) {
 		ALBEDO *= vec3(1.0+tint_shift,1.0-tint_shift*0.66,1.0);
 		ALBEDO *= 1.0+nearby*(0.53*pores+0.32*(speck-0.5));
 		ROUGHNESS += nearby*(0.16*pores+0.095*(speck-0.5));
-		relief = nearby*(0.00065*pores+0.001*speck);
+		relief = nearby*(0.00078*pores+0.00117*speck);
 		if (species == 3.0) {
 			ALBEDO *= 0.84+texture(grain,pos.xy*7.0+pos.zy*4.0).r*0.3;
 		}

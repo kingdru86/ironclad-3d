@@ -46,8 +46,8 @@ void fragment() {
 	ALBEDO *= vec3(1.0+tint_shift,1.0+tint_shift*0.55,1.0-tint_shift) * (1.0+awn);
 	float husk = (UV.y+abs(stalk)*0.05)*28.0;
 	float kernel = sin(husk*6.283185)*(1.0-smoothstep(0.12,0.45,fwidth(husk)));
-	ALBEDO *= 1.0+0.17*kernel*(1.0-root)*smoothstep(0.35,0.82,seed);
-	NORMAL = fibre_normal(VERTEX,NORMAL,0.0012*seed+0.00048*kernel*(1.0-root));
+	ALBEDO *= 1.0+0.23*kernel*(1.0-root)*smoothstep(0.35,0.82,seed);
+	NORMAL = fibre_normal(VERTEX,NORMAL,0.00136*seed+0.00057*kernel*(1.0-root));
 	SPECULAR = 0.19;
 	BACKLIGHT = 0.16*ALBEDO;
 	ROUGHNESS = 0.91-0.09*seed-0.035*kernel;

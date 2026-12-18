@@ -1,4 +1,4 @@
-# Foundry West 1.28.1
+# Foundry West 1.28.2
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -519,3 +519,9 @@ The horse import hook stores the routes to its albedo, normal and packed ORM sur
 Coat grain groups hairs into locks and filters out fine ridges as they become smaller than a pixel. Sheep have more defined fleece curls. The horse mirrors its fine normal layer inside the padded hair quadrant of the atlas. Bird barbs curve along the wing with small breaks in the vane. These shader changes reuse the same texture samples and meshes.
 
 Run test_textures.gd under each texture profile and test_anatomy.gd under Compatibility. Check a turning horse for seams, the sheep for short hair on the face, and a bird with its wings extended for the direction of the feather detail. Check the transition to distant views for shimmer.
+
+### Surface detail in 1.28.2
+
+Foundry West now supplies one 256 × 256 linear, mipmapped grain mask to the environment, plants, water, sky and animal materials, including the infected variants. This replaces two runtime noise bakes. The original broad pattern carries roads and weather. A second band adds small chips and pores with a local mean removed so distant surfaces stay quiet. The trunk uses a smaller warp to follow vertical fibres and the canopy and trunk reuse the existing fleck sample. Timber, paving, brick, tiles, plaster, corroded metal, glass, sand, furrows, grass, crops, pond ripples and cloud wisps use the existing passes and material slots.
+
+Keep grain.png and its import settings together. The mask contains data, so use a linear single channel and a complete mip chain. From the repository root, regenerate it with Godot 4.7.2 using `godot --headless --path godot/next --script "$PWD/tools/bake_grain.gd"`. Run `sh tools/import_project.sh` and the tests in [texture quality](../../../docs/TEXTURE-QUALITY.md). Inspect foliage against the sky and mortar, bark and timber at oblique angles. Check the shoreline and field transitions in motion on the target phone.

@@ -25,7 +25,7 @@ void fragment() {
 	vec3 thatch = texture(albedo_tile,vec2(-uv.y,uv.x)*2.37+0.24).rgb;
 	float bleached = smoothstep(0.35,0.70,patch_value+0.25*(thatch.g-thatch.r));
 	ALBEDO *= mix(vec3(0.83,1.01,0.92),vec3(1.16,0.98,0.86),bleached);
-	ALBEDO = mix(ALBEDO,thatch*0.48,0.24*nearby);
+	ALBEDO = mix(ALBEDO,thatch*0.48,0.17*nearby);
 	// Project world +X and -Z into view space for the OpenGL +Y detail normal.
 	vec2 slope = texture(normal_tile, uv).rg * 2.0 - 1.0;
 	vec3 detail = mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, -slope.y);
@@ -60,7 +60,7 @@ void fragment() {
 		ALBEDO = mix(ALBEDO,earth,soil);
 		detail *= 1.0 - soil * 0.84;
 		float clods = smoothstep(0.46,0.71,grit+0.15*(dirt-0.5))*nearby;
-		ALBEDO *= 1.0+soil*(0.46*clods-0.13*nearby);
+		ALBEDO *= 1.0+soil*(0.58*clods-0.17*nearby);
 		relief += soil * (0.05 * furrow + 0.009 * grit + 0.008*clods);
 		// Confine the sand to the actual basin. The hill mesh and the
 		// pond meet at basin.z even where the shoreline curves.
@@ -74,12 +74,12 @@ void fragment() {
 		float grains = texture(variation,metres*9.0).r-0.5;
 		float gravel = smoothstep(0.62,0.81,grit+0.26*grains);
 		vec3 sand = mix(vec3(0.53,0.375,0.201),vec3(0.18,0.116,0.063),wet);
-		sand *= 0.79+0.32*dirt+nearby*(0.62*grains+0.08*ridges-0.34*gravel);
+		sand *= 0.79+0.32*dirt+nearby*(0.72*grains+0.12*ridges-0.41*gravel);
 		ALBEDO = mix(ALBEDO,sand,bank);
 		ROUGHNESS = mix(ROUGHNESS,0.91-0.48*wet+0.06*grains,bank);
 		SPECULAR += bank*wet*0.15;
 		detail *= 1.0-bank;
-		relief = mix(relief,nearby*(0.003*ridges+0.0007*grains+0.004*gravel),bank);
+		relief = mix(relief,nearby*(0.0036*ridges+0.00052*grains+0.004*gravel),bank);
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 u = cross(dy, NORMAL);
@@ -87,5 +87,5 @@ void fragment() {
 		float det = dot(dx,u);
 		detail -= max(bank,max(weight,soil)) * sign(det) * (dFdx(relief) * u + dFdy(relief) * v) / max(abs(det),0.000001);
 	}
-	NORMAL = normalize(NORMAL + 0.72 * (detail - NORMAL * dot(detail, NORMAL)));
+	NORMAL = normalize(NORMAL + 0.86 * (detail - NORMAL * dot(detail, NORMAL)));
 }

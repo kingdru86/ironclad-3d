@@ -21,8 +21,8 @@ void fragment(){
 	float channels = (UV.y-0.53*lateral)*7.0;
 	float ribs = 1.0-smoothstep(0.01,0.15,abs(fract(channels)-0.5));
 	float sharp = 1.0-smoothstep(0.18,0.62,fwidth(channels));
-	ALBEDO *= 1.0+sharp*(0.3*ribs+0.24*vein+0.36*(noise_value-0.5));
-	NORMAL = fibre_normal(VERTEX,NORMAL,sharp*(0.00082*vein+0.00038*ribs+0.00019*noise_value));
+	ALBEDO *= 1.0+sharp*(0.36*ribs+0.31*vein+0.36*(noise_value-0.5));
+	NORMAL = fibre_normal(VERTEX,NORMAL,sharp*(0.00096*vein+0.00042*ribs+0.00019*noise_value));
 	SPECULAR = 0.21;
 	BACKLIGHT = (0.24-0.11*vein)*ALBEDO;
 	ROUGHNESS = 0.83+0.08*(noise_value-0.5)-sharp*(0.12*vein+0.06*ribs);

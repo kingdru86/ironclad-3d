@@ -75,8 +75,13 @@ def pelt():
     wisp = np.clip(guard*.7 + hair*.34,0,1)*np.clip(.56+.38*cover,.06,1)
     volume = .55*cover+.42*clusters+.35*bundle-1.4*parting
     relief = volume+.18*hair+.35*tips+.07*down+.53*loft+.33*wisp
-    write('pelt',relief,.68,.85-.094*tips-.04*volume-.048*loft-.054*wisp,
-          199+26*volume+20*hair+28*tips+8*down+hairs+24*wisp)
+    # Split the long guard hairs from the clump beneath them. A wrapped
+    # band pass adds no directional light or change to the coarse mip.
+    fringe = loft - gaussian_filter(loft, (3.2, 1.4), mode='wrap')
+    strands = hairs - gaussian_filter(hairs, (3.2, 1.4), mode='wrap')
+    write('pelt',relief+.21*fringe,.72,
+          .85-.094*tips-.04*volume-.048*loft-.054*wisp-.048*fringe,
+          199+28*volume+20*hair+28*tips+8*down+hairs+24*wisp+.21*strands)
 
 
 def scales():
@@ -103,8 +108,15 @@ def scales():
     rim=np.exp(-((groove-.23)*8)**2)
     speckle=np.clip((grain+bands*.35-1.02)*1.7,0,1)*dome
     relief=.50*dome-.55*groove+.08*rim+.078*grain+.12*grain_tip+.048*pigment
-    write('scale',relief,1.24,.845+.09*groove-.085*dome+.034*grain+.045*grain_tip,
-          208+21*pigment-78*groove+9*rim+10*grain+8*pits+19*bands-53*speckle)
+    # Fine keratin ridges wrap each scale independently. Keep the hinges
+    # smooth and catch small pits only on the exposed crown.
+    growth = np.sin(distance*36 + .48*grain + pigment)*dome*(1-groove)
+    pore = np.clip(-.75*pits-.52,0,1)*dome
+    relief += .048*growth-.086*pore
+    write('scale',relief,1.30,.845+.09*groove-.085*dome+.034*grain+
+          .045*grain_tip+.066*pore-.026*growth,
+          208+21*pigment-78*groove+9*rim+10*grain+8*pits+19*bands-
+          53*speckle+9*growth-19*pore)
 
 
 def feather_cell(u, v, row, cells):
@@ -150,10 +162,13 @@ def plume():
     lip = np.exp(-depth*43)
     shoulder = np.clip(1-3.1*d*d,0,1)
     volume = .55*shoulder+.29*span+.94*shaft+.19*rim-.82*lip
-    write('plume',volume+fan-.54*splits+.042*noise(73,82),.73,
-          .85-.12*shaft-.074*shoulder+.16*fan+.085*splits,
-          170+23*shoulder+13*span+38*shaft+23*rim-38*lip
-          +15*r[:,:,3]+81*fan-49*splits+9*noise(19,36))
+    # Keep the shaft smooth. Use the existing phase for fine vane grooves
+    # so they follow the bend and terminate at breaks in each feather.
+    grooves = np.clip(-barb-.42,0,1)*(1-shaft)*(1-splits)
+    write('plume',volume+fan-.54*splits-.11*grooves+.042*noise(73,82),.77,
+          .85-.12*shaft-.074*shoulder+.16*fan+.085*splits+.054*grooves,
+          172+23*shoulder+13*span+38*shaft+23*rim-38*lip
+          +15*r[:,:,3]+84*fan-49*splits+9*noise(19,36)-17*grooves)
 
 
 if __name__=='__main__':

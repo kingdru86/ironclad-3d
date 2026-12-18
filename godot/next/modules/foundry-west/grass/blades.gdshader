@@ -17,8 +17,8 @@ void fragment() {
 	float visible = 1.0-smoothstep(0.09,0.38,fwidth(UV.x));
 	float stripes = sin(UV.x*19.0+UV.y*0.83);
 	float straw = smoothstep(0.74,1.0,UV.y);
-	ALBEDO *= vec3(1.0+0.22*straw,1.0,1.0-0.18*straw)*(1.0+visible*(0.13*stripes+0.22*ridge));
-	NORMAL = fibre_normal(VERTEX,NORMAL,visible*(0.00042*ridge+0.00011*stripes));
+	ALBEDO *= vec3(1.0+0.22*straw,1.0,1.0-0.18*straw)*(1.0+visible*(0.15*stripes+0.29*ridge));
+	NORMAL = fibre_normal(VERTEX,NORMAL,visible*(0.00052*ridge+0.00013*stripes));
 	SPECULAR = 0.17;
 	BACKLIGHT = (0.09+0.17*UV.y)*ALBEDO;
 	ROUGHNESS = 0.86-visible*(0.11*ridge+0.04*stripes);
