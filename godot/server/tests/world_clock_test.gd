@@ -55,5 +55,30 @@ func _initialize() -> void:
 		if at(day * daily + 19.0 * 3600.0)["period"] in ["night", "dusk"]:
 			nights += 1
 	check(nights >= 1, "within a week a fixed login hour meets dusk or night at least once")
+	# The eight phases: four of daylight, four of night, in order, each a quarter.
+	var names := []
+	var last_index := -1
+	for step in 200:
+		var phase := at(step * cycle / 200.0)
+		if phase["phase_index"] != last_index:
+			names.append(phase["phase"])
+			last_index = phase["phase_index"]
+	check(names == ["midnight", "pre_dawn", "morning", "mid_morning", "afternoon", "late_afternoon", "evening", "late_evening"], "a day runs midnight, pre-dawn, morning, mid-morning, afternoon, late afternoon, evening, late evening")
+	check(at(cycle * 0.26)["phase"] == "morning" and at(cycle * 0.42)["phase"] == "mid_morning" and at(cycle * 0.6)["phase"] == "afternoon" and at(cycle * 0.7)["phase"] == "late_afternoon", "daylight splits into four equal phases")
+	check(at(cycle * 0.8)["phase"] == "evening" and at(cycle * 0.95)["phase"] == "late_evening" and at(cycle * 0.05)["phase"] == "midnight" and at(cycle * 0.2)["phase"] == "pre_dawn", "night splits into four equal phases")
+	check(at(cycle * 0.6)["is_night"] == false and at(cycle * 0.05)["is_night"] == true, "is_night follows the phase")
+	var in_phase := at(cycle * 0.25 + 10.0)
+	check(in_phase["phase"] == "morning" and in_phase["phase_progress"] < 0.01, "a phase starts at progress 0")
+	check(is_equal_approx(at(cycle * 0.3)["seconds_to_next_phase"], 62.5 * 60.0 - (cycle * 0.3 - cycle * 0.25)), "the next phase is 62.5 real minutes after the previous one began")
+	check(at(cycle * 0.25 + at(cycle * 0.25)["seconds_to_next_phase"] + 1.0)["phase"] == "mid_morning", "waiting out a phase moves to the next")
+	var short_phases := at(cycle * 0.5, 500, 20)
+	check(short_phases["phase"] == "afternoon" and short_phases["phase_progress"] < 0.01, "with 20% daylight noon begins the afternoon of four shorter phases")
+	var minutes := 0.0
+	for index in 200:
+		var s1 := at(index * cycle / 200.0 + 1.0)
+		if s1["phase_index"] == 0 and s1["phase"] == "morning":
+			minutes = s1["seconds_to_next_phase"] / 60.0
+			break
+	check(minutes > 50.0 and minutes < 63.0, "each phase is about an hour of real time")
 	print("World clock: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

@@ -79,6 +79,8 @@ try:
     expected = ((first['server_time'] - 1767225600) % first['cycle_seconds']) / first['cycle_seconds'] * 24
     assert abs(expected - first['hour']) < 1e-3, (expected, first['hour'])
     assert abs(first['server_time'] - time.time()) < 5, 'it follows real time'
+    assert first['phase'] in ('morning', 'mid_morning', 'afternoon', 'late_afternoon', 'evening', 'late_evening', 'midnight', 'pre_dawn')
+    assert first['is_night'] == (first['phase_index'] >= 4) and 0 <= first['phase_progress'] < 1 and first['seconds_to_next_phase'] > 0
     assert first['period'] in ('dawn', 'day', 'dusk', 'night') and first['seconds_to_next'] > 0
     assert request('/v1/world/clock', {'x': 1}, token)[0] == 404, 'only GET exists'
     assert request('/v1/world/other', token=token)[0] == 404

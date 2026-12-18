@@ -21,6 +21,10 @@ const MAX_CYCLE_MINUTES := 2880
 const MIN_DAYLIGHT_PERCENT := 20
 const MAX_DAYLIGHT_PERCENT := 80
 const READS_PER_MINUTE := 120
+## The eight phases of a day, each a quarter of the day or of the night: four of daylight
+## (sunrise to sunset) then four of night (sunset to the next sunrise). With the default
+## settings every phase lasts about an hour of real time (62.5 minutes).
+const PHASES := ["morning", "mid_morning", "afternoon", "late_afternoon", "evening", "late_evening", "midnight", "pre_dawn"]
 
 var cycle_minutes := 500
 var daylight_percent := 50
@@ -60,6 +64,8 @@ func handle(method: String, endpoint: String, _body: Dictionary, context: Dictio
 ##   hour             in-game hour, 0.0 up to (not including) 24.0
 ##   day              how many whole in-game days have passed since the epoch
 ##   period           "dawn", "day", "dusk" or "night"
+##   phase            one of PHASES; phase_index (0 to 7), phase_progress (0 to 1 through it),
+##                    seconds_to_next_phase, and is_night
 ##   seconds_to_next  real seconds until the period changes
 ##   next_period      the period that follows
 ##   cycle_seconds    real seconds in one in-game day
@@ -90,7 +96,27 @@ static func state_at(unix_time: float, cycle_minutes: int, daylight_percent: int
 			next_hour = entry[0]
 			next_period = entry[1]
 			break
+	var daylight_length := sunset - sunrise
+	var night_length := 24.0 - daylight_length
+	var phase_index := 0
+	var phase_start := 0.0
+	var phase_length := 0.0
+	if hour >= sunrise and hour < sunset:
+		phase_length = daylight_length / 4.0
+		phase_index = mini(int((hour - sunrise) / phase_length), 3)
+		phase_start = sunrise + phase_index * phase_length
+	else:
+		phase_length = night_length / 4.0
+		var into_night := fposmod(hour - sunset, 24.0)
+		phase_index = 4 + mini(int(into_night / phase_length), 3)
+		phase_start = sunset + (phase_index - 4) * phase_length
+	var phase_elapsed := fposmod(hour - phase_start, 24.0)
 	return {
+		"phase": PHASES[phase_index],
+		"phase_index": phase_index,
+		"phase_progress": phase_elapsed / phase_length,
+		"seconds_to_next_phase": (phase_length - phase_elapsed) / 24.0 * cycle_seconds,
+		"is_night": phase_index >= 4,
 		"server_time": unix_time,
 		"hour": hour,
 		"day": int(cycles),
