@@ -88,7 +88,7 @@ func verify() -> void:
 	check(world.ops("attack").size() == 1, "no second request before the interval")
 	world.deliver({"op": "hit", "src": "p7", "dst": "m3", "amount": 25, "crit": true, "dodged": false, "hp": 115, "max": 140})
 	check(combat.monsters[3].hp == 115, "a hit updates the monster's life")
-	check(app.world_root.find_children("*", "Label3D", true, false).any(func(label): return label.text == "25!"), "a critical hit shows a floating number")
+	check(combat._ui.find_children("*", "Label", true, false).any(func(label): return label.text == "25!"), "a critical hit shows a floating number")
 	for _frame in 15:
 		combat.app_tick(0.1, app)
 	check(world.ops("attack").size() == 2, "auto-attack swings again after the interval")
@@ -112,14 +112,25 @@ func verify() -> void:
 	# Experience and levels: the bar, the plate and the level-up announcement.
 	world.deliver({"op": "xp", "gain": 50, "level": 2, "xp": 80, "next": 283})
 	combat.app_tick(0.016, app)
-	check(combat._xp_bar.value == 80 and combat._xp_bar.max_value == 283 and combat._xp_label.text.contains("80 / 283"), "the XP bar follows earned XP")
-	check(app.world_root.find_children("*", "Label3D", true, false).any(func(label): return label.text == "+50 XP"), "earned XP floats above the player")
+	check(is_equal_approx(combat._xp_fill.size.x, 1080.0 * 80.0 / 283.0) and combat._xp_track.size.y == 6 and combat._xp_label.text.contains("80 / 283"), "the XP bar follows earned XP and stays thin")
+	check(combat._ui.find_children("*", "Label", true, false).any(func(label): return label.text == "+50 XP"), "earned XP floats above the player")
 	world.deliver({"op": "level", "who": "p7", "level": 3, "hp": 262, "max": 262})
 	world.deliver({"op": "xp", "gain": 210, "level": 3, "xp": 7, "next": 520})
 	combat.app_tick(0.016, app)
 	check(combat.level == 3 and combat.max_hp == 262 and combat._notice.text.contains("level 3"), "a level-up updates life and says so")
 	check(app.ui.find_children("*", "Label", true, false).any(func(label): return label.text.contains("\nLEVEL 3  ") and label.text.ends_with("HP 262 / 262")), "the character plate shows the new level")
 	check(combat.target_id == 4 and combat._target_name.text.begins_with("Lv 1 Rust Hound"), "the target frame shows the monster level")
+
+	# Floating text stays in the open middle of the screen and goes away.
+	check(combat._floaters.all(func(f): return Rect2(Combat.FLOAT_AREA.position, Combat.FLOAT_AREA.size + Vector2(1, 1)).encloses(Rect2(f["label"].position, f["label"].get_combined_minimum_size()))), "floating text stays clear of the HUD panels")
+	for _frame in 20:
+		combat.app_tick(0.1, app)
+	check(combat._floaters.is_empty(), "floating text fades away")
+	# HUD pieces do not overlap each other.
+	var attack_button: Button = combat._ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "ATTACK")[0]
+	var jump_button: Button = app.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "JUMP")[0]
+	check(not attack_button.get_global_rect().intersects(jump_button.get_global_rect()), "ATTACK does not cover JUMP")
+	check(combat._xp_track.get_global_rect().end.y <= 645.0, "the XP bar sits above the action bar")
 
 	# Death: movement stops, the respawn button waits, then asks the server.
 	world.deliver({"op": "die", "who": "p7"})

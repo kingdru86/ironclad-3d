@@ -20,6 +20,10 @@ const CHANNEL := "combat"
 ## Without a target, attacking picks the nearest monster within this distance.
 const AUTO_TARGET_M := 30.0
 const NOTICE_SECONDS := 1.6
+const XP_BAR_WIDTH := 1080.0
+## Floating combat text stays inside this part of the screen, clear of the top status line,
+## the side panels and the action bar.
+const FLOAT_AREA := Rect2(300, 170, 690, 420)
 const REASONS := {
 	"range": "Too far away",
 	"cooldown": "Not ready yet",
@@ -53,7 +57,11 @@ var _notice: Label
 var _notice_left := 0.0
 var _death_panel: PanelContainer
 var _respawn_button: Button
-var _xp_bar: ProgressBar
+## The XP bar: a dark track and a purple fill, plain rectangles so they stay 6 px tall.
+var _xp_track: ColorRect
+var _xp_fill: ColorRect
+## Floating combat text drawn on the HUD: [{"label", "world", "height", "age", "life"}].
+var _floaters: Array = []
 var _xp_label: Label
 ## Glowing strips on the ground along the edge of the safe zone.
 var _border: Node3D
@@ -141,12 +149,12 @@ func _message(message: Dictionary) -> void:
 		"xp":
 			_set_progress(int(message.get("level", level)), int(message.get("xp", xp)), int(message.get("next", xp_next)))
 			if _app != null:
-				_float_text(_app.player.global_position, "+%d XP" % int(message.get("gain", 0)), Color("#c9a0ff"), 34, 2.9)
+				_float_text(_app.player.global_position, "+%d XP" % int(message.get("gain", 0)), Color("#c9a0ff"), 28, 1.6)
 		"level":
 			var who := str(message.get("who", ""))
 			var where: Variant = _position_of(who)
 			if where != null:
-				_float_text(where, "LEVEL %d!" % int(message.get("level", 0)), Color("#ffd36a"), 60, 3.2)
+				_float_text(where, "LEVEL %d!" % int(message.get("level", 0)), Color("#ffd36a"), 52, 3.4)
 			if who == "p%d" % _world.my_id():
 				hp = int(message.get("hp", hp))
 				max_hp = int(message.get("max", max_hp))
@@ -190,26 +198,12 @@ func _show_hit(message: Dictionary) -> void:
 	if where == null:
 		return
 	var mine := str(message.get("dst", "")) == "p%d" % _world.my_id()
-	var label := Label3D.new()
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.pixel_size = 0.006
-	label.outline_size = 12
+	var crit := bool(message.get("crit", false))
 	if bool(message.get("dodged", false)):
-		label.text = "Dodge"
-		label.modulate = Color("#c6d5dc")
-		label.font_size = 34
+		_float_text(where + Vector3(randf_range(-0.4, 0.4), 0, 0), "Dodge", Color("#c6d5dc"), 22, 2.2)
 	else:
-		label.text = str(int(message.get("amount", 0))) + ("!" if bool(message.get("crit", false)) else "")
-		label.modulate = Color("#ff5a5a") if mine else (Color("#ffd36a") if bool(message.get("crit", false)) else Color.WHITE)
-		label.font_size = 56 if bool(message.get("crit", false)) else 42
-	_app.world_root.add_child(label)
-	label.global_position = where + Vector3(randf_range(-0.4, 0.4), 2.4, 0)
-	var tween := label.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(label, "position:y", label.position.y + 1.3, 0.9)
-	tween.tween_property(label, "modulate:a", 0.0, 0.9).set_delay(0.3)
-	tween.chain().tween_callback(label.queue_free)
+		var color := Color("#ff5a5a") if mine else (Color("#ffd36a") if crit else Color.WHITE)
+		_float_text(where + Vector3(randf_range(-0.4, 0.4), 0, 0), str(int(message.get("amount", 0))) + ("!" if crit else ""), color, 34 if crit else 26, 2.2)
 	var source := str(message.get("src", ""))
 	var target := str(message.get("dst", ""))
 	if target.begins_with("m") and monsters.has(int(target.substr(1))):
@@ -342,7 +336,7 @@ func _build_ui() -> void:
 	_app.ui.add_child(_ui)
 	_target_frame = PanelContainer.new()
 	var frame := _target_frame
-	frame.position = Vector2(500, 20)
+	frame.position = Vector2(500, 56)
 	frame.custom_minimum_size = Vector2(280, 58)
 	frame.add_theme_stylebox_override("panel", _panel_style())
 	_ui.add_child(frame)
@@ -361,20 +355,20 @@ func _build_ui() -> void:
 	_target_frame.visible = false
 	var hint := Label.new()
 	hint.text = "Tab Target  •  F Attack  •  Esc Stop"
-	hint.position = Vector2(20, 192)
+	hint.position = Vector2(20, 212)
 	hint.add_theme_color_override("font_color", Color("#ffe2a0"))
 	hint.add_theme_color_override("font_outline_color", Color("#0d2437"))
 	hint.add_theme_constant_override("outline_size", 5)
 	_ui.add_child(hint)
 	var attack := Button.new()
 	attack.text = "ATTACK"
-	attack.position = Vector2(480, 560)
-	attack.custom_minimum_size = Vector2(96, 60)
+	attack.position = Vector2(552, 532)
+	attack.custom_minimum_size = Vector2(84, 56)
 	attack.focus_mode = Control.FOCUS_NONE
 	attack.pressed.connect(_start_attack)
 	_ui.add_child(attack)
 	_notice = Label.new()
-	_notice.position = Vector2(440, 96)
+	_notice.position = Vector2(440, 122)
 	_notice.custom_minimum_size = Vector2(400, 30)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.add_theme_font_size_override("font_size", 20)
@@ -403,19 +397,17 @@ func _build_ui() -> void:
 	_respawn_button.pressed.connect(_respawn)
 	box.add_child(_respawn_button)
 	# Experience: a thin bar along the top of the action bar.
-	_xp_bar = ProgressBar.new()
-	_xp_bar.position = Vector2(100, 636)
-	_xp_bar.custom_minimum_size = Vector2(1080, 7)
-	_xp_bar.size = Vector2(1080, 7)
-	_xp_bar.show_percentage = false
-	_xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var xp_fill := StyleBoxFlat.new()
-	xp_fill.bg_color = Color("#a56bff")
-	_xp_bar.add_theme_stylebox_override("fill", xp_fill)
-	var xp_back := StyleBoxFlat.new()
-	xp_back.bg_color = Color("#0d2437d0")
-	_xp_bar.add_theme_stylebox_override("background", xp_back)
-	_ui.add_child(_xp_bar)
+	_xp_track = ColorRect.new()
+	_xp_track.color = Color("#0d2437d0")
+	_xp_track.position = Vector2(100, 638)
+	_xp_track.size = Vector2(XP_BAR_WIDTH, 6)
+	_xp_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(_xp_track)
+	_xp_fill = ColorRect.new()
+	_xp_fill.color = Color("#a56bff")
+	_xp_fill.size = Vector2(0, 6)
+	_xp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_xp_track.add_child(_xp_fill)
 	_xp_label = Label.new()
 	_xp_label.position = Vector2(1000, 612)
 	_xp_label.custom_minimum_size = Vector2(180, 20)
@@ -435,8 +427,8 @@ func _tick_ui(delta: float) -> void:
 		_target_name.text = "Lv %d %s  •  %d / %d" % [monster.level, monster.display_name, monster.hp, monster.max_hp]
 		_target_bar.max_value = monster.max_hp
 		_target_bar.value = monster.hp
-	_xp_bar.max_value = maxi(xp_next, 1)
-	_xp_bar.value = xp if xp_next > 0 else _xp_bar.max_value
+	_xp_fill.size.x = XP_BAR_WIDTH * (clampf(float(xp) / xp_next, 0.0, 1.0) if xp_next > 0 else 1.0)
+	_move_floaters(delta)
 	_xp_label.text = "Lv %d  •  %d / %d XP" % [level, xp, xp_next] if xp_next > 0 else "Lv %d  •  MAX" % level
 	_notice_left = maxf(_notice_left - delta, 0.0)
 	_notice.modulate.a = clampf(_notice_left / 0.4, 0.0, 1.0)
@@ -494,6 +486,7 @@ func _reset() -> void:
 	if is_instance_valid(_ui):
 		_ui.queue_free()
 	_ui = null
+	_floaters.clear()
 	if is_instance_valid(_border):
 		_border.queue_free()
 	_border = null
@@ -568,20 +561,40 @@ func _set_progress(new_level: int, new_xp: int, next: int) -> void:
 	xp_next = maxi(next, 0)
 
 
-## A short text that rises and fades above `where` in the world.
+## A short text that rises and fades above `where`, drawn on the HUD where that point
+## appears on screen and kept inside FLOAT_AREA.
 func _float_text(where: Vector3, text: String, color: Color, font_size: int, height: float) -> void:
-	var label := Label3D.new()
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.pixel_size = 0.006
-	label.outline_size = 12
+	if not is_instance_valid(_ui):
+		return
+	var label := Label.new()
 	label.text = text
-	label.modulate = color
-	label.font_size = font_size
-	_app.world_root.add_child(label)
-	label.global_position = where + Vector3(0, height, 0)
-	var tween := label.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(label, "position:y", label.position.y + 1.2, 1.4)
-	tween.tween_property(label, "modulate:a", 0.0, 0.8).set_delay(0.6)
-	tween.chain().tween_callback(label.queue_free)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color("#0d2437"))
+	label.add_theme_constant_override("outline_size", 8)
+	_ui.add_child(label)
+	_floaters.append({"label": label, "world": where, "height": height, "age": 0.0, "life": 1.3})
+	_move_floaters(0.0)
+
+
+## Rises, fades and finally removes the floating texts.
+func _move_floaters(delta: float) -> void:
+	var camera: Camera3D = _ui.get_viewport().get_camera_3d() if is_instance_valid(_ui) else null
+	for floater in _floaters.duplicate():
+		var label: Label = floater["label"]
+		floater["age"] += delta
+		if not is_instance_valid(label) or floater["age"] >= floater["life"]:
+			if is_instance_valid(label):
+				label.queue_free()
+			_floaters.erase(floater)
+			continue
+		var progress: float = floater["age"] / floater["life"]
+		var point: Vector3 = floater["world"] + Vector3.UP * floater["height"]
+		if camera == null or camera.is_position_behind(point):
+			label.visible = false
+			continue
+		label.visible = true
+		var screen := camera.unproject_position(point) - label.get_combined_minimum_size() / 2.0 + Vector2(0, -60.0 * progress)
+		label.position = screen.clamp(FLOAT_AREA.position, FLOAT_AREA.end - label.get_combined_minimum_size())
+		label.modulate.a = clampf((1.0 - progress) / 0.5, 0.0, 1.0)
