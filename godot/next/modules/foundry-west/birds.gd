@@ -1,4 +1,5 @@
 extends Node3D
+const MeshKit = preload("res://modules/foundry-west/animal_mesh.gd")
 ## Occasional overhead flights. One flock active at a time, no physics bodies.
 # Name, wingspan, body length, wing sweep, tail fork, wingbeat Hz, plumage.
 const TYPES := [
@@ -58,6 +59,7 @@ func start(at: Vector3,forward: Vector3):
 	origin.y = maxf(19.0,at.y+12.0)+flight%5
 	for i in (1+((flight+2)%5)):
 		var bird := model(species,(flight/15+i*3)%10)
+		bird.get_child(2).hide()
 		add_child(bird)
 		bird.position = origin-travel*54.0
 		bird.look_at(bird.global_position+travel)
@@ -77,16 +79,38 @@ static func model(id: int, form: int) -> MeshInstance3D:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	bird.material_override = mat
 	bird.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bird.set_meta("length",length)
 	var nose := Vector3.FORWARD*length*0.51
 	var tail := Vector3.BACK*length*0.34
-	for i in 8:
-		var a := Vector3.RIGHT.rotated(Vector3.BACK,i*TAU/8)*length*0.124
-		var b := a.rotated(Vector3.BACK,TAU/8)
-		_tri(body,nose,a,b,base)
-		_tri(body,tail,b,a,base)
-		_tri(body,nose+Vector3.FORWARD*length*0.12,nose+a*0.25,nose+b*0.25,Color("bd8a48"))
+	var crown := Color("146447") if id==8 else (Color("302c2a") if id==9 else (Color("ede6d5") if id in [12,13] else base))
+	var neck: float = 0.52 if id==10 else (0.36 if id==9 else 0.16)
+	var head := Vector3(0,neck,-0.34)*length
+	var bill := Color("e89d2e") if id in [2,5,8,10,11,12,13,14] else Color("342f31")
+	MeshKit._part(body,Vector3.ZERO,Vector3(0.16,0.144,0.35)*length,base)
+	MeshKit._part(body,Vector3(0,-0.063,-0.09)*length,Vector3(0.137,0.093,0.235)*length,Color("89462b") if id==8 else base.lightened(0.24))
+	MeshKit._link(body,Vector3(0,0,-0.215)*length,head,0.094*length,0.055*length,crown)
+	MeshKit._part(body,head,Vector3(0.094,0.099,0.119)*length,crown)
+	var beak_tip := head+Vector3(0,-0.035,-0.37 if id==10 else -0.21)*length
+	MeshKit._link(body,head+Vector3.FORWARD*0.076*length,beak_tip,length*0.046,length*(0.023 if id in [8,9] else 0.003),bill)
+	var feet := SurfaceTool.new()
+	feet.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for sign_x in [-1.0,1.0]:
 		var side: Vector3 = Vector3.RIGHT*sign_x
+		MeshKit._part(body,head+(side*0.086+Vector3.FORWARD*0.04)*length,Vector3.ONE*length*0.018,Color("090804"))
+		# Overlapping coverts remain against the breast when the flight feathers open.
+		for row in 3:
+			var patch := (side*(0.136-0.013*row)+Vector3.UP*(0.048-0.04*row)+Vector3.BACK*0.046*row)*length
+			var feather := base.lightened(0.12-0.043*row)
+			if id==8: feather = [Color("a48a71"),Color("364887"),Color("ded6c4")][row]
+			MeshKit._part(body,patch,Vector3(0.04,0.045,0.22-0.014*row)*length,feather)
+		if id in [9,10,12,13]:
+			MeshKit._part(body,head+(side*0.076+Vector3.DOWN*0.042)*length,Vector3(0.017,0.028,0.058)*length,Color("f3ede2"))
+		var ankle := (side*0.065+Vector3.DOWN*(0.46 if id==10 else 0.21))*length
+		MeshKit._link(feet,side*0.07*length,ankle,0.015*length,0.009*length,bill)
+		for toe in [-1,1]:
+			MeshKit._link(feet,ankle,ankle+(Vector3.FORWARD*0.084+side*toe*0.026)*length,0.012*length,0.004*length,bill)
+		if id in [5,8,9]:
+			_tri(feet,ankle,ankle+Vector3(-0.039,-0.01,-0.087)*length,ankle+Vector3(0.039,-0.01,-0.087)*length,bill)
 		_tri(body,tail*0.55,Vector3.BACK*length*0.52,Vector3.BACK*(length*0.54+float(spec[4]))+side*length*0.17,base)
 		var wing := SurfaceTool.new()
 		wing.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -99,11 +123,19 @@ static func model(id: int, form: int) -> MeshInstance3D:
 		for j in 6:
 			var shaft := tip.lerp(trailing,j/6.0)
 			_tri(wing,shaft,shaft+Vector3.BACK*length*0.13+side*span*0.06,tip.lerp(trailing,(j+1)/6.0),base.darkened(0.24))
+		for j in 7:
+			var root := elbow.lerp(trailing,j/8.0)
+			var point := tip.lerp(trailing,j/8.0)+side*span*0.075
+			_tri(wing,root+Vector3.UP*0.002,point,point+Vector3.BACK*length*0.046,base.darkened(0.09+0.027*j))
 		var part := MeshInstance3D.new()
 		part.mesh = wing.commit()
 		part.material_override = mat
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bird.add_child(part)
+	var legs := MeshInstance3D.new()
+	legs.mesh = feet.commit()
+	legs.material_override = mat
+	bird.add_child(legs)
 	bird.mesh = body.commit()
 	return bird
 

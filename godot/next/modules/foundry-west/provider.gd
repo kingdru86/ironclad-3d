@@ -26,11 +26,16 @@ func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	_cottage_rows(g)
 	preload("res://modules/foundry-west/pasture.gd").new().install(g)
 	_farms(g)
-	preload("res://modules/foundry-west/landscape.gd").new().plant(g)
+	var terrain := preload("res://modules/foundry-west/landscape.gd").new()
+	terrain.plant(g)
 	g.finish()
 	var birds := preload("res://modules/foundry-west/birds.gd").new()
 	birds.name = "SkyBirds"
 	parent.add_child(birds)
+	var residents := preload("res://modules/foundry-west/residents.gd").new()
+	residents.name = "ResidentBirds"
+	parent.add_child(residents)
+	residents.populate(terrain,g.material.get_shader_parameter("grain"))
 	footprints = g.footprints
 	env.fog_enabled = true
 	env.fog_density = 0.004

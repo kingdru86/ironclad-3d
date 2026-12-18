@@ -246,7 +246,7 @@ func check_catalog():
 			g.batches.clear()
 		for form in 10:
 			var bird := Birds.model(kind,form)
-			check(bird.mesh!=null and bird.get_child_count()==2,"bird body and wings")
+			check(bird.mesh!=null and bird.get_child_count()==3,"bird body, wings and feet")
 			bird.free()
 	check(signatures.size()==225,"distinct room layouts")
 	scene.free()
@@ -280,8 +280,25 @@ func check_stockyard(app, space: PhysicsDirectSpaceState3D):
 	for animal in yard.get_children():
 		var kind = animal.get_meta("stock")
 		species[kind] = species.get(kind,0)+1
-		check(absf(animal.position.x)<6 and absf(animal.position.z)<4,"stock inside rails")
-	check(species=={"horse":2,"sheep":4},"passive livestock")
+		var neck: Node3D = animal.get_child(1)
+		var body: MeshInstance3D = animal.get_child(0)
+		var bounds: AABB = animal.transform*body.get_aabb()
+		var heights := {"horse":[1.45,1.8],"donkey":[1.1,1.5],"cow":[1.35,1.7],"pig":[0.55,0.86],"goat":[0.75,1.01],"alpaca":[0.9,1.18],"dog":[0.5,0.78],"cat":[0.22,0.34],"rabbit":[0.17,0.31],"sheep":[0.72,0.95]}
+		# The tail can stand above the withers. Sample the front shoulder only.
+		var shoulder := 0.0
+		for v in body.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if v.x>0.23 and v.x<0.7: shoulder=maxf(shoulder,v.y*animal.scale.y)
+		check(shoulder>=heights[kind][0] and shoulder<=heights[kind][1],"shoulder height "+kind+" "+str(shoulder))
+		for pitch in 9:
+			for yaw in [-0.16,0.0,0.16]:
+				var pose := Transform3D(Basis.from_euler(Vector3(0,yaw,-float(neck.get_meta("bend"))*pitch/8.0)),neck.position)
+				var head: AABB = animal.transform*pose*neck.get_child(0).get_aabb()
+				var envelope := bounds.merge(head)
+				check(envelope.position.x> -7.9 and envelope.end.x<7.9 and envelope.position.z> -5.9 and envelope.end.z<5.9,kind+" clears fence")
+	check(species.size()==10,"ten kinds of livestock and farm companions")
+	for kind in ["horse","donkey","cow","pig","goat","sheep","alpaca","rabbit","dog","cat"]:
+		check(species.get(kind)==1,"missing "+kind)
+	check_bird_routes(app.world_root.get_node("ResidentBirds"))
 	var gate: Vector3 = yard.position+Vector3(3,1.08,-7)
 	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(gate,gate+Vector3.BACK*2,1)).is_empty(),"solid paddock fence")
 	var lots = app.world_builder.environment_provider.footprints
@@ -294,3 +311,34 @@ func check_stockyard(app, space: PhysicsDirectSpaceState3D):
 		var front := Vector3.FORWARD*signf(p.y)
 		var door := Vector3(p.x,1.3,p.y)+front*lot.size.y*0.5
 		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(door+front*3,door-front*3,1)).is_empty(),"cottage doorway open")
+
+func check_bird_routes(residents):
+	const Land = preload("res://modules/foundry-west/landscape.gd")
+	var ground := Land.new()
+	check(residents.get_child_count()==15,"fifteen resident species")
+	for id in residents.get_child_count():
+		var bird = residents.get_child(id)
+		var previous := Vector3.ZERO
+		var seen := {}
+		for tick in 561:
+			residents.animate(bird,id,tick/10.0)
+			var state: String = bird.get_meta("behavior")
+			var p: Vector3 = bird.position
+			seen[state]=true
+			check(p.is_finite() and (tick==0 or previous.distance_to(p)<1.1),"continuous "+bird.name)
+			previous=p
+			if state=="swimming":
+				check(absf(p.y-Land.LEVEL)<0.09 and ground._ground_y(p.x,p.z)<Land.LEVEL,"swimming above pond bed")
+				check(not bird.get_child(2).visible,"feet tucked while swimming")
+			if state=="wading":
+				check(ground._ground_y(p.x,p.z)<Land.LEVEL and p.y>Land.LEVEL,"wading at pond edge")
+			if state=="perching":
+				check(is_equal_approx(p.y-0.22*bird.get_meta("length"),1.36),"feet at post height")
+			if state=="flight":
+				check(not bird.get_child(2).visible and bird.get_child(0).scale.x>0.99,"flight pose")
+		var rest := "foraging"
+		if id in [5,8,9]: rest="swimming"
+		elif id==10: rest="wading"
+		elif id in [0,1,2,3,6,7]: rest="perching"
+		check(seen.has_all([rest,"takeoff","flight","landing"]),bird.name+" cycle")
+	ground.grass.free()

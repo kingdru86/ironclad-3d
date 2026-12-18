@@ -1,4 +1,4 @@
-# Foundry West 1.12.0
+# Foundry West 1.13.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -261,7 +261,7 @@ signage and capped chimneys. The two western farm buildings remain
 outside the city count. All new footprints feed the existing survey.
 
 From spawn go south to z = 46, then west to x = -24 for South Paddock.
-Two horses and four sheep graze in a fenced lawn. Bodies and necks use
+The original paddock housed two horses and four sheep. See 1.13.0 for the expanded roster. Bodies and necks use
 separate procedural meshes with a shared coat shader. Animation pauses
 beyond 70 m. The fence has collision. Animals are passive scenery without
 AI navigation, damage, loot, mounts or persistent state.
@@ -271,3 +271,33 @@ sun. Four gravity waves contribute to signed height and surface slope.
 The light shader uses the half vector, actual sun attenuation and crest
 height to concentrate reflection on raised facets. Other viewing angles
 can show very little glare. Rendering is visual only.
+
+## 1.13.0 • Farm companions and resident birds
+
+South Paddock houses a horse, donkey, sheep, cow, goat, pig, alpaca,
+rabbit, farm dog and barn cat. The STOCK table sets placements, size,
+coat, neck proportions and feeding range. Mesh sections share a builder
+with the birds. Bodies remain anchored. Head turns and feeding poses run
+near the camera. These are passive visual animals without interactions.
+
+The roaming flyovers remain independent. ResidentBirds adds one local
+actor for each species with an authored 28-second loop. Swallows, swifts,
+kestrels, crows, pigeons and doves use the north paddock rail. Ravens,
+hawks, ospreys, eagles and kites forage along the west road. At Mill Pond
+look for a gull, mallard and goose swimming on separate circuits, and a
+heron wading along the shallow south edge. Flight transitions fold the
+wings and reveal feet. Water positions follow the mean level with a small
+bob. These paths do not simulate buoyancy or autonomous obstacle avoidance.
+
+Routes outside 90 m pause rendering and pose updates. The scene test
+samples two cycles per resident, including height, continuity and habitat,
+and builds all 150 bird forms. Check performance on mobile before increasing
+the number of active animals.
+
+Scale checks sample front shoulders in the local mesh and transform them
+to metres. Species-specific acceptance bands are in check_stockyard().
+They are art targets for this population, not a biological growth model.
+Fence tests sweep 27 head poses per animal against the inside rail limits.
+The shared grain sampler supplies short guard hairs, fleece curls, hide
+mottling and tabby markings. Resident birds have feather detail and
+overlapping coverts. Distant flyovers retain vertex-colour materials.
