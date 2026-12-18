@@ -1,0 +1,38 @@
+{
+  "manifest_version": 2,
+  "id": "realistic-time",
+  "name": "Realistic Time",
+  "version": "1.0.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "realism": "^1.0.0"
+  },
+  "entrypoint": "res://modules/realism/time/server.gd",
+  "routes": {
+    "prefix": "/v1/world/",
+    "max_request_bytes": 60000
+  },
+  "config": {
+    "defaults": {
+      "mode": "accelerated",
+      "utc_offset_hours": 0,
+      "cycle_minutes": 500,
+      "daylight_percent": 50,
+      "epoch_unix": 1767225600
+    },
+    "schema": {
+      "mode": "string",
+      "utc_offset_hours": "int",
+      "cycle_minutes": "int",
+      "daylight_percent": "int",
+      "epoch_unix": "int"
+    }
+  },
+  "migration_namespace": "realistic-time",
+  "provides": [
+    "realism.clock"
+  ]
+}

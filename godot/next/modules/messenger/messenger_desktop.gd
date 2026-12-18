@@ -114,7 +114,7 @@ func open_chat(friend: String) -> void:
 	window.setup(style, "", _fit(Vector2i(340, 440)), _next_position())
 	window.build(friend)
 	window.send_message = func(peer, text): app.remote_auth.send_chat_message(peer, text)
-	window.report_message = func(peer, id): app.remote_auth.report_chat_message(peer, id, "Reported from the messenger window")
+	window.report_message = func(peer, id, reason): app.remote_auth.report_chat_message(peer, id, reason)
 	window.closed.connect(func(_w): chats.erase(friend))
 	chats[friend] = window
 	window.show()

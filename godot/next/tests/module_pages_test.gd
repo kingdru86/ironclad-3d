@@ -8,6 +8,7 @@ const GroupsProvider = preload("res://modules/groups/provider.gd")
 const EventsProvider = preload("res://modules/events/provider.gd")
 const LibraryProvider = preload("res://modules/library/provider.gd")
 const ShowcaseProvider = preload("res://modules/showcase/provider.gd")
+const StaffProvider = preload("res://modules/staff-console/provider.gd")
 
 var failures := 0
 
@@ -60,6 +61,7 @@ func verify() -> void:
 	await _events()
 	await _library()
 	await _showcase()
+	await _staff()
 	print("Module pages: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -196,3 +198,40 @@ func dict_with(source: Dictionary, key: String, value) -> Dictionary:
 	var copy := source.duplicate()
 	copy[key] = value
 	return copy
+
+
+func _staff() -> void:
+	var transport := FakeTransport.new()
+	var page = StaffProvider.new().build_page(context(transport))
+	root.add_child(page)
+	await process_frame
+	check(transport.calls[0][0] == "/v1/admin/accounts", "the console opens on accounts")
+	transport.completed.emit({"ok": true, "path": "/v1/admin/accounts",
+		"accounts": [{"username": "ann", "user_id": "u1", "user_level": 10, "permission_overrides": {"grant": ["audit.read"], "deny": []}}, "junk", {"username": "bob", "user_id": "u2", "user_level": 30}]})
+	check(texts(page).contains("ann") and texts(page).contains("bob"), "accounts are listed")
+	press(page, "PERMISSIONS")
+	check(texts(page).contains("audit.read: granted"), "the current override is shown")
+	press(page, "DENY")
+	check(transport.calls.back()[0] == "/v1/admin/account/permissions" and transport.calls.back()[1]["effect"] == "deny", "a permission button sends the effect")
+	press(page, "MODERATOR")
+	check(transport.calls.back()[0] == "/v1/admin/account/level", "a level button asks the server to change the level")
+	check(transport.calls.back()[1]["user_level"] == 30 and transport.calls.back()[1]["user_id"] == "u1", "with that account and level")
+	transport.completed.emit({"ok": false, "path": "/v1/admin/account/level", "message": "You do not have permission to do that."})
+	check(texts(page).contains("do not have permission"), "the server's refusal is shown")
+	press(page, "REPORTS")
+	var asked := []
+	for call in transport.calls:
+		asked.append(call[0])
+	check("/v1/messages/reports" in asked and "/v1/activity/reports" in asked, "the reports tab asks for both kinds")
+	transport.completed.emit({"ok": true, "path": "/v1/activity/reports", "reports": [{"id": "r1", "author": "cat", "reason": "spam"}, 5]})
+	transport.completed.emit({"ok": true, "path": "/v1/messages/reports", "reports": [{"id": "9-ann-3", "accused": "bob", "reason": "Spam"}]})
+	press(page, "CLOSE REPORT")
+	check(transport.calls.back() == ["/v1/messages/reports/resolve", {"report_id": "9-ann-3"}], "closing a message report names it")
+	press(page, "REMOVE CONTENT")
+	check(transport.calls.back()[1] == {"report_id": "r1", "remove_content": true}, "removing content names the report")
+	press(page, "MODULES")
+	transport.completed.emit({"ok": true, "path": "/v1/admin/modules", "modules": [{"id": "groups", "state": "enabled"}, null]})
+	press(page, "TURN OFF")
+	check(transport.calls.back() == ["/v1/admin/modules", {"id": "groups", "enabled": false}], "turning a module off sends its id")
+	transport.completed.emit({"ok": true, "path": "/v1/other", "accounts": 5})
+	page.queue_free()

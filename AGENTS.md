@@ -1,5 +1,7 @@
 # Ironclad 3D
 
+**Read START-HERE.md first.** It sets each assistant's lane, permissions and the module design standard.
+
 Continue development only in kingdru86/ironclad-3d on `development`. The default
 `main` branch is the reviewed baseline; do not merge into it without approval.
 Never modify the original Ironclad Robot Arena repository during 3D work.

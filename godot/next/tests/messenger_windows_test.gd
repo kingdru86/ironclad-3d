@@ -38,7 +38,7 @@ func _check_chat(style) -> void:
 	window.build("ann")
 	var sent := []
 	window.send_message = func(peer, text): sent.append([peer, text])
-	window.report_message = func(_peer, _id): pass
+	window.report_message = func(_peer, _id, _reason): pass
 	window.show_thread([
 		{"id": 1, "mine": false, "body": "hi [b]there[/b]", "deleted": false, "at": 0},
 		{"id": 2, "mine": true, "body": "hello", "deleted": false, "at": 60},

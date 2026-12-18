@@ -180,3 +180,29 @@ Tests: `tools/test_notifications_http.py`, `godot/next/tests/notifications_bell_
 - `core.api.characters_of(username)` exposes name and class only.
 Client: dashboard pages Groups, Events and Collections (generic `show_module_page`, `scripts/module_page.gd` base) and a
 Showcase card on profiles (slot `profile.showcase`). Tests: `tools/test_p7_modules_http.py`, `godot/next/tests/module_pages_test.gd`.
+
+## P8 headers and P9 staff console
+
+- **P8 headers:** the 12 zodiac header images are chosen separately from the interface theme (Settings > Header artwork). Choosing a header changes only the artwork, an unknown header id is refused, and the artwork fades in when the dashboard opens. Missing artwork leaves the header empty instead of failing. Not built: animated or per-user custom headers.
+- **P9 staff console:** the client module `staff-console` (Settings > STAFF CONSOLE, shown only to accounts holding a staff permission) lists accounts with a name search and level buttons, the audit log, message and post reports (post reports can be dismissed or have the content removed) and module on/off. It adds no server routes; the existing server checks every permission and writes the audit log. Not built: resolving message reports, custom ranks, per-permission editing in the page.
+- **P10:** not complete. Nothing has been tested on a real Android phone or against a live server with two real clients.
+
+## Gap fixes after P9
+
+- The messenger conversation list shows the viewer's 100 most recently active conversations (the index keeps peers in order of last activity), so a long friend list no longer loads every conversation. The unread total counts only those.
+- Message reports can be closed: `POST /v1/messages/reports/resolve` (needs `content.moderate`). The message itself is not changed. Reports now carry an `id` in the list.
+- The chat window has a report reason picker (Harassment, Spam, Scam or phishing, Inappropriate content, Other).
+- The staff console can grant, deny or clear the five grantable permissions on an account.
+- Not changed: `outgoing_of` still scans every account when the friends screen opens (requests are stored on the recipient and a second index would have to stay in step with every change). Custom rank names are not built; levels 15, 25 and 35 stay reserved for them.
+
+## Performance guard (client module)
+
+`performance-guard` adds your MobileFPSGuard to the app: it raises the mesh LOD threshold when the frame rate nears 30 and lowers it again at 52 or more, never below the limit chosen from the device's RAM, CPU cores and GPU. Changes from the version supplied: unknown memory (the engine returns -1) counts as a mid-range device instead of low end; it restores the frame cap, LOD threshold and only the nodes it hid or thinned when the module is turned off; the tier logic can be driven by `react_to_fps()` for tests. Not verified: real frame rates on a phone (the thresholds are the ones supplied, untuned) and whether the 3D game scene uses mesh LOD at all.
+
+## Modernisation for slow networks and phones
+
+- **Server:** JSON replies of 1 KB or more are gzip-compressed when the request sends `Accept-Encoding: gzip` (every Godot client does); small replies and other clients get plain JSON. `tools/test_gzip_http.py` checks the content is identical.
+- **Client network:** reads (GET) that fail to connect or time out are retried up to twice with a growing wait; writes are never retried, because they may already have happened.
+- **Client screen:** the community dashboard's page margins include the phone's safe area (camera cut-out, rounded corners, gesture bar), capped at a quarter of the screen.
+- **Client power:** modules tick once a second while the app is in the background.
+- **Not done:** no real-device measurements; touch-target size review; load-time and cache work for large art.

@@ -10,6 +10,8 @@ var right:PanelContainer
 var header:PanelContainer
 var page:VBoxContainer
 var appearance
+var margins:MarginContainer
+const BASE_MARGIN:=12
 
 func _ready():
 	name="CommunityShell"
@@ -17,8 +19,8 @@ func _ready():
 	Regular.multichannel_signed_distance_field=true; Bold.multichannel_signed_distance_field=true
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	var background=ColorRect.new(); background.color=appearance.token("background"); background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(background)
-	var margins=MarginContainer.new(); margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for edge in ["left","right","top","bottom"]: margins.add_theme_constant_override("margin_"+edge,12)
+	margins=MarginContainer.new(); margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_apply_margins()
 	add_child(margins)
 	page=VBoxContainer.new(); page.add_theme_constant_override("separation",8); margins.add_child(page)
 	header=PanelContainer.new(); header.name="ThemeHeader"; header.clip_contents=true; var header_style=style("panel",18); header_style.set_content_margin_all(0); header.add_theme_stylebox_override("panel",header_style); page.add_child(header)
@@ -84,7 +86,27 @@ func _ready():
 	_resize()
 	context.content_ready.call(center)
 
+## The page edge margins: the usual 12, plus whatever the phone's camera cut-out, rounded
+## corners or gesture bar take away (the display's "safe area"). Computers have no cut-out
+## and keep 12. Insets are capped at a quarter of the screen so a wrong report cannot hide the page.
+static func safe_margins(safe:Rect2i, screen:Vector2i, base:int) -> Dictionary:
+	if screen.x<=0 or screen.y<=0 or safe.size.x<=0 or safe.size.y<=0:
+		return {"left":base,"top":base,"right":base,"bottom":base}
+	var cap_x:=screen.x/4
+	var cap_y:=screen.y/4
+	return {
+		"left":base+clampi(safe.position.x,0,cap_x),
+		"top":base+clampi(safe.position.y,0,cap_y),
+		"right":base+clampi(screen.x-safe.end.x,0,cap_x),
+		"bottom":base+clampi(screen.y-safe.end.y,0,cap_y),
+	}
+
+func _apply_margins():
+	var sizes:=safe_margins(DisplayServer.get_display_safe_area(),DisplayServer.screen_get_size(),BASE_MARGIN)
+	for edge in sizes: margins.add_theme_constant_override("margin_"+edge,sizes[edge])
+
 func _resize():
+	_apply_margins()
 	var pixels=Vector2(get_window().size)
 	var visible=get_viewport_rect().size
 	var factor=visible.x/maxf(pixels.x,1)
