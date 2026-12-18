@@ -1,6 +1,6 @@
 """Build original, metre-scale Y-up GLBs. Requires numpy and scipy."""
 from pathlib import Path
-from king_rigs import Rig, monitor_leg
+from king_rigs import Rig, komodo_leg
 from king_detail import budgets, refine, groom
 from math import sin, cos, pi
 import struct
@@ -103,7 +103,7 @@ def save(name):
     for level, target in enumerate(tiers):
         locks = [9600,1800,470,0,0][level] if name not in ['WorldSerpent','ElderKomodo'] else 0
         shapes = budgets(parts,target-locks*5, keep_eyes=name in ("GreatBear","GreatBearReared","DireWolf","ElderKomodo"))
-        # Keep the tile large enough for the monitor's granules and the
+        # Keep the tile large enough for the Komodo's granules and the
         # mammal undercoat to survive at third-person camera distances.
         repeat = {'ElderKomodo':10.5,'DireWolf':7.2,'WorldSerpent':7.0,'Roc':6.5}.get(name,7.8)
         refined = [refine(part,shape,repeat) for part,shape in zip(parts,shapes) if shape[0]]
@@ -196,7 +196,7 @@ def export(name,level,geometry,rig,floor,scale,target,wing_ratio):
                 continue
             # Split the UV wrap while keeping the geometric normal continuous.
             if rig.monitor and points is geometry[1][0]:
-                # The monitor's upper jaw is capped at the nose. Unroll its
+                # The Komodo's upper jaw is capped at the nose. Unroll its
                 # cross sections as concentric circles to avoid a UV starburst.
                 angle = np.arange(sides)*2*pi/sides
                 rings = points.reshape(-1,sides,3)
@@ -472,11 +472,11 @@ def serpent_head(x, y, scale):
         v[:] = v*scale+[x, y, 0]
 
 
-def monitor_head():
+def komodo_head():
     start = len(parts)
     # Swept brow, flat crown, deep jaw hinge and blunt, narrowing snout.
     # The eyelids and lips are separate contours so that the jaw can flex.
-    skin='7b705c/988364'
+    skin='786d59/a29479'
     sweep([(13,8.55,0,2.35,2.6),(16,9.2,0,3.22,3.69),(18,9.57,0,2.91,3.84),
            (20,9.71,0,2.44,3.51),(22,9.44,0,1.87,2.9),(24.5,9.22,0,1.55,2.42),
            (25.8,9.06,0,1.18,1.89),(26.36,8.96,0,.77,1.07),
@@ -502,7 +502,7 @@ def monitor_head():
         # Dark ear canal, a recessed amber iris, and hooded orbital ridges.
         oval(16.86,9.62,s*3.68,.38,.5,.12,'241d19',10)
         oval(20.86,10.47,s*2.96,.91,.56,.43,'2d241f',14)
-        oval(21.07,10.51,s*3.17,.51,.375,.32,'!e98d27',14)
+        oval(21.07,10.51,s*3.17,.47,.336,.297,'!b48040',14)
         oval(21.21,10.50,s*3.422,.238,.235,.113,'@110e0b',10)
         oval(21.34,10.59,s*3.503,.055,.05,.047,'@fff7ce',8)
         for lid in [-1,1]:
@@ -510,33 +510,33 @@ def monitor_head():
                    (21.23,10.49+lid*.37,s*3.33,.108),(21.83,10.51,s*3,.038)],'34291f/675540',9)
         sweep([(17.43,10.77,s*3.0,.21),(19.6,11.13,s*2.89,.49),
                (20.85,11.04,s*2.96,.33),(22.23,10.54,s*2.46,.12)],skin,12)
-        oval(25.08,9.83,s*1.89,.54,.29,.23,'8d7654',10)
-        oval(25.22,9.89,s*2.04,.325,.144,.13,'241a14',10)
+        oval(25.08,9.83,s*1.89,.47,.26,.18,'8d7654',10)
+        oval(25.22,9.89,s*2.012,.295,.142,.114,'241a14',10)
     # The small serrated teeth are enclosed by the lips in this pose.
     sweep([(24.6,7.59,0,.14,.33),(26.52,7.6,0,.12,.25),(29.1,7.39,0,.09,.18)],
           '@b58c86/d6aaa1',10)
     for s in [-1,1]:
         spike((29,7.4,0),(31.03,7.01,s*.74),.091,'@c99a93',bend=(0,-.13,s*.05),flat=.7)
-    # A monitor has a compact wedge-shaped skull. Keep the tongue, lips,
+    # The Komodo has a broad, low wedge-shaped skull. Keep the tongue, lips,
     # eyelids and mandible on the same local transform as the cranium.
     for points, *_ in parts[start:]:
-        points[:] = (points-[26.57,6.3,0])*[.785,.795,.795]+[27.2,14.315,0]
+        points[:] = (points-[26.57,6.3,0])*[.79,.74,.82]+[22.4,9.02,0]
 
 
-def monitor_limb(s, fore, skin):
-    base, bend, wrist, palm = monitor_leg(s,fore)
+def komodo_limb(s, fore, skin):
+    base, bend, wrist, palm = komodo_leg(s,fore)
     # A receding elbow opposes a forward knee. The forearm returns
     # forwards and the hind ankle folds back against the long metatarsus.
     upper = .5*(base+bend)+[.1,.34,.24*s]
     lower = .57*bend+.43*wrist+[.03,.08,.28*s]
-    bulk = 1 if fore else 1.22
+    bulk = .97 if fore else 1.14
     sweep([(*base,1.31*bulk,1.17*bulk), (*upper,1.99*bulk,1.82*bulk),
-           (*bend,1.58,1.56), (*lower,1.54,1.45), (*wrist,1.02,.93),
+           (*bend,1.66,1.59), (*lower,1.64,1.49), (*wrist,1.02,.93),
            (*palm,.56,.68)],skin,16,4,axis=(1,0,0))
     oval(*palm,1.35,.59,1.24,skin,14)
     # Digit IV is longest. A wider fan on the rear foot carries the weight.
     for toe, length in enumerate([1.54,2.12,2.59,2.84,1.84]):
-        a = (toe-2)*.31+(.13 if fore else .57)
+        a = (toe-2)*.31+(.16 if fore else .66)
         d = A([cos(a),0,s*sin(a)])
         root = palm+[.49,-.12,(toe-2)*.37*s]
         tip = root+length*d
@@ -550,16 +550,16 @@ def monitor_limb(s, fore, skin):
 def komodo():
     rng.bit_generator.state = np.random.default_rng(713).bit_generator.state
     skin='635a4c/8a7a63'
-    # Sculpt the alert posture directly. Axial sections progress from a
-    # ground-hugging tail to a load-bearing chest and a tapered, oblique neck.
-    sweep([(-36,.54,4,.09),(-31,1,1,.82,.74),(-25,1.85,-2,1.64,1.38),
-           (-19,2.82,-2.25,2.58,2.22),(-14,4.08,-1.0,3.34,3.04),
-           (-10,5.45,-.21,3.85,3.77),(-7,6.38,0,4.28,4.63),
-           (-2,7.05,0,5.12,5.48),(2,7.65,0,5.23,5.56),
-           (5.5,8.74,0,4.99,5.17),(7.7,9.74,0,4.76,4.68),
-           (10.4,11.43,0,4.1,3.81),(13.2,13.28,0,3.45,3.02),
-           (16.3,14.98,0,3.06,2.72),(18.6,15.79,0,2.68,2.58),
-           (20.6,15.97,0,2.04,2.25)],skin,40,8,grain=.021,skull=True)
+    # Varanus komodoensis. The pelvis feeds into a muscular, laterally
+    # compressed tail. A low rib cage hangs between the splayed limbs.
+    sweep([(-40.4,.42,5,.08),(-35,.96,1.85,.84,.61),(-28,1.78,-1.94,1.66,1.28),
+           (-21,2.85,-2.61,2.69,2.17),(-15,4,-1.28,3.41,3.04),
+           (-10,5.31,-.19,3.93,3.98),(-7.1,5.97,0,4.15,4.62),
+           (-3.2,6.15,0,4.91,5.51),(.64,6.2,0,5.36,5.83),
+           (3.86,6.64,0,5.13,5.45),(6.6,7.45,0,4.61,4.89),
+           (8.9,8.55,0,3.88,3.95),(11.2,9.72,0,3.16,3.26),
+           (13.9,10.54,0,2.57,2.9),(15.8,10.66,0,1.94,2.35)],
+           skin,40,8,grain=.021,skull=True)
     body=parts[0][0].reshape(-1,40,3)
     rgb=parts[0][2].reshape(body.shape)
     x,y,z=body.transpose(2,0,1)
@@ -568,23 +568,23 @@ def komodo():
     dorsal=-np.cos(np.arange(40)*pi/20)
     bands=np.sin(x*1.32+1.43*np.sin(z*.68)+.38*y)
     rgb*=np.clip(1-.31*dorsal+.11*bands+.09*np.sin(4*x+y*3+z),.55,1.56)[:,:,None]
-    neck=np.exp(-((x-13.9)/4.2)**2)
+    neck=np.exp(-((x-10.86)/2.85)**2)
     fold=np.sin(3.25*x+1.4*y+.38*np.cos(2*y)+.34*z)
     # Two curved creases under the jaw blend into the throat sac.
-    throat=np.exp(-((x-16.68)/2.25)**2)
+    throat=np.exp(-((x-12.54)/2.18)**2)
     ventral=np.clip(-dorsal,0,1)
     z*=1+.039*neck*fold+.065*throat*np.sin(4.8*y-2.3*x)*ventral
-    y-=throat*ventral**3*(.92+.175*np.cos(z*4.8))
+    y-=throat*ventral**3*(.75+.15*np.cos(z*4.8))
     y-=np.clip(-dorsal,0,1)**2*neck*(.48+.13*fold)
     rgb*=1+(.082*neck*fold-.18*throat)[:,:,None]
-    flank=np.exp(-((x+.6)/8.1)**2-((y-6.36)/1.2)**2)
+    flank=np.exp(-((x+.6)/8.1)**2-((y-5.33)/1.2)**2)
     z*=1+.031*flank*np.sin(y*5.14+.45*x)
     # Let the rib cage narrow between the two girdles.
-    z*=1-.085*np.exp(-((x+3.65)/2.6)**2)
-    monitor_head()
+    z*=1-.085*np.exp(-((x+4.62)/2.6)**2)
+    komodo_head()
     for side in [-1,1]:
         for fore in (False,True):
-            monitor_limb(side,fore,skin)
+            komodo_limb(side,fore,skin)
     save('ElderKomodo')
 
 

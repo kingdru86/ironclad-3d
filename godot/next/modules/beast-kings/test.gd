@@ -87,7 +87,7 @@ func run():
 					gaze += point
 					left = left or point.z < 0
 					right = right or point.z > 0
-				var expected_y := {"great_bear":2.38,"great_bear_reared":4.47,"dire_wolf":2.45,"elder_komodo":2.06}
+				var expected_y := {"great_bear":2.38,"great_bear_reared":4.47,"dire_wolf":2.45,"elder_komodo":1.42}
 				check(left and right and absf(gaze.y/eyes.size()-expected_y[key])<.02,key+" eye line "+str(tier))
 			if key=="roc":
 				# Sample the crown, excluding the swept primary feathers.
@@ -101,27 +101,31 @@ func run():
 				check(absf(crown-2.30)<.03,"Roc foot to crown "+str(tier))
 				check(absf(reach-3.20)<.01,"Roc wing reach "+str(tier))
 			if key=="elder_komodo":
-				# Sample the ventral outline between the legs. A high chin
-				# alone can hide a throat stretched down to ground level.
-				var chest := INF
-				var neck := INF
+				# Check the Komodo dragon in profile. Its back rises only
+				# slightly towards the skull, with clearance under the belly.
+				var belly := INF
+				var shoulder := -INF
 				var throat := INF
 				var chin := INF
+				var crown := -INF
 				var feet := [INF,INF,INF,INF]
 				for point in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 					if absf(point.z)<.16:
-						if point.x>.72 and point.x<.93: chest = minf(chest,point.y)
-						if point.x>1.2 and point.x<1.45: neck = minf(neck,point.y)
-						if point.x>1.6 and point.x<1.86: throat = minf(throat,point.y)
-					if point.x>2.79 and point.x<2.94:
-						chin = minf(chin,point.y)
+						if point.x>0 and point.x<.24: belly = minf(belly,point.y)
+						if point.x>.71 and point.x<.89: shoulder = maxf(shoulder,point.y)
+						if point.x>1.11 and point.x<1.30: throat = minf(throat,point.y)
+						if point.x>1.47: crown = maxf(crown,point.y)
+						if point.x>2.22 and point.x<2.37: chin = minf(chin,point.y)
 					if absf(point.z)>.88:
 						var foot := int(point.x>0)*2+int(point.z>0)
 						feet[foot] = minf(feet[foot],point.y)
-				check(chest>.35 and chest<.6 and neck>.7 and neck<1.0 and throat>1.03 and throat<1.35,
-					"Komodo inclined chest and throat "+str(tier))
-				check(feet.max()<.04,"Komodo four grounded feet "+str(tier))
-				check(absf(chin-1.66)<.01,"Komodo lower jaw at human eye level "+str(tier))
+				var skull := rig.get_bone_global_rest(rig.find_bone("Skull")).origin
+				var girdle := rig.get_bone_global_rest(rig.find_bone("Spine3")).origin
+				check(skull.distance_to(girdle)<1.05,key+" compact neck "+str(tier))
+				check(belly>.05 and belly<.15 and throat>.52 and throat<.70,key+" belly and throat "+str(tier))
+				check(crown>shoulder and crown-shoulder<.20,key+" low head carriage "+str(tier))
+				check(feet.max()<.04,key+" four grounded feet "+str(tier))
+				check(absf(chin-1.05)<.02,key+" resting lower jaw "+str(tier))
 			var count := 0
 			var active := {}
 			for surface in part.mesh.get_surface_count():

@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.11.1
+# The Five Beast Kings • 0.11.2
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -6,17 +6,17 @@ Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. 
 |---|---|---|---|
 | great_bear | The Hollow Peak | Earth / Tectonic | 2.86 m high on all fours, 4.95 m upright |
 | dire_wolf | The Frozen Maw | Ice / Frost | 3.39 m overall height, 5.68 m length |
-| elder_komodo | The Ashen Crucible | Fire & Venom | 2.20 m high, 7.80 m long |
+| elder_komodo | The Ashen Crucible | Fire & Venom | 1.55 m high, 7.80 m long |
 | roc | The Eye of the Tempest | Lightning & Wind | 2.30 m foot to crown, 6.40 m wingspan |
 | world_serpent | The Sunken Trench | Water / Abyssal Tide | 2.26 m high, 4.25 × 4.80 m coiled footprint |
 
-These are rest-pose mesh bounds at LOD0 in metres, including the monitor’s tongue.
-For a 1.80 m observer use a 1.66 m eye line. The front underside of the
-monitor’s lower jaw sits at that height. Its eyes are at 2.06 m. The wolf
+These are rest-pose mesh bounds at LOD0 in metres, including the Komodo’s tongue.
+For a 1.80 m observer use a 1.66 m eye line. The Komodo dragon
+carries its jaw at 1.05 m and its eyes at 1.42 m. The wolf
 looks out from 2.45 m and the bear from 2.38 m on all fours or 4.47 m upright.
 The alert posture moves the neck and skull together with their bind joints,
 leaving the feet planted. The generator’s wolf height input precedes the neck lift.
-Test both eyes and the monitor’s lower jaw on all five tiers before approval.
+Test both eyes and the Komodo’s lower jaw on all five tiers before approval.
 The Roc’s frame is measured from its feet to the top of the skull.
 The outer wing reach is set independently of body height. The raised
 tips reach 2.81 m and fine crown feathers may extend 3 cm above the skull.
@@ -27,13 +27,15 @@ Do not apply the old preview multipliers to the new files.
 
 ### Elder Komodo anatomy
 
-Sculpt the alert stance directly in the longitudinal sections. The chest
-rises into an inclined neck, with local folds under the jaw. The shoulder
-and hip girdles meet the flexed limbs at the same landmarks used by the rig.
-The elbow faces back and the knee faces forward. The skull tapers to a blunt
-snout with a separate jaw and a forked tongue. Keep the upper jaw as the
-second contour for its radial UV mapping. Preserve the 1.66 m chin height
-without applying an extra vertical displacement to the assembled animal.
+Follow the proportions of a Komodo dragon (*Varanus komodoensis*).
+Judge its size by overall length and girth. In the resting stance, the
+shoulder girdle to skull joint span is about 0.99 m. The crown is about
+13 cm above the shoulders. The belly hangs just clear of the ground.
+The tail tapers from the pelvis over about half the animal’s length.
+Keep the forelimbs bowed, elbows back and hind knees forward. The limb
+contours and rig share the same joint centres. Keep the upper jaw as the
+second contour for its radial UV mapping. Avoid lifting the head to the
+height of a standing human or stretching the neck after skinning.
 
 To rebuild only this animal, run `python3 -c 'from beast_kings import komodo; komodo()'`
 from `tools/`, then reimport in Godot. The model test checks all five
@@ -55,7 +57,7 @@ These are visual studies only. They do not add collision, AI, drops, quests or l
 | Bear | 199,998 | 40 |
 | Reared Bear | 199,978 | 40 |
 | Wolf | 199,992 | 45 |
-| Komodo | 199,952 | 42 |
+| Komodo | 199,946 | 42 |
 | Roc | 199,984 | 44 |
 | Serpent | 199,976 | 44 |
 
@@ -90,11 +92,11 @@ Keep `res://scripts/mesh_detail.gd` and `res://scripts/mesh_budgets.json` with t
 
 ### Facial anatomy and materials
 
-Each tier now has three surfaces. Plain vertex paint uses textured hide, a leading `!` in the generator marks matte pigment and irises, and `@` selects low-roughness non-emissive enamel for moist tissue, teeth and beaks. This adds one draw per visible King per material pass. Keep the ordering stable when regenerating. At long range the simplifier retains a representative of each surface while omitting small details. The Kings have contoured lids, pupil shapes and layered brows. Mammal whiskers grow from short-haired muzzle pads. The serpent has overlapping labial plates. The monitor has a continuous upper lip and short recurved teeth.
+Each tier now has three surfaces. Plain vertex paint uses textured hide, a leading `!` in the generator marks matte pigment and irises, and `@` selects low-roughness non-emissive enamel for moist tissue, teeth and beaks. This adds one draw per visible King per material pass. Keep the ordering stable when regenerating. At long range the simplifier retains a representative of each surface while omitting small details. The Kings have contoured lids, pupil shapes and layered brows. Mammal whiskers grow from short-haired muzzle pads. The serpent has overlapping labial plates. The Komodo has a continuous upper lip and short recurved teeth.
 
 ### Anatomy and rest motion in 0.5.0
 
-The bear and wolf have shaped hocks, Achilles tendons, forearms and lateral thighs. The monitor has a throat fold, flanks and five splayed digits of differing lengths per foot. The Roc has paired flight muscles and opposing rear talons. The serpent has a flattened underside and a recessed dorsal line within the original diameter. Surface controls occupy the existing joint budget. The six-second breathing animation includes paired translation tracks with delayed shoulder and thigh response, keel expansion on the Roc and a travelling lateral wave through the serpent neck. Differential offsets cancel before the skull. This is a procedural rest pose study. Running, attacks and extreme flexion still require authored motion and weight review.
+The bear and wolf have shaped hocks, Achilles tendons, forearms and lateral thighs. The Komodo has a throat fold, flanks and five splayed digits of differing lengths per foot. The Roc has paired flight muscles and opposing rear talons. The serpent has a flattened underside and a recessed dorsal line within the original diameter. Surface controls occupy the existing joint budget. The six-second breathing animation includes paired translation tracks with delayed shoulder and thigh response, keel expansion on the Roc and a travelling lateral wave through the serpent neck. Differential offsets cancel before the skull. This is a procedural rest pose study. Running, attacks and extreme flexion still require authored motion and weight review.
 
 The deterministic material generator uses periodic coordinates for the 2048 px textures. Pelt includes long guard hairs, feathers have split vanes, and staggered scutes have raised keels. Each family now has an additional single-channel roughness texture. Profile residency on target phones before increasing the mobile cap.
 

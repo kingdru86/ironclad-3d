@@ -3,13 +3,13 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
-def monitor_leg(s, fore):
+def komodo_leg(s, fore):
     """Shared shoulder/hip, elbow/knee, wrist/ankle and palm centres."""
     if fore:
-        return np.array([(7,9.1,3.45*s), (4.7+.53*s,5.31,7.15*s),
-                         (8.55+1.4*s,1.47,8.06*s), (9.74+1.4*s,.76,8.42*s)])
-    return np.array([(-6.6,6.36,3.2*s), (-3.93-.53*s,4.3,7.27*s),
-                     (-7.2-1.19*s,1.6,8.15*s), (-6.48-1.19*s,.77,8.91*s)])
+        return np.array([(6.55,7.15,3.51*s), (4.63+.76*s,4.52,7.26*s),
+                         (7.94+1.42*s,1.44,8.29*s), (8.97+1.42*s,.76,8.61*s)])
+    return np.array([(-7.06,5.72,3.3*s), (-4.34-.67*s,3.94,7.14*s),
+                     (-7.66-1.13*s,1.55,8.01*s), (-6.96-1.13*s,.77,8.83*s)])
 
 
 class Rig:
@@ -66,13 +66,14 @@ class Rig:
                     for i in range(-1,2):
                         self.add('Talon'+side+str(i+1),(6,1,s*5+i*2),leg[-1])
             elif name=='ElderKomodo':
-                spine = self.chain('Spine', [(-7,6.4,0),(-2,7.2,0),(3,8,0),(7,9.4,0),
-                                            (11,11.85,0),(14.5,14.16,0),(18,15.73,0)],-1,7)
-                self.chain('Tail',[(-8,6,0),(-16,3.5,-1.5),(-25,1.85,-2),(-31,1,1),(-36,.55,4)],0,8)
-                head=(19.3,16.03,0)
+                spine = self.chain('Spine', [(-7,6,0),(-2.6,6.18,0),(2.3,6.3,0),(6.6,7.45,0),
+                                            (9,8.63,0),(11,9.67,0),(13.3,10.38,0)],-1,7)
+                self.chain('Tail',[(-9,5.6,0),(-17,3.5,-1.7),(-26,1.99,-2.5),
+                                   (-34,1,1.25),(-40.4,.42,5)],0,8)
+                head=(14.42,10.54,0)
                 for s,side in [(-1,'R'),(1,'L')]:
                     for fore,label in [(False,'Hind'),(True,'Fore')]:
-                        self.chain(label+side,monitor_leg(s,fore),spine[3 if fore else 0],4)
+                        self.chain(label+side,komodo_leg(s,fore),spine[3 if fore else 0],4)
             else:
                 path = [(-9,14,0),(-7,25,0),(-5,36,0),(0,44,0)] if reared else [
                     (-11,16,0),(-4,17,0),(7,17,0),(12,20,0)]
@@ -91,7 +92,7 @@ class Rig:
             skull=self.add('Skull',head,spine[-1])
             self.chain('Muzzle',[np.array(head)+[2,0,0],np.array(head)+[7,0,0]],skull,2)
             if self.monitor:
-                self.chain('Jaw',[(19.55,15.12,0),(24.87,14.94,0)],skull,2)
+                self.chain('Jaw',[(14.74,9.85,0),(20.1,9.61,0)],skull,2)
             else:
                 self.chain('Jaw',[np.array(head)+[2,-2,0],np.array(head)+[6,-2,0]],skull,2)
             # Secondary rib, shoulder and haunch controls. Place each on a distinct
@@ -100,8 +101,8 @@ class Rig:
             # Paired sliding anchors share the existing secondary joint budget.
             zones = {
                 'Roc': [('Keel',(5,16,3),(.19,-.16,.32)),('Pectoral',(2,20,6),(.11,.14,.31))],
-                'ElderKomodo': [('Rib',(2,7.7,5.4),(0,-.05,.24)),('Shoulder',(7.7,9.1,4.4),(.13,.09,.17)),
-                                ('Thigh',(-5.3,5.2,6),(-.08,.08,.13))],
+                'ElderKomodo': [('Rib',(1,6.4,5.54),(0,-.05,.24)),('Shoulder',(6.65,7.35,4.6),(.13,.09,.17)),
+                                ('Thigh',(-5.6,4.65,5.87),(-.08,.08,.13))],
                 'GreatBearReared': [('Rib',(-3,31,8),(.24,0,.38)),('Shoulder',(-4,37,10),(.13,.24,.24)),
                                     ('Thigh',(-10,14,9),(-.1,.08,.16))]
             }.get(name,[('Rib',(2,16,6),(.06,-.19,.32)),('Shoulder',(7,17,8),(.22,.19,.24)),
