@@ -1,0 +1,16 @@
+{
+  "manifest_version": 2,
+  "id": "chatrooms-moderation",
+  "name": "Chat Rooms: Moderation",
+  "version": "1.0.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "chatrooms": "^1.1.0"
+  },
+  "uses": ["chatrooms.rooms"],
+  "entrypoint": "res://modules/chatrooms/moderation/server.gd",
+  "migration_namespace": "chatrooms_moderation"
+}
