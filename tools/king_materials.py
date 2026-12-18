@@ -34,21 +34,34 @@ fibres=map_coordinates(noise(47,640)*.46+noise(19,180)*.45+noise(55,880)*.16,
                        [y,x+warp],mode='grid-wrap',order=1)
 guard = map_coordinates(noise(16,1010),[y,x+warp*.71+noise(8,8)*12],order=1,mode='grid-wrap')
 clumps = noise(14,110)
-write('pelt',fibres+.23*guard+.17*clumps,.72,.84-.09*guard-.045*clumps)
+# Short, interlocked undercoat and longer reflective guard hairs.
+tips=np.clip((guard-.25)*1.5,0,1)*np.clip(.65+noise(64,45)*.3,0,1)
+down=map_coordinates(noise(115,490),[y,x-warp*.36],order=1,mode='grid-wrap')
+write('pelt',fibres+.16*guard+.16*clumps+.42*tips+.105*down,.82,
+      .84-.06*guard-.14*tips-.04*clumps)
 # Exactly 32 columns and 36 staggered rows, including across the wrap.
 u=(x+warp*.28)*32/size
 v=(y+noise(12,12)*6)*36/size
-edge = np.abs((u+.5*np.floor(v))%1-.5)*2
-along = v%1
-plate = np.minimum(1-edge,1-np.abs(along-.5)*2-.32*edge**3)
-rim = np.tanh(plate*7)
-keel = np.exp(-edge**2*26)*np.sin(along*np.pi)
+# The lower edge of each shield overhangs the next row. Use the
+# previous row's centre until the curved lip has passed this texel.
+edge=np.abs((u+.5*np.floor(v))%1-.5)*2
+lip=.32*(1-edge**2)
+over=v%1<lip
+edge=np.where(over,edge,1-edge)
+along=np.where(over,v%1+1,v%1)
+base=.32*(1-(1-edge)**2)
+end=1+.32*(1-edge**2)
+t=np.clip((along-base)/(end-base),0,1)
+rim=np.tanh(10*np.minimum(1-edge,np.minimum(t,1-t)))
+keel=np.exp(-edge**2*21)*np.sin(t*np.pi)
+scute=np.exp(-((t-.87)*12)**2)*rim
 pores = noise(496,496)
-write('scale',rim*.58-.42+keel*.42+pores*.054+noise(60,60)*.1,1.1,
-      .75-.16*rim-.14*keel+.04*pores)
+write('scale',rim*.64-.47+keel*.36+.24*scute+.20*t*rim+pores*.054+noise(60,60)*.1,1.25,
+      .81-.17*rim-.15*keel-.11*scute+.04*pores)
 shaft=abs((x+warp*.19)%128-64)
-barbs=np.sin(2*np.pi*(y*208/size+shaft/13)+noise(32,32)*2)
+barbs=np.sin(2*np.pi*(y*208/size+shaft/13+.001*shaft**2)+noise(32,32)*1.4)
 rachis=np.exp(-shaft*.35)
 splits=np.maximum(0,noise(120,28)-1)*shaft/64
-write('plume',barbs*.38+rachis+noise(77,96)*.18-.35*splits,.75,
-      .69-.13*rachis+.07*barbs+.08*splits)
+vane=np.clip(1-(shaft/64)**5,0,1)
+write('plume',barbs*.32*vane+rachis+.44*vane+noise(77,96)*.13-.41*splits,.82,
+      .78-.16*rachis-.12*vane+.07*barbs+.08*splits)

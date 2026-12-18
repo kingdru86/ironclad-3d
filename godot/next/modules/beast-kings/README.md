@@ -1,4 +1,4 @@
-# The Five Beast Kings • 0.6.0
+# The Five Beast Kings • 0.7.0
 
 Optional skinned model pack for Godot 4.7 Compatibility. One unit is one metre. The meshes stand on Y=0 and face +X. The two Bear stances have separate rest poses. Each King has a six-second breathing loop. A transition between stances and combat clips remain future animation work.
 
@@ -71,3 +71,7 @@ The deterministic material generator uses periodic coordinates for the 2048 px t
 ### Maximum close-up detail in 0.6.0
 
 The shared King target is 200,000 triangles, with the other tiers unchanged. The bear, wolf and Roc reserve 9,600 tapered locks each at tier zero. Scaled species spend the full budget on surface contours. Whole contours leave a small remainder. Run test.gd to check each native mesh against the configured ceiling.
+
+### Surface maps in 0.7.0
+
+The existing 3 m repeat uses 2048-square tone, OpenGL normal and roughness maps. The bear and wolf share a crossed undercoat with reflective guard tips. The Roc uses curved barbs, a raised shaft and split vane edges. The Komodo and Serpent share overlapping shields with a raised lip and keel. The procedural generator wraps both the spatial warp and staggered rows. Run tools/king_materials.py from the repository root, reimport in Godot, then run the module tests above. The new maps leave the rig, scales in metres and mesh tiers unchanged.
