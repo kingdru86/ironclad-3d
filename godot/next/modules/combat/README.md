@@ -48,3 +48,5 @@ Optional snapshot field `look` selects one of eight presets. Older servers fall 
 The eight presets use vertex colors, UV-anchored relief and one shared noise tile. Pose scaling contracts damaged bone chains, including limbs, paws and armor pieces. The armored walker loses visor or armor parts in place of animal-specific details. Run `godot --headless --script tests/undead_appearance_test.gd` to verify all 24 rigged combinations during walking.
 
 Carrion uses the elite profile from the shared mesh budget settings to bias native Godot screen-space LOD selection. This does not change its skeleton, authoritative stats or progression tier.
+
+In 0.1.7 Carrion and the infected Rust Hound have localized chest, shoulder and hip volume changes under the decay layer and a finer coat. The decay callback returns the per-actor material. This leaves the walker and server combat geometry unchanged.

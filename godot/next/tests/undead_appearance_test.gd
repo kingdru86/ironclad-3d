@@ -25,6 +25,8 @@ func run():
 				failures+=1
 			var part: MeshInstance3D = rig.find_children("*","MeshInstance3D",true,false)[0]
 			var material: ShaderMaterial = part.get_surface_override_material(0)
+			if material.get_shader_parameter("morph")!={"carrion":1,"undead_walker":0,"infected_RustHound":2}[kind]:
+				failures+=1
 			colors[material.get_shader_parameter("tint")] = true
 			actor.free()
 		if colors.size()!=8: failures+=1

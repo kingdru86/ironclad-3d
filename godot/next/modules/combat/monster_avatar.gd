@@ -18,6 +18,7 @@ var max_hp := 1
 var target_position := Vector3.ZERO
 var _anim: AnimationPlayer
 var _rig: Skeleton3D
+var _tissue: ShaderMaterial
 var _focus: Variant
 var _facing: Variant
 var _speed := 0.0
@@ -135,7 +136,7 @@ func _build_body(kind_id: String) -> void:
 		var model := (load("res://modules/combat/carrion.glb") as PackedScene).instantiate()
 		_body.add_child(model)
 		preload("res://scripts/mesh_detail.gd").imported(model,"elite")
-		preload("res://modules/combat/decay.gd").dress(model,kind_id,look)
+		_tissue = preload("res://modules/combat/decay.gd").dress(model,kind_id,look)
 		_anim = model.get_node("AnimationPlayer")
 		_rig = model.get_node("Carrion/Skeleton3D")
 		preload("res://scripts/gait_filter.gd").apply(_anim,
@@ -230,6 +231,9 @@ func _move_carrion(delta: float, before: Vector3, heading: Vector2) -> void:
 			_anim.play(clip, 0.14)
 		var nominal := 1.93 if clip == "Run" else 0.72
 		_anim.speed_scale = 1.0 if clip == "Idle" else clampf(_speed / nominal, 0.56, 1.92)
+	if _anim.is_playing():
+		var phase := TAU*_anim.current_animation_position/maxf(_anim.current_animation_length,0.01)
+		_tissue.set_shader_parameter("contraction",Vector2(0.21*sin(phase),0.46*cos(phase)*minf(1,_speed)))
 	for eye in ["EyeL", "EyeR"]:
 		var index := _rig.find_bone(eye)
 		var aim := Quaternion.IDENTITY

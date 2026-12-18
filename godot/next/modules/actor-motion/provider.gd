@@ -61,9 +61,18 @@ func _install(anchor: Node3D, kind: String) -> void:
 					decay.emission_enabled = true
 					decay.emission = Color("381313")
 					part.set_surface_override_material(i,decay)
+	var tissue: ShaderMaterial
+	if kind == "rust_hound":
+		var mesh: MeshInstance3D = model.find_children("*","MeshInstance3D",true,false)[0]
+		tissue = ShaderMaterial.new()
+		tissue.shader = preload("res://modules/actor-motion/hound.gdshader")
+		mesh.set_surface_override_material(0,tissue)
 	if anchor.has_meta("dress_model"):
 		var dress: Callable = anchor.get_meta("dress_model")
-		if dress.is_valid(): dress.call(model)
+		if dress.is_valid():
+			var dressed = dress.call(model)
+			if kind in ["rust_hound","infected_RustHound"] and dressed is ShaderMaterial:
+				tissue = dressed
 	if kind!="player":
 		preload("res://scripts/mesh_detail.gd").imported(model,"medium")
 	anchor.add_child(model)
@@ -74,7 +83,7 @@ func _install(anchor: Node3D, kind: String) -> void:
 	anim.play("Idle")
 	actors[anchor.get_instance_id()] = {"model":model, "anim":anim, "anchor":anchor,
 		"key":anchor.get_meta("actor_key"), "kind":kind, "yaw":yaw, "originals":originals,
-		"speed":0.0, "previous":anchor.global_position, "air":false, "lock":0.0, "down":false}
+		"tissue":tissue, "speed":0.0, "previous":anchor.global_position, "air":false, "lock":0.0, "down":false}
 
 
 func app_tick(delta: float, app) -> void:
@@ -136,6 +145,11 @@ func _drive(item: Dictionary, delta: float) -> void:
 	item.lock = maxf(0.0, item.lock - delta)
 	var landed: bool = item.air and not airborne
 	item.air = airborne
+	if item.tissue and not item.down and anim.is_playing():
+		var cycle := TAU*anim.current_animation_position/maxf(anim.current_animation_length,0.01)
+		var strength := 0.27 if item.kind=="infected_RustHound" else 1.0
+		var loading := 0.12 if anim.current_animation=="Idle" else 1.0
+		item.tissue.set_shader_parameter("contraction",Vector2(sin(cycle),cos(cycle)*loading)*strength)
 	if item.down or item.lock > 0:
 		return
 	item.model.rotation.y = lerp_angle(item.model.rotation.y, item.yaw, 1.0 - exp(-13.0 * delta))

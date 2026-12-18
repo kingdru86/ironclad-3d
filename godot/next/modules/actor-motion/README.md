@@ -1,4 +1,4 @@
-# Actor Motion 1.0.4
+# Actor Motion 1.0.5
 
 Optional visual module for Godot 4.7.2. Install this folder and list its manifest after core-world in modules/modules.json. Disable actor-motion at restart for the baseline figures. No server module, persistence or migrations are needed. Removing the module leaves movement, collision, targeting and damage unchanged.
 
@@ -27,3 +27,5 @@ The undead walker and infected Rust Hound use instance-local copies of idle and 
 Optional anchor metadata `dress_model` is a trusted local Callable taking the replacement Node3D. It runs once after motion setup and before attachment. Use instance overrides to preserve shared model resources.
 
 Non-player imported rigs use the shared medium target to bias Godot's native screen-space LOD selection. The original imported triangle count remains the upper bound. This leaves player detail unchanged.
+
+The Rust Hound uses clip phase for chest, shoulder and hip deformation and a filtered directional coat. A dress_model callback may return its replacement ShaderMaterial to receive the same contraction parameter. The infected hound has a reduced range.

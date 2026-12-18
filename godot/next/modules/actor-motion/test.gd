@@ -38,6 +38,10 @@ func _verify() -> void:
 		check(rig.get_bone_count() == 75, "bone count")
 		for clip in ["Walk","Run","Idle","Jump","Fall","Land","Attack","Hurt","Down"]:
 			check(item.anim.has_animation(clip), clip)
+		if item.kind in ["rust_hound","infected_RustHound"]:
+			var skin: ShaderMaterial = item.tissue
+			check(skin!=null and skin.get_shader_parameter("contraction") is Vector2,"hound tissue response")
+			if item.kind=="infected_RustHound": check(skin.get_shader_parameter("morph")==2,"decayed skin")
 		var before := rig.get_bone_global_pose(5)
 		item.anim.play("Run")
 		item.anim.advance(0.13)

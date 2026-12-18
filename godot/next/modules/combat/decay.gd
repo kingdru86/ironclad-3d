@@ -18,6 +18,7 @@ static func dress(model: Node3D, kind: String, look: int):
 		tile = ImageTexture.create_from_image(image)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://modules/combat/decay.gdshader")
+	mat.set_shader_parameter("morph",1 if kind=="carrion" else (2 if kind=="infected_RustHound" else 0))
 	mat.set_shader_parameter("grain",tile)
 	mat.set_shader_parameter("style",float(look))
 	mat.set_shader_parameter("tint",Color(TINT[look]))
@@ -28,3 +29,4 @@ static func dress(model: Node3D, kind: String, look: int):
 		if bone>=0:
 			# Collapse the distal chain locally. Leave attack reach and root unchanged.
 			rig.set_bone_pose_scale(bone,Vector3.ONE*0.035)
+	return mat
