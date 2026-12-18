@@ -1,0 +1,31 @@
+shader_type spatial;
+render_mode cull_disabled;
+#include "res://modules/foundry-west/fibres.gdshaderinc"
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+uniform float body_length;
+varying vec3 p;
+void vertex() {
+	p = VERTEX/body_length;
+}
+void fragment() {
+	vec2 uv = vec2(p.x+p.y*0.48,p.z+p.y*0.73);
+	float soft = texture(grain,uv*1.21).r;
+	float barbs = texture(grain,vec2(uv.x+0.51*uv.y,uv.y)*vec2(7.0,1.1)).r;
+	float fine = 1.0-smoothstep(1.0,7.0,length(VERTEX));
+	// Stagger rows of curved feather ends, with short barbs on either side.
+	vec2 rows = vec2(uv.x*13.0,uv.y*9.0)+0.09*soft;
+	float lateral = fract(rows.x+floor(rows.y)*0.5)-0.5;
+	float arc = fract(rows.y)+0.95*lateral*lateral;
+	float fringe = smoothstep(0.83,0.98,arc)*(1.0-smoothstep(0.98,1.08,arc));
+	float shaft = 1.0-smoothstep(0.01,0.07,abs(lateral));
+	float layer = 0.18*shaft-0.33*fringe+0.35*(barbs-0.5);
+	float feathered = 1.0-smoothstep(0.21,0.35,-p.z);
+	float comb = 573.0*(uv.y-0.46*abs(lateral)*0.08)+3.0*barbs;
+	layer += 0.11*sin(comb)*(1.0-smoothstep(1.0,3.1,fwidth(comb)));
+	float relief = fine*feathered*(0.00085*layer+0.00036*soft);
+	NORMAL = fibre_normal(VERTEX,NORMAL,relief);
+	ALBEDO = COLOR.rgb*(0.88+0.22*soft+fine*(0.45*(barbs-0.5)+feathered*layer));
+	ROUGHNESS = 0.57+0.19*soft-0.11*layer;
+	RIM = 0.19;
+	RIM_TINT = 0.88;
+}

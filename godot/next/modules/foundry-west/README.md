@@ -1,0 +1,384 @@
+# Foundry West 1.17.0
+
+Optional client exploration module for the two central row sectors of Sharktooth Island.
+Install the directory and list its manifest in modules/modules.json after core-world.
+Disable or remove its catalog entry before restarting to restore the original small world.
+No account data, migrations, server permissions or network actions are added.
+
+## World contract
+
+The first enabled world_environment provider in catalog order with
+build_environment(root: Node3D, environment: Environment) owns the scene for the
+session. Parent generated objects to root and return a Rect2 of local X/Z
+movement bounds. Optional build_map(hud, player, status) mounts a survey on
+each entry to play. HUD children are discarded with the game screen.
+Change providers at restart, not mid-session.
+
+## Exploring
+
+Spawn at Foundry City center. Travel west along the main road through the
+gate at local x = -197. Cross into sector_2_3 at x < -250 and turn north
+at x = -500 to enter the mill. North is negative local Z. The circular map
+stays north up, showing the camera bearing and sector pair above island
+coordinates referenced to the southwest corner. The city contains 54 lots,
+42 with accessible ground floors including six guildhalls. The mill and
+granary are additional buildings. Residential ground floors use procedural furnishing. The cellar
+dungeon, gameplay services and server enforcement of safe areas are pending.
+
+Both adjacent sectors stay loaded. Static geometry uses district batches,
+with smaller, distance-culled grass batches. surface.gdshader uses a seeded
+noise texture, per-instance material IDs and a shared wind phase. Only foliage
+and crop vertices sway. Static trunks and generated hillside collision remain fixed.
+The wider island, streaming and device-specific performance tuning are future work.
+
+Run from the repository root with a clean test user data directory:
+
+    godot --headless --fixed-fps 60 --path godot/next --script modules/foundry-west/test.gd
+
+The test boots with the pack disabled and enabled, checks the map rim, drives
+the player through the west gate, and checks the perimeter, hills and doorway.
+Use a rendered client to check wind and material appearance.
+
+## 1.1.0 • Short grass
+
+The base terrain, meadow strips and both hills share a dedicated 1024²
+turf material with 2 m repeats in world XZ. Albedo is sRGB. Normal is
+OpenGL +Y and roughness uses the red channel. Keep mipmaps and texture
+repeat enabled. Wind remains on the separate blade geometry. To inspect
+the tile under the player, walk north from the west road toward the mill.
+
+## 1.2.0 • Close-range detail
+
+NearGrass streams a deterministic 7 × 7 window of 4 m cells around the camera.
+Each unobstructed square metre averages 12.25 tufts of 24 tapered blades plus
+64 shorter blades per tuft within 4.6 m. Short blades fade by 7.6 m and tall
+blades by 11.6 m. Geometry is limited to designated lawns and field margins.
+The hillside still uses only the tiled turf. Crop beds, the mill path and
+building footprints are excluded. The wind shader anchors blade bases and
+the patches have neither collision nor shadow maps.
+
+Trunks use tapered meshes and cylindrical colliders. The shared surface shader
+adds bark furrows and distance-limited normal detail on timber, masonry,
+plaster, paving, roof tiles, vegetation and dirt. These procedural details
+are part of the scene material, not separate production texture packs.
+
+## Tree library
+
+trees.gd combines nine broadleaves (oak, maple, birch, willow, poplar,
+elm, cherry, beech and aspen) and six conifers (pine, spruce, cedar, fir,
+larch and cypress) with spiral, forked,
+windswept, low spreading, upright, umbrella, twin leaders, pendant,
+storm pruned and old growth branching. Each of the 150 recipes
+controls limb count, pitch, distribution and colour. Each form has a stable
+one-based code on the collider. Geometry maps it to a shared material family
+and form in the green instance channel.
+The trunk mesh flares over its roots. Collision is a simple cylinder.
+
+The original 512² canopy.png packs four seamless linear detail masks in
+RGBA (oak lobes, maple points, birch leaves and needle sprays). One repeat
+is approximately 1.52 m for broadleaves and 1.05 m for conifers. Project
+in three axes and keep mipmaps on. Alpha contains needles, not opacity.
+Grain and flaking bark wrap around each trunk once in U, with variation
+by form. These masks drive live lighting through surface gradients.
+
+At close range a shell of folded leaf or needle geometry follows the gust
+on each crown. Each species shares a single shell mesh. Shells shrink into
+the canopy from 16–23 m and the renderer culls their grouped instances
+beyond 34 m. Shadows come from the larger crowns. Keep the mask and shell
+together for close views. The bark shader curves fibre around knot rings
+and uses short horizontal marks on birch.
+
+## 1.3.0 • District, road and field detail
+
+Apply the same close, gameplay and distance checks to each world addition.
+Inspect edges and surface response from nearby, check routes and doorways
+at the default camera distance and verify silhouettes at 10–40 m. Keep
+the terrain, props and buildings readable as the sun changes. Preserve
+collider clearances and batch repeated geometry. Verify frame times on
+target hardware before raising draw distances.
+
+The central roads are paved. The west road, mill drive and field margins
+blend on the same turf using metre-space noise and surface gradients.
+The shared Geometry.FIELDS array locates the plots for planting, soil
+and grass exclusion. Field fronts have rail collision with a central opening.
+The 512² wheat mask encodes stalks and seed heads across 2 m horizontally
+and roughly 1 m vertically. Rows repeat it on crossed strips. The wind
+moves their upper vertices. They use alpha scissor, no shadow pass, and
+24 m batches culled at 135 m. This is visual planting only.
+
+Buildings share masonry, shutters, vents, roof edges, ironwork and
+floorboards. Open doorways retain a 1.6 × 2.5 m opening. Porch posts,
+freight crates, barrels and fences have collision. Trim is visual.
+Window panes use a lightweight view-angle tint. Brick, slate, timber and
+iron detail is procedural and does not require screen-space reflections.
+
+## 1.4.0 • Woodland and crops
+
+Version 1.4.0 placed 201 oaks, 201 maples, 198 birches, 489 pines
+and 489 spruces. Version 1.6.0 supersedes these counts. Form IDs 1–25 keep the original meaning. IDs 26–50
+repeat the species order for the five new forms. Western groves use
+seeded placement on the terrain triangles. Check the main road, mill
+drive and field entrances after changing the layout.
+
+The eight plots use crops.gd BEDS in west-to-east order, north then
+south. Corn grows to about 2 m with long folded leaves, ears and tassels.
+Soybeans grow to about 0.8 m with trifoliate leaves and hanging pods.
+Wheat is about 1 m tall. Walk north from the west road at local X of
+-305, -420 and -565 to inspect corn, wheat and soybeans respectively.
+Corn and soybeans use procedural four-metre row meshes, switching to
+simplified geometry at 39 m per batch and disappearing at 135 m.
+The crops are scenery. No harvesting or inventory changes are included.
+
+## 1.5.0 • Six field crops
+
+Walk west from Foundry along the main road. The plots are arranged as follows.
+
+| Local X (m) | North | South |
+| --- | --- | --- |
+| -305 | Corn | Tomato |
+| -420 | Wheat | Cotton |
+| -565 | Soybean | Cantaloupe (west), watermelon (east) |
+| -680 | Pumpkin | Potato |
+
+Tomatoes carry red fruit on hanging stems (1.28 m plants). Cotton has
+broad leaves and cream bolls (1.12 m). Potatoes have violet flowers above
+low leaves (0.56 m). Tubers remain underground and are not modeled.
+These are visual crops only. All three use the existing wind and distance
+limits. Keep PLANTS indices and HEIGHTS aligned with the vertex shader.
+The UV.y tags 3, 4 and 5 identify fruit, cotton and blossoms in both meshes.
+
+## 1.6.0 • Fifteen tree types
+
+The original population of 526 is distributed across 280 broadleaves and
+246 conifers. The later spacing and hillside placement checks remain active.
+Each type has ten forms, with the first 50 IDs unchanged. Each block of
+50 IDs encodes five species in two passes of five forms. Use
+Geometry.tree_species(code) to decode the collider. Keep LEAF_FAMILY
+and the foliage widths aligned with the order of Trees.SPECIES.
+The module test checks all 150 IDs in the live scene and 15 foliage meshes.
+
+## 1.7.0 • Vine crops
+
+The table above reflects the current planting plan. Nine crops occupy eight
+plots. From the west road, look south at X -585 for cantaloupes and -545
+for watermelons. Look north at -680 for pumpkins. Alternating rows rotate
+180 degrees to stagger fruit. Each four-metre segment has three fruits.
+The near and distant meshes share fruit positions. Wind moves leaves only
+on these vines. UV.x stores fruit longitude and UV.y packs a material ID
+(6 to 8) with latitude scaled to 0–0.4. The rind shader uses those coordinates
+for netting, stripes and grooves. This is scenery without harvesting.
+
+## 1.8.0 • Four visual growth stages
+
+All nine crops progress through seedling, vegetative, developing and mature
+stages. Each crop occupies four staggered bands, including each half of the
+melon plot. Near and distant instances carry the same offset in the blue
+custom data channel. UV.y tag 9 marks stems supporting flowers or fruit.
+The two crop shaders share growth.gdshaderinc for sizing and stage selection.
+
+For preview, growth.gd checks device Unix time once per second. STAGE_SECONDS
+defaults to 300. The 20-minute cycle repeats automatically and reopening the
+client resumes the current phase without writing a save. Devices with clock
+skew can disagree. This visual cycle grants no items. Before enabling harvest,
+replace it with server-owned planting and maturity state, validate range and
+eligibility on the server, and award inventory and mark harvested atomically.
+
+## 1.9.0 • Ten plant forms per crop
+
+Each four-metre batch instance carries a deterministic starting profile in
+custom alpha. The row seed selects a stride coprime to ten, so each run of
+ten segments uses every profile. UV2 stores a local root or wheat-strip
+pivot. The shader varies individual plants around those pivots. Vines vary
+as connected runners, tapering their displacement to zero at segment ends.
+The same profile and anchors apply to near and simplified row meshes.
+
+The ten width, height, lean and twist profiles live in growth.gdshaderinc.
+Adjust them there within the crop culling margin. UV.y values 1 through
+1.4 encode leaf length for side veins. Corn adds husks, tomatoes have
+rounded shoulders and green caps, and cotton uses finer surface grain.
+Wheat blade density and grain highlights vary across the strips. These are
+visual variations of the same crops, with no changes to yield or inventory.
+
+The scene test checks the 360 crop, section and profile combinations and
+matching distance anchors. Check the appearance in Compatibility rendering
+and measure frame times on a phone before increasing geometry further.
+
+## 1.10.0 • Residences and western weather
+
+Housing.plan(kind, form) generates 15 families with 15 ground plans each.
+The room list uses metres from the front face. Each wing opens onto the
+central hall. Housing.furnish builds partitions, door openings, rugs and
+room-specific fixtures. The city selects 24 plans and adapts their wings
+to the existing lot dimensions. Upper levels remain facades. Doors at
+accessible entrances swing automatically for nearby players. These are
+visual triggers without locks, access control or collision on the panel.
+
+Building finishes include ashlar, brick, pine, shiplap, logs, iron,
+board and batten, cedar, limewash and fieldstone. The surface shader
+also handles divided glass and paving. Ground variation uses world
+coordinates and the existing material maps. Five soils blend between
+dry and damp, and masonry and brick each support five bonds with a
+second worn treatment. These are procedural variations of shared assets.
+
+From the west road turn north near x = -415 to find the pond at z = -205.
+The level basin uses shallow-water wave dispersion, wind ripples and a
+shore fade. Water is visual only. The terrain remains walkable underneath.
+Moving cloud cover and the sun use the scene sky. Willow sprays, grass,
+farm plants and undergrowth use a common wind phase. The 15 bushes,
+15 shrubs and 30 flowers each have ten seeded forms. SkyBirds generates
+one intermittent flock at a time from 15 species with ten forms each.
+
+The module scene test builds every nominal house plan and checks unique
+room arrangements, doors, corridor clearance, the live siding palette,
+plant form coverage and bird meshes. Use a rendered run to verify wind
+and reflections. Headless checks cannot validate their appearance.
+
+## 1.11.0 • Close-range material detail
+
+The Compatibility shaders reuse the existing mipmapped grain and grass
+textures. Timber grain bends around knots on siding, shutters, furniture
+and moving doors. Door grain uses local UVs so the pattern follows the
+hinge. Glass uses the reflected view direction to tint the panes. This
+does not sample the screen. Road grit, stone inclusions, irregular mortar,
+plaster, oxide and roof lips contribute to the surface response.
+
+Tree sprays store distance from the centre fold and position along the
+leaf in UV2. Keep both halves aligned when editing foliage.gd. The first
+UV still holds tint. Crops, grass, flowers and wheat use their existing
+coordinates. Fine lines fade with distance or projected size. Small wave
+normals and high cloud detail move with the existing weather. There are
+no new texture downloads, save formats or gameplay dependencies.
+
+Run the scene test and compare close and distant views in the Compatibility
+renderer. Extra fragment work, especially on dense vegetation, needs
+profiling on target phones.
+
+## 1.12.0 • Cottage rows, South Paddock and sun glints
+
+Six named, furnished houses face inward from local z = ±57 at
+x = -117, -67 and 67. Their entrances have brick courts, stave barrels,
+signage and capped chimneys. The two western farm buildings remain
+outside the city count. All new footprints feed the existing survey.
+
+From spawn go south to z = 46, then west to x = -24 for South Paddock.
+The original paddock housed two horses and four sheep. See 1.13.0 for the expanded roster. Bodies and necks use
+separate procedural meshes with a shared coat shader. Animation pauses
+beyond 70 m. The fence has collision. Animals are passive scenery without
+AI navigation, damage, loot, mounts or persistent state.
+
+At the pond, look southwest from the northeast bank toward the reflected
+sun. Four gravity waves contribute to signed height and surface slope.
+The light shader uses the half vector, actual sun attenuation and crest
+height to concentrate reflection on raised facets. Other viewing angles
+can show very little glare. Rendering is visual only.
+
+## 1.13.0 • Farm companions and resident birds
+
+South Paddock houses a horse, donkey, sheep, cow, goat, pig, alpaca,
+rabbit, farm dog and barn cat. The STOCK table sets placements, size,
+coat, neck proportions and feeding range. Mesh sections share a builder
+with the birds. Bodies remain anchored. Head turns and feeding poses run
+near the camera. These are passive visual animals without interactions.
+
+The roaming flyovers remain independent. ResidentBirds adds one local
+actor for each species with an authored 28-second loop. Swallows, swifts,
+kestrels, crows, pigeons and doves use the north paddock rail. Ravens,
+hawks, ospreys, eagles and kites forage along the west road. At Mill Pond
+look for a gull, mallard and goose swimming on separate circuits, and a
+heron wading along the shallow south edge. Flight transitions fold the
+wings and reveal feet. Water positions follow the mean level with a small
+bob. These paths do not simulate buoyancy or autonomous obstacle avoidance.
+
+Routes outside 90 m pause rendering and pose updates. The scene test
+samples two cycles per resident, including height, continuity and habitat,
+and builds all 150 bird forms. Check performance on mobile before increasing
+the number of active animals.
+
+Scale checks sample front shoulders in the local mesh and transform them
+to metres. Species-specific acceptance bands are in check_stockyard().
+They are art targets for this population, not a biological growth model.
+Fence tests sweep 27 head poses per animal against the inside rail limits.
+The shared grain sampler supplies short guard hairs, fleece curls, hide
+mottling and tabby markings. Resident birds have feather detail and
+overlapping coverts. Distant flyovers retain vertex-colour materials.
+
+## 1.14.0 • Coat, fleece and plumage
+
+The paddock uses smooth cross sections along the torso, legs, neck and
+muzzle. Sheep and alpaca fleece varies the outline of the same surface.
+Each profile starts and ends with a zero-radius station. The mesh builder
+interpolates neighbouring stations, computes smooth normals and shares
+vertices within each animated part.
+
+Coats use directional guard hairs, curls, countershading and a soft rim.
+The shared fibre shader perturbs the surface normal with small-scale
+relief. Fine patterns fade over distance. Resident birds add rounded
+necks, overlapping primaries, feather shafts and species-specific bills.
+Overhead flights use simpler geometry. There are no strand particles,
+extra paint maps, screen-space passes or changes to movement timing.
+
+Check with the module scene test for mesh and gameplay regressions.
+Verify detail with a rendered Compatibility run. Profile actual mobile
+devices separately before changing draw ranges.
+
+## 1.15.0 • Daylight and surface response
+
+World providers can optionally implement configure_lighting(parent, sun,
+environment) after build_environment. Foundry West attaches Daylight to
+the session root and reuses the core directional light. One local preview
+day takes 24 minutes and starts at 10:00. This visual clock has no effect
+on crop progression or server time. set_hour accepts fractional hours.
+
+A rotating directional source changes shadow angle and length. It fades
+to zero before changing over to cool moonlight. The same phase controls
+sky, ambient and fog colours. Two shadow cascades cover the first 48 m.
+Near grass, flowers, crops, foliage, birds and animals cast two-sided
+shadows. Distant simplified crop meshes and the water plane do not cast.
+Water receives light and shadows and responds to the current sun angle.
+
+Leaf ribs, kernels and blade ridges use filtered normal detail. Surface
+roughness controls highlights on masonry, metal, timber, glass and plants.
+Curved ears, irises, lashes, mane strands, rounded wing and tail feathers
+use the existing animation pivots. No new texture downloads are required.
+Check cost on target hardware, particularly near dense fields.
+
+## 1.16.0 • Wildlife encounters
+
+Take the west road and turn along the grassy corridors between fields.
+Local X/Z homes and distances in metres are configured in wildlife.gd.
+
+| Species | X | Z | Warning | Pursuit |
+|---|---:|---:|---:|---:|
+| Brown bear | -362 | -122 | 10 | 5 |
+| Wild boar | -362 | 108 | 8 | 4 |
+| Timber wolf | -622 | 115 | none | 17 |
+| Cougar | -622 | -110 | none | 20 |
+
+Defensive animals face the player and raise their heads for at least 1.2 s
+before pursuing. Back away beyond the warning radius to disengage before a
+charge. Hunters pursue immediately. All four lunge and recover, then return
+when the player escapes. Distances use horizontal proximity within open
+habitats bounded to ±10 m X and ±29 m Z from home. No obstacle sensing.
+Keep homes on flat, clear ground when editing the roster.
+
+These are local visual encounters only. No collision with animals, hit
+validation, replicated state, HP changes, drops or persistent data. The
+server must own gameplay outcomes when world transport becomes available.
+The existing Foundry West test covers warning, withdrawal, pursuit,
+strike, recovery and return. Removing the pack removes the encounters.
+
+## 1.17.0 • Articulated wildlife
+
+Each animal now has two-link legs with a separate paw or split hoof. Distance
+sets the gait phase, with staggered walking contacts and diagonal pairs at
+speed. Paw clearance is relative to the flat habitat plane. This is a
+procedural gait, without slope adaptation or world-space foot locking.
+Breathing, shoulder hair, tail swing, blinking and ear flicks run on visible
+actors. Warnings lift the head and lunges animate the lower jaw. Coat
+geometry is seeded by species and built once. No change to encounter rules,
+server authority, module dependencies or persistence.
+
+Run the Foundry West test above to exercise the four species. It also checks
+foot clearance and jaw articulation through pursuit, strike and recovery.
+For visual review approach along each habitat lane, back away during a
+warning, then approach again and watch the transition into pursuit.
