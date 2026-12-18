@@ -1,0 +1,46 @@
+extends RefCounted
+## One shared outer shell per species. Local units are fractions of crown diameter.
+static func build(species: int) -> ArrayMesh:
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 551 + species
+	var needle := species >= 3
+	for i in range(36 if needle else 96):
+		var a := TAU * i / 36.0 if needle else i * 2.39996
+		var y := -0.52 if needle else 1.0 - (i + 0.5) / 48.0
+		var outward := Vector3(cos(a), 0, sin(a))
+		var side := outward.cross(Vector3.UP)
+		var axis := outward * sqrt(1.0 - y * y) + Vector3.UP * y
+		var across := axis.cross(side)
+		var root := axis * 0.39
+		if needle:
+			root = outward * 0.22 + Vector3.DOWN * 0.18
+		var tip := root + axis * (rng.randf_range(0.24, 0.37) if needle else rng.randf_range(0.132, 0.192))
+		# A slender supporting twig follows the outer crown.
+		_triangle(mesh, root - side * 0.004, root + side * 0.004, tip, 0.05)
+		for j in range(11 if needle else 6):
+			var sign_side := -1 if j % 2 else 1
+			var base := root.lerp(tip, 0.27 + 0.7 * j / (11 if needle else 6))
+			var length := rng.randf_range(0.042, 0.081)
+			var direction := (axis + side * sign_side * rng.randf_range(0.48, 1.25) + across * rng.randf_range(-0.5, 0.5)).normalized()
+			var end := base + direction * length + Vector3.DOWN * 0.014
+			var wide := direction.cross(across).normalized() * length
+			var width: Vector3 = wide * [0.29, 0.39, 0.23, 0.055, 0.08][species]
+			var fold := across * length * 0.09
+			var mid := base.lerp(end, 0.48)
+			var value := rng.randf_range(0.35, 1.0)
+			_triangle(mesh, base, mid + width + fold, end, value)
+			_triangle(mesh, base, end, mid - width + fold, value * 0.82)
+			if species == 1:
+				_triangle(mesh, base, mid + width * 1.5, mid - width * 1.5, value * 0.93)
+	return mesh.commit()
+
+static func _triangle(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tint: float):
+	var normal := (b - a).cross(c - a).normalized()
+	if normal.y < 0:
+		normal = -normal
+	for v in [a, b, c]:
+		mesh.set_normal(normal.lerp(Vector3.UP, 0.50).normalized())
+		mesh.set_uv(Vector2(tint, 0))
+		mesh.add_vertex(v)

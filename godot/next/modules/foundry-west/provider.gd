@@ -81,6 +81,9 @@ func _city(g: Geometry):
 			if x == 0:
 				p.x = side * 6
 			g.solid(p + Vector3.UP * 2, Vector3(0.24, 4, 0.24), Timber)
+			g.part(p + Vector3.UP * 0.24, Vector3(0.51, 0.48, 0.51), Stone)
+			for y in [0.55, 3.58, 4.36]:
+				g.part(p + Vector3.UP * y, Vector3(0.62, 0.09, 0.62), Timber)
 			g.part(p + Vector3.UP * 4, Vector3(0.55, 0.75, 0.55), Color("ffcc73"))
 			g.part(p + Vector3.UP * 4.5, Vector3(0.8, 0.32, 0.8), Timber, "pine")
 			g.part(p + Vector3(0.55, 2.8, 0), Vector3(0.92, 1.6, 0.09), Color("9b2739"))
@@ -120,12 +123,16 @@ func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := ""):
 	for level in range(0, floori(h - 2), 4):
 		for side in [-1, 1]:
 			var glass := face + Vector3(side * w * 0.28, level + 1.8, front * 0.2)
+			g.part(glass + Vector3(0, -0.95, front * 0.11), Vector3(1.83, 0.14, 0.48), Stone)
+			g.part(glass + Vector3(0, 0.98, front * 0.08), Vector3(1.72, 0.16, 0.38), Timber)
+			g.part(glass + Vector3(0, 0, front * 0.15), Vector3(1.32, 0.09, 0.08), Timber)
 			g.part(glass, Vector3(1.45, 1.8, 0.14), Timber)
 			g.part(glass + Vector3(0, 0, front * 0.09), Vector3(1.2, 1.52, 0.08), Brass)
 			g.part(glass + Vector3(0, 0, front * 0.15), Vector3(0.1, 1.6, 0.08), Timber)
 	for y in [0.36, h - 0.22]:
 		for side in [-1, 1]:
 			g.part(face + Vector3(side * (w + 2) / 4, y, front * 0.21), Vector3((w - 2) / 2, 0.38, 0.22), Timber)
+	g.part(p + Vector3.UP * size.y, Vector3(0.36, 0.22, d + 1.1), Timber)
 	g.part(p + Vector3.UP * h, Vector3(w + 0.6, 0.3, d + 0.6), Timber)
 	g.part(p + Vector3.UP * (size.y + h) / 2, Vector3(w + 1, size.y - h, d + 1), Color("344955") if open else Color("963f30"), "gable")
 	if title != "":

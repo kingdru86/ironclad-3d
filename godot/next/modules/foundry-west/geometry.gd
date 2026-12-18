@@ -1,6 +1,6 @@
 extends RefCounted
 ## Group scenery by district and primitive so distant districts can be culled.
-enum Surface { PLASTER, PAVING, GRASS, WOOD, DIRT, CROWN, BLADE, CROP, TILE }
+enum Surface { PLASTER, PAVING, GRASS, WOOD, DIRT, CROWN, BLADE, CROP, TILE, BARK, MASONRY, SPRAY }
 
 var root: Node3D
 var batches := {}
@@ -12,6 +12,7 @@ var material := ShaderMaterial.new()
 func _init(parent: Node3D):
 	root = parent
 	material.shader = preload("res://modules/foundry-west/surface.gdshader")
+	material.set_shader_parameter("canopy", preload("res://modules/foundry-west/canopy.png"))
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.075
 	var texture := noise.get_seamless_image(256, 256)
@@ -33,41 +34,97 @@ func _init(parent: Node3D):
 	leaves.rings = 5
 	leaves.height = 1
 	shapes["leaves"] = leaves
-	shapes["tuft"] = _tuft()
+	shapes["trunk"] = _trunk()
+	shapes["bough"] = _bough()
+	var limb := CylinderMesh.new()
+	limb.height = 1.0
+	limb.radial_segments = 7
+	limb.bottom_radius = 0.5
+	limb.top_radius = 0.16
+	shapes["limb"] = limb
+	for species in 5:
+		shapes["spray%d" % species] = preload("res://modules/foundry-west/foliage.gd").build(species)
 
-func _tuft() -> ArrayMesh:
+# Scalloped, drooping branch tips around a raised centre.
+func _bough() -> ArrayMesh:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 10:
-		var side := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4)
-		var foot := Vector3.DOWN * 0.5 + side * (0.045 * i)
+	for i in 18:
+		var a := TAU * i / 18.0
+		var b := TAU * (i + 1) / 18.0
+		var first := Vector3(cos(a), 0, sin(a))
+		var second := Vector3(cos(b), 0, sin(b))
+		var point := first * (0.52 if i % 2 else 0.30) + Vector3.DOWN * (0.50 if i % 2 else 0.22)
+		var next := second * (0.30 if i % 2 else 0.52) + Vector3.DOWN * (0.22 if i % 2 else 0.50)
+		mesh.set_normal((first + Vector3.UP * 0.65).normalized())
+		mesh.add_vertex(point)
+		mesh.set_normal((second + Vector3.UP * 0.65).normalized())
+		mesh.add_vertex(next)
 		mesh.set_normal(Vector3.UP)
-		mesh.add_vertex(foot - side * 0.045)
-		mesh.add_vertex(foot + side * 0.045)
-		mesh.add_vertex(foot + Vector3.UP * (0.65 + 0.35 * cos(i)) + side * 0.17)
+		mesh.add_vertex(Vector3.UP * 0.5)
+		mesh.set_normal(Vector3.DOWN)
+		mesh.add_vertex(next)
+		mesh.add_vertex(point)
+		mesh.add_vertex(Vector3.DOWN * 0.32)
 	return mesh.commit()
 
-func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := Surface.PLASTER):
-	var cell := 28 if kind == "tuft" else 100
+# Uneven buttresses at the foot converge into a gently leaning shaft.
+func _trunk() -> ArrayMesh:
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var levels := [0.0, 0.10, 0.18, 0.43, 0.77, 1.0]
+	var radii := [0.97, 0.61, 0.5, 0.44, 0.37, 0.29]
+	const SIDES := 20
+	for j in levels.size():
+		var t: float = levels[j]
+		for i in SIDES + 1:
+			var angle := TAU * float(i % SIDES) / SIDES
+			var ripple := cos(5.0 * angle + t * 2.1) * exp(-t * 14.0)
+			var r: float = radii[j] + ripple * 0.32 + sin(3.0 * angle + t * 5.0) * 0.027
+			var axis := Vector3(cos(angle), 0.0, sin(angle))
+			mesh.set_normal((axis + Vector3.UP * maxf(0, 1.0 - t * 5.0)).normalized())
+			mesh.set_uv(Vector2(float(i) / SIDES, t))
+			mesh.add_vertex(axis * r + Vector3(0.12 * sin(t * 4.0), t - 0.5, 0.09 * t))
+			if i > 0 and j > 0:
+				var k := j * (SIDES + 1) + i
+				for idx in [k-1, k, k-SIDES-1, k-1, k-SIDES-1, k-SIDES-2]:
+					mesh.add_index(idx)
+	return mesh.commit()
+
+func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := Surface.PLASTER, rotation := Basis.IDENTITY, code := 0):
+	var cell := 14 if surface == Surface.SPRAY else 100
+	if surface == Surface.CROWN:
+		var species := floori(float(code - 1) / 5.0)
+		part(pos, size, color, "spray%d" % species, Surface.SPRAY, rotation, code)
 	var key := Vector4i(floori(pos.x / cell), floori(pos.z / cell), shapes.keys().find(kind), int(surface == Surface.GRASS))
+	if color == Color("737580"):
+		surface = Surface.MASONRY
 	if color == Color("4c3530"):
 		surface = Surface.WOOD
 	if kind == "gable":
 		surface = Surface.TILE
 	if not batches.has(key):
 		batches[key] = []
-	var basis := Basis.from_scale(size)
-	batches[key].append([Transform3D(basis, pos), color, surface])
+	var basis := rotation * Basis.from_scale(size)
+	batches[key].append([Transform3D(basis, pos), color, surface, code])
 
-func solid(pos: Vector3, size: Vector3, color: Color, surface := Surface.PLASTER):
-	part(pos, size, color, "box", surface)
+func solid(pos: Vector3, size: Vector3, color: Color, surface := Surface.PLASTER, code := 0):
+	part(pos, size, color, "trunk" if surface == Surface.BARK else "box", surface, Basis.IDENTITY, code)
 	var body := StaticBody3D.new()
 	body.collision_layer = WorldConfig.PHYSICS_LAYER_WORLD
 	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
+	var shape: Shape3D
+	if surface == Surface.BARK:
+		shape = CylinderShape3D.new()
+		shape.radius = size.x * 0.5
+		shape.height = size.y
+	else:
+		shape = BoxShape3D.new()
+		shape.size = size
 	collision.shape = shape
 	body.add_child(collision)
+	if code > 0:
+		body.set_meta("tree_form", code)
 	body.position = pos
 	root.add_child(body)
 
@@ -95,12 +152,12 @@ func finish():
 		for i in instances.size():
 			mesh.set_instance_transform(i, instances[i][0])
 			mesh.set_instance_color(i, instances[i][1].srgb_to_linear())
-			mesh.set_instance_custom_data(i, Color(instances[i][2], 0, 0))
+			mesh.set_instance_custom_data(i, Color(instances[i][2], instances[i][3], 0))
 		var group := MultiMeshInstance3D.new()
 		group.multimesh = mesh
 		group.material_override = turf if key.w == 1 else material
 		group.extra_cull_margin = 0.4
-		if mesh.mesh == shapes.tuft:
-			group.visibility_range_end = 68
+		if instances[0][2] == Surface.SPRAY:
+			group.visibility_range_end = 34
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(group)

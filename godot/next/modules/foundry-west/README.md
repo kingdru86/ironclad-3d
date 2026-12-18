@@ -46,3 +46,40 @@ turf material with 2 m repeats in world XZ. Albedo is sRGB. Normal is
 OpenGL +Y and roughness uses the red channel. Keep mipmaps and texture
 repeat enabled. Wind remains on the separate blade geometry. To inspect
 the tile under the player, walk north from the west road toward the mill.
+
+## 1.2.0 • Close-range detail
+
+NearGrass streams a deterministic 7 × 7 window of 4 m cells around the camera.
+Each unobstructed square metre averages 12.25 tufts of 24 tapered blades plus
+64 shorter blades per tuft within 4.6 m. Short blades fade by 7.6 m and tall
+blades by 11.6 m. Geometry is limited to designated lawns and field margins.
+The hillside still uses only the tiled turf. Crop beds, the mill path and
+building footprints are excluded. The wind shader anchors blade bases and
+the patches have neither collision nor shadow maps.
+
+Trunks use tapered meshes and cylindrical colliders. The shared surface shader
+adds bark furrows and distance-limited normal detail on timber, masonry,
+plaster, paving, roof tiles, vegetation and dirt. These procedural details
+are part of the scene material, not separate production texture packs.
+
+## Tree library
+
+trees.gd combines oak, maple, birch, pine and spruce with spiral, forked,
+windswept, low spreading and upright branching. Each of the 25 recipes
+controls limb count, pitch, distribution and colour. Each form has a stable
+one-based code on the collider and in the green instance data channel.
+The trunk mesh flares over its roots. Collision is a simple cylinder.
+
+The original 512² canopy.png packs four seamless linear detail masks in
+RGBA (oak lobes, maple points, birch leaves and needle sprays). One repeat
+is approximately 1.52 m for broadleaves and 1.05 m for conifers. Project
+in three axes and keep mipmaps on. Alpha contains needles, not opacity.
+Grain and flaking bark wrap around each trunk once in U, with variation
+by form. These masks drive live lighting through surface gradients.
+
+At close range a shell of folded leaf or needle geometry follows the gust
+on each crown. Each species shares a single shell mesh. Shells shrink into
+the canopy from 16–23 m and the renderer culls their grouped instances
+beyond 34 m. Shadows come from the larger crowns. Keep the mask and shell
+together for close views. The bark shader curves fibre around knot rings
+and uses short horizontal marks on birch.

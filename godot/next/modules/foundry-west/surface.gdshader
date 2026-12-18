@@ -1,24 +1,36 @@
 shader_type spatial;
 render_mode specular_disabled, cull_disabled;
+uniform sampler2D canopy : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 varying vec3 world;
 varying vec3 axis;
 varying flat float surface;
 varying float tip;
+varying flat float tree_form;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	axis = abs(MODEL_NORMAL_MATRIX * NORMAL);
 	surface = INSTANCE_CUSTOM.r;
+	tree_form = INSTANCE_CUSTOM.g;
+	if (surface > 4.5 && surface < 5.5) {
+		// Break up the outline of the crown without adding transparent overdraw.
+		VERTEX *= 1.0 + 0.075 * sin(dot(VERTEX, vec3(18.0, 14.0, 11.0)) + MODEL_MATRIX[3].x);
+	}
 	tip = 0.0;
 	// The same travelling gust hits grass, leaves and grain at different strengths.
-	if (surface >= 4.5 && surface < 7.5) {
+	if ((surface >= 4.5 && surface < 7.5) || surface > 10.5) {
 		float phase = dot(world.xz, vec2(0.17, 0.095)) - TIME * 1.8;
 		float gust = sin(phase) + 0.35 * sin(phase * 2.1 + TIME);
 		tip = clamp(VERTEX.y + 0.5, 0.0, 1.0);
 		float bend = 0.09 * tip * tip;
-		if (surface < 5.5) {
+		if (surface < 5.5 || surface > 10.5) {
 			bend = 0.045 + 0.13 * tip;
+		}
+		if (surface > 10.5) {
+			bend += 0.018 * sin(6.0 * TIME + world.x * 7.0 + world.z * 4.0);
+			float fade = smoothstep(16.0, 23.0, distance(world, CAMERA_POSITION_WORLD));
+			VERTEX *= 1.0 - 0.60 * fade;
 		}
 		vec3 displacement = vec3(1.0, 0.0, 0.42) * gust * bend;
 		VERTEX += (inverse(MODEL_MATRIX) * vec4(displacement, 0.0)).xyz;
@@ -30,26 +42,95 @@ void fragment() {
 	float n = texture(grain, uv * 0.18).r;
 	float fleck = texture(grain, uv * 1.63).r;
 	vec3 base = COLOR.rgb;
-	if (surface < 0.5) {
-		// Limewash and stone.
-		base *= 0.63 + 0.17 * n + 0.13 * fleck;
-	} else if (surface < 1.5 || (surface > 7.5 && surface < 8.5)) {
-		vec2 tile = uv * (surface > 7.5 ? vec2(2.5, 3.7) : vec2(1.25, 2.0));
+	float bump = 0.002 * fleck;
+	float range_fade = 1.0 - smoothstep(6.0, 24.0, length(VERTEX));
+	float rough = 0.93;
+	if (surface > 10.5) {
+		if (!FRONT_FACING) { NORMAL = -NORMAL; }
+		base *= (0.30 + 0.68 * UV.x) * (0.44 + 0.82 * tip);
+		rough = 0.68;
+	} else if (surface < 0.5) {
+		base *= 0.59 + 0.22 * n + 0.13 * fleck;
+		bump += 0.005 * n;
+	} else if (surface > 8.5 && surface < 9.5) {
+		// Cylinder side wraps once. Integer repeats keep the grain continuous.
+		float species = floor((tree_form - 1.0) / 5.0);
+		float form = mod(tree_form - 1.0, 5.0);
+		vec2 bark = vec2(UV.x + form * 0.193, UV.y * (0.7 + form * 0.073));
+		bool birch = species == 2.0;
+		float growth = texture(grain, bark).r;
+		// Warp grain around a knot, taking the short way around the UV seam.
+		vec2 knot = fract(bark * vec2(1.0, 2.0) + vec2(0.22, 0.47)) - 0.5;
+		float radius = length(knot * vec2(1.45, 0.90));
+		float ring = (1.0 - smoothstep(0.025, 0.105, radius)) * range_fade;
+		bark.x += knot.x * ring * 1.2;
+		float knot_detail = ring * (0.4 + 0.3 * cos(radius * 246.0));
+		bark.x += 0.025 * growth + 0.005 * texture(grain, bark * 3.0).r;
+		float flake = texture(grain, bark * vec2(2.0, 0.91)).r;
+		float fibre = texture(grain, bark * vec2(6.0, 1.75)).r;
+		float ridge = smoothstep(0.22, 0.69, flake * 0.78 + growth * 0.22);
+		float crack = smoothstep(0.26, 0.61, fibre);
+		float splits = texture(grain, bark * vec2(12.0, 2.1) + fibre * 0.06).r;
+		float grain_line = smoothstep(0.25, 0.46, splits);
+		float plates = smoothstep(0.27, 0.47, flake + 0.12 * (fibre - 0.5));
+		base *= 0.61 + 0.24 * plates + 0.23 * grain_line + 0.11 * fleck;
+		base *= 0.58 + 0.36 * ridge + 0.14 * crack + 0.17 * growth;
+		bump = 0.008 * ridge + 0.0015 * crack + 0.0007 * fibre + 0.0011 * grain_line + 0.002 * plates;
+		if (!birch) {
+			base *= 1.0 - 0.63 * knot_detail;
+			bump -= 0.005 * knot_detail;
+		}
+		if (birch) {
+			float lenticel = smoothstep(0.67, 0.8, texture(grain, bark * vec2(1.0, 13.0)).r);
+			base *= 0.83 - 0.53 * lenticel;
+			bump = bump * 0.35 - 0.002 * lenticel;
+		}
+	} else if (surface < 1.5 || surface > 7.5) {
+		vec2 tile = uv * (surface > 9.5 ? vec2(1.7, 3.0) : surface > 7.5 ? vec2(2.5, 3.7) : vec2(1.25, 2.0));
+		tile += 0.055 * (n - 0.5) + 0.01 * (fleck - 0.5);
 		tile.x += mod(floor(tile.y), 2.0) * 0.5;
 		float shade = texture(grain, floor(tile) * 0.115).r;
-		vec2 edge = abs(fract(tile + 0.03 * (n - 0.5)) - 0.5);
-		float seam = smoothstep(0.45, 0.5, max(edge.x, edge.y));
-		base *= mix(0.52 + shade * 0.35 - seam * 0.31, 0.7, smoothstep(10.0, 38.0, length(VERTEX))) + 0.2 * fleck;
+		vec2 edge = abs(fract(tile) - 0.5);
+		float seam = smoothstep(0.42, 0.495, max(edge.x, edge.y));
+		base *= mix(0.69, 0.48 + shade * 0.4 - seam * 0.33, range_fade) + 0.21 * fleck;
+		bump += 0.006 * n - 0.013 * seam;
 	} else if (surface < 3.5) {
-		base *= 0.53 + 0.35 * texture(grain, uv * vec2(1.7, 0.09)).r + 0.28 * fleck;
+		vec2 timber = uv * vec2(1.85, 0.068);
+		float rings = texture(grain, timber + n * 0.045).r;
+		float fibre = sin(uv.x * 185.0 + rings * 7.0) * range_fade;
+		bump += fibre * 0.0006;
+		base *= 0.42 + 0.06 * fibre + 0.63 * rings + 0.31 * fleck;
+		bump += 0.006 * rings;
 	} else if (surface < 4.5) {
-		base *= 0.46 + 0.26 * n + 0.21 * fleck;
+		float gravel = smoothstep(0.61, 0.78, fleck);
+		float rut = abs(abs(abs(world.x) < 5.0 ? world.x : world.z) - 0.86);
+		float wheel = 1.0 - smoothstep(0.06, 0.22, rut + (n - 0.5) * 0.14);
+		base *= 0.33 + 0.46 * n + 0.2 * fleck + 0.12 * gravel - 0.08 * wheel;
+		bump += 0.009 * n + 0.006 * gravel - 0.025 * wheel;
+		rough -= wheel * 0.14;
+	} else if (surface < 5.5) {
+		// One linear RGBA mask holds oak, maple, birch and conifer foliage.
+		int channel = clamp(int(floor((tree_form - 1.0) / 5.0)), 0, 3);
+		vec3 weights = pow(axis, vec3(5.0));
+		weights /= max(dot(weights, vec3(1.0)), 0.0001);
+		vec3 grid = world * (channel == 3 ? 0.95 : 0.66);
+		float leaves = dot(weights, vec3(texture(canopy, grid.zy)[channel],
+			texture(canopy, grid.xz)[channel], texture(canopy, grid.xy)[channel]));
+		base *= (0.71 + tip * 0.47) * (0.49 + 0.65 * n) * (0.22 + 1.32 * leaves);
+		bump = 0.018 * (leaves + n);
+		rough = 0.76;
 	} else {
-		base *= (0.52 + 0.8 * tip) * (0.5 + n * 0.6 + fleck * 0.24);
+		base *= (0.5 + 0.75 * tip) * (0.37 + n * 0.82 + fleck * 0.37);
+		bump += 0.023 * n + 0.009 * fleck;
 	}
-	if (surface > 5.5 && surface < 6.5) {
-		base = mix(base, vec3(0.28, 0.33, 0.10), 0.45 + 0.25 * tip);
-	}
+	// Derive a view-space surface gradient from relief measured in metres.
+	vec3 dx = dFdx(VERTEX);
+	vec3 dy = dFdy(VERTEX);
+	vec3 a = cross(dy, NORMAL);
+	vec3 b = cross(NORMAL, dx);
+	float det = dot(dx, a);
+	vec3 grad = dFdx(bump) * a + dFdy(bump) * b;
+	NORMAL = normalize(NORMAL - range_fade * sign(det) * grad / max(abs(det), 0.0000001));
 	ALBEDO = base;
-	ROUGHNESS = 0.95;
+	ROUGHNESS = rough;
 }

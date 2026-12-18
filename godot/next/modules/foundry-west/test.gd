@@ -31,8 +31,15 @@ func verify():
 	app.show_game()
 	await physics_frame
 	var player: CharacterBody3D = app.player
+	check_grass(app.world_root.get_node("NearGrass"))
+	var forms := {}
+	var sprays := {}
 	var patches := 0
 	for node in app.world_root.get_children():
+		if node is MultiMeshInstance3D and node.visibility_range_end == 34:
+			sprays[node.multimesh.mesh] = true
+		if node.has_meta("tree_form"):
+			forms[node.get_meta("tree_form")] = true
 		if node is GeometryInstance3D and node.material_override is ShaderMaterial:
 			var mat = node.material_override
 			if mat.shader == preload("res://modules/foundry-west/grass/turf.gdshader"):
@@ -40,6 +47,9 @@ func verify():
 				for slot in ["albedo_tile", "normal_tile", "roughness_tile"]:
 					var tile = mat.get_shader_parameter(slot)
 					check(tile is Texture2D and tile.get_size() == Vector2(1024, 1024), slot)
+	check(sprays.size() == 5, "one shared foliage mesh per species")
+	for id in range(1,26):
+		check(forms.has(id), "tree species and form %d" % id)
 	check(patches > 3, "ground, lawns and hills use grass")
 	var survey = app.ui.get_child(-1).get_children().filter(func(node): return node.get_script() == preload("res://modules/foundry-west/map.gd"))
 	check(survey.size() == 1, "map registered once")
@@ -82,3 +92,23 @@ func verify():
 	await process_frame
 	print("Foundry West: %d failures" % failures)
 	quit(1 if failures else 0)
+
+func check_grass(grass):
+	var spot := Vector3(-495, 0, -9)
+	var key := Vector2i(-124, -3)
+	grass.refresh(spot)
+	var patch = grass.patches[key]
+	check(grass.patches.size() == 49, "bounded patch window")
+	check(patch.multimesh.visible_instance_count == 196, "full field coverage")
+	check(patch.multimesh.mesh == grass.dense, "both blade layers at close range")
+	var sample = grass.origins(key)
+	for cell in grass.patches:
+		for p in grass.origins(cell):
+			check(absf(p.y) >= 5.5, "road clear")
+			check(absf(p.x + 500) > 2 or absf(p.y) > 18, "mill path clear")
+	grass.refresh(spot + Vector3.RIGHT * 12)
+	check(grass.patches[key].multimesh.mesh == grass.tuft, "distant detail reduced")
+	grass.refresh(Vector3.ZERO)
+	check(not grass.patches.has(key), "old cells removed")
+	grass.refresh(spot)
+	check(grass.origins(key) == sample, "repeatable growth")
