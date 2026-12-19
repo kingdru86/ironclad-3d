@@ -850,7 +850,9 @@ func test_life_parts() -> void:
 	config["regen_delay"] = 0.0
 
 	# life_regen is a plain row the parent reads: flat life per second, never above maximum.
-	var combat := start_module(world, realtime, config, ["classes"])
+	var quiet := config.duplicate()
+	quiet["spawns"] = []
+	var combat := start_module(world, realtime, quiet, ["classes"])
 	join(world, combat, 1, "Warrior")
 	combat.fighters[1]["hp"] = 100.0
 	combat.fighters[1]["stats"]["life_regen"] = 10.0
@@ -882,10 +884,10 @@ func test_life_parts() -> void:
 	vitality.combat_player_hit(1, fighter, {"hits": [{"lucky": true}]}, 50.0)
 	check(is_equal_approx(fighter["hp"], 100.0 + 260.0 * 0.015 * 2.0), "Lucky Repair is multiplied by healing")
 	fighter["stats"]["heal"] = 1.0
-	fighter["stats"]["lifesteal"] = 0.5
+	fighter["stats"]["lifesteal"] = 0.25
 	fighter["hp"] = 100.0
 	vitality.combat_player_hit(1, fighter, landed, 40.0)
-	check(is_equal_approx(fighter["hp"], 120.0), "lifesteal returns its share of the damage dealt")
+	check(is_equal_approx(fighter["hp"], 110.0), "lifesteal returns its share of the damage dealt")
 	fighter["stats"]["lifesteal"] = 9.0
 	fighter["hp"] = 100.0
 	vitality.combat_player_hit(1, fighter, landed, 100.0)
