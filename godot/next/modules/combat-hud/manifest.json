@@ -1,0 +1,1 @@
+{"id":"combat-hud","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":["combat"],"capabilities":["combat_hud"],"client_entrypoint":"res://modules/combat-hud/provider.gd","server_entrypoint":"","migration_namespace":"combat-hud"}
