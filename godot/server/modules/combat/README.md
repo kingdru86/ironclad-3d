@@ -22,6 +22,7 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 | `combat-vitality` | `vitality/` | `life_on_hit` and Lucky Repair (1.5% of max life per lucky hit), both times `heal`; `lifesteal` (up to 30% of damage dealt) | a hit heals nobody |
 | `combat-shields` | `shields/` | Barrier (soaks first, fades 10% of max life a second) and Fortify (soaks next, never above max life, cuts damage 10% while at least current life); `grant_barrier` and `grant_fortify` for skills and gear | all damage goes to life |
 | `combat-energy` | `energy/` | Energy, the resource: maximum 100 (`energy`), regeneration 20 a second (`regen`, plus Willpower) times (1 + `resource_generation`), each swing costs `energy_cost` (default 8) less `cost_reduction` (up to 50%, never under 1); too little Energy refuses the swing ("energy"); the Energy Cell restores 60 + 0.4 per Intelligence | swings are free |
+| `combat-statuses` | `statuses/` | the seven original statuses as timed rows on a player's stats or a monster's own copy of its kind: vulnerable 3s (+20% taken), burning 4s and poisoned 5s (damage over time, unmitigated, credited to the source), chilled 3s (monsters x0.75 speed), shocked 3s (damage dealt x0.85), corrupted 4s (healing x0.65), staggered 1.25s (monsters stand still); `apply`, `purge`, `purge_control` | nothing is afflicted |
 
   Message shapes on the `combat` channel are the same with any part missing. Stat rows are
   plain numbers on a stat block, read by whichever part owns them: `crit_damage` (1.0 to 5.0,
@@ -65,3 +66,11 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 ## Carrion 0.1.1
 
 Each northwest hound slot rolls alternate species carrion independently at startup and respawn (chance 0.25). Set chance to 0 for hounds only or 1 for Carrion only. Omit alternate and chance for fixed groups. The server locks the strike direction, advances the jump between 310 and 958 ms, checks range and facing at impact, and sends animation timing in snapshots. Players can evade during windup. Leap cooldown is 5.5 seconds. Tests live in tests/combat_test.gd.
+
+## Hooks and helpers added for the statuses part
+
+- `combat_speed_scale(kind) -> float` multiplies a monster's speed (every part).
+- `kill_mob(mob, now_ms)` and `kill_player(peer_id, now_ms)` finish a creature whose life ran out, so a
+  part that takes life (damage over time) goes through the same death path as a swing.
+- Every monster now has its own copy of its kind, so a status or shield on one monster is not on its
+  siblings. Settings are unchanged.

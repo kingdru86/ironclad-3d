@@ -22,12 +22,13 @@ const Defense := preload("res://modules/combat/defense/server.gd")
 const Vitality := preload("res://modules/combat/vitality/server.gd")
 const Shields := preload("res://modules/combat/shields/server.gd")
 const Energy := preload("res://modules/combat/energy/server.gd")
+const Statuses := preload("res://modules/combat/statuses/server.gd")
 const ALL_PARTS := ["classes", "critical", "attack-speed", "progression"]
 ## Every part the harness can start. ALL_PARTS stays the original four, which the older tests fight with;
 ## the attribute, damage and defense parts are added per test because they change every number.
 const PART_SCRIPTS := {"classes": Classes, "critical": Critical, "attack-speed": AttackSpeed, "progression": Progression,
 	"attributes": Attributes, "damage": Damage, "defense": Defense, "vitality": Vitality, "shields": Shields,
-	"energy": Energy}
+	"energy": Energy, "statuses": Statuses}
 
 var failures := 0
 ## The parts the last start_module call started, by folder name.
@@ -129,8 +130,9 @@ func _initialize() -> void:
 	test_stat_parts()
 	test_life_parts()
 	test_energy()
+	test_statuses()
 	if failures == 0:
-		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, parts alone and missing")
+		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, parts alone and missing")
 	quit(0 if failures == 0 else 1)
 
 
@@ -825,7 +827,7 @@ func test_stat_parts() -> void:
 	parts = {}
 	var parent_manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
 	var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modules/catalog.json"))
-	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy"]:
+	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses"]:
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/%s/manifest.json" % folder))
 		check(manifest["id"] == "combat-" + folder and manifest["requires"]["combat"] == "^" + str(parent_manifest["version"]), "%s requires this parent version" % folder)
 		check(catalog.has("res://modules/combat/%s/manifest.json" % folder), "%s is in the module catalog" % folder)
@@ -997,5 +999,89 @@ func test_energy() -> void:
 	combat = start_module(world, realtime, config, ["classes", "attributes", "energy"])
 	join(world, combat, 2, "Paladin")
 	check(is_equal_approx(combat.fighters[2]["stats"]["regen"], 20.0 + 18.0 * 0.2), "Willpower feeds Energy regeneration")
+	combat.module_stop({})
+	parts = {}
+
+
+## Statuses: timers, refresh, damage over time and kill credit, purging, and each status's effect.
+func test_statuses() -> void:
+	var afflicted := {}
+	check(Statuses.apply(afflicted, "burning", 0.0, 10.0, 7) and afflicted["burning"] == 4.0 and afflicted["status_dot"]["burning"] == 10.0, "a status lasts its usual time, burning 4 seconds")
+	check(Statuses.apply(afflicted, "staggered") and afflicted["staggered"] == 1.25, "staggered lasts 1.25 seconds")
+	check(Statuses.apply(afflicted, "burning", 2.0, 5.0) and afflicted["burning"] == 4.0 and afflicted["status_dot"]["burning"] == 10.0, "applying again keeps the longer time left and the stronger damage")
+	check(Statuses.apply(afflicted, "burning", 9.0) and afflicted["burning"] == 9.0 and afflicted["status_dot"]["burning"] == 10.0, "applying again with longer time refreshes it, and keeps the stronger damage")
+	check(not Statuses.apply(afflicted, "bogus") and not Statuses.apply(afflicted, "burning", INF) and not afflicted.has("bogus"), "unknown statuses and infinite times are refused")
+	check(Statuses.apply(afflicted, "poisoned", 9999.0, -5.0) and afflicted["poisoned"] == 60.0 and afflicted["status_dot"]["poisoned"] == 0.0, "time is capped at a minute and damage over time never negative")
+	check(Statuses.purge_control(afflicted) == 1 and not afflicted.has("staggered"), "purging control removes staggered")
+	check(Statuses.purge(afflicted, 1) == 1 and not afflicted.has("poisoned") and afflicted.has("burning"), "purge removes the status with most time left first")
+	check(Statuses.purge(afflicted, 5) == 1 and Statuses.purge({}, 3) == 0 and afflicted["status_dot"].is_empty(), "purge stops when nothing is left")
+
+	var world := FakeWorld.new()
+	var realtime := FakeRealtime.new()
+	var config := parts_config()
+	config["regen_per_second"] = 0.0
+	var combat := start_module(world, realtime, config, ["classes", "damage", "vitality", "statuses"])
+	join(world, combat, 1, "Warrior")
+	var fighter: Dictionary = combat.fighters[1]
+	var raider: Dictionary = combat.mobs[0]
+	var statuses: Object = parts["statuses"]
+	check(statuses.afflict_mob(raider["id"], "vulnerable") and raider["kind"]["vulnerable"] == 3.0, "a monster can be afflicted")
+	check(not statuses.afflict_mob(99, "burning") and not statuses.afflict_player(99, "burning"), "unknown targets are refused")
+
+	# Timers run down and expire; one tick counts at most a second.
+	statuses.combat_tick(1000)
+	statuses.combat_tick(2000)
+	check(is_equal_approx(raider["kind"]["vulnerable"], 2.0), "a second off the clock")
+	statuses.combat_tick(3000)
+	statuses.combat_tick(4000)
+	check(not raider["kind"].has("vulnerable"), "an expired status is removed")
+	statuses.combat_tick(90000)
+	check(not raider["kind"].has("vulnerable"), "a long gap counts as one second at most")
+
+	# Damage over time: unmitigated, credited to the source, and it can kill.
+	raider["hp"] = 100.0
+	check(statuses.afflict_mob(raider["id"], "burning", 4.0, 30.0, 1), "burn the raider")
+	statuses.combat_tick(91000)
+	check(is_equal_approx(raider["hp"], 70.0) and is_equal_approx(raider["hurt_by"][1], 30.0), "burning does its damage a second and credits the source")
+	statuses.combat_tick(92000)
+	statuses.combat_tick(93000)
+	statuses.combat_tick(94000)
+	check(raider["dead_ms"] == 94000 and raider["hp"] == 0.0, "damage over time can kill a monster")
+	check(realtime.ops(1, "die").size() >= 1, "clients are told it died")
+	statuses.combat_tick(95000)
+	check(raider["dead_ms"] == 94000, "a dead monster is left alone")
+	raider["dead_ms"] = 0
+	raider["hp"] = 140.0
+	raider["kind"] = raider["pool"]["scrap_raider"].duplicate()
+	fighter["hp"] = 100.0
+	statuses.afflict_player(1, "poisoned", 5.0, 40.0)
+	statuses.combat_tick(96000)
+	check(is_equal_approx(fighter["hp"], 60.0) and fighter["hurt_ms"] == 96000, "poison hurts a player and counts as being hurt")
+	statuses.afflict_player(1, "burning", 5.0, 200.0)
+	statuses.combat_tick(97000)
+	check(fighter["hp"] == 0.0 and fighter["dead_ms"] == 97000 and realtime.ops(1, "die").size() >= 2, "damage over time can kill a player")
+
+	# Effects: shocked hits softer, chilled and staggered slow a monster, corrupted cuts healing.
+	var swing := {"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1, "life": 260}
+	check(one_hit(swing, {}, [statuses]) == 100, "no status, no change")
+	swing["shocked"] = 2.0
+	check(one_hit(swing, {}, [statuses]) == 85, "a shocked attacker deals 15% less")
+	var plain := {"speed": 4.0}
+	check(statuses.combat_speed_scale(plain) == 1.0 and statuses.combat_speed_scale({"chilled": 1.0}) == 0.75 and statuses.combat_speed_scale({"chilled": 1.0, "staggered": 1.0}) == 0.0, "chilled slows by a quarter and staggered stops")
+	raider["kind"]["chilled"] = 1.0
+	check(is_equal_approx(combat.mob_speed(raider), float(raider["kind"]["speed"]) * 0.75), "the parent applies the speed scale")
+	var vulnerable_hit := {"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1}
+	check(one_hit(vulnerable_hit, {"vulnerable": 1.0}, [Damage.new()]) == 120, "vulnerable is read by combat-damage")
+	fighter["dead_ms"] = 0
+	fighter["stats"] = {"life": 260, "heal": 1.0, "life_on_hit": 10.0, "corrupted": 2.0}
+	fighter["hp"] = 100.0
+	parts["vitality"].combat_player_hit(1, fighter, {"hits": [{"lucky": false}]}, 50.0)
+	check(is_equal_approx(fighter["hp"], 106.5), "corrupted cuts healing by 35%")
+	combat.module_stop({})
+	parts = {}
+
+	# Without the part nothing happens.
+	combat = start_module(world, realtime, config, ["classes"])
+	check(combat.mob_speed(combat.mobs[0]) == float(combat.mobs[0]["kind"]["speed"]), "without statuses monsters move at full speed")
 	combat.module_stop({})
 	parts = {}

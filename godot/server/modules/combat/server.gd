@@ -21,6 +21,8 @@ extends RefCounted
 ##     one) and block. Without it armor guards physical hits and resistance the rest.
 ##   - combat-energy (energy/): Energy, the resource every swing spends, and the Energy Cell. Without it
 ##     swings are free.
+##   - combat-statuses (statuses/): vulnerable, burning, chilled, shocked, poisoned, corrupted and staggered,
+##     as timed rows on a player's stats or a monster's kind. Without it nothing is afflicted.
 ##   - combat-vitality (vitality/): life on hit, Lucky Repair and lifesteal. Without it a hit heals nobody.
 ##   - combat-shields (shields/): Barrier and Fortify, which soak monster damage before life.
 ##     Without it all damage goes to life.
@@ -30,6 +32,7 @@ extends RefCounted
 ##   combat_class(requested: String) -> Dictionary        {"id", "stats"} or {} (first part wins)
 ##   combat_mitigation(defender, type, attacker_level) -> float   share of damage blocked (first part wins)
 ##   combat_stats(stats, fighter)                         adds to a player's finished stat block (every part)
+##   combat_speed_scale(kind) -> float                    multiplies a monster's speed (every part)
 ##   combat_before_attack(peer_id, fighter) -> String     "" to allow the swing, else the reason it is refused; runs once the swing is otherwise allowed (first refusal wins)
 ##   combat_player_hit(peer_id, fighter, outcome, dealt)  after a player's swing landed on a monster (every part)
 ##   combat_absorb(fighter, amount) -> float              damage left after a part soaks some (chained, every part)
@@ -91,7 +94,7 @@ const FALLBACK_FIGHTER := {"life": 260, "armor": 220, "resistance": 60, "damage"
 	"hits": 1, "range": 2.5, "interval": 1.2, "crit": 0.05, "dodge": 0.03}
 ## Every hook a part may implement. `_hooks` keeps, per hook, the parts that have it, in the
 ## order they were added, so the simulation step allocates nothing to find them.
-const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_swing_seconds", "combat_swing_grace_ms",
+const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_swing_seconds", "combat_swing_grace_ms",
 	"combat_fighter_joining", "combat_ready_fields", "combat_fighter_leaving", "combat_monster_killed",
 	"combat_tick", "combat_parent_stopping"]
 
@@ -310,7 +313,7 @@ func place_monsters(kinds: Variant, spawns: Variant) -> String:
 func _roll_spawn(mob: Dictionary) -> void:
 	var alt := float(mob.chance) >= 1.0 or (float(mob.chance) > 0.0 and rng.randf() < float(mob.chance))
 	mob.k = mob.alt if alt else mob.base
-	mob.kind = mob.pool[mob.k]
+	mob.kind = mob.pool[mob.k].duplicate()
 	mob.hp = float(mob.kind.life)
 	mob.swing_ms = 0
 	mob.motion = {}
@@ -411,14 +414,44 @@ func attack(peer_id: int, target: Variant, now_ms: int) -> String:
 	if mob["target"] == -1 and not mob["returning"]:
 		mob["target"] = peer_id
 	_announce_hit("p%d" % peer_id, "m%d" % mob["id"], outcome, mob["hp"], mob["kind"]["life"], mob["p"])
-	if mob["hp"] <= 0.0:
-		mob["dead_ms"] = now_ms
-		mob["target"] = -1
-		_broadcast_near(mob["p"], {"op": "die", "who": "m%d" % mob["id"]})
-		for part: Object in _hooks["combat_monster_killed"]:
-			part.call("combat_monster_killed", mob)
-		mob["hurt_by"] = {}
+	kill_mob(mob, now_ms)
 	return ""
+
+
+## Marks a monster whose life has run out as dead, tells nearby clients and the parts. Does nothing
+## for a monster that still has life or is already dead. Call it after taking life from a monster.
+func kill_mob(mob: Dictionary, now_ms: int) -> void:
+	if float(mob["hp"]) > 0.0 or mob["dead_ms"] != 0:
+		return
+	mob["dead_ms"] = now_ms
+	mob["target"] = -1
+	_broadcast_near(mob["p"], {"op": "die", "who": "m%d" % mob["id"]})
+	for part: Object in _hooks["combat_monster_killed"]:
+		part.call("combat_monster_killed", mob)
+	mob["hurt_by"] = {}
+
+
+## Marks a player whose life has run out as dead and makes monsters stop chasing them. Does nothing
+## for a player who still has life or is already dead. Call it after taking life from a player.
+func kill_player(peer_id: int, now_ms: int) -> void:
+	var fighter: Dictionary = fighters.get(peer_id, {})
+	if fighter.is_empty() or float(fighter["hp"]) > 0.0 or fighter["dead_ms"] != 0:
+		return
+	fighter["dead_ms"] = now_ms
+	var there: Variant = _world.position_of(peer_id)
+	if there != null:
+		_broadcast_near(there, {"op": "die", "who": "p%d" % peer_id})
+	for mob in mobs:
+		if mob["target"] == peer_id:
+			_give_up(mob)
+
+
+## How fast a monster moves now, after the parts' speed scales (chilled, staggered).
+func mob_speed(mob: Dictionary) -> float:
+	var speed := float(mob["kind"]["speed"])
+	for part: Object in _hooks["combat_speed_scale"]:
+		speed *= clampf(float(part.call("combat_speed_scale", mob["kind"])), 0.0, 2.0)
+	return speed
 
 
 ## Brings a dead player back at the spawn point once `respawn_seconds` have passed.
@@ -464,7 +497,7 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 	if mob["target"] != -1 and not _can_chase(mob, int(mob["target"])):
 		_give_up(mob)
 	if mob["returning"]:
-		mob["p"] = _toward(mob["p"], mob["home"], float(kind["speed"]) * delta)
+		mob["p"] = _toward(mob["p"], mob["home"], mob_speed(mob) * delta)
 		if _flat(mob["p"], mob["home"]) < 0.5:
 			mob["returning"] = false
 			mob["hp"] = float(kind["life"])
@@ -481,7 +514,7 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 		if not _carrion_contact(mob, there, distance, delta, now_ms):
 			return
 	elif distance > float(kind["range"]):
-		mob["p"] = _toward(mob["p"], there, minf(float(kind["speed"]) * delta, distance - float(kind["range"]) * 0.8))
+		mob["p"] = _toward(mob["p"], there, minf(mob_speed(mob) * delta, distance - float(kind["range"]) * 0.8))
 		return
 	if mob.k != "carrion" and now_ms < int(mob["swing_ms"]):
 		return
@@ -493,8 +526,7 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 		prey["hurt_ms"] = now_ms
 	_announce_hit("m%d" % mob["id"], "p%d" % mob["target"], outcome, prey["hp"], prey["stats"]["life"], there)
 	if prey["hp"] <= 0.0:
-		prey["dead_ms"] = now_ms
-		_broadcast_near(there, {"op": "die", "who": "p%d" % mob["target"]})
+		kill_player(int(mob["target"]), now_ms)
 		_give_up(mob)
 
 
