@@ -333,8 +333,46 @@ func show_title():
 	add_title("NEW WORLD", 20, appearance.color_for("#75e5d5"))
 	add_title("The last city. The wilderness is waiting.", 15, appearance.color_for("#c6d5dc"))
 	add_spacer(12)
-	add_button("LOGIN", show_login)
+	var single_player = Button.new()
+	single_player.text = "SINGLE PLAYER  (local world: in development)"
+	single_player.custom_minimum_size.y = 44
+	single_player.disabled = true
+	content.add_child(single_player)
+	add_button("MULTIPLAYER", show_login)
+	add_button("SETTINGS", show_title_settings)
 	add_button("QUIT", func(): get_tree().quit())
+
+
+## Settings reachable before signing in: the client version and a manual update check.
+func show_title_settings():
+	screen = Screen.TITLE
+	clear_ui()
+	var root = CenterContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(root)
+	var panel = PanelContainer.new()
+	panel.custom_minimum_size = Vector2(520, 360)
+	panel.add_theme_stylebox_override("panel", panel_style(appearance.color_for("#0d2437ee"), appearance.color_for("#d9a957")))
+	root.add_child(panel)
+	add_version_label()
+	content = VBoxContainer.new()
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override("separation", 12)
+	panel.add_child(content)
+	add_title("SETTINGS", 28, appearance.color_for("#ffe2a0"))
+	add_title("Client content version %s" % update_service.installed_version, 14, appearance.color_for("#75e5d5"))
+	var feedback = Label.new()
+	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	feedback.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	content.add_child(feedback)
+	update_service.status_changed.connect(func(message): feedback.text = message)
+	var check = Button.new()
+	check.text = "CHECK FOR UPDATES"
+	check.custom_minimum_size.y = 44
+	check.pressed.connect(update_service.check_for_updates)
+	content.add_child(check)
+	add_button("BACK", show_title)
 
 
 func sign_out():
