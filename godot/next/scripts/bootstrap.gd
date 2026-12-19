@@ -55,6 +55,8 @@ var event_bus:IroncladEventBus
 var module_manager:ModuleManager
 var update_service
 var local_world
+## "login" or "register" while Single Player is signing in to its own world, else "".
+var solo_step := ""
 var remote_auth
 var pending_auth_message:Label
 var pending_auth_mode := ""
@@ -120,6 +122,9 @@ func _remote_auth_completed(result: Dictionary):
 	update_service.server_url = remote_auth.api_url
 	var path = str(result.get("path", ""))
 	var succeeded = bool(result.get("ok", false))
+	if solo_step != "" and path in ["/v1/auth/login", "/v1/auth/register"]:
+		_solo_auth_completed(path, succeeded, result)
+		return
 	match path:
 		"/v1/modules":
 			# Client modules that need a server module the server lacks are switched off.
@@ -358,8 +363,36 @@ func start_single_player():
 		return
 	remote_auth.api_url = LocalWorldType.URL
 	update_service.server_url = ""
-	login_notice = "Single player: a private world on this device. Create an account to begin; it stays here."
-	show_login()
+	solo_step = "login"
+	var account: Dictionary = LocalWorldType.account()
+	remote_auth.request_login(account["username"], account["password"])
+	clear_ui()
+	add_title("Starting your private world…", 20, appearance.color_for("#ffe2a0"))
+
+
+## True while the client is signed in to the on-device world.
+func solo_mode() -> bool:
+	return local_world != null and local_world.running and remote_auth.api_url == LocalWorldType.URL
+
+
+## Single Player signs in with its own device account (creating it the first time) and goes
+## straight to choosing a character.
+func _solo_auth_completed(path: String, succeeded: bool, result: Dictionary):
+	if succeeded and path in ["/v1/auth/login", "/v1/auth/register"]:
+		solo_step = ""
+		auth.account = remote_auth.account
+		auth.session_token = remote_auth.session_token
+		selected_server = "Single Player"
+		show_character()
+		return
+	if path == "/v1/auth/login" and solo_step == "login":
+		solo_step = "register"
+		var account: Dictionary = LocalWorldType.account()
+		remote_auth.request_register(account["username"], account["password"])
+		return
+	solo_step = ""
+	login_notice = "Single player could not sign in: %s" % str(result.get("message", "unknown error"))
+	show_title()
 
 
 func start_multiplayer():

@@ -112,7 +112,10 @@ func show_character():
 		button.custom_minimum_size.y = 44
 		button.pressed.connect(func(): selected_class = class_id; show_game())
 		content.add_child(button)
-	add_button("BACK TO WORLDS", show_server)
+	if app.solo_mode():
+		add_button("BACK TO MENU", app.show_title)
+	else:
+		add_button("BACK TO WORLDS", show_server)
 
 
 func show_game():

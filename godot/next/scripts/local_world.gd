@@ -57,3 +57,20 @@ static func multiplayer_url(current: String) -> String:
 	if current == URL or current.is_empty():
 		return str(ProjectSettings.get_setting("ironclad/api_url", "http://127.0.0.1:8080"))
 	return current
+
+
+const ACCOUNT_FILE := "user://local_world_account.cfg"
+const ACCOUNT_NAME := "solo_player"
+
+
+## The account Single Player signs in with. It only exists inside this device's own world, so
+## its random password is kept next to the world's data rather than asked for.
+static func account() -> Dictionary:
+	var cfg := ConfigFile.new()
+	cfg.load(ACCOUNT_FILE)
+	var password := str(cfg.get_value("account", "password", ""))
+	if password.length() < 24:
+		password = Crypto.new().generate_random_bytes(18).hex_encode()
+		cfg.set_value("account", "password", password)
+		cfg.save(ACCOUNT_FILE)
+	return {"username": ACCOUNT_NAME, "password": password}
