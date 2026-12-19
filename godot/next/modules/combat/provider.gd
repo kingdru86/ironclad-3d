@@ -134,6 +134,7 @@ func _message(message: Dictionary) -> void:
 			_set_progress(int(message.get("level", 1)), int(message.get("xp", 0)), int(message.get("next", 0)))
 		"snap":
 			_apply_snapshot(message)
+			_publish_snapshot(message)
 		"hit":
 			_show_hit(message)
 		"die":
@@ -164,6 +165,17 @@ func _message(message: Dictionary) -> void:
 				hp = int(message.get("hp", hp))
 				max_hp = int(message.get("max", max_hp))
 				_say("Level up! You are now level %d" % int(message.get("level", level)))
+
+
+## Lets display modules (the combat HUD) see the snapshot and which monster is targeted.
+func _publish_snapshot(message: Dictionary) -> void:
+	if _events == null or not message.get("me") is Dictionary:
+		return
+	var picked := {}
+	for row in message.get("mobs", []):
+		if row is Dictionary and int(row.get("id", -1)) == target_id:
+			picked = row
+	_events.publish("combat.snapshot", {"me": message["me"], "target": picked})
 
 
 func _apply_snapshot(message: Dictionary) -> void:

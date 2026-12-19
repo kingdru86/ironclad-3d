@@ -24,3 +24,7 @@ The 75-bone Carrion model faces +Z. Attack snapshots carry clip, serial, elapsed
 ## Combat 0.1.2
 
 The optional actor-motion module can animate the Raider, Hound and player figures. Combat supplies actor_visuals anchors and emits actor.action on the event bus for confirmed attacks, hurt reactions and the local player's defeat and recovery. Gameplay also works with the original figures.
+
+## Combat 0.1.3
+
+Snapshots are also published on the event bus as `combat.snapshot` (`me` and the targeted monster's row) for display modules such as combat-hud.
