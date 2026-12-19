@@ -38,7 +38,7 @@ jobs:
 
       - name: Set version
         run: |
-          echo "VERSION=0.2.${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "VERSION=0.4.${{ github.run_number }}" >> "$GITHUB_ENV"
           echo "BASE_URL=https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}" >> "$GITHUB_ENV"
 
       - name: Build content pack and manifest

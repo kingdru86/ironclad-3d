@@ -17,7 +17,7 @@ jobs:
           use-dotnet: false
           export-templates: false
       - run: sh tools/import_project.sh
-      - run: python tools/build_content.py --output work/update --version "0.2.${{ github.run_number }}"
+      - run: python tools/build_content.py --output work/update --version "0.4.${{ github.run_number }}"
       - uses: actions/upload-artifact@v4
         with:
           name: ironclad-content-${{ github.sha }}
