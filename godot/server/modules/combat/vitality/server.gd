@@ -5,7 +5,7 @@ extends RefCounted
 ##   Lucky Repair  each lucky hit (see combat-damage) restores 1.5% of maximum life times `heal`
 ##   lifesteal     share of the damage dealt returned as life (0 to MAX_LIFESTEAL)
 ##   life_on_kill  flat life when a monster dies after the player's last hit or effect, times `heal`
-##   Repair Kit    `use_repair_kit(peer_id)` restores 35% of maximum life times `heal` (for an inventory)
+##   Heal Potion    `use_heal_potion(peer_id)` restores 35% of maximum life times `heal` (for an inventory)
 ## All of it is given through the parent's heal_player, so the healing scales of other parts (corrupted) apply.
 ## Life never goes above its maximum and a dead player is not healed. Plain life regeneration per
 ## second is the `life_regen` row the parent reads itself. Stores nothing.
@@ -14,7 +14,7 @@ extends RefCounted
 
 const MAX_LIFESTEAL: float = 0.3
 const LUCKY_REPAIR_SHARE: float = 0.015
-const REPAIR_KIT_SHARE: float = 0.35
+const HEAL_POTION_SHARE: float = 0.35
 const MAX_LIFE_ON_HIT: float = 100000.0
 
 var _core: Object
@@ -61,10 +61,10 @@ func combat_monster_killed(mob: Dictionary) -> void:
 	_core.call("heal_player", peer_id, gain)
 
 
-## A Repair Kit for a player: 35% of maximum life times healing. Returns the life restored.
-func use_repair_kit(peer_id: int) -> float:
+## A Heal Potion for a player: 35% of maximum life times healing. Returns the life restored.
+func use_heal_potion(peer_id: int) -> float:
 	var fighter: Dictionary = _core.get("fighters").get(peer_id, {})
 	if fighter.is_empty():
 		return 0.0
 	var stats: Dictionary = fighter["stats"]
-	return float(_core.call("heal_player", peer_id, float(stats["life"]) * REPAIR_KIT_SHARE * maxf(float(stats.get("heal", 1.0)), 0.0)))
+	return float(_core.call("heal_player", peer_id, float(stats["life"]) * HEAL_POTION_SHARE * maxf(float(stats.get("heal", 1.0)), 0.0)))

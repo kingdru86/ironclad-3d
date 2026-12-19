@@ -1398,7 +1398,7 @@ func test_tiers() -> void:
 	parts = {}
 
 
-## Thorns, life on kill, the Repair Kit and flat elemental damage.
+## Thorns, life on kill, the Heal Potion and flat elemental damage.
 func test_recovery_and_reflection() -> void:
 	# Flat elemental damage: each element mitigated as its own type, times its power.
 	var elemental := Damage.new()
@@ -1453,7 +1453,7 @@ func test_recovery_and_reflection() -> void:
 	combat.module_stop({})
 	parts = {}
 
-	# Life on kill goes to the player who last hurt the monster; the Repair Kit heals 35% of maximum life.
+	# Life on kill goes to the player who last hurt the monster; the Heal Potion heals 35% of maximum life.
 	combat = tier_setup("regular", ["classes", "vitality"])
 	mob = combat.mobs[0]
 	fighter = combat.fighters[1]
@@ -1470,10 +1470,10 @@ func test_recovery_and_reflection() -> void:
 	combat.kill_mob(mob, 2000)
 	check(fighter["hp"] == 100.0, "a monster nobody hurt heals nobody")
 	fighter["hp"] = 100.0
-	check(is_equal_approx(parts["vitality"].use_repair_kit(1), 5250.0) and is_equal_approx(fighter["hp"], 5350.0), "a Repair Kit restores 35% of maximum life times healing")
+	check(is_equal_approx(parts["vitality"].use_heal_potion(1), 5250.0) and is_equal_approx(fighter["hp"], 5350.0), "a Heal Potion restores 35% of maximum life times healing")
 	fighter["hp"] = 9000.0
-	check(is_equal_approx(parts["vitality"].use_repair_kit(1), 1000.0) and fighter["hp"] == 10000.0, "it never overfills")
+	check(is_equal_approx(parts["vitality"].use_heal_potion(1), 1000.0) and fighter["hp"] == 10000.0, "it never overfills")
 	fighter["dead_ms"] = 3000
-	check(parts["vitality"].use_repair_kit(1) == 0.0 and parts["vitality"].use_repair_kit(99) == 0.0, "a dead or unknown player gets nothing")
+	check(parts["vitality"].use_heal_potion(1) == 0.0 and parts["vitality"].use_heal_potion(99) == 0.0, "a dead or unknown player gets nothing")
 	combat.module_stop({})
 	parts = {}
