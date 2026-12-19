@@ -7,7 +7,7 @@ extends RefCounted
 ##   chilled     movement x0.75
 ##   shocked     damage dealt x0.85
 ##   poisoned    poison damage over time            (damage per second given when applied)
-##   corrupted   healing received x0.65 (combat-vitality reads the row)
+##   corrupted   -35% healing: heals you get are cut to 65% (combat-vitality reads the row)
 ##   staggered   cannot move
 ## Applying a status again keeps the longer time left (and, for damage over time, the stronger damage). Damage over time ignores
 ## armor and resistance, is soaked by shields on players, and a monster it kills is credited to the
