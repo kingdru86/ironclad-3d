@@ -989,13 +989,13 @@ func test_energy() -> void:
 	fighter["energy"] = 0.0
 	fighter["dead_ms"] = 1
 	energy.combat_tick(61000)
-	check(fighter["energy"] == 0.0 and not energy.use_energy_cell(1) and not energy.restore(1, 10.0), "a dead player neither regenerates nor drinks a Cell")
+	check(fighter["energy"] == 0.0 and not energy.use_mana_potion(1) and not energy.restore(1, 10.0), "a dead player neither regenerates nor drinks a potion")
 	fighter["dead_ms"] = 0
-	# The Energy Cell: 60 plus 0.4 a point of Intelligence.
-	fighter["attributes"] = {"intelligence": 50.0}
-	check(energy.use_energy_cell(1) and is_equal_approx(fighter["energy"], 80.0), "an Energy Cell restores 60 plus 0.4 an Intelligence point")
-	check(energy.use_energy_cell(1) and fighter["energy"] == 100.0, "a Cell never overfills")
-	check(not energy.use_energy_cell(99) and not energy.restore(1, -5.0) and not energy.restore(1, NAN), "a Cell needs a known player; bad amounts do nothing")
+	# The Mana Potion: 35% of maximum Energy.
+	check(energy.use_mana_potion(1) and is_equal_approx(fighter["energy"], 35.0), "a Mana Potion restores 35% of maximum Energy")
+	energy.use_mana_potion(1)
+	check(is_equal_approx(fighter["energy"], 70.0) and energy.use_mana_potion(1) and fighter["energy"] == 100.0, "a Mana Potion never overfills")
+	check(not energy.use_mana_potion(99) and not energy.restore(1, -5.0) and not energy.restore(1, NAN), "a potion needs a known player; bad amounts do nothing")
 	# Switched off, swings are free.
 	parts["energy"].module_stop({})
 	fighter["swing_ms"] = 0

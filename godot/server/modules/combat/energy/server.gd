@@ -6,8 +6,8 @@ extends RefCounted
 ##   resource_generation  multiplies regeneration by (1 + value)
 ##   energy_cost        what one swing costs (weapon rows: 8, 22 or 24), BASE_COST by default
 ##   cost_reduction     cuts the cost by up to MAX_REDUCTION, and a swing never costs less than 1
-## A swing with too little Energy is refused with the reason "energy". The Energy Cell restores
-## CELL_BASE plus CELL_PER_INTELLIGENCE a point. A new player starts full; a dead player neither
+## A swing with too little Energy is refused with the reason "energy". The Mana Potion restores
+## POTION_SHARE of maximum Energy, as the Heal Potion does for life. A new player starts full; a dead player neither
 ## regenerates nor can use a Cell. Clients are told the maximum when they join.
 ##
 ## Switched off, swings cost nothing.
@@ -17,8 +17,7 @@ const BASE_REGEN: float = 20.0
 const BASE_COST: float = 8.0
 const MAX_REDUCTION: float = 0.5
 const MAX_ENERGY: float = 100000.0
-const CELL_BASE: float = 60.0
-const CELL_PER_INTELLIGENCE: float = 0.4
+const POTION_SHARE: float = 0.35
 
 var _core: Object
 var _id: String = ""
@@ -61,13 +60,10 @@ func restore(peer_id: int, amount: float) -> bool:
 	return true
 
 
-## Uses an Energy Cell for a player: 60 plus 0.4 a point of Intelligence.
-func use_energy_cell(peer_id: int) -> bool:
+## Uses a Mana Potion for a player: 35% of maximum Energy. Returns false for an unknown or dead player.
+func use_mana_potion(peer_id: int) -> bool:
 	var fighter: Dictionary = _core.get("fighters").get(peer_id, {})
-	if fighter.is_empty():
-		return false
-	var intelligence: float = float(fighter.get("attributes", {}).get("intelligence", 0.0))
-	return restore(peer_id, CELL_BASE + intelligence * CELL_PER_INTELLIGENCE)
+	return not fighter.is_empty() and restore(peer_id, max_of(fighter["stats"]) * POTION_SHARE)
 
 
 ## Hook for the parent: a joining player starts with full Energy.

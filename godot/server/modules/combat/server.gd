@@ -19,7 +19,7 @@ extends RefCounted
 ##     is just the roll, mitigation and any critical.
 ##   - combat-defense (defense/): the layered armor and resistance formula (replacing the parent's simple
 ##     one) and block. Without it armor guards physical hits and resistance the rest.
-##   - combat-energy (energy/): Energy, the resource every swing spends, and the Energy Cell. Without it
+##   - combat-energy (energy/): Energy, the resource every swing spends, and the Mana Potion. Without it
 ##     swings are free.
 ##   - combat-statuses (statuses/): vulnerable, burning, chilled, shocked, poisoned, corrupted and staggered,
 ##     as timed rows on a player's stats or a monster's kind. Without it nothing is afflicted.
