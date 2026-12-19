@@ -26,3 +26,4 @@ accounts.json
 pilots.json
 ironclad_session.json
 .DS_Store
+/godot/next/localworld/

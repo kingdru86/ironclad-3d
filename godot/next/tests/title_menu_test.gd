@@ -32,7 +32,7 @@ func _init() -> void:
 	await process_frame
 	app.show_title()
 	var buttons := texts(app.ui)
-	check(buttons.any(func(t): return t.begins_with("SINGLE PLAYER")), "title lists Single Player")
+	check(buttons.any(func(t): return t.begins_with("SINGLE PLAYER")), "title lists Single Player (enabled only when the local server is packed in)")
 	check("MULTIPLAYER" in buttons and "SETTINGS" in buttons and "QUIT" in buttons, "title lists Multiplayer, Settings and Quit")
 	check(not ("LOGIN" in buttons), "the old LOGIN button is now Multiplayer")
 	app.show_title_settings()
