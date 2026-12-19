@@ -991,10 +991,25 @@ func test_energy() -> void:
 	energy.combat_tick(61000)
 	check(fighter["energy"] == 0.0 and not energy.use_mana_potion(1) and not energy.restore(1, 10.0), "a dead player neither regenerates nor drinks a potion")
 	fighter["dead_ms"] = 0
-	# The Mana Potion: 35% of maximum Energy.
-	check(energy.use_mana_potion(1) and is_equal_approx(fighter["energy"], 35.0), "a Mana Potion restores 35% of maximum Energy")
+	# The Mana Potion: 60 Energy now, then 0.4 a second for 10 seconds.
+	fighter["stats"]["regen"] = 0.0
+	check(energy.use_mana_potion(1) and fighter["energy"] == 60.0, "a Mana Potion restores 60 Energy at once")
+	for second in range(2, 12):
+		energy.combat_tick(61000 + second * 1000)
+	check(is_equal_approx(fighter["energy"], 64.0) and not fighter.has("potion_left"), "and 0.4 a second for 10 seconds after (4 in all)")
+	energy.combat_tick(73000)
+	check(is_equal_approx(fighter["energy"], 64.0), "then it stops")
+	fighter["energy"] = 95.0
+	check(energy.use_mana_potion(1) and fighter["energy"] == 100.0, "a Mana Potion never overfills")
+	fighter["energy"] = 0.0
 	energy.use_mana_potion(1)
-	check(is_equal_approx(fighter["energy"], 70.0) and energy.use_mana_potion(1) and fighter["energy"] == 100.0, "a Mana Potion never overfills")
+	energy.combat_tick(74000)
+	energy.use_mana_potion(1)
+	check(fighter["potion_left"] == 10.0, "drinking again restarts the time instead of stacking")
+	fighter["dead_ms"] = 1
+	energy.combat_tick(75000)
+	check(not fighter.has("potion_left"), "dying ends it")
+	fighter["dead_ms"] = 0
 	check(not energy.use_mana_potion(99) and not energy.restore(1, -5.0) and not energy.restore(1, NAN), "a potion needs a known player; bad amounts do nothing")
 	# Switched off, swings are free.
 	parts["energy"].module_stop({})
@@ -1453,7 +1468,7 @@ func test_recovery_and_reflection() -> void:
 	combat.module_stop({})
 	parts = {}
 
-	# Life on kill goes to the player who last hurt the monster; the Heal Potion heals 35% of maximum life.
+	# Life on kill goes to the player who last hurt the monster; the Heal Potion heals 60 and then 0.4 a second.
 	combat = tier_setup("regular", ["classes", "vitality"])
 	mob = combat.mobs[0]
 	fighter = combat.fighters[1]
@@ -1470,10 +1485,19 @@ func test_recovery_and_reflection() -> void:
 	combat.kill_mob(mob, 2000)
 	check(fighter["hp"] == 100.0, "a monster nobody hurt heals nobody")
 	fighter["hp"] = 100.0
-	check(is_equal_approx(parts["vitality"].use_heal_potion(1), 5250.0) and is_equal_approx(fighter["hp"], 5350.0), "a Heal Potion restores 35% of maximum life times healing")
-	fighter["hp"] = 9000.0
-	check(is_equal_approx(parts["vitality"].use_heal_potion(1), 1000.0) and fighter["hp"] == 10000.0, "it never overfills")
+	check(is_equal_approx(parts["vitality"].use_heal_potion(1), 60.0) and is_equal_approx(fighter["hp"], 160.0), "a Heal Potion restores 60 life at once")
+	for second in range(1, 12):
+		parts["vitality"].combat_tick(second * 1000)
+	check(is_equal_approx(fighter["hp"], 164.0) and not fighter.has("potion_left"), "and 0.4 a second for 10 seconds after (4 in all)")
+	parts["vitality"].combat_tick(13000)
+	check(is_equal_approx(fighter["hp"], 164.0), "then it stops")
+	fighter["hp"] = 9990.0
+	check(is_equal_approx(parts["vitality"].use_heal_potion(1), 10.0) and fighter["hp"] == 10000.0, "it never overfills")
+	fighter["stats"]["corrupted"] = 3.0
+	fighter["hp"] = 100.0
+	check(is_equal_approx(parts["vitality"].use_heal_potion(1), 60.0), "(corruption only matters with the statuses part running)")
 	fighter["dead_ms"] = 3000
-	check(parts["vitality"].use_heal_potion(1) == 0.0 and parts["vitality"].use_heal_potion(99) == 0.0, "a dead or unknown player gets nothing")
+	parts["vitality"].combat_tick(14000)
+	check(not fighter.has("potion_left") and parts["vitality"].use_heal_potion(1) == 0.0 and parts["vitality"].use_heal_potion(99) == 0.0, "a dead or unknown player gets nothing, and dying ends it")
 	combat.module_stop({})
 	parts = {}
