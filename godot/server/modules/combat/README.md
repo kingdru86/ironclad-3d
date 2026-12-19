@@ -24,6 +24,7 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 | `combat-energy` | `energy/` | Energy, the resource: maximum 100 (`energy`), regeneration 20 a second (`regen`, plus Willpower) times (1 + `resource_generation`), each swing costs `energy_cost` (default 8) less `cost_reduction` (up to 50%, never under 1); too little Energy refuses the swing ("energy"); the Energy Cell restores 60 + 0.4 per Intelligence | swings are free |
 | `combat-statuses` | `statuses/` | the seven original statuses as timed rows on a player's stats or a monster's own copy of its kind: vulnerable 3s (+20% taken), burning 4s and poisoned 5s (damage over time, unmitigated, credited to the source), chilled 3s (monsters x0.75 speed), shocked 3s (damage dealt x0.85), corrupted 4s (-35% healing: heals are cut to 65%), staggered 1.25s (monsters stand still); `apply`, `purge`, `purge_control` | nothing is afflicted |
 | `combat-skills` | `skills/` | Shock Burst (12s, lightning, damage x (0.65 + 0.006 per Intelligence), shocks and exposes), Repair Pulse (12s, heals 12% + 0.15% per Willpower of max life, purges one status) and Phase Drive (10s; 4s of purged control, +0.2% dodge per Dexterity up to 18%, speed x1.25), sent as `{"op":"skill","id":...,"target":...}`; cooldown and cost reduction cap at 50%; passives Assault Calibration (+8% damage), Reactive Armor (armor x1.12, +5% reduction) and Evasion Matrix (+6% dodge, speed x1.06). Energy costs 25/30/20 are this port's own numbers | there are no skills or passives |
+| `combat-tiers` | `tiers/` | enemy tiers with the original multipliers: elite life x1.45, damage x1.12 and an 18% shield; enhanced x1.65 / x1.18 and a shock nova every 8s; boss x2.5 / x1.25, fire, burning, three phases (nova at 66% and 33% life); uber x3.7 / x1.38, shadow, corrupted; world x5.2 / x1.48, lightning, shocked. Three boss kinds (Forge Warden, Null Reaper, Storm Colossus) are defined but not placed; put them in `spawns` to use them. Phase, nova and status amounts and the bosses' base stats are this port's own numbers | every monster is as configured |
 
   Message shapes on the `combat` channel are the same with any part missing. Stat rows are
   plain numbers on a stat block, read by whichever part owns them: `crit_damage` (1.0 to 5.0,
@@ -78,5 +79,8 @@ Each northwest hound slot rolls alternate species carrion independently at start
 - `combat_healing_scale(fighter)` scales life a player is healed (corrupted), and `heal_player` gives it.
 - `aim(peer_id, target)` and `strike(peer_id, mob, attacker, now_ms)` are the target checks and the hit
   that `attack` is made of, so a skill can hit with its own damage through the same rules.
+- `combat_mob_spawned(mob)`, `combat_mob_absorb(mob, amount)` and `combat_monster_hit(mob, peer_id, outcome)`
+  let a part change a monster as it spawns, shield it, and react to its hits; `hit_player`, `absorb_mob`
+  and `fighters_near` are what a monster's hit and a nova are made of.
 - Every monster now has its own copy of its kind, so a status or shield on one monster is not on its
   siblings. Settings are unchanged.

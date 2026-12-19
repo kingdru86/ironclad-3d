@@ -33,7 +33,16 @@
           "leash": 10.0, "speed": 3.6, "respawn": 12.0, "level": 1, "tier": "regular"},
         "rust_hound": {"name": "Rust Hound", "life": 90, "armor": 40, "resistance": 30, "damage": [6, 9],
           "type": "physical", "range": 2.0, "interval": 1.0, "crit": 0.05, "dodge": 0.10, "aggro": 7.0,
-          "leash": 10.0, "speed": 6.0, "respawn": 10.0, "level": 1, "tier": "regular"}
+          "leash": 10.0, "speed": 6.0, "respawn": 10.0, "level": 1, "tier": "regular"},
+        "forge_warden": {"name": "Forge Warden", "life": 600, "armor": 200, "resistance": 100, "damage": [22, 30],
+          "type": "fire", "range": 2.8, "interval": 1.8, "crit": 0.05, "dodge": 0.02, "aggro": 9.0,
+          "leash": 14.0, "speed": 4.0, "respawn": 120.0, "level": 5, "tier": "boss"},
+        "null_reaper": {"name": "Null Reaper", "life": 900, "armor": 220, "resistance": 160, "damage": [28, 38],
+          "type": "shadow", "range": 2.6, "interval": 1.6, "crit": 0.08, "dodge": 0.05, "aggro": 10.0,
+          "leash": 16.0, "speed": 4.6, "respawn": 180.0, "level": 10, "tier": "uber"},
+        "storm_colossus": {"name": "Storm Colossus", "life": 1400, "armor": 300, "resistance": 220, "damage": [35, 48],
+          "type": "lightning", "range": 3.4, "interval": 2.2, "crit": 0.05, "dodge": 0.0, "aggro": 12.0,
+          "leash": 18.0, "speed": 3.6, "respawn": 300.0, "level": 15, "tier": "world"}
       },
       "spawns": [
         {"kind": "scrap_raider", "p": [9.0, 0.1, -10.0], "count": 2, "radius": 2.5},

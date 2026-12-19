@@ -23,6 +23,8 @@ extends RefCounted
 ##     swings are free.
 ##   - combat-statuses (statuses/): vulnerable, burning, chilled, shocked, poisoned, corrupted and staggered,
 ##     as timed rows on a player's stats or a monster's kind. Without it nothing is afflicted.
+##   - combat-tiers (tiers/): enemy tiers (elite shield, enhanced shock nova, boss phases and fire, uber
+##     shadow and corruption, world lightning and shock). Without it every monster is as configured.
 ##   - combat-vitality (vitality/): life on hit, Lucky Repair and lifesteal. Without it a hit heals nobody.
 ##   - combat-shields (shields/): Barrier and Fortify, which soak monster damage before life.
 ##     Without it all damage goes to life.
@@ -34,6 +36,9 @@ extends RefCounted
 ##   combat_stats(stats, fighter)                         adds to a player's finished stat block (every part)
 ##   combat_message(peer_id, fighter, message, now_ms) -> Variant   null if the message is not this part's, "" if handled, else the reason it is denied
 ##   combat_healing_scale(fighter) -> float             multiplies life a player is healed (every part)
+##   combat_mob_spawned(mob)                              a monster was (re)spawned: its kind is its own copy, so a part may change it (every part)
+##   combat_mob_absorb(mob, amount) -> float             what is left of damage to a monster after shields (chained)
+##   combat_monster_hit(mob, peer_id, outcome)           after a monster's hit on a player (every part)
 ##   combat_speed_scale(kind) -> float                    multiplies a monster's speed (every part)
 ##   combat_before_attack(peer_id, fighter) -> String     "" to allow the swing, else the reason it is refused; runs once the swing is otherwise allowed (first refusal wins)
 ##   combat_player_hit(peer_id, fighter, outcome, dealt)  after a player's swing landed on a monster (every part)
@@ -96,7 +101,7 @@ const FALLBACK_FIGHTER := {"life": 260, "armor": 220, "resistance": 60, "damage"
 	"hits": 1, "range": 2.5, "interval": 1.2, "crit": 0.05, "dodge": 0.03}
 ## Every hook a part may implement. `_hooks` keeps, per hook, the parts that have it, in the
 ## order they were added, so the simulation step allocates nothing to find them.
-const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_message", "combat_healing_scale", "combat_swing_seconds", "combat_swing_grace_ms",
+const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_message", "combat_healing_scale", "combat_mob_spawned", "combat_mob_absorb", "combat_monster_hit", "combat_swing_seconds", "combat_swing_grace_ms",
 	"combat_fighter_joining", "combat_ready_fields", "combat_fighter_leaving", "combat_monster_killed",
 	"combat_tick", "combat_parent_stopping"]
 
@@ -321,6 +326,8 @@ func _roll_spawn(mob: Dictionary) -> void:
 	mob.motion = {}
 	mob.pace = 0.0
 	mob.leap_ready = 0
+	for part: Object in _hooks["combat_mob_spawned"]:
+		part.call("combat_mob_spawned", mob)
 
 
 # --- realtime ---------------------------------------------------------------
@@ -435,8 +442,9 @@ func aim(peer_id: int, target: Variant) -> Variant:
 func strike(peer_id: int, mob: Dictionary, attacker: Dictionary, now_ms: int) -> Dictionary:
 	var fighter: Dictionary = fighters[peer_id]
 	var outcome: Dictionary = Rules.resolve(attacker, mob["kind"], rng, _hooks["combat_modify_hit"], mitigator())
-	var dealt := minf(float(outcome["amount"]), float(mob["hp"]))
-	mob["hp"] = maxf(float(mob["hp"]) - outcome["amount"], 0.0)
+	var taken: float = absorb_mob(mob, float(outcome["amount"]))
+	var dealt := minf(taken, float(mob["hp"]))
+	mob["hp"] = maxf(float(mob["hp"]) - taken, 0.0)
 	for part: Object in _hooks["combat_player_hit"]:
 		part.call("combat_player_hit", peer_id, fighter, outcome, dealt)
 	if dealt > 0.0:
@@ -446,6 +454,41 @@ func strike(peer_id: int, mob: Dictionary, attacker: Dictionary, now_ms: int) ->
 	_announce_hit("p%d" % peer_id, "m%d" % mob["id"], outcome, mob["hp"], mob["kind"]["life"], mob["p"])
 	kill_mob(mob, now_ms)
 	return outcome
+
+
+## What is left of `amount` damage to `mob` after the parts that shield monsters (every part, in order).
+func absorb_mob(mob: Dictionary, amount: float) -> float:
+	for part: Object in _hooks["combat_mob_absorb"]:
+		amount = float(part.call("combat_mob_absorb", mob, amount))
+	return amount
+
+
+## One monster hit on player `peer_id` by `attacker` (the monster's own kind, or a copy with other
+## damage for a special attack): rolls it, takes the life through shields, tells clients and parts, and
+## finishes the player if they died. Returns the outcome ({"amount", "hits"}).
+func hit_player(mob: Dictionary, peer_id: int, attacker: Dictionary, now_ms: int) -> Dictionary:
+	var prey: Dictionary = fighters[peer_id]
+	var outcome: Dictionary = Rules.resolve(attacker, prey["stats"], rng, _hooks["combat_modify_hit"], mitigator())
+	prey["hp"] = maxf(float(prey["hp"]) - absorb_damage(prey, float(outcome["amount"])), 0.0)
+	if outcome["amount"] > 0:
+		prey["hurt_ms"] = now_ms
+	var there: Variant = _world.position_of(peer_id)
+	_announce_hit("m%d" % mob["id"], "p%d" % peer_id, outcome, prey["hp"], prey["stats"]["life"],
+		there if there != null else mob["p"])
+	for part: Object in _hooks["combat_monster_hit"]:
+		part.call("combat_monster_hit", mob, peer_id, outcome)
+	kill_player(peer_id, now_ms)
+	return outcome
+
+
+## The living players within `radius` metres of `point`, outside the safe zone.
+func fighters_near(point: Vector3, radius: float) -> Array:
+	var found: Array = []
+	for peer_id: int in fighters:
+		var there: Variant = _world.position_of(peer_id)
+		if there != null and fighters[peer_id]["dead_ms"] == 0 and not in_safe_zone(there) and _flat(point, there) <= radius:
+			found.append(peer_id)
+	return found
 
 
 ## Gives `amount` of life to a living player after the parts' healing scales (corruption), never
@@ -563,13 +606,8 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 		return
 	if mob.k != "carrion":
 		mob["swing_ms"] = now_ms + int(float(kind["interval"]) * 1000.0)
-	var outcome: Dictionary = Rules.resolve(kind, prey["stats"], rng, _hooks["combat_modify_hit"], mitigator())
-	prey["hp"] = maxf(float(prey["hp"]) - absorb_damage(prey, float(outcome["amount"])), 0.0)
-	if outcome["amount"] > 0:
-		prey["hurt_ms"] = now_ms
-	_announce_hit("m%d" % mob["id"], "p%d" % mob["target"], outcome, prey["hp"], prey["stats"]["life"], there)
+	hit_player(mob, int(mob["target"]), kind, now_ms)
 	if prey["hp"] <= 0.0:
-		kill_player(int(mob["target"]), now_ms)
 		_give_up(mob)
 
 

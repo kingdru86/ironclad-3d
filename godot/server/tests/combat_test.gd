@@ -24,13 +24,14 @@ const Shields := preload("res://modules/combat/shields/server.gd")
 const Energy := preload("res://modules/combat/energy/server.gd")
 const Statuses := preload("res://modules/combat/statuses/server.gd")
 const Skills := preload("res://modules/combat/skills/server.gd")
+const Tiers := preload("res://modules/combat/tiers/server.gd")
 const ALL_PARTS := ["classes", "critical", "attack-speed", "progression"]
 ## Every part the harness can start. ALL_PARTS stays the original four, which the older tests fight with;
 ## the attribute, damage and defense parts are added per test because they change every number.
 const PART_SCRIPTS := {"classes": Classes, "critical": Critical, "attack-speed": AttackSpeed, "progression": Progression,
 	"attributes": Attributes, "damage": Damage, "defense": Defense, "vitality": Vitality, "shields": Shields,
 	"energy": Energy, "statuses": Statuses,
-	"skills": Skills}
+	"skills": Skills, "tiers": Tiers}
 
 var failures := 0
 ## The parts the last start_module call started, by folder name.
@@ -134,8 +135,9 @@ func _initialize() -> void:
 	test_energy()
 	test_statuses()
 	test_skills()
+	test_tiers()
 	if failures == 0:
-		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, skills, parts alone and missing")
+		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, skills, tiers, parts alone and missing")
 	quit(0 if failures == 0 else 1)
 
 
@@ -830,7 +832,7 @@ func test_stat_parts() -> void:
 	parts = {}
 	var parent_manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
 	var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modules/catalog.json"))
-	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses", "skills"]:
+	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses", "skills", "tiers"]:
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/%s/manifest.json" % folder))
 		check(manifest["id"] == "combat-" + folder and manifest["requires"]["combat"] == "^" + str(parent_manifest["version"]), "%s requires this parent version" % folder)
 		check(catalog.has("res://modules/combat/%s/manifest.json" % folder), "%s is in the module catalog" % folder)
@@ -1241,5 +1243,154 @@ func test_skills() -> void:
 	combat = skill_setup(["classes"])
 	combat.realtime_message(1, "p1", skill_message("repair_pulse"))
 	check(combat.get("_realtime").ops(1, "denied").is_empty() and combat.get("_realtime").ops(1, "skill").is_empty(), "without the skills part a skill message is ignored")
+	combat.module_stop({})
+	parts = {}
+
+
+## One monster of `tier` (life 100, damage 10, no armor) fighting one soft player (life 10000, no
+## defense) standing 2 metres away.
+func tier_setup(tier: String, with_parts: Array, kind_type: String = "physical") -> Combat:
+	var world := FakeWorld.new()
+	var realtime := FakeRealtime.new()
+	var config := parts_config()
+	config["regen_per_second"] = 0.0
+	config["monsters"] = {"m": {"name": "Test", "life": 100, "armor": 0, "resistance": 0, "damage": [10, 10],
+		"type": kind_type, "range": 2.0, "interval": 1.0, "crit": 0.0, "dodge": 0.0, "aggro": 6.0, "leash": 10.0,
+		"speed": 4.0, "respawn": 5.0, "level": 1, "tier": tier}}
+	config["spawns"] = [{"kind": "m", "p": [0.0, 0.1, -50.0], "count": 1, "radius": 0.0}]
+	var combat := start_module(world, realtime, config, with_parts)
+	join(world, combat, 1, "Warrior")
+	var fighter: Dictionary = combat.fighters[1]
+	fighter["stats"].merge({"armor": 0.0, "resistance": 0.0, "dodge": 0.0, "life": 10000}, true)
+	fighter["hp"] = 10000.0
+	return combat
+
+
+func test_tiers() -> void:
+	# Multipliers per tier, and the type a tier brings.
+	var expected := {
+		"regular": [100, 10.0, "physical"], "elite": [145, 11.2, "physical"], "enhanced": [165, 11.8, "physical"],
+		"boss": [250, 12.5, "fire"], "uber": [370, 13.8, "shadow"], "world": [520, 14.8, "lightning"]}
+	for tier: String in expected:
+		var combat := tier_setup(tier, ["classes", "tiers"])
+		var mob: Dictionary = combat.mobs[0]
+		check(mob["kind"]["life"] == expected[tier][0] and mob["hp"] == float(expected[tier][0]), "%s life" % tier)
+		check(is_equal_approx(mob["kind"]["damage"][0], expected[tier][1]) and is_equal_approx(mob["kind"]["damage"][1], expected[tier][1]), "%s damage" % tier)
+		check(mob["kind"]["type"] == expected[tier][2], "%s damage type" % tier)
+		combat.module_stop({})
+		parts = {}
+	var cold := tier_setup("boss", ["classes", "tiers"], "cold")
+	check(cold.mobs[0]["kind"]["type"] == "cold", "a monster that already deals a realm keeps it")
+	cold.module_stop({})
+	parts = {}
+	var plain := tier_setup("elite", ["classes"])
+	check(plain.mobs[0]["kind"]["life"] == 100 and plain.absorb_mob(plain.mobs[0], 20.0) == 20.0, "without the tiers part a monster is as configured and unshielded")
+	plain.module_stop({})
+	parts = {}
+
+	# Elite shield: 18% of life soaks damage first, and refills at full life.
+	var combat := tier_setup("elite", ["classes", "tiers"])
+	var elite: Dictionary = combat.mobs[0]
+	var blow := {"damage": [20.0, 20.0], "type": "physical", "hits": 1, "level": 1}
+	check(is_equal_approx(elite["kind"]["shield"], 26.1), "an elite has a shield of 18% of its life")
+	var outcome: Dictionary = combat.strike(1, elite, blow, 1000)
+	check(outcome["amount"] == 20 and elite["hp"] == 145.0 and is_equal_approx(elite["kind"]["shield"], 6.1), "the shield soaks the hit, which still shows its full size")
+	combat.strike(1, elite, blow, 2000)
+	check(is_equal_approx(elite["hp"], 145.0 - 13.9) and elite["kind"]["shield"] == 0.0, "what the shield cannot soak hurts")
+	elite["hp"] = float(elite["kind"]["life"])
+	parts["tiers"].combat_tick(3000)
+	check(is_equal_approx(elite["kind"]["shield"], 26.1), "a full-life elite renews its shield")
+	elite["hp"] = 1.0
+	elite["dead_ms"] = 3000
+	combat._roll_spawn(elite)
+	check(elite["kind"]["life"] == 145 and elite["hp"] == 145.0 and is_equal_approx(elite["kind"]["shield"], 26.1), "a respawn is tiered once, not twice, and starts at full life and shield")
+	combat.module_stop({})
+	parts = {}
+
+	# Enhanced: a shock nova every 8 seconds while it fights, to players in range outside the safe zone.
+	combat = tier_setup("enhanced", ["classes", "statuses", "tiers"])
+	var enhanced: Dictionary = combat.mobs[0]
+	var fighter: Dictionary = combat.fighters[1]
+	var tiers: Object = parts["tiers"]
+	tiers.combat_tick(1000)
+	check(fighter["hp"] == 10000.0, "no nova while it has no target")
+	enhanced["target"] = 1
+	tiers.combat_tick(2000)
+	check(fighter["hp"] == 10000.0 - 12.0 and fighter["stats"]["shocked"] == 3.0, "the nova hits (118% of 10, rounded) and shocks")
+	tiers.combat_tick(9999)
+	check(fighter["hp"] == 10000.0 - 12.0, "the next nova is 8 seconds on")
+	tiers.combat_tick(10000)
+	check(fighter["hp"] == 10000.0 - 24.0, "and then it comes")
+	combat.get("_world").places[1] = Vector3(0, 0.1, -40)
+	tiers.combat_tick(18000)
+	check(fighter["hp"] == 10000.0 - 24.0, "a player out of range is not hit")
+	combat.get("_world").places[1] = Vector3(0, 0.1, 0)
+	tiers.combat_tick(26000)
+	check(fighter["hp"] == 10000.0 - 24.0, "nor one in the safe zone")
+	combat.module_stop({})
+	parts = {}
+
+	# Boss: three phases, each stronger and ending in a burning nova.
+	combat = tier_setup("boss", ["classes", "statuses", "tiers"])
+	var boss: Dictionary = combat.mobs[0]
+	fighter = combat.fighters[1]
+	tiers = parts["tiers"]
+	tiers.combat_tick(1000)
+	check(boss["phase"] == 1 and fighter["hp"] == 10000.0, "phase one at full life, no nova")
+	boss["hp"] = 160.0
+	tiers.combat_tick(2000)
+	check(boss["phase"] == 2 and is_equal_approx(boss["kind"]["damage"][0], 13.75), "at 66% life it enters phase two, 10% stronger")
+	check(fighter["hp"] == 10000.0 - 14.0 and fighter["stats"]["burning"] == 4.0 and is_equal_approx(fighter["stats"]["status_dot"]["burning"], 3.5), "and sends a nova that burns for a quarter of the hit each second")
+	parts["statuses"].combat_tick(2500)
+	parts["statuses"].combat_tick(3500)
+	check(is_equal_approx(fighter["hp"], 10000.0 - 14.0 - 3.5), "the burn does its damage")
+	var before: float = fighter["hp"]
+	boss["hp"] = 80.0
+	tiers.combat_tick(4000)
+	check(boss["phase"] == 3 and is_equal_approx(boss["kind"]["damage"][0], 15.125) and fighter["hp"] < before, "at 33% it enters phase three, with another nova")
+	boss["hp"] = 250.0
+	before = fighter["hp"]
+	tiers.combat_tick(5000)
+	check(boss["phase"] == 1 and is_equal_approx(boss["kind"]["damage"][0], 12.5), "back at full life it is phase one again")
+	check(fighter["hp"] == before, "stepping back down sends no nova")
+	combat.module_stop({})
+	parts = {}
+
+	# Uber and world monsters pass on their status for part of their hits.
+	for pair: Array in [["uber", "corrupted"], ["world", "shocked"]]:
+		combat = tier_setup(pair[0], ["classes", "statuses", "tiers"])
+		var strong: Dictionary = combat.mobs[0]
+		fighter = combat.fighters[1]
+		var passed := 0
+		for _i in 200:
+			parts["tiers"].combat_monster_hit(strong, 1, {"amount": 10})
+			if fighter["stats"].has(pair[1]):
+				passed += 1
+				Statuses.clear(fighter["stats"], pair[1])
+		check(passed > 35 and passed < 85, "%s hits pass on %s about 30%% of the time (got %d/200)" % [pair[0], pair[1], passed])
+		for _i in 50:
+			parts["tiers"].combat_monster_hit(strong, 1, {"amount": 0})
+		check(not fighter["stats"].has(pair[1]), "a hit that did nothing passes nothing")
+		combat.module_stop({})
+		parts = {}
+	# A real hit from a monster goes through the parent's hit_player and the hook.
+	combat = tier_setup("world", ["classes", "statuses", "tiers"])
+	var colossus: Dictionary = combat.mobs[0]
+	fighter = combat.fighters[1]
+	var landed: Dictionary = combat.hit_player(colossus, 1, colossus["kind"], 5000)
+	check(landed["amount"] == 15 and fighter["hp"] == 10000.0 - 15.0 and fighter["hurt_ms"] == 5000, "a monster hit takes life through hit_player")
+	fighter["hp"] = 5.0
+	combat.hit_player(colossus, 1, colossus["kind"], 6000)
+	check(fighter["dead_ms"] == 6000 and fighter["hp"] == 0.0, "and kills a player whose life runs out")
+	check(combat.fighters_near(Vector3(0, 0.1, -50), 6.0).is_empty(), "a dead player is not near anyone")
+	combat.module_stop({})
+	parts = {}
+
+	# Without statuses the tiers part still hurts but afflicts nothing.
+	combat = tier_setup("boss", ["classes", "tiers"])
+	fighter = combat.fighters[1]
+	combat.mobs[0]["hp"] = 160.0
+	parts["tiers"].combat_tick(1000)
+	check(fighter["hp"] == 10000.0 - 14.0 and not fighter["stats"].has("burning"), "without statuses the nova hurts but burns nothing")
 	combat.module_stop({})
 	parts = {}
