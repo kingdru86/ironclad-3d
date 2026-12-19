@@ -66,7 +66,9 @@ func show_login():
 	content.add_child(links)
 	var register_button = Button.new()
 	register_button.text = "REGISTER"
-	register_button.pressed.connect(show_register)
+	register_button.pressed.connect(func():
+		show_register(server_url.text.strip_edges().rstrip("/"), remember_device.button_pressed)
+	)
 	links.add_child(register_button)
 	var forgot_button = Button.new()
 	forgot_button.text = "FORGOT PASSWORD"
@@ -75,7 +77,7 @@ func show_login():
 	add_button("BACK", app.show_title)
 
 
-func show_register():
+func show_register(address: String = "", remember: bool = true):
 	clear_ui()
 	var root = CenterContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -88,6 +90,7 @@ func show_register():
 	content.add_theme_constant_override("separation", 12)
 	panel.add_child(content)
 	add_title("CREATE IRONCLAD ACCOUNT", 23, appearance.color_for("#ffe2a0"))
+	var server = add_field("Server URL", false, address if address != "" else remote_auth.api_url, 38)
 	var user = add_field("Username", false, "", 42)
 	var passcode = add_field("Password (8+ characters)", true, "", 42)
 	var confirm = add_field("Confirm password", true, "", 42)
@@ -104,7 +107,18 @@ func show_register():
 	create.text = "CREATE ACCOUNT"
 	create.custom_minimum_size.y = 52
 	create.focus_mode = Control.FOCUS_ALL
-	create.pressed.connect(func(): attempt_register(user, passcode, confirm, message))
+	create.pressed.connect(func():
+		var target: String = server.text.strip_edges().rstrip("/")
+		if not (target.begins_with("https://") or target.begins_with("http://")):
+			message.text = "Enter the server address including https:// or http://."
+			return
+		if target != remote_auth.api_url and (not remote_auth.session_token.is_empty() or not remote_auth.queued_requests.is_empty()):
+			message.text = "Finish connecting or sign out before switching servers."
+			return
+		remote_auth.api_url = target
+		remote_auth.remember_device = remember
+		attempt_register(user, passcode, confirm, message)
+	)
 	content.add_child(create)
 	add_button("BACK TO SIGN IN", show_login)
 

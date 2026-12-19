@@ -16,7 +16,7 @@ const AccountSecurityViewType = preload("res://scripts/account_security_view.gd"
 const PlayerControllerType = preload("res://scripts/player_controller.gd")
 const ThirdPersonCameraType = preload("res://scripts/third_person_camera.gd")
 const WorldConfigType = preload("res://scripts/world_config.gd")
-const CLIENT_VERSION := "0.1.0"
+const CLIENT_VERSION := "0.3.3"
 
 const ScreenIds = preload("res://scripts/screens/screen_ids.gd")
 const Screen = ScreenIds.Screen
@@ -79,16 +79,20 @@ func _ready():
 	messenger_desktop = MessengerDesktop.new()
 	add_child(messenger_desktop)
 	messenger_desktop.setup(self)
-	remote_auth.load_server_modules()
-	remote_auth.restore_session()
+	# Headless simulations must not join a remembered live account.
+	if DisplayServer.get_name() == "headless":
+		remote_auth.session_token = ""
+	else:
+		remote_auth.load_server_modules()
+		remote_auth.restore_session()
 	update_service.mandatory_update.connect(_show_required_update)
 	register_core_modules()
 	register_manifests()
 	add_child(world_root)
-	build_world()
 	player.use_input_actions = true
 	player.bounds = Rect2(-15.0, -15.0, 30.0, 30.0)
 	player.respawn_position = Vector3(0, 0.1, 4)
+	build_world()
 	camera_rig.target = player
 	add_child(camera_rig)
 	camera_rig.reset_view()
@@ -283,8 +287,12 @@ func _show_required_update(version: String, _apk_url: String):
 	panel.add_child(content)
 	add_title("UPDATE REQUIRED", 28, appearance.color_for("#ffe2a0"))
 	add_title("Version %s is required to continue playing." % version, 15, appearance.color_for("#c6d5dc"))
-	add_title("Approve the Android installer, then reopen Ironclad.", 13, appearance.color_for("#75e5d5"))
-	add_button("UPDATE NOW", update_service.open_apk_update)
+	if OS.get_name() == "Windows":
+		add_title("Download the latest Windows launcher, then reopen Ironclad.", 13, appearance.color_for("#75e5d5"))
+		add_button("VIEW RELEASES", func(): OS.shell_open("https://github.com/kingdru86/ironclad-3d/releases"))
+	else:
+		add_title("Approve the Android installer, then reopen Ironclad.", 13, appearance.color_for("#75e5d5"))
+		add_button("UPDATE NOW", update_service.open_apk_update)
 	add_button("CHECK AGAIN", update_service.check_for_updates)
 
 

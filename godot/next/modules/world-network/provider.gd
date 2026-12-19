@@ -272,7 +272,7 @@ func _apply_snapshot(players: Variant) -> void:
 			continue
 		var entry: Dictionary = _others[id]
 		if entry["node"] == null:
-			entry["node"] = RemoteAvatar.new(entry["name"], entry["class"])
+			entry["node"] = RemoteAvatar.new(entry["name"], entry["class"], id)
 			_app.world_root.add_child(entry["node"])
 		entry["node"].visible = true
 		entry["node"].set_target(where, float(row.get("y", 0.0)) if typeof(row.get("y")) in [TYPE_INT, TYPE_FLOAT] else 0.0)

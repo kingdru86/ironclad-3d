@@ -1,0 +1,302 @@
+extends Node3D
+
+const Kit = preload("res://modules/foundry-west/animal_mesh.gd")
+enum State { ROAM, WARN, HUNT, STRIKE, RECOVER, RETURN }
+var state := State.ROAM
+var home: Vector2
+var point: Vector2
+var warning: float
+var trigger: float
+var speed: float
+var timer := 0.0
+var phase := 0.0
+var stride := 0.0
+var rig := Node3D.new()
+var legs: Array[Node3D] = []
+var shins: Array[Node3D] = []
+var paws: Array[Node3D] = []
+var eyes: Array[Node3D] = []
+var ears: Array[Node3D] = []
+var guard_hairs := Node3D.new()
+var tail := Node3D.new()
+var jaw := Node3D.new()
+var motion := 0.0
+var alert := 0.0
+var respiration := 0.0
+var heavy_build := false
+var head := Node3D.new()
+var coat := ShaderMaterial.new()
+
+func setup(kind: String, data: Array, grain: Texture2D):
+	home = data[0]
+	point = home
+	position = Vector3(home.x,0,home.y)
+	warning = data[1]
+	trigger = data[2]
+	speed = data[3]
+	phase = absf(home.y)
+	add_child(rig)
+	rig.scale = Vector3.ONE * float(data[4])
+	coat.shader = preload("res://modules/foundry-west/coat.gdshader")
+	coat.set_shader_parameter("grain",grain)
+	_model(kind,Color(data[5]))
+
+func advance(dt: float, target: Vector2):
+	var distance := point.distance_to(target)
+	visible = distance < 80
+	if not visible and state == State.ROAM:
+		return
+	timer -= dt
+	phase += dt
+	var goal := point
+	var pace := 0.0
+	# Keep each encounter within its open lane, off the road and out of town.
+	var within := absf(target.x-home.x)<10 and absf(target.y-home.y)<29
+	if state != State.ROAM and (not within or distance>trigger+9):
+		state = State.RETURN
+	match state:
+		State.ROAM:
+			if within and distance <= maxf(warning,trigger):
+				state = State.WARN if warning>0 else State.HUNT
+				timer = 1.2
+			else:
+				goal = home + Vector2(2*sin(phase*0.3),5*cos(phase*0.2))
+				pace = 1.1
+		State.WARN:
+			if distance > warning:
+				state = State.RETURN
+			elif timer <= 0 and distance <= trigger:
+				state = State.HUNT
+		State.HUNT:
+			if distance < 1.42*rig.scale.x+0.32:
+				state = State.STRIKE
+				timer = 0.42
+			else:
+				goal = target
+				pace = speed
+		State.STRIKE:
+			if timer <= 0:
+				state = State.RECOVER
+				timer = 1.6
+		State.RECOVER:
+			goal = point + (point-target).normalized()
+			pace = 0.85 if timer>0.65 else 0.0
+			if timer<=0:
+				state = State.RETURN if warning>0 and distance>trigger else State.HUNT
+		State.RETURN:
+			goal = home
+			pace = 2.6
+			if point.distance_to(home)<0.1:
+				state = State.ROAM
+	var facing := goal-point if state in [State.ROAM,State.RETURN] else target-point
+	if facing.length_squared()>0.001:
+		rotation.y = rotate_toward(rotation.y,-facing.angle(),dt*6)
+	var next := point.move_toward(goal,pace*dt).clamp(home-Vector2(10,29),home+Vector2(10,29))
+	var travel := next.distance_to(point)/rig.scale.x
+	point = next
+	position = Vector3(point.x,0.025,point.y)
+	if not visible:
+		return
+	var reverse := state == State.RECOVER
+	var running := smoothstep(1.6,5.0,pace)
+	var cycle := lerpf(1.06,2.35 if heavy_build else 2.95,running)
+	stride = fposmod(stride+travel/cycle*(-1.0 if reverse else 1.0),1.0)
+	motion = move_toward(motion,minf(1.0,travel/maxf(dt,0.001)),dt*7)
+	alert = move_toward(alert,float(state==State.WARN),dt*4)
+	var reach := sin(PI*clampf(timer/0.42,0,1)) if state==State.STRIKE else 0.0
+	var breath := sin(phase*respiration)
+	var bounce := -cos(stride*TAU*2)*motion
+	var rise := 0.009*breath+bounce*lerpf(0.012,0.041,running)+0.055*reach
+	rig.position = Vector3(0.24*reach,rise,0.025*motion*sin(stride*TAU))*rig.scale.x
+	rig.rotation.x = 0.043*motion*sin(stride*TAU)
+	for i in legs.size():
+		_step(i,running,cycle,reach)
+	head.rotation.z = -0.07+0.29*alert-0.21*reach+0.035*breath-0.055*bounce
+	head.rotation.y = lerpf(head.rotation.y,0.17*sin(phase*1.7) if state==State.ROAM else 0.0,minf(1.0,dt*6))
+	jaw.rotation.z = -0.46*reach-0.16*alert-0.032*(1+breath)
+	guard_hairs.rotation.z = 0.018*breath+0.05*bounce+0.08*reach
+	tail.rotation.y = (0.26+running*0.10)*sin(phase*2.4+stride*TAU)
+	tail.rotation.z = 0.13*sin(phase*1.5)-0.24*running
+	var blink := smoothstep(0.0,0.095,absf(fposmod(phase,4.17)-2.0))
+	for i in ears.size():
+		eyes[i].scale.y = 0.07+0.93*blink
+		ears[i].rotation.z = 0.42*pow(maxf(0.0,cos(phase*2.5+i*1.7)),18.0)+0.23*reach-0.15*alert
+
+# Linear stance travels backwards at body speed. Swing lifts the paw and
+# returns it to the next contact. Solve each pair of equal links in rig space.
+func _step(i: int, running: float, cycle: float, reach: float):
+	var leg := legs[i]
+	var front := i%2==1
+	var offset := 0.5 if i>=2 else 0.0
+	if front:
+		offset += lerpf(0.25,0.5,running)
+	var t := fposmod(stride+offset,1.0)
+	var stance := lerpf(0.58,0.24,running)
+	var u := clampf((t-stance)/(1.0-stance),0,1)
+	var slide := 0.5-t/stance if t<stance else smoothstep(0,1,u)-0.5
+	var lift := sin(PI*u)*lerpf(0.125,0.245,running)*motion
+	var x := slide*stance*cycle*motion
+	if front:
+		x += reach*0.26
+		lift += reach*0.14
+	var foot := Vector3(leg.position.x+x,0.065+lift,leg.position.z)
+	var local := rig.transform.affine_inverse()*(foot*rig.scale.x)-leg.position
+	var bend := acos(clampf(Vector2(local.x,local.y).length()/0.80,0,1))*(-1 if front else 1)
+	leg.rotation.z = atan2(local.x,-local.y)+bend
+	shins[i].rotation.z = -2*bend
+	paws[i].rotation.z = -leg.rotation.z+2*bend-0.35*sin(TAU*u)*motion
+
+func _surface() -> SurfaceTool:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return s
+
+func _finish(s: SurfaceTool, parent: Node3D):
+	s.index()
+	var m := MeshInstance3D.new()
+	m.mesh = s.commit()
+	m.material_override = coat
+	if parent == rig:
+		m.material_override = coat.duplicate()
+		m.material_override.set_shader_parameter("torso",true)
+	parent.add_child(m)
+
+func _model(kind: String, fur: Color):
+	var bear := kind=="BrownBear"
+	var pig := kind=="WildBoar"
+	var cat := kind=="Cougar"
+	var heavy := bear or pig
+	heavy_build = heavy
+	respiration = 2.7/rig.scale.x
+	rig.add_child(tail)
+	head.add_child(jaw)
+	var girth := 0.34 if heavy else 0.205
+	var dark := Color("201919")
+	var cream := Color("eddbbb")
+	var s := _surface()
+	Kit.loft(s,Vector3.UP*0.75,Vector3.RIGHT,[
+		Vector4(-0.94,0,0,0),Vector4(-0.76,0.02,girth*0.86,girth*0.85),
+		Vector4(-0.55,0,girth,girth),Vector4(-0.1,0,girth*0.94,girth*0.9),
+		Vector4(0.36,0,girth*1.15,girth),Vector4(0.58,0.05,girth*1.05,girth*0.93),
+		Vector4(0.82,0.02,0,0)],fur)
+	if kind=="TimberWolf":
+		Kit._part(s,Vector3(0.54,0.87,0),Vector3(0.32,0.31,0.24),fur.lightened(0.12))
+		for side in [-1,1]:
+			for i in 13:
+				var root := Vector3(0.60,1.08-0.021*i,side*0.17)
+				Kit._link(s,root,root+Vector3(-0.22,-0.14,side*0.087),0.065,0.001,fur)
+	if bear:
+		Kit._part(s,Vector3(0.37,0.99,0),Vector3(0.34,0.24,0.28),fur)
+	if pig:
+		for i in 24:
+			var p := Vector3(0.6-i*0.035,1.125-i*0.003,0)
+			Kit._link(s,p,p+Vector3(-0.13,0.10,0),0.043,0.002,fur.darkened(0.29))
+	_finish(s,rig)
+	# Overlapping tapered locks follow the shoulders as the animal breathes.
+	rig.add_child(guard_hairs)
+	guard_hairs.position = Vector3(0.36,0.75,0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = kind.hash()
+	s = _surface()
+	for i in 140:
+		var angle := rng.randf_range(-1.65,1.65)
+		var normal := Vector3(0,cos(angle),sin(angle))
+		var start := Vector3(rng.randf_range(-0.08,0.16),0,0)+normal*girth*0.88
+		var lock_size := rng.randf_range(0.10,0.22)*(0.62 if cat else 1.0)
+		var tip := start+normal*(girth*0.27+0.025)+Vector3(-lock_size,-0.045,0)
+		Kit.strand(s,start,tip+Vector3(lock_size*0.6,0.04,0),tip,rng.randf_range(0.008,0.021),fur.darkened(rng.randf_range(0,0.19)))
+	_finish(s,guard_hairs)
+	tail.position = Vector3(-0.77,0.86,0)
+	s = _surface()
+	if heavy:
+		Kit._part(s,Vector3(-0.145,0,0),Vector3(0.11,0.075,0.072),fur)
+	else:
+		var rings := []
+		for j in 17:
+			var t := j/16.0
+			var radius := 0.051 if cat else 0.061+0.061*sin(t*PI)
+			if j==16: radius = 0
+			rings.append(Vector4(t*(1.25 if cat else 0.73),0.6*sin(t*2.1),radius,radius))
+		Kit.loft(s,Vector3.ZERO,Vector3.LEFT,rings,fur,12,2)
+		Kit._part(s,Vector3(-1.21 if cat else -0.71,-0.535,0),Vector3(0.078,0.064,0.054),dark)
+	_finish(s,tail)
+	rig.add_child(head)
+	head.position = Vector3(0.52,0.84,0)
+	s = _surface()
+	var skull := Vector3(0.52,-0.06 if pig else 0.18,0)
+	var muzzle := skull+Vector3(0.23 if cat else 0.33,-0.09,0)
+	Kit._link(s,Vector3(-0.1,0,0),skull,girth,0.18,fur)
+	Kit._part(s,skull,Vector3(0.255,0.237,0.219),fur,9)
+	Kit._link(s,skull,muzzle,0.178,0.092,fur.lightened(0.18))
+	Kit._part(s,muzzle,Vector3(0.055,0.081 if pig else 0.046,0.09),dark)
+	jaw.position = skull+Vector3(0.05,-0.142,0)
+	var chin := _surface()
+	var length := 0.16 if cat else 0.25
+	Kit._link(chin,Vector3.ZERO,Vector3(length,-0.046,0),0.096,0.054,fur.lightened(0.16))
+	Kit._part(chin,Vector3(length*0.66,0.009,0),Vector3(length*0.52,0.028,0.065),Color("532e31"))
+	for side in [-1,1]:
+		var ear := Node3D.new()
+		head.add_child(ear)
+		ears.append(ear)
+		ear.position = skull+Vector3(-0.067,0.16,side*0.14)
+		var shell := _surface()
+		if bear or cat:
+			Kit._part(shell,Vector3.ZERO,Vector3(0.06,0.108,0.077),fur.darkened(0.24))
+			Kit._part(shell,Vector3(0.036,0.015,0),Vector3(0.031,0.076,0.05),Color("633c36"))
+		else:
+			Kit.ear(shell,Vector3.ZERO,Vector3(-0.08,0.21,0.053*side),fur)
+		_finish(shell,ear)
+		var eye := Node3D.new()
+		eyes.append(eye)
+		head.add_child(eye)
+		eye.position = skull+Vector3(0.178,0.041,side*0.148)
+		var iris := _surface()
+		Kit._part(iris,Vector3.ZERO,Vector3(0.036,0.029,0.036),dark)
+		Kit._part(iris,Vector3(0.024,0,side*0.017),Vector3.ONE*0.019,Color("cf9743"))
+		Kit._part(iris,Vector3(0.034,0,side*0.024),Vector3.ONE*0.012,Color("100e0b"))
+		Kit._part(iris,Vector3(0.041,0.008,side*0.028),Vector3.ONE*0.005,Color.WHITE,4)
+		_finish(iris,eye)
+		Kit._part(s,eye.position+Vector3(-0.022,0.035,0),Vector3(0.069,0.023,0.032),fur.darkened(0.15))
+		Kit._part(s,muzzle+Vector3(0.049,0,side*0.034),Vector3(0.009,0.017,0.014),Color("080605"),4)
+		if not pig:
+			Kit._link(chin,Vector3(length,-0.04,side*0.045),Vector3(length+0.01,0.04,side*0.055),0.015,0.001,cream)
+			for k in 5:
+				var start := muzzle+Vector3(-0.06,-0.042+k*0.009,side*0.103)
+				Kit.strand(s,start,start+Vector3(0.03,0.02,side*0.08),start+Vector3(-0.09+k*0.029,-0.06+k*0.017,side*0.19),0.002,cream)
+		if pig:
+			var tusk := muzzle+Vector3(-0.09,-0.06,0.09*side)
+			Kit._link(s,tusk,tusk+Vector3(0.07,0.157,0.064*side),0.04,0.002,cream)
+		else:
+			Kit._part(s,muzzle+Vector3(-0.067,-0.049,0.054*side),Vector3(0.094,0.065,0.069),cream.darkened(0.45 if bear else 0.12))
+		for end in [-1,1]:
+			var leg := Node3D.new()
+			rig.add_child(leg)
+			legs.append(leg)
+			leg.position = Vector3(end*0.53,0.79,side*girth*0.65)
+			var limb := _surface()
+			var radius := girth*0.52
+			Kit._part(limb,Vector3(0,-0.105,0),Vector3(radius*1.34,0.29,radius),fur)
+			Kit._link(limb,Vector3.ZERO,Vector3.DOWN*0.4,radius,radius*0.67,fur)
+			_finish(limb,leg)
+			var shin := Node3D.new()
+			leg.add_child(shin)
+			shins.append(shin)
+			shin.position.y = -0.4
+			limb = _surface()
+			Kit._part(limb,Vector3.ZERO,Vector3.ONE*radius*0.69,fur)
+			Kit._link(limb,Vector3.ZERO,Vector3.DOWN*0.4,radius*0.68,radius*0.39,fur)
+			_finish(limb,shin)
+			var paw := Node3D.new()
+			shin.add_child(paw)
+			paws.append(paw)
+			paw.position.y = -0.4
+			limb = _surface()
+			var pad := dark if pig else fur.darkened(0.2)
+			Kit._part(limb,Vector3.ZERO,Vector3(0.091,0.065,0.075),pad)
+			var toes := 2 if pig else 4
+			for n in toes:
+				var z := (n-(toes-1)*0.5)*(0.063 if pig else 0.04)
+				Kit._part(limb,Vector3(0.079,-0.022,z),Vector3(0.064-absf(z)*0.28,0.043,0.034 if pig else 0.024),pad,4)
+			_finish(limb,paw)
+	_finish(chin,jaw)
+	_finish(s,head)

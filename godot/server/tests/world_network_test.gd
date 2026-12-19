@@ -79,7 +79,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	OS.set_environment("HTTP_MODULE_CATALOG", directory.path_join("catalog.json"))
 	var catalog := FileAccess.open(directory.path_join("catalog.json"), FileAccess.WRITE)
-	catalog.store_string(JSON.stringify(["res://modules/world-network/manifest.json", "res://modules/combat/manifest.json"]))
+	catalog.store_string(JSON.stringify(["res://modules/world-network/manifest.json", "res://modules/combat/manifest.json", "res://modules/combat/classes/manifest.json", "res://modules/combat/critical/manifest.json", "res://modules/combat/attack-speed/manifest.json", "res://modules/combat/progression/manifest.json"]))
 	catalog.close()
 	service = load("res://auth_http.gd").new()
 	service.path = directory
@@ -202,6 +202,10 @@ func test_world() -> void:
 
 	# Combat rides on the same connection and reads positions from world-network.
 	check(service.ctx.modules.host.is_enabled("combat"), "the combat module starts beside world-network")
+	var combat_parts := ["combat-classes", "combat-critical", "combat-attack-speed", "combat-progression"]
+	check(combat_parts.all(func(id: String) -> bool: return service.ctx.modules.host.is_enabled(id)), "the combat parts load from their folders and start")
+	var combat_parent: Object = service.ctx.modules.host.services.get_service("combat.core")
+	check(combat_parent != null and combat_parent.parts.size() == 4, "every part plugs into the combat parent")
 	a.send({"ch": "combat", "op": "join"})
 	check(until(func() -> bool: return a.last("combat", "ready").get("class") == "Mage", [a, b]), "combat ready carries the character's class")
 	check(until(func() -> bool: return int(a.last("combat", "snap").get("me", {}).get("max", 0)) == 150, [a, b]), "combat snapshots carry own life")
@@ -278,8 +282,11 @@ func test_world() -> void:
 	check(call_as(carol, "GET", "/v1/world/endpoint").code == 404, "the endpoint is gone while the module is off")
 	check(not realtime._channels.has("world"), "the channel is released")
 	check(service.ctx.modules.host.state_of("combat") == "blocked" and not realtime._channels.has("combat"), "combat stops while world-network is off")
+	check(combat_parts.all(func(id: String) -> bool: return service.ctx.modules.host.state_of(id) == "blocked"), "the combat parts stop with their parent")
 	service.ctx.modules.set_enabled("world-network", true)
 	check(service.ctx.modules.host.is_enabled("combat") and realtime._channels.has("combat"), "combat comes back with world-network")
+	combat_parent = service.ctx.modules.host.services.get_service("combat.core")
+	check(combat_parts.all(func(id: String) -> bool: return service.ctx.modules.host.is_enabled(id)) and combat_parent.parts.size() == 4, "the parts come back and plug in again")
 	c.send({"ch": "world", "op": "join", "character": "Cora"})
 	check(until(func() -> bool: return c.inbox.filter(func(m): return m.get("op") == "welcome").size() == 2, [c]), "after re-enabling, the same connection can join again")
 	c.close()

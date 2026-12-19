@@ -154,6 +154,10 @@ static func _add_key_action(action:StringName, key:Key):
 static func build_placeholder_model() -> Node3D:
 	var root := Node3D.new()
 	root.name = "Model"
+	# Optional visual providers can decorate this anchor without replacing physics.
+	root.add_to_group("actor_visuals")
+	root.set_meta("actor_kind", "player")
+	root.set_meta("actor_key", "local")
 	_add_capsule(root, Vector3(0, 0.45, 0), Color("#3d4f63"), 0.17, 0.9)
 	_add_capsule(root, Vector3(0, 1.17, 0), Color("#4e79a1"), 0.27, 0.86)
 	var head := SphereMesh.new()

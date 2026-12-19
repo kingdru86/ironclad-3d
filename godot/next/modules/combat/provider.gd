@@ -67,11 +67,16 @@ var _xp_label: Label
 var _border: Node3D
 
 
+var _events
+
 func module_enable(_manager) -> bool:
+	if _manager != null:
+		_events = _manager.event_bus
 	return true
 
 
 func module_disable(_manager) -> bool:
+	_events = null
 	_reset()
 	if _world != null:
 		_world.unlisten(CHANNEL)
@@ -179,12 +184,15 @@ func _apply_snapshot(message: Dictionary) -> void:
 		var where: Variant = _vector(row.get("p"))
 		if id < 1 or where == null:
 			continue
+		if monsters.has(id) and monsters[id].kind != str(row.get("k", "")):
+			_remove_monster(id)
 		if not monsters.has(id):
 			var avatar := MonsterAvatar.new(id, str(row.get("k", "")), str(row.get("n", "Monster")).substr(0, 32))
 			_app.world_root.add_child(avatar)
 			monsters[id] = avatar
 			avatar.set_selected(id == target_id)
 		monsters[id].set_target(where)
+		monsters[id].sync_motion(row, _vector(row.get("focus")), _vector(row.get("face")))
 		monsters[id].set_life(int(row.get("hp", 1)), int(row.get("max", 1)))
 		monsters[id].level = int(row.get("lvl", 1))
 		seen[id] = true
@@ -206,6 +214,9 @@ func _show_hit(message: Dictionary) -> void:
 		_float_text(where + Vector3(randf_range(-0.4, 0.4), 0, 0), str(int(message.get("amount", 0))) + ("!" if crit else ""), color, 34 if crit else 26, 2.2)
 	var source := str(message.get("src", ""))
 	var target := str(message.get("dst", ""))
+	_visual_event(source, "Attack", where)
+	if not bool(message.get("dodged", false)) and int(message.get("amount", 0)) > 0:
+		_visual_event(target, "Hurt")
 	if target.begins_with("m") and monsters.has(int(target.substr(1))):
 		monsters[int(target.substr(1))].set_life(int(message.get("hp", 0)), int(message.get("max", 1)))
 	if mine:
@@ -311,7 +322,15 @@ func _remove_monster(id: int) -> void:
 		attacking = false
 
 
+func _visual_event(who: String, action: String, focus: Variant = null) -> void:
+	if _events == null or _world == null:
+		return
+	var key := "local" if who == "p%d" % _world.my_id() else who
+	_events.publish("actor.action", {"key": key, "action": action, "focus": focus})
+
+
 func _set_dead(value: bool) -> void:
+	_visual_event("local", "Down" if value else "Idle")
 	dead = value
 	attacking = false
 	_dead_for = 0.0
@@ -481,6 +500,7 @@ func _reset() -> void:
 	attacking = false
 	_session = -1
 	if dead and _app != null:
+		_visual_event("local", "Idle")
 		_app.movement_enabled = true
 	dead = false
 	if is_instance_valid(_ui):

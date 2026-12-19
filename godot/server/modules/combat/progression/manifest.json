@@ -1,0 +1,30 @@
+{
+  "manifest_version": 2,
+  "id": "combat-progression",
+  "name": "Combat: Progression",
+  "version": "1.0.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "combat": "^0.2.0"
+  },
+  "uses": ["combat.core", "world.players"],
+  "entrypoint": "res://modules/combat/progression/server.gd",
+  "config": {
+    "defaults": {
+      "xp_base": 100.0,
+      "xp_exponent": 1.5,
+      "kill_xp_share": 0.25,
+      "save_seconds": 20.0
+    },
+    "schema": {
+      "xp_base": "float",
+      "xp_exponent": "float",
+      "kill_xp_share": "float",
+      "save_seconds": "float"
+    }
+  },
+  "migration_namespace": "combat-progression"
+}

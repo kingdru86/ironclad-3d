@@ -1,0 +1,165 @@
+extends RefCounted
+
+const Geometry = preload("res://modules/foundry-west/geometry.gd")
+const Surface = Geometry.Surface
+var grass := preload("res://modules/foundry-west/grass/nearby.gd").new()
+const Trees = preload("res://modules/foundry-west/trees.gd")
+var counts := [0, 0]
+var rng := RandomNumberGenerator.new()
+
+func plant(g: Geometry):
+	rng.seed = 3323
+	grass.name = "NearGrass"
+	g.root.add_child(grass)
+	for rect in g.footprints:
+		grass.excluded.append(rect.grow(0.25))
+	grass.excluded.append(Rect2(-502.2, -18, 4.4, 36))
+	grass.excluded.append(Rect2(-515, -31, 6, 6))
+	for field in Geometry.FIELDS:
+		for bank in [-1, 1]:
+			grass.excluded.append(Rect2(field - 45, bank * 85 - 65, 90, 130))
+	# Lawns along the avenue and between the blocks. Leave the cross streets clear.
+	for side in [-1, 1]:
+		for bank in [-1, 1]:
+			for row in 3:
+				var center := Vector3(side * 8.0, 0, bank * (28 + 60 * row))
+				_meadow(g, center, Vector2(5.6, 38))
+				for offset in [-15, -2, 13]:
+					_tree(g, center + Vector3(0, 0, offset), false)
+			for x in [43, 92, 140]:
+				_meadow(g, Vector3(side * x, 0, bank * 95), Vector2(12, 166))
+				for j in 10:
+					_tree(g, Vector3(side * (x + rng.randf_range(-3, 3)), 0, bank * (18 + 16 * j)), false)
+		_meadow(g, Vector3(-500, 0, side * 12), Vector2(500, 13))
+		_meadow(g, Vector3(-500, 0, side * 86), Vector2(500, 135))
+		_hills(g, side)
+	_meadow(g,preload("res://modules/foundry-west/pasture.gd").CENTER,Vector2(16,12))
+	_pond(g)
+	preload("res://modules/foundry-west/flora.gd").new().populate(g,self)
+	# Leave sight lines through the four gates. Scatter extra trees in the
+	# green belt, road margins and two woodland banks, away from plots.
+	for side in [-1, 1]:
+		_grove(g, side, 12, -186, 186, 211, 243, false)
+		_grove(g, side, 22, -744, -264, 10, 16, false)
+		_grove(g, side, 28, -744, -264, 156, 193, false)
+		_grove(g, side, 123, -744, -264, 157, 246, true)
+
+var occupied := {}
+const MIN_SPACE := 5.0
+
+func _grove(g: Geometry, side: int, count: int, left: float, right: float, near_z: float, far_z: float, evergreen: bool):
+	var remaining := count
+	for attempt in count * 40:
+		var x := rng.randf_range(left,right)
+		var z := rng.randf_range(near_z,far_z)
+		if absf(x) < 11 or (z < 20 and absf(x+500) < 24):
+			continue
+		var point := Vector2(x,side*z)
+		if shore_distance(point)<21 or not _available(point):
+			continue
+		var cell := Vector2i((point / MIN_SPACE).floor())
+		if not occupied.has(cell):
+			occupied[cell] = []
+		occupied[cell].append(point)
+		_tree(g,Vector3(x,_ground_y(x,side*z),side*z),evergreen)
+		remaining -= 1
+		if remaining == 0:
+			return
+	push_error("Tree placement short by %d" % remaining)
+
+func _available(point: Vector2) -> bool:
+	var cell := Vector2i((point / MIN_SPACE).floor())
+	for i in range(-1,2):
+		for j in range(-1,2):
+			for other in occupied.get(cell+Vector2i(i,j),[]):
+				if point.distance_squared_to(other) < MIN_SPACE * MIN_SPACE:
+					return false
+	return true
+
+# Interpolate the actual five-metre triangles so roots meet the collision surface.
+func _ground_y(x: float,z: float) -> float:
+	if x > -250 or absf(z) < 150:
+		return 0.0
+	var a := floorf(x / 5) * 5
+	var side := signf(z)
+	z = absf(z)
+	var b := floorf(z / 5) * 5
+	var u := (x-a)/5
+	var v := (z-b)/5
+	var corner := _height(a+5,b*side) if u > v else _height(a,(b+5)*side)
+	return (1-maxf(u,v))*_height(a,b*side) + absf(u-v)*corner + minf(u,v)*_height(a+5,(b+5)*side)
+
+func _meadow(g: Geometry, center: Vector3, size: Vector2):
+	g.part(center - Vector3.UP * 0.032, Vector3(size.x, 0.1, size.y), Color.WHITE, "box", Surface.GRASS)
+	grass.lawns.append(Rect2(Vector2(center.x, center.z) - size / 2, size))
+
+func _tree(g: Geometry, p: Vector3, pine: bool):
+	var group := int(pine)
+	var index: int = counts[group]
+	counts[group] += 1
+	const BROADLEAVES := [0,1,2,5,6,7,8,9,10]
+	const CONIFERS := [3,4,11,12,13,14]
+	var pool := CONIFERS if pine else BROADLEAVES
+	var species: int = pool[index % pool.size()]
+	var variant := (floori(float(index) / pool.size()) + species*3) % Trees.FORMS.size()
+	Trees.plant(g, p, species, variant, rng.randf_range(0.88, 1.09), rng.randf_range(0, TAU))
+
+func _height(x: float, z: float) -> float:
+	var r := shore_distance(Vector2(x,z))
+	z = absf(z)
+	var original := smoothstep(155, 260, z) * smoothstep(-250, -320, x) * (22 + 10 * sin(x * 0.047) + 6 * cos(z * 0.081 + x * 0.015))
+
+	var basin := LEVEL-0.85+2.25*smoothstep(12.0,23.0,r)
+	return lerpf(basin,original,smoothstep(26,46,r))
+
+func _hills(g: Geometry, side: int):
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for x in range(-750, -250, 5):
+		for z in range(150, 250, 5):
+			for step in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+				var px: float = x + step.x * 5
+				var pz: float = z + step.y * 5
+				surface.set_color(Color("729147").srgb_to_linear())
+				surface.add_vertex(Vector3(px, _height(px, side * pz), side * pz))
+	surface.index()
+	surface.generate_normals(side < 0)
+	var hills := MeshInstance3D.new()
+	hills.mesh = surface.commit()
+	hills.material_override = g.turf
+	g.root.add_child(hills)
+	hills.create_trimesh_collision()
+	var shape: ConcavePolygonShape3D = hills.get_child(0).get_child(0).shape
+	shape.backface_collision = true
+
+const POND := Vector2(-415,-205)
+const LEVEL := 4.0
+
+func shore_distance(p: Vector2) -> float:
+	var v := p-POND
+	return (v*Vector2(0.78,1.0)).length()+1.6*sin(v.x*0.25)*cos(v.y*0.23)
+
+func _pond(g: Geometry):
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in 101:
+		for i in 121:
+			var p := POND+Vector2(i-60,j-50)*0.5
+			var d := LEVEL-_ground_y(p.x,p.y)
+			surface.set_uv(Vector2(d,0))
+			surface.set_normal(Vector3.UP)
+			surface.add_vertex(Vector3(p.x,LEVEL,p.y))
+			if i>0 and j>0:
+				var k := j*121+i
+				for index in [k-122,k-121,k,k-122,k,k-1]:
+					surface.add_index(index)
+	var water := MeshInstance3D.new()
+	water.name = "MillPond"
+	water.mesh = surface.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://modules/foundry-west/pond.gdshader")
+	mat.set_shader_parameter("noise_map",g.turf.get_shader_parameter("variation"))
+	water.material_override = mat
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.extra_cull_margin = 0.15
+	g.root.add_child(water)

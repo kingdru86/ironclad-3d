@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "combat",
   "name": "Combat",
-  "version": "0.1.0",
+  "version": "0.2.2",
   "core_api": {
     "min": 1,
     "max": 1
@@ -11,6 +11,7 @@
     "world-network": "^0.1.0"
   },
   "uses": ["core.realtime", "world.players"],
+  "provides": ["combat.core"],
   "entrypoint": "res://modules/combat/server.gd",
   "config": {
     "defaults": {
@@ -22,21 +23,30 @@
       "regen_per_second": 0.04,
       "interest_radius": 60.0,
       "snapshot_hz": 10.0,
-      "xp_base": 100.0,
-      "xp_exponent": 1.5,
-      "kill_xp_share": 0.25,
-      "save_seconds": 20.0,
+      "base_swing_seconds": 1.2,
       "monsters": {
         "scrap_raider": {"name": "Scrap Raider", "life": 140, "armor": 80, "resistance": 40, "damage": [8, 12],
           "type": "physical", "range": 2.2, "interval": 1.6, "crit": 0.05, "dodge": 0.05, "aggro": 6.0,
           "leash": 10.0, "speed": 4.5, "respawn": 12.0, "level": 1, "tier": "regular"},
+        "carrion": {"name": "Carrion", "life": 115, "armor": 45, "resistance": 30, "damage": [9, 13],
+          "type": "physical", "range": 1.6, "interval": 1.55, "crit": 0.05, "dodge": 0.08, "aggro": 7.0,
+          "leash": 10.0, "speed": 3.6, "respawn": 12.0, "level": 1, "tier": "regular"},
         "rust_hound": {"name": "Rust Hound", "life": 90, "armor": 40, "resistance": 30, "damage": [6, 9],
           "type": "physical", "range": 2.0, "interval": 1.0, "crit": 0.05, "dodge": 0.10, "aggro": 7.0,
-          "leash": 10.0, "speed": 6.0, "respawn": 10.0, "level": 1, "tier": "regular"}
+          "leash": 10.0, "speed": 6.0, "respawn": 10.0, "level": 1, "tier": "regular"},
+        "forge_warden": {"name": "Forge Warden", "life": 600, "armor": 200, "resistance": 100, "damage": [22, 30],
+          "type": "fire", "range": 2.8, "interval": 1.8, "crit": 0.05, "dodge": 0.02, "aggro": 9.0,
+          "leash": 14.0, "speed": 4.0, "respawn": 120.0, "level": 5, "tier": "boss"},
+        "null_reaper": {"name": "Null Reaper", "life": 900, "armor": 220, "resistance": 160, "damage": [28, 38],
+          "type": "shadow", "range": 2.6, "interval": 1.6, "crit": 0.08, "dodge": 0.05, "aggro": 10.0,
+          "leash": 16.0, "speed": 4.6, "respawn": 180.0, "level": 10, "tier": "uber"},
+        "storm_colossus": {"name": "Storm Colossus", "life": 1400, "armor": 300, "resistance": 220, "damage": [35, 48],
+          "type": "lightning", "range": 3.4, "interval": 2.2, "crit": 0.05, "dodge": 0.0, "aggro": 12.0,
+          "leash": 18.0, "speed": 3.6, "respawn": 300.0, "level": 15, "tier": "world"}
       },
       "spawns": [
         {"kind": "scrap_raider", "p": [9.0, 0.1, -10.0], "count": 2, "radius": 2.5},
-        {"kind": "rust_hound", "p": [-8.0, 0.1, -12.0], "count": 2, "radius": 1.5}
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-8.0, 0.1, -12.0], "count": 2, "radius": 1.5}
       ]
     },
     "schema": {
@@ -48,10 +58,7 @@
       "regen_per_second": "float",
       "interest_radius": "float",
       "snapshot_hz": "float",
-      "xp_base": "float",
-      "xp_exponent": "float",
-      "kill_xp_share": "float",
-      "save_seconds": "float",
+      "base_swing_seconds": "float",
       "monsters": "dictionary",
       "spawns": "array"
     }
