@@ -23,12 +23,14 @@ const Vitality := preload("res://modules/combat/vitality/server.gd")
 const Shields := preload("res://modules/combat/shields/server.gd")
 const Energy := preload("res://modules/combat/energy/server.gd")
 const Statuses := preload("res://modules/combat/statuses/server.gd")
+const Skills := preload("res://modules/combat/skills/server.gd")
 const ALL_PARTS := ["classes", "critical", "attack-speed", "progression"]
 ## Every part the harness can start. ALL_PARTS stays the original four, which the older tests fight with;
 ## the attribute, damage and defense parts are added per test because they change every number.
 const PART_SCRIPTS := {"classes": Classes, "critical": Critical, "attack-speed": AttackSpeed, "progression": Progression,
 	"attributes": Attributes, "damage": Damage, "defense": Defense, "vitality": Vitality, "shields": Shields,
-	"energy": Energy, "statuses": Statuses}
+	"energy": Energy, "statuses": Statuses,
+	"skills": Skills}
 
 var failures := 0
 ## The parts the last start_module call started, by folder name.
@@ -131,8 +133,9 @@ func _initialize() -> void:
 	test_life_parts()
 	test_energy()
 	test_statuses()
+	test_skills()
 	if failures == 0:
-		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, parts alone and missing")
+		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, skills, parts alone and missing")
 	quit(0 if failures == 0 else 1)
 
 
@@ -827,7 +830,7 @@ func test_stat_parts() -> void:
 	parts = {}
 	var parent_manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
 	var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modules/catalog.json"))
-	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses"]:
+	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses", "skills"]:
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/%s/manifest.json" % folder))
 		check(manifest["id"] == "combat-" + folder and manifest["requires"]["combat"] == "^" + str(parent_manifest["version"]), "%s requires this parent version" % folder)
 		check(catalog.has("res://modules/combat/%s/manifest.json" % folder), "%s is in the module catalog" % folder)
@@ -1083,5 +1086,160 @@ func test_statuses() -> void:
 	# Without the part nothing happens.
 	combat = start_module(world, realtime, config, ["classes"])
 	check(combat.mob_speed(combat.mobs[0]) == float(combat.mobs[0]["kind"]["speed"]), "without statuses monsters move at full speed")
+	combat.module_stop({})
+	parts = {}
+
+
+## A Mage (Intelligence 18, Willpower 14, Dexterity 10) with a bare, easy to hit raider.
+func skill_setup(with_parts: Array) -> Combat:
+	var world := FakeWorld.new()
+	var realtime := FakeRealtime.new()
+	var config := parts_config()
+	config["regen_per_second"] = 0.0
+	var combat := start_module(world, realtime, config, with_parts)
+	join(world, combat, 1, "Mage")
+	var raider: Dictionary = combat.mobs[0]
+	raider["kind"]["armor"] = 0.0
+	raider["kind"]["resistance"] = 0.0
+	raider["kind"]["dodge"] = 0.0
+	combat.fighters[1]["stats"]["damage"] = [100.0, 100.0]
+	return combat
+
+
+func skill_message(id: String, target: Variant = null) -> Dictionary:
+	return {"op": "skill", "id": id, "target": target}
+
+
+## The skills (Shock Burst, Repair Pulse, Phase Drive) and passives.
+func test_skills() -> void:
+	var combat := skill_setup(["classes", "attributes", "damage", "statuses", "energy", "skills"])
+	var fighter: Dictionary = combat.fighters[1]
+	var raider: Dictionary = combat.mobs[0]
+	var skills: Object = parts["skills"]
+	check(skills.combat_message(1, fighter, {"op": "attack"}, 0) == null, "messages that are not skills are not handled")
+	check(skills.combat_message(1, fighter, skill_message("nope"), 0) == "skill" and skills.combat_message(1, fighter, {"op": "skill"}, 0) == "skill", "an unknown skill is refused")
+
+	# Shock Burst: lightning for 100 x (0.65 + 18 x 0.006), shocks and exposes, spends Energy, then cools down.
+	check(skills.combat_message(1, fighter, skill_message("shock_burst"), 1000) == "target", "Shock Burst needs a target")
+	check(skills.combat_message(1, fighter, skill_message("shock_burst", 99), 1000) == "target", "and a monster that exists")
+	check(skills.combat_message(1, fighter, skill_message("shock_burst", raider["id"]), 1000) == "", "Shock Burst fires")
+	check(raider["hp"] == 140.0 - 76.0, "it hits for damage x 0.758")
+	check(raider["kind"]["shocked"] == 3.0 and raider["kind"]["vulnerable"] == 3.0, "it shocks and exposes the monster")
+	check(fighter["energy"] == 75.0, "it costs 25 Energy")
+	check(skills.combat_message(1, fighter, skill_message("shock_burst", raider["id"]), 5000) == "cooldown" and fighter["energy"] == 75.0, "it cools down for 12 seconds and costs nothing while refused")
+	check(fighter["skill_ready"]["shock_burst"] == 13000, "the cooldown ends 12 seconds on")
+	raider["kind"]["shocked"] = 0.0
+	raider["kind"]["vulnerable"] = 0.0
+	raider["hp"] = 140.0
+	check(skills.combat_message(1, fighter, skill_message("shock_burst", raider["id"]), 13000) == "" and raider["hp"] == 64.0, "after the cooldown it fires again")
+	raider["hp"] = 140.0
+	fighter["energy"] = 10.0
+	fighter["skill_ready"] = {}
+	check(skills.combat_message(1, fighter, skill_message("shock_burst", raider["id"]), 20000) == "energy" and fighter["energy"] == 10.0, "too little Energy refuses it")
+	fighter["energy"] = 100.0
+	fighter["stats"]["cost_reduction"] = 0.5
+	fighter["stats"]["cooldown_reduction"] = 0.25
+	raider["hp"] = 1000.0
+	check(skills.combat_message(1, fighter, skill_message("shock_burst", raider["id"]), 30000) == "" and fighter["energy"] == 87.5 and fighter["skill_ready"]["shock_burst"] == 39000, "cost reduction halves the cost and cooldown reduction takes a quarter off the time")
+	fighter["stats"].erase("cost_reduction")
+	fighter["stats"].erase("cooldown_reduction")
+	raider["hp"] = 10.0
+	fighter["skill_ready"] = {}
+	check(skills.combat_message(1, fighter, skill_message("shock_burst", raider["id"]), 50000) == "" and raider["dead_ms"] == 50000, "Shock Burst can kill")
+	raider["dead_ms"] = 0
+	raider["hp"] = 140.0
+	fighter["skill_ready"] = {}
+	var far := Vector3(0, 0.1, -20)
+	var home := Vector3(0, 0.1, -48)
+	combat.get("_world").places[1] = far
+	check(skills.combat_message(1, fighter, skill_message("shock_burst", raider["id"]), 60000) == "range", "out of weapon range it is refused")
+	combat.get("_world").places[1] = Vector3(0, 0.1, 0)
+	check(skills.combat_message(1, fighter, skill_message("shock_burst", raider["id"]), 60000) == "safe", "in the safe zone it is refused")
+	combat.get("_world").places[1] = home
+	fighter["dead_ms"] = 5
+	check(skills.combat_message(1, fighter, skill_message("repair_pulse"), 60000) == "dead", "a dead player cannot use skills")
+	fighter["dead_ms"] = 0
+
+	# Repair Pulse: heals max life x (0.12 + 0.0015 x Willpower) x healing and purges one harmful status.
+	var life: float = float(fighter["stats"]["life"])
+	var expected: float = life * (0.12 + 14.0 * 0.0015) * float(fighter["stats"]["heal"])
+	fighter["hp"] = 1.0
+	fighter["energy"] = 100.0
+	Statuses.apply(fighter["stats"], "burning", 4.0, 0.0)
+	Statuses.apply(fighter["stats"], "chilled", 3.0)
+	fighter["skill_ready"] = {}
+	check(skills.combat_message(1, fighter, skill_message("repair_pulse"), 70000) == "", "Repair Pulse fires")
+	check(is_equal_approx(float(fighter["hp"]), minf(life, 1.0 + expected)), "it heals a share of maximum life")
+	check(not fighter["stats"].has("burning") and fighter["stats"].has("chilled"), "it purges the status with most time left")
+	check(fighter["energy"] == 70.0 and fighter["skill_ready"]["repair_pulse"] == 82000, "it costs 30 Energy and cools down for 12 seconds")
+	fighter["hp"] = 1.0
+	fighter["skill_ready"] = {}
+	fighter["stats"]["corrupted"] = 3.0
+	skills.combat_message(1, fighter, skill_message("repair_pulse"), 90000)
+	check(is_equal_approx(float(fighter["hp"]), minf(life, 1.0 + expected * 0.65)), "corruption cuts the heal by 35%")
+	fighter["stats"].erase("corrupted")
+
+	# Phase Drive: purges control, adds dodge (0.2% a Dexterity point) and speed for 4 seconds.
+	fighter["skill_ready"] = {}
+	fighter["energy"] = 100.0
+	Statuses.apply(fighter["stats"], "staggered")
+	Statuses.apply(fighter["stats"], "chilled", 3.0)
+	var dodge_before: float = float(fighter["stats"]["dodge"])
+	check(skills.combat_message(1, fighter, skill_message("phase_drive"), 100000) == "", "Phase Drive fires")
+	check(not fighter["stats"].has("staggered") and not fighter["stats"].has("chilled"), "it purges control effects")
+	check(is_equal_approx(fighter["stats"]["dodge"], dodge_before + 0.02) and is_equal_approx(fighter["stats"]["speed_scale"], 1.25), "it adds dodge and speed")
+	check(fighter["energy"] == 80.0 and fighter["skill_ready"]["phase_drive"] == 110000, "it costs 20 Energy and cools down for 10 seconds")
+	skills.combat_tick(103999)
+	check(is_equal_approx(fighter["stats"]["dodge"], dodge_before + 0.02), "it lasts 4 seconds")
+	skills.combat_tick(104000)
+	check(is_equal_approx(fighter["stats"]["dodge"], dodge_before) and is_equal_approx(fighter["stats"]["speed_scale"], 1.0) and not fighter.has("phase"), "and then wears off")
+	fighter["skill_ready"] = {}
+	skills.combat_message(1, fighter, skill_message("phase_drive"), 120000)
+	fighter["skill_ready"] = {}
+	skills.combat_message(1, fighter, skill_message("phase_drive"), 122000)
+	check(is_equal_approx(fighter["stats"]["dodge"], dodge_before + 0.02), "using it again only refreshes it")
+	skills.combat_tick(125999)
+	check(fighter.has("phase"), "the refreshed time runs from the second use")
+	skills.combat_tick(126000)
+	check(is_equal_approx(fighter["stats"]["dodge"], dodge_before) and not fighter.has("phase"), "and the dodge is given back once")
+	fighter["attributes"]["dexterity"] = 500.0
+	fighter["energy"] = 100.0
+	fighter["skill_ready"] = {}
+	skills.combat_message(1, fighter, skill_message("phase_drive"), 130000)
+	check(is_equal_approx(fighter["stats"]["dodge"], dodge_before + 0.18), "the dodge bonus is capped at 18%")
+
+	# Passives.
+	check(skills.set_passives(1, []), "no passives is allowed")
+	var plain: Dictionary = fighter["stats"].duplicate(true)
+	check(skills.set_passives(1, ["assault_calibration", "reactive_armor", "evasion_matrix", "reactive_armor"]) and fighter["passives"].size() == 3, "passives are set once each")
+	var after: Dictionary = fighter["stats"]
+	check(is_equal_approx(after["damage"][0], plain["damage"][0] * 1.08) and is_equal_approx(after["damage"][1], plain["damage"][1] * 1.08), "Assault Calibration adds 8% damage")
+	check(is_equal_approx(after["armor"], plain["armor"] * 1.12) and is_equal_approx(after["damage_reduction"], 0.05), "Reactive Armor adds 12% armor and 5% damage reduction")
+	check(is_equal_approx(after["dodge"], plain["dodge"] + 0.06) and is_equal_approx(after["speed_scale"], 1.06), "Evasion Matrix adds 6% dodge and 6% speed")
+	check(not skills.set_passives(1, ["bogus"]) and fighter["passives"].size() == 3 and not skills.set_passives(99, []), "unknown passives and players are refused")
+	check(fighter["hp"] <= float(after["life"]), "a rebuild never leaves life above maximum")
+	combat.module_stop({})
+	parts = {}
+
+	# Through the parent: a skill message is routed, and a bad one is denied to the client.
+	combat = skill_setup(["classes", "skills"])
+	combat.realtime_message(1, "p1", skill_message("bogus"))
+	var denied: Array = combat.get("_realtime").ops(1, "denied")
+	check(denied.size() == 1 and denied[0]["msg"]["reason"] == "skill", "a refused skill is reported to the client")
+	combat.realtime_message(1, "p1", skill_message("repair_pulse"))
+	check(combat.get("_realtime").ops(1, "skill").size() == 1, "a skill that worked is reported to the client")
+	# Without energy skills are free; without statuses nothing is afflicted.
+	fighter = combat.fighters[1]
+	raider = combat.mobs[0]
+	fighter["skill_ready"] = {}
+	check(not fighter.has("energy") and parts["skills"].combat_message(1, fighter, skill_message("shock_burst", raider["id"]), 1000) == "", "without energy skills are free")
+	check(not raider["kind"].has("shocked") and not raider["kind"].has("vulnerable"), "without statuses nothing is afflicted")
+	var base_dodge: float = float(fighter["stats"]["dodge"])
+	check(parts["skills"].set_passives(1, ["evasion_matrix"]) and is_equal_approx(fighter["stats"]["dodge"], base_dodge + 0.06), "passives work alone")
+	combat.module_stop({})
+	parts = {}
+	combat = skill_setup(["classes"])
+	combat.realtime_message(1, "p1", skill_message("repair_pulse"))
+	check(combat.get("_realtime").ops(1, "denied").is_empty() and combat.get("_realtime").ops(1, "skill").is_empty(), "without the skills part a skill message is ignored")
 	combat.module_stop({})
 	parts = {}

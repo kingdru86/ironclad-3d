@@ -23,6 +23,7 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 | `combat-shields` | `shields/` | Barrier (soaks first, fades 10% of max life a second) and Fortify (soaks next, never above max life, cuts damage 10% while at least current life); `grant_barrier` and `grant_fortify` for skills and gear | all damage goes to life |
 | `combat-energy` | `energy/` | Energy, the resource: maximum 100 (`energy`), regeneration 20 a second (`regen`, plus Willpower) times (1 + `resource_generation`), each swing costs `energy_cost` (default 8) less `cost_reduction` (up to 50%, never under 1); too little Energy refuses the swing ("energy"); the Energy Cell restores 60 + 0.4 per Intelligence | swings are free |
 | `combat-statuses` | `statuses/` | the seven original statuses as timed rows on a player's stats or a monster's own copy of its kind: vulnerable 3s (+20% taken), burning 4s and poisoned 5s (damage over time, unmitigated, credited to the source), chilled 3s (monsters x0.75 speed), shocked 3s (damage dealt x0.85), corrupted 4s (-35% healing: heals are cut to 65%), staggered 1.25s (monsters stand still); `apply`, `purge`, `purge_control` | nothing is afflicted |
+| `combat-skills` | `skills/` | Shock Burst (12s, lightning, damage x (0.65 + 0.006 per Intelligence), shocks and exposes), Repair Pulse (12s, heals 12% + 0.15% per Willpower of max life, purges one status) and Phase Drive (10s; 4s of purged control, +0.2% dodge per Dexterity up to 18%, speed x1.25), sent as `{"op":"skill","id":...,"target":...}`; cooldown and cost reduction cap at 50%; passives Assault Calibration (+8% damage), Reactive Armor (armor x1.12, +5% reduction) and Evasion Matrix (+6% dodge, speed x1.06). Energy costs 25/30/20 are this port's own numbers | there are no skills or passives |
 
   Message shapes on the `combat` channel are the same with any part missing. Stat rows are
   plain numbers on a stat block, read by whichever part owns them: `crit_damage` (1.0 to 5.0,
@@ -72,5 +73,10 @@ Each northwest hound slot rolls alternate species carrion independently at start
 - `combat_speed_scale(kind) -> float` multiplies a monster's speed (every part).
 - `kill_mob(mob, now_ms)` and `kill_player(peer_id, now_ms)` finish a creature whose life ran out, so a
   part that takes life (damage over time) goes through the same death path as a swing.
+- `combat_message(peer_id, fighter, message, now_ms)` lets a part handle client messages the parent does not
+  know (null if not its message, "" if handled, otherwise the reason it is denied).
+- `combat_healing_scale(fighter)` scales life a player is healed (corrupted), and `heal_player` gives it.
+- `aim(peer_id, target)` and `strike(peer_id, mob, attacker, now_ms)` are the target checks and the hit
+  that `attack` is made of, so a skill can hit with its own damage through the same rules.
 - Every monster now has its own copy of its kind, so a status or shield on one monster is not on its
   siblings. Settings are unchanged.

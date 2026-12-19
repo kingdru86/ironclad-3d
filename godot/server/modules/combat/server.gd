@@ -32,6 +32,8 @@ extends RefCounted
 ##   combat_class(requested: String) -> Dictionary        {"id", "stats"} or {} (first part wins)
 ##   combat_mitigation(defender, type, attacker_level) -> float   share of damage blocked (first part wins)
 ##   combat_stats(stats, fighter)                         adds to a player's finished stat block (every part)
+##   combat_message(peer_id, fighter, message, now_ms) -> Variant   null if the message is not this part's, "" if handled, else the reason it is denied
+##   combat_healing_scale(fighter) -> float             multiplies life a player is healed (every part)
 ##   combat_speed_scale(kind) -> float                    multiplies a monster's speed (every part)
 ##   combat_before_attack(peer_id, fighter) -> String     "" to allow the swing, else the reason it is refused; runs once the swing is otherwise allowed (first refusal wins)
 ##   combat_player_hit(peer_id, fighter, outcome, dealt)  after a player's swing landed on a monster (every part)
@@ -94,7 +96,7 @@ const FALLBACK_FIGHTER := {"life": 260, "armor": 220, "resistance": 60, "damage"
 	"hits": 1, "range": 2.5, "interval": 1.2, "crit": 0.05, "dodge": 0.03}
 ## Every hook a part may implement. `_hooks` keeps, per hook, the parts that have it, in the
 ## order they were added, so the simulation step allocates nothing to find them.
-const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_swing_seconds", "combat_swing_grace_ms",
+const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_message", "combat_healing_scale", "combat_swing_seconds", "combat_swing_grace_ms",
 	"combat_fighter_joining", "combat_ready_fields", "combat_fighter_leaving", "combat_monster_killed",
 	"combat_tick", "combat_parent_stopping"]
 
@@ -357,6 +359,14 @@ func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
 				_realtime.send(peer_id, CHANNEL, {"op": "denied", "reason": reason})
 		"respawn":
 			respawn(peer_id, Time.get_ticks_msec())
+		_:
+			for part: Object in _hooks["combat_message"]:
+				var verdict: Variant = part.call("combat_message", peer_id, fighter, message, Time.get_ticks_msec())
+				if verdict == null:
+					continue
+				if not str(verdict).is_empty():
+					_realtime.send(peer_id, CHANNEL, {"op": "denied", "reason": str(verdict)})
+				return
 
 
 func realtime_leave(peer_id: int, _user: String) -> void:
@@ -383,6 +393,25 @@ func realtime_tick(delta: float) -> void:
 ## One player attack at server time `now_ms`. Returns "" when it was carried out, or why not.
 func attack(peer_id: int, target: Variant, now_ms: int) -> String:
 	var fighter: Dictionary = fighters.get(peer_id, {})
+	var aimed: Variant = aim(peer_id, target)
+	if aimed is String:
+		return aimed
+	var mob: Dictionary = aimed
+	if now_ms < int(fighter["swing_ms"]) - swing_grace_ms():
+		return "cooldown"
+	for part: Object in _hooks["combat_before_attack"]:
+		var refused := str(part.call("combat_before_attack", peer_id, fighter))
+		if not refused.is_empty():
+			return refused
+	fighter["swing_ms"] = now_ms + int(swing_seconds(fighter) * 1000.0)
+	strike(peer_id, mob, fighter["stats"], now_ms)
+	return ""
+
+
+## Checks that `peer_id` may hit `target` (a monster id) right now with a weapon of its own range.
+## Returns the monster, or the reason it cannot: "dead", "target", "safe" or "range".
+func aim(peer_id: int, target: Variant) -> Variant:
+	var fighter: Dictionary = fighters.get(peer_id, {})
 	if fighter.is_empty() or fighter["dead_ms"] != 0:
 		return "dead"
 	if typeof(target) not in [TYPE_INT, TYPE_FLOAT]:
@@ -397,14 +426,15 @@ func attack(peer_id: int, target: Variant, now_ms: int) -> String:
 		return "safe"
 	if _flat(here, mob["p"]) > float(fighter["stats"]["range"]) + range_slack_m:
 		return "range"
-	if now_ms < int(fighter["swing_ms"]) - swing_grace_ms():
-		return "cooldown"
-	for part: Object in _hooks["combat_before_attack"]:
-		var refused := str(part.call("combat_before_attack", peer_id, fighter))
-		if not refused.is_empty():
-			return refused
-	fighter["swing_ms"] = now_ms + int(swing_seconds(fighter) * 1000.0)
-	var outcome: Dictionary = Rules.resolve(fighter["stats"], mob["kind"], rng, _hooks["combat_modify_hit"], mitigator())
+	return mob
+
+
+## One hit of `attacker` (a stat block: the player's own, or a skill's) from `peer_id` on `mob`: rolls
+## it, takes the life, tells the parts and clients, and finishes the monster if it died. Returns the
+## outcome ({"amount", "hits"}). Callers have already checked range, cooldown and cost.
+func strike(peer_id: int, mob: Dictionary, attacker: Dictionary, now_ms: int) -> Dictionary:
+	var fighter: Dictionary = fighters[peer_id]
+	var outcome: Dictionary = Rules.resolve(attacker, mob["kind"], rng, _hooks["combat_modify_hit"], mitigator())
 	var dealt := minf(float(outcome["amount"]), float(mob["hp"]))
 	mob["hp"] = maxf(float(mob["hp"]) - outcome["amount"], 0.0)
 	for part: Object in _hooks["combat_player_hit"]:
@@ -415,7 +445,20 @@ func attack(peer_id: int, target: Variant, now_ms: int) -> String:
 		mob["target"] = peer_id
 	_announce_hit("p%d" % peer_id, "m%d" % mob["id"], outcome, mob["hp"], mob["kind"]["life"], mob["p"])
 	kill_mob(mob, now_ms)
-	return ""
+	return outcome
+
+
+## Gives `amount` of life to a living player after the parts' healing scales (corruption), never
+## above maximum life. Returns the life actually restored.
+func heal_player(peer_id: int, amount: float) -> float:
+	var fighter: Dictionary = fighters.get(peer_id, {})
+	if fighter.is_empty() or fighter["dead_ms"] != 0 or not is_finite(amount) or amount <= 0.0:
+		return 0.0
+	for part: Object in _hooks["combat_healing_scale"]:
+		amount *= clampf(float(part.call("combat_healing_scale", fighter)), 0.0, 10.0)
+	var before := float(fighter["hp"])
+	fighter["hp"] = minf(float(fighter["stats"]["life"]), before + amount)
+	return float(fighter["hp"]) - before
 
 
 ## Marks a monster whose life has run out as dead, tells nearby clients and the parts. Does nothing

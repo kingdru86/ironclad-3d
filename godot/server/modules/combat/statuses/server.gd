@@ -7,7 +7,7 @@ extends RefCounted
 ##   chilled     movement x0.75
 ##   shocked     damage dealt x0.85
 ##   poisoned    poison damage over time            (damage per second given when applied)
-##   corrupted   -35% healing: heals you get are cut to 65% (combat-vitality reads the row)
+##   corrupted   -35% healing: heals you get are cut to 65% (every heal goes through the parent's heal_player)
 ##   staggered   cannot move
 ## Applying a status again keeps the longer time left (and, for damage over time, the stronger damage). Damage over time ignores
 ## armor and resistance, is soaked by shields on players, and a monster it kills is credited to the
@@ -25,6 +25,7 @@ const DAMAGE_OVER_TIME := {"burning": "fire", "poisoned": "poison"}
 const CONTROL := ["chilled", "staggered"]
 const SHOCKED_DAMAGE: float = 0.85
 const CHILLED_SPEED: float = 0.75
+const CORRUPTED_HEALING: float = 0.65
 const MAX_SECONDS: float = 60.0
 const MAX_DOT: float = 100000.0
 
@@ -117,6 +118,11 @@ func afflict_mob(mob_id: int, status: String, seconds: float = 0.0, dot: float =
 func combat_modify_hit(attacker: Dictionary, _defender: Dictionary, hit: Dictionary, _rng: RandomNumberGenerator) -> void:
 	if float(attacker.get("shocked", 0.0)) > 0.0:
 		hit["amount"] = float(hit["amount"]) * SHOCKED_DAMAGE
+
+
+## Hook for the parent: a corrupted player is healed for less.
+func combat_healing_scale(fighter: Dictionary) -> float:
+	return CORRUPTED_HEALING if float(fighter["stats"].get("corrupted", 0.0)) > 0.0 else 1.0
 
 
 ## Hook for the parent: staggered monsters stand still and chilled ones are slower.
