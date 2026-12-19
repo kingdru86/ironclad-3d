@@ -88,7 +88,7 @@ func combat_mob_absorb(mob: Dictionary, amount: float) -> float:
 
 
 ## Hook for the parent: a tier that hurts with a status sometimes passes it on.
-func combat_monster_hit(mob: Dictionary, peer_id: int, outcome: Dictionary) -> void:
+func combat_monster_hit(mob: Dictionary, peer_id: int, outcome: Dictionary, _now_ms: int) -> void:
 	var status: String = _status_of(mob)
 	if status.is_empty() or int(outcome["amount"]) <= 0 or _core.get("rng").randf() >= STATUS_CHANCE:
 		return

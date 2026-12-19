@@ -25,13 +25,14 @@ const Energy := preload("res://modules/combat/energy/server.gd")
 const Statuses := preload("res://modules/combat/statuses/server.gd")
 const Skills := preload("res://modules/combat/skills/server.gd")
 const Tiers := preload("res://modules/combat/tiers/server.gd")
+const Thorns := preload("res://modules/combat/thorns/server.gd")
 const ALL_PARTS := ["classes", "critical", "attack-speed", "progression"]
 ## Every part the harness can start. ALL_PARTS stays the original four, which the older tests fight with;
 ## the attribute, damage and defense parts are added per test because they change every number.
 const PART_SCRIPTS := {"classes": Classes, "critical": Critical, "attack-speed": AttackSpeed, "progression": Progression,
 	"attributes": Attributes, "damage": Damage, "defense": Defense, "vitality": Vitality, "shields": Shields,
 	"energy": Energy, "statuses": Statuses,
-	"skills": Skills, "tiers": Tiers}
+	"skills": Skills, "tiers": Tiers, "thorns": Thorns}
 
 var failures := 0
 ## The parts the last start_module call started, by folder name.
@@ -136,8 +137,9 @@ func _initialize() -> void:
 	test_statuses()
 	test_skills()
 	test_tiers()
+	test_recovery_and_reflection()
 	if failures == 0:
-		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, skills, tiers, parts alone and missing")
+		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, skills, tiers, thorns, kill and kit recovery, elemental damage, parts alone and missing")
 	quit(0 if failures == 0 else 1)
 
 
@@ -832,7 +834,7 @@ func test_stat_parts() -> void:
 	parts = {}
 	var parent_manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
 	var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modules/catalog.json"))
-	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses", "skills", "tiers"]:
+	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses", "skills", "tiers", "thorns"]:
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/%s/manifest.json" % folder))
 		check(manifest["id"] == "combat-" + folder and manifest["requires"]["combat"] == "^" + str(parent_manifest["version"]), "%s requires this parent version" % folder)
 		check(catalog.has("res://modules/combat/%s/manifest.json" % folder), "%s is in the module catalog" % folder)
@@ -1363,13 +1365,13 @@ func test_tiers() -> void:
 		fighter = combat.fighters[1]
 		var passed := 0
 		for _i in 200:
-			parts["tiers"].combat_monster_hit(strong, 1, {"amount": 10})
+			parts["tiers"].combat_monster_hit(strong, 1, {"amount": 10}, 1000)
 			if fighter["stats"].has(pair[1]):
 				passed += 1
 				Statuses.clear(fighter["stats"], pair[1])
 		check(passed > 35 and passed < 85, "%s hits pass on %s about 30%% of the time (got %d/200)" % [pair[0], pair[1], passed])
 		for _i in 50:
-			parts["tiers"].combat_monster_hit(strong, 1, {"amount": 0})
+			parts["tiers"].combat_monster_hit(strong, 1, {"amount": 0}, 1000)
 		check(not fighter["stats"].has(pair[1]), "a hit that did nothing passes nothing")
 		combat.module_stop({})
 		parts = {}
@@ -1392,5 +1394,86 @@ func test_tiers() -> void:
 	combat.mobs[0]["hp"] = 160.0
 	parts["tiers"].combat_tick(1000)
 	check(fighter["hp"] == 10000.0 - 14.0 and not fighter["stats"].has("burning"), "without statuses the nova hurts but burns nothing")
+	combat.module_stop({})
+	parts = {}
+
+
+## Thorns, life on kill, the Repair Kit and flat elemental damage.
+func test_recovery_and_reflection() -> void:
+	# Flat elemental damage: each element mitigated as its own type, times its power.
+	var elemental := Damage.new()
+	var striker := {"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1, "fire_damage": 50.0, "power": {"fire": 1.0}}
+	check(one_hit(striker, {}, [elemental]) == 200, "flat fire damage is added to the hit (50 doubled by fire power)")
+	check(one_hit(striker, {"resistance": 600.0}, [elemental]) == 150, "and mitigated by resistance, not armor (50 x 0.504 x 2)")
+	striker["fire_damage"] = 0.0
+	striker["cold_damage"] = 40.0
+	check(one_hit(striker, {"armor": 600.0}, [elemental]) == 90, "armor guards the physical part (100 to 50), not the cold (40)")
+	striker["cold_damage"] = 1e9
+	check(one_hit(striker, {}, [elemental]) == 100100, "elemental damage is capped at 100000")
+	var combat := skill_setup(["classes", "damage", "defense"])
+	var defender := {"resistance": 600.0}
+	striker = {"damage": [100.0, 100.0], "type": "physical", "hits": 1, "level": 1, "fire_damage": 50.0}
+	check(one_hit(striker, defender, [parts["damage"]], 3, parts["defense"]) == int(round(100.0 + 50.0 * (1.0 - 600.0 / 1105.0))), "with the defense part elemental damage uses its resistance formula")
+	combat.module_stop({})
+	parts = {}
+
+	# Thorns reflect, reduced by the monster's physical protection, and credit the player.
+	combat = tier_setup("regular", ["classes", "thorns"])
+	var mob: Dictionary = combat.mobs[0]
+	var fighter: Dictionary = combat.fighters[1]
+	fighter["stats"]["thorns"] = 30.0
+	combat.hit_player(mob, 1, mob["kind"], 1000)
+	check(is_equal_approx(mob["hp"], 70.0) and is_equal_approx(mob["hurt_by"][1], 30.0) and mob["last_hit_by"] == 1, "a monster that hits a thorny player takes 30 back, credited to them")
+	mob["kind"]["armor"] = 600.0
+	mob["hp"] = 100.0
+	combat.hit_player(mob, 1, mob["kind"], 2000)
+	check(is_equal_approx(mob["hp"], 100.0 - 30.0 * (1.0 - 600.0 / 1210.0)), "the monster's armor reduces what is reflected")
+	parts["thorns"].combat_monster_hit(mob, 1, {"hits": [{"dodged": true}]}, 3000)
+	check(is_equal_approx(mob["hp"], 100.0 - 30.0 * (1.0 - 600.0 / 1210.0)), "a dodged hit reflects nothing")
+	mob["kind"]["armor"] = 0.0
+	mob["hp"] = 10.0
+	combat.hit_player(mob, 1, mob["kind"], 4000)
+	check(mob["dead_ms"] == 4000 and mob["hp"] == 0.0, "thorns can kill a monster")
+	mob["dead_ms"] = 0
+	mob["hp"] = 100.0
+	fighter["hp"] = 5.0
+	combat.hit_player(mob, 1, mob["kind"], 5000)
+	check(fighter["dead_ms"] == 5000 and mob["hp"] == 100.0, "a hit that kills the player reflects nothing")
+	fighter["dead_ms"] = 0
+	fighter["hp"] = 10000.0
+	fighter["stats"]["thorns"] = 0.0
+	combat.hit_player(mob, 1, mob["kind"], 6000)
+	check(mob["hp"] == 100.0, "no thorns, no reflection")
+	combat.module_stop({})
+	parts = {}
+	combat = tier_setup("regular", ["classes"])
+	combat.fighters[1]["stats"]["thorns"] = 30.0
+	combat.hit_player(combat.mobs[0], 1, combat.mobs[0]["kind"], 1000)
+	check(combat.mobs[0]["hp"] == 100.0, "without the thorns part being hit hurts nobody back")
+	combat.module_stop({})
+	parts = {}
+
+	# Life on kill goes to the player who last hurt the monster; the Repair Kit heals 35% of maximum life.
+	combat = tier_setup("regular", ["classes", "vitality"])
+	mob = combat.mobs[0]
+	fighter = combat.fighters[1]
+	fighter["stats"]["life_on_kill"] = 20.0
+	fighter["stats"]["heal"] = 1.5
+	fighter["hp"] = 100.0
+	var blow := {"damage": [1000.0, 1000.0], "type": "physical", "hits": 1, "level": 1}
+	combat.strike(1, mob, blow, 1000)
+	check(mob["dead_ms"] == 1000 and mob["last_hit_by"] == 1 and is_equal_approx(fighter["hp"], 130.0), "killing a monster heals life on kill times healing")
+	mob["dead_ms"] = 0
+	mob["hp"] = 0.0
+	mob["last_hit_by"] = -1
+	fighter["hp"] = 100.0
+	combat.kill_mob(mob, 2000)
+	check(fighter["hp"] == 100.0, "a monster nobody hurt heals nobody")
+	fighter["hp"] = 100.0
+	check(is_equal_approx(parts["vitality"].use_repair_kit(1), 5250.0) and is_equal_approx(fighter["hp"], 5350.0), "a Repair Kit restores 35% of maximum life times healing")
+	fighter["hp"] = 9000.0
+	check(is_equal_approx(parts["vitality"].use_repair_kit(1), 1000.0) and fighter["hp"] == 10000.0, "it never overfills")
+	fighter["dead_ms"] = 3000
+	check(parts["vitality"].use_repair_kit(1) == 0.0 and parts["vitality"].use_repair_kit(99) == 0.0, "a dead or unknown player gets nothing")
 	combat.module_stop({})
 	parts = {}

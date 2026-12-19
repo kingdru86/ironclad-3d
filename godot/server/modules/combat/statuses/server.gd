@@ -158,6 +158,7 @@ func combat_tick(now_ms: int) -> void:
 			var credited: int = int(mob["kind"].get("status_last_source", -1))
 			mob["hp"] = maxf(float(mob["hp"]) - hurt, 0.0)
 			if credited != -1:
+				mob["last_hit_by"] = credited
 				mob["hurt_by"][credited] = float(mob["hurt_by"].get(credited, 0.0)) + hurt
 			_core.call("kill_mob", mob, now_ms)
 

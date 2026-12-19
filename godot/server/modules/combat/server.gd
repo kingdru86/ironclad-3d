@@ -38,7 +38,7 @@ extends RefCounted
 ##   combat_healing_scale(fighter) -> float             multiplies life a player is healed (every part)
 ##   combat_mob_spawned(mob)                              a monster was (re)spawned: its kind is its own copy, so a part may change it (every part)
 ##   combat_mob_absorb(mob, amount) -> float             what is left of damage to a monster after shields (chained)
-##   combat_monster_hit(mob, peer_id, outcome)           after a monster's hit on a player (every part)
+##   combat_monster_hit(mob, peer_id, outcome, now_ms)           after a monster's hit on a player (every part)
 ##   combat_speed_scale(kind) -> float                    multiplies a monster's speed (every part)
 ##   combat_before_attack(peer_id, fighter) -> String     "" to allow the swing, else the reason it is refused; runs once the swing is otherwise allowed (first refusal wins)
 ##   combat_player_hit(peer_id, fighter, outcome, dealt)  after a player's swing landed on a monster (every part)
@@ -311,7 +311,7 @@ func place_monsters(kinds: Variant, spawns: Variant) -> String:
 			var pool := {str(group["kind"]): checked[str(group["kind"])], alternate: checked[alternate]}
 			var kind: Dictionary = checked[str(group["kind"])]
 			mobs.append({"id": mobs.size() + 1, "k": str(group["kind"]), "kind": kind, "home": home, "p": home,
-				"hp": float(kind["life"]), "target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false, "hurt_by": {},
+				"hp": float(kind["life"]), "target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false, "hurt_by": {}, "last_hit_by": -1,
 				"pool": pool, "base": str(group["kind"]), "alt": alternate, "chance": chance})
 			_roll_spawn(mobs.back())
 	return ""
@@ -326,6 +326,7 @@ func _roll_spawn(mob: Dictionary) -> void:
 	mob.motion = {}
 	mob.pace = 0.0
 	mob.leap_ready = 0
+	mob.last_hit_by = -1
 	for part: Object in _hooks["combat_mob_spawned"]:
 		part.call("combat_mob_spawned", mob)
 
@@ -449,6 +450,7 @@ func strike(peer_id: int, mob: Dictionary, attacker: Dictionary, now_ms: int) ->
 		part.call("combat_player_hit", peer_id, fighter, outcome, dealt)
 	if dealt > 0.0:
 		mob["hurt_by"][peer_id] = float(mob["hurt_by"].get(peer_id, 0.0)) + dealt
+	mob["last_hit_by"] = peer_id
 	if mob["target"] == -1 and not mob["returning"]:
 		mob["target"] = peer_id
 	_announce_hit("p%d" % peer_id, "m%d" % mob["id"], outcome, mob["hp"], mob["kind"]["life"], mob["p"])
@@ -476,7 +478,7 @@ func hit_player(mob: Dictionary, peer_id: int, attacker: Dictionary, now_ms: int
 	_announce_hit("m%d" % mob["id"], "p%d" % peer_id, outcome, prey["hp"], prey["stats"]["life"],
 		there if there != null else mob["p"])
 	for part: Object in _hooks["combat_monster_hit"]:
-		part.call("combat_monster_hit", mob, peer_id, outcome)
+		part.call("combat_monster_hit", mob, peer_id, outcome, now_ms)
 	kill_player(peer_id, now_ms)
 	return outcome
 
@@ -504,7 +506,8 @@ func heal_player(peer_id: int, amount: float) -> float:
 	return float(fighter["hp"]) - before
 
 
-## Marks a monster whose life has run out as dead, tells nearby clients and the parts. Does nothing
+## `mob["last_hit_by"]` is the peer id of the last player whose hit or effect hurt it (-1 for none), for
+## parts that reward the killer. Marks a monster whose life has run out as dead, tells nearby clients and the parts. Does nothing
 ## for a monster that still has life or is already dead. Call it after taking life from a monster.
 func kill_mob(mob: Dictionary, now_ms: int) -> void:
 	if float(mob["hp"]) > 0.0 or mob["dead_ms"] != 0:
