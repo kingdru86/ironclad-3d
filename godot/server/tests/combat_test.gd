@@ -21,11 +21,13 @@ const Damage := preload("res://modules/combat/damage/server.gd")
 const Defense := preload("res://modules/combat/defense/server.gd")
 const Vitality := preload("res://modules/combat/vitality/server.gd")
 const Shields := preload("res://modules/combat/shields/server.gd")
+const Energy := preload("res://modules/combat/energy/server.gd")
 const ALL_PARTS := ["classes", "critical", "attack-speed", "progression"]
 ## Every part the harness can start. ALL_PARTS stays the original four, which the older tests fight with;
 ## the attribute, damage and defense parts are added per test because they change every number.
 const PART_SCRIPTS := {"classes": Classes, "critical": Critical, "attack-speed": AttackSpeed, "progression": Progression,
-	"attributes": Attributes, "damage": Damage, "defense": Defense, "vitality": Vitality, "shields": Shields}
+	"attributes": Attributes, "damage": Damage, "defense": Defense, "vitality": Vitality, "shields": Shields,
+	"energy": Energy}
 
 var failures := 0
 ## The parts the last start_module call started, by folder name.
@@ -126,8 +128,9 @@ func _initialize() -> void:
 	test_parts()
 	test_stat_parts()
 	test_life_parts()
+	test_energy()
 	if failures == 0:
-		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, parts alone and missing")
+		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, parts alone and missing")
 	quit(0 if failures == 0 else 1)
 
 
@@ -822,7 +825,7 @@ func test_stat_parts() -> void:
 	parts = {}
 	var parent_manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
 	var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modules/catalog.json"))
-	for folder in ["attributes", "damage", "defense", "vitality", "shields"]:
+	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy"]:
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/%s/manifest.json" % folder))
 		check(manifest["id"] == "combat-" + folder and manifest["requires"]["combat"] == "^" + str(parent_manifest["version"]), "%s requires this parent version" % folder)
 		check(catalog.has("res://modules/combat/%s/manifest.json" % folder), "%s is in the module catalog" % folder)
@@ -936,5 +939,63 @@ func test_life_parts() -> void:
 	parts["shields"].module_stop({})
 	fighter["barrier"] = 50.0
 	check(combat.absorb_damage(fighter, 40.0) == 40.0, "without shields all damage goes to life")
+	combat.module_stop({})
+	parts = {}
+
+
+## Energy: costs, refusal, regeneration, the Cell, and the part switched off.
+func test_energy() -> void:
+	check(Energy.cost_of({}) == 8.0 and Energy.cost_of({"energy_cost": 22.0}) == 22.0, "a swing costs 8 Energy unless the weapon says otherwise")
+	check(Energy.cost_of({"energy_cost": 20.0, "cost_reduction": 0.25}) == 15.0, "cost reduction cuts the cost")
+	check(Energy.cost_of({"energy_cost": 20.0, "cost_reduction": 9.0}) == 10.0, "cost reduction is capped at 50%")
+	check(Energy.cost_of({"energy_cost": 1.0, "cost_reduction": 0.5}) == 1.0 and Energy.cost_of({"energy_cost": -5.0}) == 1.0, "a swing never costs less than 1")
+	check(Energy.max_of({}) == 100.0 and Energy.max_of({"energy": 150.0}) == 150.0 and Energy.max_of({"energy": -3.0}) == 1.0, "maximum Energy is 100 unless a stat says otherwise")
+
+	var world := FakeWorld.new()
+	var realtime := FakeRealtime.new()
+	var config := parts_config()
+	config["regen_per_second"] = 0.0
+	var combat := start_module(world, realtime, config, ["classes", "energy"])
+	join(world, combat, 1, "Warrior")
+	var fighter: Dictionary = combat.fighters[1]
+	var energy: Object = parts["energy"]
+	check(fighter["energy"] == 100.0 and realtime.ops(1, "ready")[0]["msg"]["energy"] == 100.0, "a new player starts with full Energy, and the client is told the maximum")
+	var raider: Dictionary = combat.mobs[0]
+	raider["hp"] = 1000000.0
+	check(combat.attack(1, raider["id"], 1000) == "" and fighter["energy"] == 92.0, "a swing spends 8 Energy")
+	check(combat.attack(1, raider["id"], 1100) == "cooldown" and fighter["energy"] == 92.0, "a swing refused for another reason costs nothing")
+	fighter["energy"] = 5.0
+	fighter["swing_ms"] = 0
+	check(combat.attack(1, raider["id"], 90000) == "energy" and fighter["energy"] == 5.0 and fighter["swing_ms"] == 0, "too little Energy refuses the swing and spends nothing")
+	# Regeneration: 20 a second, capped at the maximum, one second of time counted at most per tick.
+	energy.combat_tick(10000)
+	energy.combat_tick(10500)
+	check(is_equal_approx(fighter["energy"], 15.0), "Energy regenerates 20 a second (half a second adds 10)")
+	fighter["stats"]["regen"] = 40.0
+	fighter["stats"]["resource_generation"] = 0.5
+	energy.combat_tick(11000)
+	check(is_equal_approx(fighter["energy"], 45.0), "resource generation multiplies regeneration (40 x 1.5 x 0.5s)")
+	energy.combat_tick(60000)
+	check(is_equal_approx(fighter["energy"], 100.0), "regeneration stops at the maximum")
+	fighter["energy"] = 0.0
+	fighter["dead_ms"] = 1
+	energy.combat_tick(61000)
+	check(fighter["energy"] == 0.0 and not energy.use_energy_cell(1) and not energy.restore(1, 10.0), "a dead player neither regenerates nor drinks a Cell")
+	fighter["dead_ms"] = 0
+	# The Energy Cell: 60 plus 0.4 a point of Intelligence.
+	fighter["attributes"] = {"intelligence": 50.0}
+	check(energy.use_energy_cell(1) and is_equal_approx(fighter["energy"], 80.0), "an Energy Cell restores 60 plus 0.4 an Intelligence point")
+	check(energy.use_energy_cell(1) and fighter["energy"] == 100.0, "a Cell never overfills")
+	check(not energy.use_energy_cell(99) and not energy.restore(1, -5.0) and not energy.restore(1, NAN), "a Cell needs a known player; bad amounts do nothing")
+	# Switched off, swings are free.
+	parts["energy"].module_stop({})
+	fighter["swing_ms"] = 0
+	fighter["energy"] = 0.0
+	check(combat.attack(1, raider["id"], 200000) == "", "without the energy part swings are free")
+	combat.module_stop({})
+	# With attributes: Willpower raises regeneration, which this part uses.
+	combat = start_module(world, realtime, config, ["classes", "attributes", "energy"])
+	join(world, combat, 2, "Paladin")
+	check(is_equal_approx(combat.fighters[2]["stats"]["regen"], 20.0 + 18.0 * 0.2), "Willpower feeds Energy regeneration")
 	combat.module_stop({})
 	parts = {}

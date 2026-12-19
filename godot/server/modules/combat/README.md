@@ -21,6 +21,7 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 | `combat-defense` | `defense/` | the original layered defense: armor min(85%, armor/(armor+600+level x 10)) against every type, resistance min(70%, rating/(rating+500+level x 5)) per type, other reduction up to 75%, multiplied together; block (up to 50%, cuts a hit 35%); toughness | the parent's simple formula (armor for physical, resistance for the rest), no blocking |
 | `combat-vitality` | `vitality/` | `life_on_hit` and Lucky Repair (1.5% of max life per lucky hit), both times `heal`; `lifesteal` (up to 30% of damage dealt) | a hit heals nobody |
 | `combat-shields` | `shields/` | Barrier (soaks first, fades 10% of max life a second) and Fortify (soaks next, never above max life, cuts damage 10% while at least current life); `grant_barrier` and `grant_fortify` for skills and gear | all damage goes to life |
+| `combat-energy` | `energy/` | Energy, the resource: maximum 100 (`energy`), regeneration 20 a second (`regen`, plus Willpower) times (1 + `resource_generation`), each swing costs `energy_cost` (default 8) less `cost_reduction` (up to 50%, never under 1); too little Energy refuses the swing ("energy"); the Energy Cell restores 60 + 0.4 per Intelligence | swings are free |
 
   Message shapes on the `combat` channel are the same with any part missing. Stat rows are
   plain numbers on a stat block, read by whichever part owns them: `crit_damage` (1.0 to 5.0,

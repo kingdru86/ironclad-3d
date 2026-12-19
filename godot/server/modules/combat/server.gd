@@ -19,6 +19,8 @@ extends RefCounted
 ##     is just the roll, mitigation and any critical.
 ##   - combat-defense (defense/): the layered armor and resistance formula (replacing the parent's simple
 ##     one) and block. Without it armor guards physical hits and resistance the rest.
+##   - combat-energy (energy/): Energy, the resource every swing spends, and the Energy Cell. Without it
+##     swings are free.
 ##   - combat-vitality (vitality/): life on hit, Lucky Repair and lifesteal. Without it a hit heals nobody.
 ##   - combat-shields (shields/): Barrier and Fortify, which soak monster damage before life.
 ##     Without it all damage goes to life.
@@ -28,6 +30,7 @@ extends RefCounted
 ##   combat_class(requested: String) -> Dictionary        {"id", "stats"} or {} (first part wins)
 ##   combat_mitigation(defender, type, attacker_level) -> float   share of damage blocked (first part wins)
 ##   combat_stats(stats, fighter)                         adds to a player's finished stat block (every part)
+##   combat_before_attack(peer_id, fighter) -> String     "" to allow the swing, else the reason it is refused; runs once the swing is otherwise allowed (first refusal wins)
 ##   combat_player_hit(peer_id, fighter, outcome, dealt)  after a player's swing landed on a monster (every part)
 ##   combat_absorb(fighter, amount) -> float              damage left after a part soaks some (chained, every part)
 ##   combat_modify_hit(attacker, defender, hit, rng)      changes one landed hit (every part); `hit` holds
@@ -88,7 +91,7 @@ const FALLBACK_FIGHTER := {"life": 260, "armor": 220, "resistance": 60, "damage"
 	"hits": 1, "range": 2.5, "interval": 1.2, "crit": 0.05, "dodge": 0.03}
 ## Every hook a part may implement. `_hooks` keeps, per hook, the parts that have it, in the
 ## order they were added, so the simulation step allocates nothing to find them.
-const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_swing_seconds", "combat_swing_grace_ms",
+const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_swing_seconds", "combat_swing_grace_ms",
 	"combat_fighter_joining", "combat_ready_fields", "combat_fighter_leaving", "combat_monster_killed",
 	"combat_tick", "combat_parent_stopping"]
 
@@ -393,6 +396,10 @@ func attack(peer_id: int, target: Variant, now_ms: int) -> String:
 		return "range"
 	if now_ms < int(fighter["swing_ms"]) - swing_grace_ms():
 		return "cooldown"
+	for part: Object in _hooks["combat_before_attack"]:
+		var refused := str(part.call("combat_before_attack", peer_id, fighter))
+		if not refused.is_empty():
+			return refused
 	fighter["swing_ms"] = now_ms + int(swing_seconds(fighter) * 1000.0)
 	var outcome: Dictionary = Rules.resolve(fighter["stats"], mob["kind"], rng, _hooks["combat_modify_hit"], mitigator())
 	var dealt := minf(float(outcome["amount"]), float(mob["hp"]))
