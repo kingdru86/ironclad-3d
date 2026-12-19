@@ -39,6 +39,8 @@ extends RefCounted
 ##   combat_mob_spawned(mob)                              a monster was (re)spawned: its kind is its own copy, so a part may change it (every part)
 ##   combat_mob_absorb(mob, amount) -> float             what is left of damage to a monster after shields (chained)
 ##   combat_monster_hit(mob, peer_id, outcome, now_ms)           after a monster's hit on a player (every part)
+##   combat_snapshot_me(fighter) -> Dictionary           extra fields for the player's own part of the snapshot (every part)
+##   combat_snapshot_mob(mob) -> Dictionary              extra fields for each monster in the snapshot (every part)
 ##   combat_speed_scale(kind) -> float                    multiplies a monster's speed (every part)
 ##   combat_before_attack(peer_id, fighter) -> String     "" to allow the swing, else the reason it is refused; runs once the swing is otherwise allowed (first refusal wins)
 ##   combat_player_hit(peer_id, fighter, outcome, dealt)  after a player's swing landed on a monster (every part)
@@ -101,7 +103,7 @@ const FALLBACK_FIGHTER := {"life": 260, "armor": 220, "resistance": 60, "damage"
 	"hits": 1, "range": 2.5, "interval": 1.2, "crit": 0.05, "dodge": 0.03}
 ## Every hook a part may implement. `_hooks` keeps, per hook, the parts that have it, in the
 ## order they were added, so the simulation step allocates nothing to find them.
-const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_message", "combat_healing_scale", "combat_mob_spawned", "combat_mob_absorb", "combat_monster_hit", "combat_swing_seconds", "combat_swing_grace_ms",
+const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_message", "combat_healing_scale", "combat_mob_spawned", "combat_mob_absorb", "combat_monster_hit", "combat_snapshot_me", "combat_snapshot_mob", "combat_swing_seconds", "combat_swing_grace_ms",
 	"combat_fighter_joining", "combat_ready_fields", "combat_fighter_leaving", "combat_monster_killed",
 	"combat_tick", "combat_parent_stopping"]
 
@@ -697,6 +699,8 @@ func snapshot_for(peer_id: int) -> Dictionary:
 	var fighter: Dictionary = fighters[peer_id]
 	var me := {"hp": int(ceil(fighter["hp"])), "max": fighter["stats"]["life"], "dead": fighter["dead_ms"] != 0,
 		"lvl": fighter["level"]}
+	for part: Object in _hooks["combat_snapshot_me"]:
+		me.merge(part.call("combat_snapshot_me", fighter), true)
 	var here: Variant = _world.position_of(peer_id)
 	if here == null:
 		return {"op": "snap", "me": me, "mobs": [], "players": []}
@@ -711,6 +715,8 @@ func snapshot_for(peer_id: int) -> Dictionary:
 		var mob: Dictionary = entry[1]
 		shown.append({"id": mob["id"], "k": mob["k"], "n": mob["kind"]["name"], "p": _array(mob["p"]),
 			"hp": int(ceil(mob["hp"])), "max": mob["kind"]["life"], "lvl": mob["kind"]["level"]})
+		for part: Object in _hooks["combat_snapshot_mob"]:
+			shown.back().merge(part.call("combat_snapshot_mob", mob), true)
 		if mob.k == "carrion" and mob.target != -1:
 			var row: Dictionary = shown.back()
 			var focus: Variant = _world.position_of(mob.target)

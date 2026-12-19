@@ -138,8 +138,9 @@ func _initialize() -> void:
 	test_skills()
 	test_tiers()
 	test_recovery_and_reflection()
+	test_snapshots()
 	if failures == 0:
-		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, skills, tiers, thorns, kill and kit recovery, elemental damage, parts alone and missing")
+		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, skills, tiers, thorns, kill and kit recovery, elemental damage, snapshots, class passives, parts alone and missing")
 	quit(0 if failures == 0 else 1)
 
 
@@ -1499,5 +1500,44 @@ func test_recovery_and_reflection() -> void:
 	fighter["dead_ms"] = 3000
 	parts["vitality"].combat_tick(14000)
 	check(not fighter.has("potion_left") and parts["vitality"].use_heal_potion(1) == 0.0 and parts["vitality"].use_heal_potion(99) == 0.0, "a dead or unknown player gets nothing, and dying ends it")
+	combat.module_stop({})
+	parts = {}
+
+
+## What the snapshot tells a client about Energy, shields, statuses, skills and monster tiers.
+func test_snapshots() -> void:
+	var combat := tier_setup("elite", ["classes", "energy", "shields", "statuses", "skills", "tiers"])
+	var fighter: Dictionary = combat.fighters[1]
+	var mob: Dictionary = combat.mobs[0]
+	check(fighter["passives"] == ["reactive_armor"], "a Warrior starts with Reactive Armor (the class_passives setting)")
+	var snap: Dictionary = combat.snapshot_for(1)
+	var me: Dictionary = snap["me"]
+	check(me["en"] == 100 and me["enmax"] == 100 and me["barrier"] == 0 and me["fortify"] == 0 and me["st"].is_empty() and me["cd"].is_empty() and me["passives"] == ["reactive_armor"], "the player's part of the snapshot")
+	var row: Dictionary = snap["mobs"][0]
+	check(row["tier"] == "elite" and row["shield"] == 27 and row["phase"] == 1 and row["st"].is_empty(), "a monster's part of the snapshot (shield rounds up)")
+	parts["shields"].grant_barrier(1, 30.0)
+	Statuses.apply(fighter["stats"], "vulnerable")
+	Statuses.apply(mob["kind"], "burning", 2.7, 1.0)
+	fighter["energy"] = 40.7
+	parts["skills"].combat_message(1, fighter, skill_message("phase_drive"), Time.get_ticks_msec())
+	snap = combat.snapshot_for(1)
+	me = snap["me"]
+	check(me["barrier"] == 30 and me["st"] == {"vulnerable": 3.0} and me["en"] == 20, "shields, statuses and Energy show up as they change")
+	check(me["cd"].has("phase_drive") and me["cd"]["phase_drive"] > 9.0 and me["cd"]["phase_drive"] <= 10.0, "a skill cooling down shows its seconds left")
+	check(is_equal_approx(snap["mobs"][0]["st"]["burning"], 2.7), "a monster's statuses show with their time left")
+	combat.module_stop({})
+	parts = {}
+	# An unknown class has no passive; with no parts the snapshot is the base one.
+	var world := FakeWorld.new()
+	combat = start_module(world, FakeRealtime.new(), parts_config(), ["skills"])
+	join(world, combat, 1, "Nobody")
+	check(combat.fighters[1]["passives"].is_empty(), "a class without a setting starts with no passive")
+	combat.module_stop({})
+	parts = {}
+	combat = tier_setup("regular", ["classes"])
+	var keys: Array = combat.snapshot_for(1)["me"].keys()
+	keys.sort()
+	check(keys == ["dead", "hp", "lvl", "max"], "without parts the snapshot is the same as before")
+	check(not combat.snapshot_for(1)["mobs"][0].has("tier"), "and a monster row has no tier")
 	combat.module_stop({})
 	parts = {}

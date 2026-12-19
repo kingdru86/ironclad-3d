@@ -12,7 +12,8 @@ extends RefCounted
 ## Cooldowns are cut by `cooldown_reduction` (up to 50%). Each skill spends Energy when combat-energy is
 ## running (cut by `cost_reduction`, up to 50%, never under 1); without it skills are free. The Energy
 ## costs are this port's own numbers: the original design does not give them.
-## Passives come from `fighter["passives"]` (set with `set_passives`): assault_calibration +8% damage,
+## Passives come from `fighter["passives"]`: a joining player starts with their class's one from the
+## `class_passives` setting (this port's own pairing, change it freely), and `set_passives` changes them: assault_calibration +8% damage,
 ## reactive_armor armor x1.12 and +5% damage reduction, evasion_matrix +6% dodge and speed_scale x1.06.
 ## They are added when stats are built, so add this part after combat-attributes.
 ## Shock Burst's statuses, and the purges, only happen while combat-statuses is running.
@@ -42,6 +43,8 @@ const EVASION_SPEED: float = 1.06
 
 var _core: Object
 var _id: String = ""
+## Class name -> the passive that class starts with (setting `class_passives`).
+var _class_passives: Dictionary = {}
 
 
 func module_start(context: Dictionary) -> Variant:
@@ -49,6 +52,8 @@ func module_start(context: Dictionary) -> Variant:
 	if _core == null:
 		return "the combat module is not running"
 	_id = str(context["id"])
+	var chosen: Variant = context["config"].get("class_passives", {})
+	_class_passives = chosen if chosen is Dictionary else {}
 	_core.call("add_part", _id, self)
 	return true
 
@@ -77,10 +82,23 @@ func set_passives(peer_id: int, ids: Array) -> bool:
 	return true
 
 
-## Hook for the parent: a joining player has no passives and nothing cooling down.
+## Hook for the parent: a joining player gets their class's passive (see `class_passives`) and nothing
+## is cooling down.
 func combat_fighter_joining(_peer_id: int, fighter: Dictionary) -> void:
-	fighter["passives"] = []
+	var chosen: Variant = _class_passives.get(str(fighter.get("class", "")))
+	fighter["passives"] = [chosen] if PASSIVES.has(chosen) else []
 	fighter["skill_ready"] = {}
+
+
+## Hook for the parent: the snapshot lists passives ("passives") and seconds left on each cooldown ("cd").
+func combat_snapshot_me(fighter: Dictionary) -> Dictionary:
+	var cooling: Dictionary = {}
+	var now_ms: int = Time.get_ticks_msec()
+	for skill: String in fighter.get("skill_ready", {}):
+		var left: float = float(int(fighter["skill_ready"][skill]) - now_ms) / 1000.0
+		if left > 0.0:
+			cooling[skill] = snappedf(left, 0.1)
+	return {"passives": fighter.get("passives", []), "cd": cooling}
 
 
 ## Hook for the parent: passives change the fresh stat block. A stat rebuild also ends Phase Drive,

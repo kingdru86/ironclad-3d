@@ -12,8 +12,8 @@ extends RefCounted
 ## Applying a status again keeps the longer time left (and, for damage over time, the stronger damage). Damage over time ignores
 ## armor and resistance, is soaked by shields on players, and a monster it kills is credited to the
 ## source player (so rewards split as for any other damage). `purge` removes harmful statuses.
-## Movement of players belongs to the world module: this part slows monsters only, and clients are
-## not told about statuses yet. A player's statuses end if their stat block is rebuilt (a level-up).
+## Movement of players belongs to the world module: this part slows monsters only. The snapshot
+## lists each creature's statuses ("st"). A player's statuses end if their stat block is rebuilt (a level-up).
 ##
 ## Switched off, nothing is afflicted.
 
@@ -118,6 +118,25 @@ func afflict_mob(mob_id: int, status: String, seconds: float = 0.0, dot: float =
 func combat_modify_hit(attacker: Dictionary, _defender: Dictionary, hit: Dictionary, _rng: RandomNumberGenerator) -> void:
 	if float(attacker.get("shocked", 0.0)) > 0.0:
 		hit["amount"] = float(hit["amount"]) * SHOCKED_DAMAGE
+
+
+## The statuses on `stats` with their seconds left, to one decimal: {"burning": 2.5, ...}.
+static func active(stats: Dictionary) -> Dictionary:
+	var shown: Dictionary = {}
+	for status: String in DURATIONS:
+		if float(stats.get(status, 0.0)) > 0.0:
+			shown[status] = snappedf(float(stats[status]), 0.1)
+	return shown
+
+
+## Hook for the parent: the snapshot lists the player's statuses ("st").
+func combat_snapshot_me(fighter: Dictionary) -> Dictionary:
+	return {"st": active(fighter["stats"])}
+
+
+## Hook for the parent: and each monster's.
+func combat_snapshot_mob(mob: Dictionary) -> Dictionary:
+	return {"st": active(mob["kind"])}
 
 
 ## Hook for the parent: a corrupted player is healed for less.

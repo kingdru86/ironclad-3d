@@ -86,3 +86,20 @@ Each northwest hound slot rolls alternate species carrion independently at start
 - `mob["last_hit_by"]` is the peer id of the last player who hurt a monster by a hit, a status or thorns.
 - Every monster now has its own copy of its kind, so a status or shield on one monster is not on its
   siblings. Settings are unchanged.
+
+## What the snapshot carries (`combat_snapshot_me`, `combat_snapshot_mob`)
+
+| Part | Player (`me`) | Monster row |
+|---|---|---|
+| combat-energy | `en`, `enmax` | |
+| combat-shields | `barrier`, `fortify` | |
+| combat-statuses | `st` (status -> seconds left) | `st` |
+| combat-skills | `passives`, `cd` (skill -> seconds left) | |
+| combat-tiers | | `tier`, `shield`, `phase` |
+
+Without a part its fields are absent, so a client treats every one of them as optional.
+
+## Settings of the skills part
+
+`class_passives` maps a class name to the passive that class starts with (`assault_calibration`,
+`reactive_armor` or `evasion_matrix`). The default pairing is this port's own; change it in the manifest.

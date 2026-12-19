@@ -76,6 +76,12 @@ func combat_mob_spawned(mob: Dictionary) -> void:
 	mob["nova_ms"] = 0
 
 
+## Hook for the parent: the snapshot shows a monster's tier, shield and boss phase.
+func combat_snapshot_mob(mob: Dictionary) -> Dictionary:
+	var kind: Dictionary = mob["kind"]
+	return {"tier": kind.get("tier", "regular"), "shield": int(ceil(float(kind.get("shield", 0.0)))), "phase": int(mob.get("phase", 1))}
+
+
 ## Hook for the parent: a shield soaks damage first.
 func combat_mob_absorb(mob: Dictionary, amount: float) -> float:
 	var kind: Dictionary = mob["kind"]

@@ -6,8 +6,8 @@ extends RefCounted
 ##   Fortify  raises how much a player can take: it soaks damage after Barrier, and while it is at
 ##            least as large as current life all damage is cut by FORTIFIED_REDUCTION. It does not
 ##            fade, and can never exceed maximum life.
-## Skills and gear will call `grant_barrier` and `grant_fortify`; nothing grants either yet, and
-## clients are not told the amounts yet. Stores nothing: both reset when a player joins.
+## Skills and gear will call `grant_barrier` and `grant_fortify`; nothing grants either yet. The
+## snapshot carries both amounts. Stores nothing: both reset when a player joins.
 ##
 ## Switched off, all damage goes straight to life.
 
@@ -70,6 +70,11 @@ func combat_absorb(fighter: Dictionary, amount: float) -> float:
 	soaked = minf(fortify, amount)
 	fighter["fortify"] = fortify - soaked
 	return amount - soaked
+
+
+## Hook for the parent: the snapshot tells the player their shields ("barrier", "fortify").
+func combat_snapshot_me(fighter: Dictionary) -> Dictionary:
+	return {"barrier": int(ceil(float(fighter.get("barrier", 0.0)))), "fortify": int(ceil(float(fighter.get("fortify", 0.0))))}
 
 
 ## Hook for the parent: Barrier fades.

@@ -84,6 +84,11 @@ func combat_ready_fields(fighter: Dictionary) -> Dictionary:
 	return {"energy": fighter["energy"]}
 
 
+## Hook for the parent: the snapshot tells the player their Energy ("en", "enmax").
+func combat_snapshot_me(fighter: Dictionary) -> Dictionary:
+	return {"en": int(floor(float(fighter.get("energy", 0.0)))), "enmax": int(max_of(fighter["stats"]))}
+
+
 ## Hook for the parent: spends the cost of a swing, or refuses it.
 func combat_before_attack(_peer_id: int, fighter: Dictionary) -> String:
 	var cost: float = cost_of(fighter["stats"])

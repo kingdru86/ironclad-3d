@@ -13,8 +13,13 @@
   "uses": ["combat.core"],
   "entrypoint": "res://modules/combat/skills/server.gd",
   "config": {
-    "defaults": {},
-    "schema": {}
+    "defaults": {
+      "class_passives": {"Warrior": "reactive_armor", "Trojan": "assault_calibration", "Archer": "evasion_matrix",
+        "Mage": "assault_calibration", "Paladin": "reactive_armor", "Assassin": "evasion_matrix"}
+    },
+    "schema": {
+      "class_passives": "dictionary"
+    }
   },
   "migration_namespace": "combat-skills"
 }
