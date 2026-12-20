@@ -30,6 +30,8 @@ const REASONS := {
 	"safe": "No fighting inside Foundry City",
 	"target": "No target",
 	"dead": "You are defeated",
+	"energy": "Not enough energy",
+	"skill": "Unknown skill",
 }
 
 var _app
@@ -72,10 +74,13 @@ var _events
 func module_enable(_manager) -> bool:
 	if _manager != null:
 		_events = _manager.event_bus
+		_events.published.connect(_on_event)
 	return true
 
 
 func module_disable(_manager) -> bool:
+	if _events != null and _events.published.is_connected(_on_event):
+		_events.published.disconnect(_on_event)
 	_events = null
 	_reset()
 	if _world != null:
@@ -165,6 +170,22 @@ func _message(message: Dictionary) -> void:
 				hp = int(message.get("hp", hp))
 				max_hp = int(message.get("max", max_hp))
 				_say("Level up! You are now level %d" % int(message.get("level", level)))
+
+
+## Other modules ask for things through the event bus: "combat.cast" {"id"} casts a skill.
+func _on_event(topic: String, payload: Dictionary) -> void:
+	if topic == "combat.cast":
+		cast_skill(str(payload.get("id", "")))
+
+
+## Casts a skill at the current target (the server checks range, cost and cooldown).
+func cast_skill(id: String) -> void:
+	if _world == null or not _world.is_online():
+		return
+	if dead:
+		_say(REASONS["dead"])
+		return
+	_world.send(CHANNEL, {"op": "skill", "id": id, "target": target_id})
 
 
 ## Lets display modules (the combat HUD) see the snapshot and which monster is targeted.
@@ -393,8 +414,9 @@ func _build_ui() -> void:
 	_ui.add_child(hint)
 	var attack := Button.new()
 	attack.text = "ATTACK"
-	attack.position = Vector2(552, 532)
-	attack.custom_minimum_size = Vector2(84, 56)
+	var touch: bool = _app != null and _app.touch_controls_on()
+	attack.position = Vector2(1150, 540) if touch else Vector2(552, 532)
+	attack.custom_minimum_size = Vector2(96, 64) if touch else Vector2(84, 56)
 	attack.focus_mode = Control.FOCUS_NONE
 	attack.pressed.connect(_start_attack)
 	_ui.add_child(attack)

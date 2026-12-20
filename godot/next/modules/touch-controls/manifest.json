@@ -1,0 +1,1 @@
+{"id":"touch-controls","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":["core-world"],"capabilities":["touch_controls"],"client_entrypoint":"res://modules/touch-controls/provider.gd","server_entrypoint":"","migration_namespace":"touch-controls"}
