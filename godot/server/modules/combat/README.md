@@ -26,6 +26,7 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 | `combat-skills` | `skills/` | Shock Burst (12s, lightning, damage x (0.65 + 0.006 per Intelligence), shocks and exposes), Repair Pulse (12s, heals 12% + 0.15% per Willpower of max life, purges one status) and Phase Drive (10s; 4s of purged control, +0.2% dodge per Dexterity up to 18%, speed x1.25), sent as `{"op":"skill","id":...,"target":...}`; cooldown and cost reduction cap at 50%; passives Assault Calibration (+8% damage), Reactive Armor (armor x1.12, +5% reduction) and Evasion Matrix (+6% dodge, speed x1.06). Energy costs 25/30/20 are this port's own numbers | there are no skills or passives |
 | `combat-tiers` | `tiers/` | enemy tiers with the original multipliers: elite life x1.45, damage x1.12 and an 18% shield; enhanced x1.65 / x1.18 and a shock nova every 8s; boss x2.5 / x1.25, fire, burning, three phases (nova at 66% and 33% life); uber x3.7 / x1.38, shadow, corrupted; world x5.2 / x1.48, lightning, shocked. Three boss kinds (Forge Warden, Null Reaper, Storm Colossus) are defined but not placed; put them in `spawns` to use them. Phase, nova and status amounts and the bosses' base stats are this port's own numbers | every monster is as configured |
 | `combat-thorns` | `thorns/` | `thorns` damage reflected on each landed monster hit, reduced by the monster's physical protection, credited to the player (so XP is shared), through any monster shield; can kill; a hit that kills the player reflects nothing | being hit hurts nobody back |
+| `combat-rebirth` | `rebirth/` | rebirth at level 120 back to level 15 and stat points (10 per rebirth) spent permanently on the four attributes through `bonus_attributes`; saved per character | nothing can be spent or reborn |
 
   Message shapes on the `combat` channel are the same with any part missing. Stat rows are
   plain numbers on a stat block, read by whichever part owns them: `crit_damage` (1.0 to 5.0,
@@ -103,3 +104,11 @@ Without a part its fields are absent, so a client treats every one of them as op
 
 `class_passives` maps a class name to the passive that class starts with (`assault_calibration`,
 `reactive_armor` or `evasion_matrix`). The default pairing is this port's own; change it in the manifest.
+
+## The character sheet (`{"op":"sheet"}`)
+
+The parent answers a `sheet` request with the class, level, attributes and every numeric stat in the
+stat block. Parts can add fields to it with `combat_sheet(fighter)` (combat-rebirth adds `rebirths`,
+`points`, `rebirth_level`, `spent`). `read_saved(key)` and `write_saved(key, data)` give parts the
+parent's document store as plain data (the real store answers `{"ok","data"}`; a bug read that as
+the data itself, so levels and XP did not load in real runs).

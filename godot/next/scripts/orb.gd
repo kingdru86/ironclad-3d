@@ -14,4 +14,7 @@ func _draw():
 	draw_circle(center,27,Color("#183149"))
 	draw_arc(center,24,-PI/2,-PI/2+TAU*value,48,tint,7.0,true)
 	draw_circle(center,17,tint.darkened(0.55))
-	draw_string(ThemeDB.fallback_font,Vector2(19,36),title,HORIZONTAL_ALIGNMENT_LEFT,28,11,Color.WHITE)
+	var font := ThemeDB.fallback_font
+	var size := 14
+	var baseline := 32.0 + (font.get_ascent(size) - font.get_descent(size)) * 0.5
+	draw_string(font,Vector2(0,baseline),title,HORIZONTAL_ALIGNMENT_CENTER,64,size,Color.WHITE)

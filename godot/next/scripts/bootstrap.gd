@@ -57,6 +57,8 @@ var update_service
 var local_world
 ## The eight numbered hotbar buttons of the current game screen (rebuilt with it).
 var hotbar_slots: Array = []
+## Where the action bar is on screen (set with it), for modules that line up with it.
+var hotbar_rect := Rect2()
 ## "login" or "register" while Single Player is signing in to its own world, else "".
 var solo_step := ""
 var remote_auth

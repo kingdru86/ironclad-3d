@@ -15,12 +15,12 @@ extends RefCounted
 
 const MonsterAvatar := preload("res://modules/combat/monster_avatar.gd")
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
+const HudLayout := preload("res://scripts/screens/hud_layout.gd")
 
 const CHANNEL := "combat"
 ## Without a target, attacking picks the nearest monster within this distance.
 const AUTO_TARGET_M := 30.0
 const NOTICE_SECONDS := 1.6
-const XP_BAR_WIDTH := 1080.0
 ## Floating combat text stays inside this part of the screen, clear of the top status line,
 ## the side panels and the action bar.
 const FLOAT_AREA := Rect2(300, 170, 690, 420)
@@ -32,6 +32,9 @@ const REASONS := {
 	"dead": "You are defeated",
 	"energy": "Not enough energy",
 	"skill": "Unknown skill",
+	"points": "No attribute points to spend",
+	"attribute": "Unknown attribute",
+	"rebirth": "Your level is too low to be reborn",
 }
 
 var _app
@@ -142,6 +145,11 @@ func _message(message: Dictionary) -> void:
 			_publish_snapshot(message)
 		"hit":
 			_show_hit(message)
+		"skill":
+			_show_cast(message)
+		"sheet":
+			if _events != null:
+				_events.publish("combat.sheet", message)
 		"die":
 			var who := str(message.get("who", ""))
 			if who.begins_with("m"):
@@ -172,19 +180,31 @@ func _message(message: Dictionary) -> void:
 				_say("Level up! You are now level %d" % int(message.get("level", level)))
 
 
-## Other modules ask for things through the event bus: "combat.cast" {"id"} casts a skill.
+## Other modules ask for things through the event bus: "combat.cast" {"id"} casts a skill; "combat.sheet_request" asks for the character sheet, answered on "combat.sheet".
 func _on_event(topic: String, payload: Dictionary) -> void:
 	if topic == "combat.cast":
 		cast_skill(str(payload.get("id", "")))
+	elif topic == "combat.sheet_request" and _world != null and _world.is_online():
+		_world.send(CHANNEL, {"op": "sheet"})
+	elif topic == "combat.allocate" and _world != null and _world.is_online():
+		_world.send(CHANNEL, {"op": "allocate", "attribute": str(payload.get("attribute", "")), "amount": 1})
+	elif topic == "combat.rebirth" and _world != null and _world.is_online():
+		_world.send(CHANNEL, {"op": "rebirth"})
 
 
 ## Casts a skill at the current target (the server checks range, cost and cooldown).
 func cast_skill(id: String) -> void:
 	if _world == null or not _world.is_online():
+		_say("Not connected to the world yet")
 		return
 	if dead:
 		_say(REASONS["dead"])
 		return
+	## With nothing selected, aim at the nearest monster, as the attack button does.
+	if not monsters.has(target_id):
+		var nearest := _nearest_monster(AUTO_TARGET_M, -1)
+		if nearest != -1:
+			_select(nearest)
 	_world.send(CHANNEL, {"op": "skill", "id": id, "target": target_id})
 
 
@@ -232,6 +252,14 @@ func _apply_snapshot(message: Dictionary) -> void:
 	for id in monsters.keys():
 		if not seen.has(id):
 			_remove_monster(id)
+
+
+## The server accepted a skill: show its name over the player (and what it healed).
+func _show_cast(message: Dictionary) -> void:
+	var name := str(message.get("id", "")).replace("_", " ").capitalize()
+	var healed := int(message.get("healed", 0))
+	var text := "%s  +%d" % [name, healed] if healed > 0 else name
+	_float_text(_app.player.global_position + Vector3(0, 0.6, 0), text, Color("#8fe3ff"), 30, 1.8)
 
 
 func _show_hit(message: Dictionary) -> void:
@@ -415,8 +443,11 @@ func _build_ui() -> void:
 	var attack := Button.new()
 	attack.text = "ATTACK"
 	var touch: bool = _app != null and _app.touch_controls_on()
-	attack.position = Vector2(1150, 540) if touch else Vector2(552, 532)
-	attack.custom_minimum_size = Vector2(96, 64) if touch else Vector2(84, 56)
+	var view: Vector2 = _ui.get_viewport_rect().size
+	var attack_box := HudLayout.attack_rect(view)
+	attack.position = attack_box.position if touch else Vector2(552, 532)
+	attack.custom_minimum_size = attack_box.size if touch else Vector2(84, 56)
+	attack.add_theme_font_size_override("font_size", 18 if touch else 14)
 	attack.focus_mode = Control.FOCUS_NONE
 	attack.pressed.connect(_start_attack)
 	_ui.add_child(attack)
@@ -452,8 +483,9 @@ func _build_ui() -> void:
 	# Experience: a thin bar along the top of the action bar.
 	_xp_track = ColorRect.new()
 	_xp_track.color = Color("#0d2437d0")
-	_xp_track.position = Vector2(100, 638)
-	_xp_track.size = Vector2(XP_BAR_WIDTH, 6)
+	var bar := HudLayout.bar_rect(view)
+	_xp_track.position = Vector2(bar.position.x, bar.position.y - 9.0)
+	_xp_track.size = Vector2(bar.size.x, 6)
 	_xp_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_xp_track)
 	_xp_fill = ColorRect.new()
@@ -462,9 +494,9 @@ func _build_ui() -> void:
 	_xp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_xp_track.add_child(_xp_fill)
 	_xp_label = Label.new()
-	_xp_label.position = Vector2(1000, 612)
+	_xp_label.position = Vector2(bar.position.x + bar.size.x * 0.5 - 90.0, bar.position.y - 30.0)
 	_xp_label.custom_minimum_size = Vector2(180, 20)
-	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_xp_label.add_theme_font_size_override("font_size", 14)
 	_xp_label.add_theme_color_override("font_color", Color("#d9c2ff"))
 	_xp_label.add_theme_color_override("font_outline_color", Color("#0d2437"))
@@ -480,7 +512,7 @@ func _tick_ui(delta: float) -> void:
 		_target_name.text = "Lv %d %s  •  %d / %d" % [monster.level, monster.display_name, monster.hp, monster.max_hp]
 		_target_bar.max_value = monster.max_hp
 		_target_bar.value = monster.hp
-	_xp_fill.size.x = XP_BAR_WIDTH * (clampf(float(xp) / xp_next, 0.0, 1.0) if xp_next > 0 else 1.0)
+	_xp_fill.size.x = _xp_track.size.x * (clampf(float(xp) / xp_next, 0.0, 1.0) if xp_next > 0 else 1.0)
 	_move_floaters(delta)
 	_xp_label.text = "Lv %d  •  %d / %d XP" % [level, xp, xp_next] if xp_next > 0 else "Lv %d  •  MAX" % level
 	_notice_left = maxf(_notice_left - delta, 0.0)

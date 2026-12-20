@@ -20,6 +20,8 @@ const MAX_QUEUE := 6
 ## returning to many unread chats is not buried in windows.
 const MAX_AUTO_POPUPS := 3
 
+const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
+
 var app
 var style
 var rooms: Array = []
@@ -204,7 +206,8 @@ func _process(delta: float) -> void:
 	_visible_check += delta
 	if _visible_check >= 0.5:
 		_visible_check = 0.0
-		launcher.visible = active()
+		## In the world the SOCIAL button on the action bar opens the messenger instead.
+		launcher.visible = active() and app.screen != ScreenIds.Screen.GAME
 		if not active():
 			_close_everything()
 			return

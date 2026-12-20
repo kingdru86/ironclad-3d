@@ -72,11 +72,10 @@ func combat_fighter_joining(peer_id: int, fighter: Dictionary) -> void:
 			_save(other, 0)
 			_core.call("forget_fighter", other_id)
 			return
-	var documents: Variant = _core.get("documents")
-	if documents == null:
+	if _core.get("documents") == null:
 		return
-	var saved: Variant = documents.read_document(key, {})
-	if saved is Dictionary:
+	var saved: Dictionary = _core.call("read_saved", key)
+	if not saved.is_empty():
 		fighter["level"] = clampi(int(ParentRules._number(saved.get("level"), 1.0)), 1, Progress.MAX_LEVEL)
 		fighter["xp"] = clampi(int(ParentRules._number(saved.get("xp"), 0.0)), 0,
 			maxi(Progress.xp_to_next(fighter["level"], xp_base, xp_exponent) - 1, 0))
@@ -148,9 +147,8 @@ func _save_all() -> void:
 
 ## Writes a fighter's level and XP when they changed. Kept dirty to retry when the write fails.
 func _save(fighter: Dictionary, now_ms: int) -> void:
-	var documents: Variant = _core.get("documents")
-	if not fighter.get("dirty", false) or documents == null or str(fighter.get("key", "")).is_empty():
+	if not fighter.get("dirty", false) or _core.get("documents") == null or str(fighter.get("key", "")).is_empty():
 		return
 	fighter["saved_ms"] = now_ms
-	if documents.write_document(fighter["key"], {"level": fighter["level"], "xp": fighter["xp"]}):
+	if _core.call("write_saved", fighter["key"], {"level": fighter["level"], "xp": fighter["xp"]}):
 		fighter["dirty"] = false

@@ -101,6 +101,14 @@ func verify() -> void:
 	# Attack picks the nearest monster, sends one request, then waits for the interval.
 	combat._start_attack()
 	check(combat.target_id == 3 and combat.attacking, "attacking without a target picks the nearest monster")
+	combat._select(-1)
+	combat.cast_skill("shock_burst")
+	check(combat.target_id == 3 and world.ops("skill").size() == 1 and world.ops("skill")[0][1]["target"] == 3, "casting a skill without a target aims at the nearest monster")
+	combat._on_event("combat.allocate", {"attribute": "willpower"})
+	combat._on_event("combat.rebirth", {})
+	check(world.ops("allocate").size() == 1 and world.ops("allocate")[0][1]["attribute"] == "willpower" and world.ops("rebirth").size() == 1, "the sheet's + and REBIRTH reach the server")
+	world.deliver({"op": "skill", "id": "repair_pulse", "cooldown": 12.0, "healed": 40})
+	check(combat._floaters.any(func(f): return f["label"].text == "Repair Pulse  +40"), "an accepted skill shows its name and what it healed")
 	check(world.ops("attack").size() == 1 and world.ops("attack")[0][1]["target"] == 3, "one attack request is sent")
 	combat.app_tick(0.1, app)
 	check(world.ops("attack").size() == 1, "no second request before the interval")
@@ -130,7 +138,7 @@ func verify() -> void:
 	# Experience and levels: the bar, the plate and the level-up announcement.
 	world.deliver({"op": "xp", "gain": 50, "level": 2, "xp": 80, "next": 283})
 	combat.app_tick(0.016, app)
-	check(is_equal_approx(combat._xp_fill.size.x, 1080.0 * 80.0 / 283.0) and combat._xp_track.size.y == 6 and combat._xp_label.text.contains("80 / 283"), "the XP bar follows earned XP and stays thin")
+	check(is_equal_approx(combat._xp_fill.size.x, combat._xp_track.size.x * 80.0 / 283.0) and combat._xp_track.size.y == 6 and combat._xp_label.text.contains("80 / 283"), "the XP bar follows earned XP and stays thin")
 	check(combat._ui.find_children("*", "Label", true, false).any(func(label): return label.text == "+50 XP"), "earned XP floats above the player")
 	world.deliver({"op": "level", "who": "p7", "level": 3, "hp": 262, "max": 262})
 	world.deliver({"op": "xp", "gain": 210, "level": 3, "xp": 7, "next": 520})
@@ -148,7 +156,7 @@ func verify() -> void:
 	var attack_button: Button = combat._ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "ATTACK")[0]
 	var jump_button: Button = app.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "JUMP")[0]
 	check(not attack_button.get_global_rect().intersects(jump_button.get_global_rect()), "ATTACK does not cover JUMP")
-	check(combat._xp_track.get_global_rect().end.y <= 645.0, "the XP bar sits above the action bar")
+	check(combat._xp_track.get_global_rect().end.y <= preload("res://scripts/screens/hud_layout.gd").bar_rect(combat._ui.get_viewport_rect().size).position.y, "the XP bar sits above the action bar")
 
 	# Death: movement stops, the respawn button waits, then asks the server.
 	world.deliver({"op": "die", "who": "p7"})

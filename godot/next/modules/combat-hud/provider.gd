@@ -1,6 +1,6 @@
 extends RefCounted
 ## Combat HUD (client). Draws the extra combat information the server's snapshot carries:
-## Energy, Barrier and Fortify bars, the player's status icons, skill and passive icons with
+## Barrier and Fortify bars (when active), the player's status icons, skill and passive icons with
 ## cooldowns, and a frame for the target with its tier, statuses and (for bosses) a portrait.
 ## It only displays; the server decides everything. Without art it falls back to plain text.
 ##
@@ -76,10 +76,11 @@ func _build(layer: Node) -> void:
 	var bars := Control.new()
 	_root.add_child(bars)
 	_bars_holder = bars
-	## Life, with Barrier and Fortify drawn over it at the same spot, then Energy below.
-	for id in ["life", "barrier", "fortify"]:
-		_bars[id] = _make_bar(bars, id, Vector2.ZERO)
-	_bars["energy"] = _make_bar(bars, "energy", Vector2(0, Model.BAR_SIZE.y + 2))
+	## Barrier and Fortify bars, shown only while there is some (life and energy are the orbs).
+	var y := 0.0
+	for id in ["barrier", "fortify"]:
+		_bars[id] = _make_bar(bars, id, Vector2(0, y))
+		y += Model.BAR_SIZE.y + 2
 	_status_row = _row()
 	_ability_row = _row()
 	_target_box = VBoxContainer.new()
@@ -111,6 +112,12 @@ func _make_bar(parent: Control, id: String, at: Vector2) -> Dictionary:
 	holder.custom_minimum_size = Model.BAR_SIZE
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(holder)
+	var track := ColorRect.new()
+	track.color = Color(0.04, 0.06, 0.09, 0.75)
+	track.position = Vector2(Model.BAR_X0, Model.BAR_Y0)
+	track.size = Vector2(Model.BAR_X1 - Model.BAR_X0, Model.BAR_Y1 - Model.BAR_Y0)
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(track)
 	var picture := TextureRect.new()
 	picture.texture = texture("bars", id)
 	picture.size = Model.BAR_SIZE
@@ -123,26 +130,19 @@ func _make_bar(parent: Control, id: String, at: Vector2) -> Dictionary:
 	return {"holder": holder, "picture": picture, "mask": mask}
 
 
-func _set_bar(id: String, frac: float, solid: bool) -> void:
+func _set_bar(id: String, frac: float) -> void:
 	var bar: Dictionary = _bars[id]
-	bar["holder"].visible = solid or frac > 0.0
-	if solid:
-		var area := Model.mask_rect(frac)
-		bar["mask"].position = area.position
-		bar["mask"].size = area.size
-	else:
-		## Barrier and Fortify lay over the bar; they fade with how much is left.
-		bar["mask"].size = Vector2.ZERO
-		bar["picture"].modulate.a = 0.35 + 0.65 * frac
+	bar["holder"].visible = frac > 0.0
+	var area := Model.mask_rect(frac)
+	bar["mask"].position = area.position
+	bar["mask"].size = area.size
 
 
 func refresh() -> void:
 	place(_root.get_viewport_rect().size)
 	var life_max := float(me.get("max", 0))
-	_set_bar("life", Model.fraction(float(me.get("hp", 0)), life_max), true)
-	_set_bar("energy", Model.fraction(float(me.get("en", 0)), float(me.get("enmax", 0))), true)
-	_set_bar("barrier", Model.fraction(float(me.get("barrier", 0)), life_max), false)
-	_set_bar("fortify", Model.fraction(float(me.get("fortify", 0)), life_max), false)
+	_set_bar("barrier", Model.fraction(float(me.get("barrier", 0)), life_max))
+	_set_bar("fortify", Model.fraction(float(me.get("fortify", 0)), life_max))
 	_fill_icons(_status_row, Model.status_rows(me.get("st")).map(
 		func(r): return {"id": r["id"], "group": "status", "left": r["left"], "label": "%.0f" % r["left"]}))
 	_fill_icons(_ability_row, Model.ability_rows(me.get("passives"), me.get("cd")).map(

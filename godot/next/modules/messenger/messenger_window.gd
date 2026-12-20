@@ -83,7 +83,7 @@ func _bar_button(text: String, action: Callable) -> Button:
 	var item := Button.new()
 	item.text = text
 	item.flat = true
-	item.custom_minimum_size = Vector2(style.px(26), style.px(22))
+	item.custom_minimum_size = Vector2(maxi(style.px(26), 44), maxi(style.px(22), 36))
 	item.add_theme_font_size_override("font_size", style.px(12))
 	item.add_theme_color_override("font_color", Color.WHITE)
 	item.pressed.connect(action)

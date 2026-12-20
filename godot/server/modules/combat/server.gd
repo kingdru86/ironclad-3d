@@ -82,12 +82,14 @@ extends RefCounted
 ##   client: {"op":"join"}                     after joining "world"
 ##           {"op":"attack","target":<monster id>}
 ##           {"op":"respawn"}
+##           {"op":"sheet"}                    asks for the character sheet
 ##   server: {"op":"ready","class","level","xp","next","life","range","interval","respawn",
 ##                    "safe":{"center":[x,z],"half_extent"}}
 ##           {"op":"snap","me":{"hp","max","dead","lvl"},"mobs":[{"id","k","n","p","hp","max","lvl"}],
 ##                    "players":[{"id","hp","max","lvl"}]}       unreliable, nearest first
 ##           {"op":"hit","src","dst","amount","crit","dodged","hp","max"}
 ##                    src/dst are "p<peer id>" for players and "m<monster id>" for monsters
+##           {"op":"sheet","class","level","attributes","stats"}   the reply to "sheet"
 ##           {"op":"die","who"}  {"op":"denied","reason"}  {"op":"respawned","hp","max"}
 ##           {"op":"xp","gain","level","xp","next"}           sent by combat-progression
 ##           {"op":"level","who","level","hp","max"}          to everyone near a level-up
@@ -104,7 +106,7 @@ const FALLBACK_FIGHTER := {"life": 260, "armor": 220, "resistance": 60, "damage"
 ## Every hook a part may implement. `_hooks` keeps, per hook, the parts that have it, in the
 ## order they were added, so the simulation step allocates nothing to find them.
 const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_message", "combat_healing_scale", "combat_mob_spawned", "combat_mob_absorb", "combat_monster_hit", "combat_snapshot_me", "combat_snapshot_mob", "combat_swing_seconds", "combat_swing_grace_ms",
-	"combat_fighter_joining", "combat_ready_fields", "combat_fighter_leaving", "combat_monster_killed",
+	"combat_fighter_joining", "combat_ready_fields", "combat_sheet", "combat_fighter_leaving", "combat_monster_killed",
 	"combat_tick", "combat_parent_stopping"]
 
 var _realtime
@@ -369,6 +371,8 @@ func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
 				_realtime.send(peer_id, CHANNEL, {"op": "denied", "reason": reason})
 		"respawn":
 			respawn(peer_id, Time.get_ticks_msec())
+		"sheet":
+			_realtime.send(peer_id, CHANNEL, sheet_for(fighter))
 		_:
 			for part: Object in _hooks["combat_message"]:
 				var verdict: Variant = part.call("combat_message", peer_id, fighter, message, Time.get_ticks_msec())
@@ -692,7 +696,46 @@ func _give_up(mob: Dictionary) -> void:
 	mob["returning"] = _flat(mob["p"], mob["home"]) >= 0.5 or float(mob["hp"]) < float(mob["kind"]["life"])
 
 
+## A saved document of `key` as plain data: the real store answers {"ok","data"}, a simple one
+## answers the data itself. {} when there is none. For parts that save per character.
+func read_saved(key: String) -> Dictionary:
+	if documents == null:
+		return {}
+	var raw: Variant = documents.read_document(key, {})
+	if raw is Dictionary and raw.has("ok") and raw.get("data") is Dictionary:
+		return raw["data"]
+	return raw if raw is Dictionary else {}
+
+
+## Writes a document for `key`. False when there is no store or the write failed.
+func write_saved(key: String, data: Dictionary) -> bool:
+	return documents != null and documents.write_document(key, data)
+
+
 # --- views ------------------------------------------------------------------
+
+## The character sheet a client asks for with {"op":"sheet"}: the class, level, attributes and
+## every numeric stat the parts have set, so a new part's stats show up without changes here.
+func sheet_for(fighter: Dictionary) -> Dictionary:
+	var numbers := {}
+	for key: String in fighter["stats"]:
+		var value: Variant = fighter["stats"][key]
+		if value is float or value is int:
+			numbers[key] = value
+		elif value is Array and value.size() == 2 and (value[0] is float or value[0] is int):
+			numbers[key] = [value[0], value[1]]
+		elif value is Dictionary:
+			var inner := {}
+			for name: String in value:
+				if value[name] is float or value[name] is int:
+					inner[name] = value[name]
+			numbers[key] = inner
+	var sheet := {"op": "sheet", "class": fighter["class"], "level": fighter["level"], "attributes": fighter.get("attributes", {}),
+		"stats": numbers}
+	for part: Object in _hooks["combat_sheet"]:
+		sheet.merge(part.call("combat_sheet", fighter), true)
+	return sheet
+
 
 ## What `peer_id` sees: its own life, then nearby monsters and players, nearest first.
 func snapshot_for(peer_id: int) -> Dictionary:

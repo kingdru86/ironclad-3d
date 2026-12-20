@@ -27,7 +27,7 @@ func _init() -> void:
 	# every promised picture exists as a file
 	var missing := 0
 	for pair in [["status", Model.STATUSES], ["skills", Model.SKILLS], ["passives", Model.PASSIVES],
-			["bosses", Model.BOSSES], ["frames", Model.TIERS], ["bars", ["life", "energy", "barrier", "fortify"]]]:
+			["bosses", Model.BOSSES], ["frames", Model.TIERS], ["bars", ["barrier", "fortify"]]]:
 		for id in pair[1]:
 			if not FileAccess.file_exists(Model.art_path(pair[0], id)):
 				missing += 1
@@ -49,8 +49,8 @@ func _init() -> void:
 	check(abilities.size() == 4 and abilities[0]["left"] == 4.0 and abilities[3]["id"] == "reactive_armor", "abilities: three skills with cooldowns, then own passives")
 
 	var spots := Model.layout(Vector2(1519, 701))
-	check(spots["bars"].y + 66 <= 701 - 214 and spots["statuses"].y > 220, "on a phone screen the bars sit above the chat panel and below the hint text")
-	check(spots["abilities"].x + 4 * 46 <= 1519 and spots["abilities"].y + 40 < 701 - 79, "ability icons stay on screen above the action bar")
+	check(spots["bars"].y + 66 <= 701 - 200 and spots["statuses"].y > 220, "on a phone screen the bars sit above the chat feed and below the hint text")
+	check(spots["abilities"].x + 4 * 46 < 1519 - 104 and spots["abilities"].y + 40 < 701 - 86, "ability icons stay on screen, above the action bar and left of the Attack button")
 	# the provider inside a scene
 	var app := FakeApp.new()
 	app.screen = ScreenIds.Screen.GAME
@@ -65,8 +65,8 @@ func _init() -> void:
 	await process_frame
 	check(app.ui.get_child_count() == 1, "the HUD builds once a snapshot arrives")
 	check(not hud._bars["fortify"]["holder"].visible and hud._bars["barrier"]["holder"].visible, "empty Fortify is hidden and Barrier shows")
-	check(is_equal_approx(hud._bars["life"]["mask"].position.x, 10.0 + 236.0 * 0.9), "Life at 90% covers the last tenth")
-	check(is_equal_approx(hud._bars["energy"]["mask"].position.x, 128.0), "Energy at half covers the right half")
+	check(is_equal_approx(hud._bars["barrier"]["mask"].position.x, 10.0 + 236.0 * (20.0 / 100.0)), "Barrier at 20% covers the rest of its bar")
+	check(not hud._bars.has("life") and not hud._bars.has("energy"), "no Life or Energy bars (the orbs show those)")
 	check(hud._status_row.get_child_count() == 1 and hud._ability_row.get_child_count() == 4, "own statuses and abilities are listed")
 	check(hud._target_box.get_child_count() == 3, "boss target: portrait, frame and status row")
 	hud.set_snapshot({"me": hud.me, "target": {}})
