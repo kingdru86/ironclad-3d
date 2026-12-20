@@ -504,11 +504,7 @@ func show_settings():
 	var activity_preferences = module_manager.build_ui("social.preferences", dashboard_context("SETTINGS"))
 	if activity_preferences != null:
 		content.add_child(activity_preferences)
-	var update_feedback = Label.new()
-	update_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	update_feedback.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
-	content.add_child(update_feedback)
-	update_service.status_changed.connect(func(message): update_feedback.text = message)
+	content.add_child(update_service.make_status_view(appearance.color_for("#c6d5dc")))
 	var check_updates = Button.new()
 	check_updates.text = "CHECK FOR CONTENT UPDATES"
 	check_updates.pressed.connect(update_service.check_for_updates)

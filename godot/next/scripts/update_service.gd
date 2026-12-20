@@ -20,6 +20,8 @@ signal update_available(version:String)
 signal update_applied(version:String)
 signal update_failed(reason:String)
 signal mandatory_update(version:String, apk_url:String)
+## 0.0 to 1.0 while a download or check is running, -1.0 when there is nothing to measure.
+signal progress_changed(fraction:float)
 
 ## The content version built into this executable.
 const CURRENT_VERSION := "0.3.3"
@@ -40,6 +42,13 @@ var manifest_request_index := 0
 ## Release exports always require the manifest SHA-256.
 var development_mode := OS.is_debug_build()
 var installed_version := CURRENT_VERSION
+## The newest message and progress, so a screen opened mid-update shows where it is.
+var last_status := ""
+var last_progress := -1.0
+## True from the moment a check starts until it ends, so a second press does nothing.
+var working := false
+var _progress_clock := 0.0
+const HASH_CHUNK := 4194304
 
 ## Reads the installed content version. A recorded version that is not newer than the
 ## built-in one (for example after installing a newer executable) counts as the built-in one.
@@ -101,11 +110,14 @@ static func _pack_path(version:String) -> String:
 ## Asks for the manifest: the `ironclad/update_manifest_url` setting first, then the
 ## account server's /v1/updates/manifest. Each failure moves on to the next address.
 func check_for_updates() -> void:
-	if request != null and is_instance_valid(request):
+	if working:
+		_say("Already working on an update…")
 		return
 	manifest_urls.assign(manifest_candidates())
 	if manifest_urls.is_empty():
-		status_changed.emit("Set the server address to check for updates."); return
+		_say("Set the server address to check for updates."); return
+	working=true
+	_progress(-1.0)
 	manifest_request_index=0
 	_request_manifest()
 
@@ -128,7 +140,7 @@ func _request_manifest():
 	request = HTTPRequest.new()
 	add_child(request)
 	request.request_completed.connect(_manifest_received)
-	status_changed.emit("Checking for client content updates…")
+	_say("Looking for updates…")
 	request.timeout=15
 	var result=request.request(manifest_urls[manifest_request_index]+"?cache="+str(Time.get_unix_time_from_system()))
 	if result != OK:
@@ -151,17 +163,20 @@ func _manifest_received(result:int, response_code:int, _headers:PackedStringArra
 	var version=str(manifest.version)
 	var minimum=str(manifest.get("minimum_client_version",CURRENT_VERSION))
 	if _is_newer(minimum,CURRENT_VERSION):
-		status_changed.emit("Required client update %s is available." % version)
+		working=false
+		_say("Required client update %s is available." % version)
 		mandatory_update.emit(version,str(manifest.get("apk_url","")))
 		return
 	if not _is_newer(version,installed_version):
-		status_changed.emit("Client content is up to date.")
+		working=false
+		_say("Client content is up to date (version %s)." % installed_version)
 		return
 	if version == _rejected_version():
-		status_changed.emit("Content update %s failed to start before, so it is skipped." % version)
+		working=false
+		_say("Content update %s failed to start before, so it is skipped." % version)
 		return
 	update_available.emit(version)
-	status_changed.emit("Content update %s is ready. Downloading…" % version)
+	_say("Found update %s (you have %s). Starting the download…" % [version,installed_version])
 	_download_pack()
 
 ## "host/path" of an address, for messages the player can read back to us.
@@ -181,39 +196,77 @@ func _download_pack() -> void:
 	if url.is_empty():
 		_fail("Update is available but has no content package.")
 		return
+	var version=str(manifest.get("version",""))
+	if not _valid_version(version):
+		_fail("Update manifest has an invalid version.")
+		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DOWNLOAD_DIR))
 	request=HTTPRequest.new()
+	request.download_file=_pack_path(version)+".part"
+	request.use_threads=true
 	add_child(request)
 	request.request_completed.connect(_pack_received)
 	downloading=true
+	_progress(0.0)
 	var result=request.request(url)
 	if result != OK:
 		downloading=false
 		_fail("Unable to download the content package.")
 
-func _pack_received(result:int, response_code:int, _headers:PackedStringArray, body:PackedByteArray) -> void:
+## Reports the download every quarter second: percent and megabytes.
+func _process(delta:float) -> void:
+	if not downloading or request == null or not is_instance_valid(request):
+		return
+	_progress_clock+=delta
+	if _progress_clock < 0.25:
+		return
+	_progress_clock=0.0
+	var done:=request.get_downloaded_bytes()
+	var total:=request.get_body_size()
+	if total > 0:
+		_progress(float(done)/float(total))
+		_say("Downloading update %s… %d%% (%.1f of %.1f MB)" % [str(manifest.get("version","")),int(100.0*done/total),done/1048576.0,total/1048576.0])
+	else:
+		_say("Downloading update %s… %.1f MB" % [str(manifest.get("version","")),done/1048576.0])
+
+func _pack_received(result:int, response_code:int, _headers:PackedStringArray, _body:PackedByteArray) -> void:
 	_cleanup_request()
 	downloading=false
-	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
-		_fail("Content package download failed.")
-		return
-	var expected=str(manifest.get("sha256",""))
-	if (not development_mode and expected.is_empty()) or (not expected.is_empty() and _sha256(body) != expected.to_lower()):
-		_fail("Content package verification failed.")
-		return
 	var version=str(manifest.version)
+	var path:=_pack_path(version)
+	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
+		_discard_part(path)
+		_fail("Content package download failed (%s)." % (str(response_code) if result == HTTPRequest.RESULT_SUCCESS else "no connection, code %d" % result))
+		return
+	_install_downloaded(path,version)
+
+## Checks the downloaded file piece by piece, one piece per frame, so the screen keeps moving,
+## then moves it into place and records it. A file that fails the check is deleted.
+func _install_downloaded(path:String, version:String) -> void:
+	var expected=str(manifest.get("sha256","")).to_lower()
 	if not _valid_version(version):
+		_discard_part(path)
 		_fail("Update manifest has an invalid version.")
 		return
-	var path:=_pack_path(version)
-	# Written under a temporary name first, so a half-written file is never used.
-	var file=FileAccess.open(path+".part",FileAccess.WRITE)
-	if file == null:
-		_fail("Unable to store the content package.")
+	if not development_mode and expected.is_empty():
+		_discard_part(path)
+		_fail("Content package verification failed.")
 		return
-	file.store_buffer(body)
-	file.close()
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path+".part"),ProjectSettings.globalize_path(path)) != OK:
+	_progress(0.0)
+	_say("Download finished. Verifying update %s…" % version)
+	await get_tree().process_frame
+	if not expected.is_empty():
+		var actual:=await _sha256_of_file(path+".part")
+		if actual != expected:
+			_discard_part(path)
+			_fail("Content package verification failed.")
+			return
+	_say("Verified. Installing update %s…" % version)
+	_progress(1.0)
+	await get_tree().process_frame
+	var part:=ProjectSettings.globalize_path(path+".part")
+	if DirAccess.rename_absolute(part,ProjectSettings.globalize_path(path)) != OK:
+		_discard_part(path)
 		_fail("Unable to store the content package.")
 		return
 	var cfg=ConfigFile.new()
@@ -229,19 +282,36 @@ func _pack_received(result:int, response_code:int, _headers:PackedStringArray, b
 	update_applied.emit(version)
 	_restart_into_update(version)
 
+## SHA-256 of a file in 4 MB pieces, waiting one frame between pieces and reporting progress.
+func _sha256_of_file(path:String) -> String:
+	var file=FileAccess.open(path,FileAccess.READ)
+	if file == null:
+		return ""
+	var hash=HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	var total:=maxi(file.get_length(),1)
+	while file.get_position() < file.get_length():
+		hash.update(file.get_buffer(HASH_CHUNK))
+		_progress(float(file.get_position())/float(total))
+		await get_tree().process_frame
+	return hash.finish().hex_encode()
+
+func _discard_part(path:String) -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path+".part"))
+
 ## Starts the updated content. Scripts already in memory cannot be swapped safely, so
 ## desktop builds restart the executable with the same arguments; the launcher mounts the
 ## new pack on the way up. Mobile and web cannot restart themselves, so the player is asked
 ## to reopen the game. In the editor nothing restarts.
 func _restart_into_update(version:String) -> void:
 	if OS.has_feature("editor"):
-		status_changed.emit("Update %s installed. Run the project again to use it." % version)
+		_say("Update %s installed. Run the project again to use it." % version)
 	elif OS.has_feature("pc"):
-		status_changed.emit("Update %s installed. Restarting…" % version)
+		_say("Update %s installed. Restarting…" % version)
 		OS.set_restart_on_exit(true,OS.get_cmdline_args())
 		get_tree().quit()
 	else:
-		status_changed.emit("Update %s installed. Close and reopen the game to finish." % version)
+		_say("Update %s applied. Close the game completely and open it again to use it." % version)
 
 ## Removes every stored pack except `keep`, including unfinished ".part" downloads.
 func _delete_other_packs(keep:String) -> void:
@@ -301,5 +371,48 @@ func _cleanup_request() -> void:
 
 func _fail(reason:String) -> void:
 	_cleanup_request()
-	status_changed.emit(reason)
+	downloading=false
+	working=false
+	_progress(-1.0)
+	_say(reason)
 	update_failed.emit(reason)
+
+func _say(message:String) -> void:
+	last_status=message
+	status_changed.emit(message)
+
+func _progress(fraction:float) -> void:
+	last_progress=fraction
+	progress_changed.emit(fraction)
+
+## A progress bar that follows the service. Connected through the bar itself, so Godot drops the
+## connection when the bar is freed.
+class StatusBar extends ProgressBar:
+	func follow(fraction:float) -> void:
+		visible=fraction >= 0.0
+		value=maxf(fraction,0.0)
+
+## A label with a progress bar under it that follows this service: every step of an update
+## (looking, found, downloading with percent, verifying, installing, applied or failed). Put it
+## on any screen; it stops following when the screen goes away.
+func make_status_view(color:Color) -> VBoxContainer:
+	var box:=VBoxContainer.new()
+	box.add_theme_constant_override("separation",6)
+	var label:=Label.new()
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_color_override("font_color",color)
+	label.text=last_status
+	box.add_child(label)
+	var bar:=StatusBar.new()
+	bar.min_value=0.0
+	bar.max_value=1.0
+	bar.step=0.001
+	bar.show_percentage=false
+	bar.custom_minimum_size=Vector2(0,14)
+	bar.visible=working and last_progress >= 0.0
+	bar.value=maxf(last_progress,0.0)
+	box.add_child(bar)
+	status_changed.connect(label.set_text)
+	progress_changed.connect(bar.follow)
+	return box
