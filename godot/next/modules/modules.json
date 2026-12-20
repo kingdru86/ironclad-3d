@@ -14,5 +14,6 @@
   "res://modules/combat/manifest.json",
   "res://modules/combat-hud/manifest.json",
   "res://modules/actor-motion/manifest.json",
-  "res://modules/touch-controls/manifest.json"
+  "res://modules/touch-controls/manifest.json",
+  "res://modules/chat-feed/manifest.json"
 ]

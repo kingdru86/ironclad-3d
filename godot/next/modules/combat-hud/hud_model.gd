@@ -65,12 +65,12 @@ static func ability_rows(passives: Variant, cd: Variant) -> Array:
 	return rows
 
 
-## Where each piece goes on a screen of size `view`. Measured on a phone: the world chat panel
-## fills the bottom-left corner (about 214 high), the action bar runs along the bottom, the
+## Where each piece goes on a screen of size `view`. Measured on a phone: the chat feed
+## takes the bottom-left corner above the action bar (about 200 high), the action bar runs along the bottom, the
 ## hint text sits top-left and the party panel top-right, so the bars go just above the chat
 ## panel, the ability icons bottom-right above the action bar, and the target at top centre.
 static func layout(view: Vector2) -> Dictionary:
-	var bars_y := view.y - 214.0 - 8.0 - (BAR_SIZE.y * 2.0 + 2.0)
+	var bars_y := view.y - 200.0 - 8.0 - (BAR_SIZE.y * 2.0 + 2.0)
 	return {
 		"bars": Vector2(20, bars_y),
 		"statuses": Vector2(20, bars_y - 46.0),

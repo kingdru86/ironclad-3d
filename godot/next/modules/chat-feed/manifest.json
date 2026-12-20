@@ -1,0 +1,1 @@
+{"id":"chat-feed","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":["core-world"],"capabilities":["chat_feed"],"client_entrypoint":"res://modules/chat-feed/provider.gd","server_entrypoint":"","migration_namespace":"chat-feed"}

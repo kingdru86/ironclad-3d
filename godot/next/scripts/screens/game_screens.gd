@@ -169,9 +169,14 @@ func show_game():
 		environment.build_map(hud, player, status)
 	else:
 		add_hud_panel(hud, Vector2(1010, 20), Vector2(250, 150), "SHARKTOOTH ISLAND", "MINIMAP\nFoundry City\nSafe settlement\nN  •  3,500m world")
-	add_hud_panel(hud, Vector2(1010, 185), Vector2(250, 142), "PARTY", "Solo expedition\nInvite players from Social\nWorld chat: connected")
-	var chat_lines := "[World] Welcome to Foundry City\n[System] Wilderness routes are open\n[Tip] Gather resources to craft"
-	add_hud_panel(hud, Vector2(20, 500), Vector2(290, 100), "WORLD CHAT", chat_lines)
+	add_hud_panel(hud, Vector2(1010, 185), Vector2(230, 112), "PARTY", "Solo expedition\nInvite players from Social")
+	## The party list stays on the right edge, under the map, whatever the screen width.
+	var party: Control = hud.get_child(hud.get_child_count() - 1)
+	var dock_party := func(): party.position = Vector2(hud.size.x - 230 - 20, 186)
+	dock_party.call()
+	hud.resized.connect(dock_party)
+	app.event_bus.publish("chat.line", {"channel": "World", "text": "Welcome to Foundry City"})
+	app.event_bus.publish("chat.line", {"channel": "System", "text": "Wilderness routes are open"})
 	var action = PanelContainer.new()
 	action.position = Vector2(100, 645)
 	action.custom_minimum_size = Vector2(1080, 64)
