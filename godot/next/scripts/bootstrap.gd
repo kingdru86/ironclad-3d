@@ -11,6 +11,7 @@ const PresenceProvider = preload("res://modules/presence/provider.gd")
 const MessengerProvider = preload("res://modules/messenger/provider.gd")
 const MessengerDesktop = preload("res://modules/messenger/messenger_desktop.gd")
 const UpdateServiceType = preload("res://scripts/update_service.gd")
+const LocalWorldType = preload("res://scripts/local_world.gd")
 const RemoteAuthServiceType = preload("res://scripts/remote_auth_service.gd")
 const AccountSecurityViewType = preload("res://scripts/account_security_view.gd")
 const PlayerControllerType = preload("res://scripts/player_controller.gd")
@@ -53,6 +54,9 @@ var auth := AuthServiceType.new()
 var event_bus:IroncladEventBus
 var module_manager:ModuleManager
 var update_service
+var local_world
+## "login" or "register" while Single Player is signing in to its own world, else "".
+var solo_step := ""
 var remote_auth
 var pending_auth_message:Label
 var pending_auth_mode := ""
@@ -73,6 +77,8 @@ func _ready():
 	module_manager = ModuleManagerType.new(event_bus)
 	update_service = UpdateServiceType.new()
 	add_child(update_service)
+	local_world = LocalWorldType.new()
+	add_child(local_world)
 	remote_auth = RemoteAuthServiceType.new()
 	add_child(remote_auth)
 	remote_auth.completed.connect(_remote_auth_completed)
@@ -116,6 +122,9 @@ func _remote_auth_completed(result: Dictionary):
 	update_service.server_url = remote_auth.api_url
 	var path = str(result.get("path", ""))
 	var succeeded = bool(result.get("ok", false))
+	if solo_step != "" and path in ["/v1/auth/login", "/v1/auth/register"]:
+		_solo_auth_completed(path, succeeded, result)
+		return
 	match path:
 		"/v1/modules":
 			# Client modules that need a server module the server lacks are switched off.
@@ -333,14 +342,63 @@ func show_title():
 	add_title("NEW WORLD", 20, appearance.color_for("#75e5d5"))
 	add_title("The last city. The wilderness is waiting.", 15, appearance.color_for("#c6d5dc"))
 	add_spacer(12)
-	var single_player = Button.new()
-	single_player.text = "SINGLE PLAYER  (local world: in development)"
-	single_player.custom_minimum_size.y = 44
-	single_player.disabled = true
-	content.add_child(single_player)
-	add_button("MULTIPLAYER", show_login)
+	if LocalWorldType.available():
+		add_button("SINGLE PLAYER", start_single_player)
+	else:
+		var single_player = Button.new()
+		single_player.text = "SINGLE PLAYER  (not in this build)"
+		single_player.custom_minimum_size.y = 44
+		single_player.disabled = true
+		content.add_child(single_player)
+	add_button("MULTIPLAYER", start_multiplayer)
 	add_button("SETTINGS", show_title_settings)
 	add_button("QUIT", func(): get_tree().quit())
+
+
+## Single Player: start the on-device server, point the client at it and sign in there.
+func start_single_player():
+	if not local_world.start():
+		login_notice = "Single player could not start on this device."
+		show_login()
+		return
+	remote_auth.api_url = LocalWorldType.URL
+	update_service.server_url = ""
+	solo_step = "login"
+	var account: Dictionary = LocalWorldType.account()
+	remote_auth.request_login(account["username"], account["password"])
+	clear_ui()
+	add_title("Starting your private world…", 20, appearance.color_for("#ffe2a0"))
+
+
+## True while the client is signed in to the on-device world.
+func solo_mode() -> bool:
+	return local_world != null and local_world.running and remote_auth.api_url == LocalWorldType.URL
+
+
+## Single Player signs in with its own device account (creating it the first time) and goes
+## straight to choosing a character.
+func _solo_auth_completed(path: String, succeeded: bool, result: Dictionary):
+	if succeeded and path in ["/v1/auth/login", "/v1/auth/register"]:
+		solo_step = ""
+		auth.account = remote_auth.account
+		auth.session_token = remote_auth.session_token
+		selected_server = "Single Player"
+		show_character()
+		return
+	if path == "/v1/auth/login" and solo_step == "login":
+		solo_step = "register"
+		var account: Dictionary = LocalWorldType.account()
+		remote_auth.request_register(account["username"], account["password"])
+		return
+	solo_step = ""
+	login_notice = "Single player could not sign in: %s" % str(result.get("message", "unknown error"))
+	show_title()
+
+
+func start_multiplayer():
+	remote_auth.api_url = LocalWorldType.multiplayer_url(remote_auth.api_url)
+	update_service.server_url = remote_auth.api_url
+	show_login()
 
 
 ## Settings reachable before signing in: the client version and a manual update check.
