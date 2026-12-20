@@ -245,38 +245,60 @@ func show_game():
 	hud.resized.connect(recentre)
 
 
-## SOCIAL opens a small pop-up right above it with the MESSENGER button on its own; SOCIAL
-## again (or MESSENGER) closes it. MESSENGER shows or hides the buddy list; each messenger
-## window also has its own close button.
+## The options in the SOCIAL pop-up, top to bottom: label and action name.
+const SOCIAL_OPTIONS := [["PROFILE", "profile"], ["MESSENGER", "messenger"], ["FRIENDS", "friends"], ["GUILD", "guild"]]
+
+
+## SOCIAL opens a box of options right above it; pressing SOCIAL again (or an option) closes
+## it. MESSENGER shows or hides the floating buddy list, which has its own close buttons.
+## PROFILE and FRIENDS are the full community pages, and GUILD is still in development.
 func toggle_social_flyout(hud: Control) -> void:
 	if is_instance_valid(social_flyout):
 		social_flyout.queue_free()
 		social_flyout = null
 		return
 	var view: Vector2 = hud.get_viewport_rect().size
-	var rect := HudLayout.flyout_rect(view, 3)
+	var rect := HudLayout.flyout_rect(view, 3, SOCIAL_OPTIONS.size())
 	social_flyout = PanelContainer.new()
 	social_flyout.position = rect.position
 	social_flyout.custom_minimum_size = rect.size
 	var fly_style = panel_style(Color("#0d2437f2"), appearance.color_for("#ffe19a"))
-	fly_style.set_content_margin_all(4)
+	fly_style.set_content_margin_all(HudLayout.GAP)
 	social_flyout.add_theme_stylebox_override("panel", fly_style)
 	hud.add_child(social_flyout)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", int(HudLayout.GAP))
+	social_flyout.add_child(column)
+	for option in SOCIAL_OPTIONS:
+		var button := Button.new()
+		button.text = option[0]
+		button.custom_minimum_size.y = HudLayout.TOUCH_MIN
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 14)
+		button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
+		button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
+		var action: String = option[1]
+		button.pressed.connect(func(): run_social_option(action))
+		column.add_child(button)
+
+
+func run_social_option(action: String) -> void:
+	if is_instance_valid(social_flyout):
+		social_flyout.queue_free()
+		social_flyout = null
 	var messenger = app.messenger_desktop
-	var button := Button.new()
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 13)
-	if messenger != null and messenger.active():
-		button.text = "✉  MESSENGER"
-		button.pressed.connect(func():
-			messenger.toggle_buddy_list()
-			if is_instance_valid(social_flyout):
-				social_flyout.queue_free()
-				social_flyout = null)
-	else:
-		button.text = "Sign in to chat"
-		button.disabled = true
-	social_flyout.add_child(button)
+	match action:
+		"messenger":
+			if messenger != null and messenger.active():
+				messenger.toggle_buddy_list()
+			else:
+				app.event_bus.publish("chat.line", {"channel": "System", "text": "Messenger needs a signed-in account"})
+		"profile":
+			app.show_profile()
+		"friends":
+			app.show_friends()
+		_:
+			app.event_bus.publish("chat.line", {"channel": "System", "text": "Guilds are in development"})
 
 
 func build_touch_controls(parent:Control):

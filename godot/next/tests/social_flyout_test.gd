@@ -1,6 +1,6 @@
 extends SceneTree
 
-## SOCIAL opens a pop-up above it with MESSENGER; SOCIAL again closes it.
+## SOCIAL opens a box of options above it; SOCIAL again closes it.
 
 const App := preload("res://scripts/bootstrap.gd")
 
@@ -31,7 +31,8 @@ func _init() -> void:
 	await process_frame
 	var fly = app.game_screens.social_flyout
 	check(fly != null and is_instance_valid(fly), "SOCIAL opens the pop-up")
-	check(fly.find_children("*", "Button", true, false).size() == 1, "the MESSENGER button stands alone in it")
+	var names: Array = fly.find_children("*", "Button", true, false).map(func(b): return b.text)
+	check(names == ["PROFILE", "MESSENGER", "FRIENDS", "GUILD"], "the box lists Profile, Messenger, Friends and Guild: %s" % str(names))
 	social.pressed.emit()
 	await process_frame
 	check(app.game_screens.social_flyout == null or not is_instance_valid(app.game_screens.social_flyout), "SOCIAL again closes it")

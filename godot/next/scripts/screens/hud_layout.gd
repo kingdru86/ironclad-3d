@@ -75,7 +75,7 @@ static func menu_rect(view: Vector2, index: int) -> Rect2:
 
 
 ## The small pop-up that opens straight above a menu button, right edges lined up.
-static func flyout_rect(view: Vector2, index: int) -> Rect2:
+static func flyout_rect(view: Vector2, index: int, count := 1) -> Rect2:
 	var button := menu_rect(view, index)
-	var size := Vector2(maxf(button.size.x, 150.0), TOUCH_MIN + 8.0)
+	var size := Vector2(maxf(button.size.x, 150.0), count * (TOUCH_MIN + GAP) + GAP)
 	return Rect2(Vector2(button.end.x - size.x, bar_rect(view).position.y - GAP - size.y), size)
