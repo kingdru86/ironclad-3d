@@ -1,6 +1,6 @@
 extends SceneTree
 
-## SOCIAL opens a box of options above it; SOCIAL again closes it.
+## MENU (or Esc) opens the menu; its rows open the character sheet, the bag and the SOCIAL options.
 
 const App := preload("res://scripts/bootstrap.gd")
 
@@ -23,23 +23,44 @@ func _init() -> void:
 		await process_frame
 	app.show_game()
 	await process_frame
+	var game = app.game_screens
 	var buttons: Array = app.ui.find_children("*", "Button", true, false)
-	var social: Button = buttons.filter(func(b): return b.text == "SOCIAL")[0]
-	check(buttons.any(func(b): return b.text == "CHARACTER") and not buttons.any(func(b): return b.text == "SKILL"), "the first menu button is CHARACTER")
+	check(not buttons.any(func(b): return b.text in ["CHARACTER", "BAG", "SOCIAL"]), "no menu buttons sit on the hotbar")
+	var menu: Button = buttons.filter(func(b): return b.text == "MENU")[0]
+	check(menu.size.y >= 56, "the MENU button is big enough to tap")
+	menu.pressed.emit()
+	await process_frame
+	check(is_instance_valid(game.menu_panel), "MENU opens the menu")
+	var rows: Array = game.menu_panel.find_children("*", "Button", true, false).map(func(b): return b.text)
+	check(rows == ["CHARACTER", "BAG", "SKILLS", "SOCIAL", "SYSTEM"], "the menu lists Character, Bag, Skills, Social, System: %s" % str(rows))
+	menu.pressed.emit()
+	await process_frame
+	check(game.menu_panel == null, "MENU again closes it")
+	game.on_escape()
+	await process_frame
+	check(is_instance_valid(game.menu_panel), "Esc opens the menu")
+	game.on_escape()
+	await process_frame
+	check(game.menu_panel == null, "Esc again closes it")
 	check(app.game_screens.social_flyout == null, "the pop-up starts closed")
-	social.pressed.emit()
+	var social: Callable = func(): row(game, "SOCIAL")
+	var character: Callable = func(): row(game, "CHARACTER")
+	var bag_button: Callable = func(): row(game, "BAG")
+	social.call()
 	await process_frame
 	var fly = app.game_screens.social_flyout
 	check(fly != null and is_instance_valid(fly), "SOCIAL opens the pop-up")
 	var names: Array = fly.find_children("*", "Button", true, false).map(func(b): return b.text)
 	check(names == ["PROFILE", "MESSENGER", "FRIENDS", "GUILD"], "the box lists Profile, Messenger, Friends and Guild: %s" % str(names))
-	social.pressed.emit()
+	social.call()
 	await process_frame
 	check(app.game_screens.social_flyout == null or not is_instance_valid(app.game_screens.social_flyout), "SOCIAL again closes it")
+	game.on_escape()
+	await process_frame
+	check(not game.any_panel_open(), "Esc closes the open menu")
 
 	# The character sheet.
-	var character: Button = app.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "CHARACTER")[0]
-	character.pressed.emit()
+	character.call()
 	await process_frame
 	var sheet = app.game_screens.character_panel
 	check(sheet != null and is_instance_valid(sheet), "CHARACTER opens the character sheet")
@@ -48,7 +69,6 @@ func _init() -> void:
 	check(app.game_screens.character_stats.text.contains("Life"), "it shows the life and energy lines")
 	app.event_bus.publish("combat.snapshot", {"me": {"lvl": 2, "hp": 150, "max": 270, "en": 40, "enmax": 100}, "target": {}})
 	check(app.game_screens.character_stats.text.contains("150 / 270") and app.game_screens.character_stats.text.contains("Level 2"), "the numbers follow the combat snapshot")
-	var game = app.game_screens
 	check(game.character_tab_buttons.size() == 4 and game.character_tab_buttons.all(func(b): return b.custom_minimum_size.x >= 56), "the sheet has four big tabs: character, equipment, weapon skills, class skills")
 	var plus: Array = sheet.find_children("*", "Button", true, false).filter(func(b): return b.text == "+")
 	check(plus.size() == 4 and plus.all(func(b): return b.disabled), "four + buttons, all off without points")
@@ -82,29 +102,37 @@ func _init() -> void:
 	check(app.game_screens.character_panel == null and app.game_screens.details_panel == null, "CLOSE closes the sheet and its details box")
 
 	# The bag.
-	var bag_button: Button = app.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "BAG")[0]
-	bag_button.pressed.emit()
+	bag_button.call()
 	await process_frame
 	var bag = app.game_screens.bag_panel
 	check(bag != null and is_instance_valid(bag), "BAG opens the bag")
 	var grid: GridContainer = bag.find_children("*", "GridContainer", true, false)[0]
 	check(grid.get_child_count() == 30 and grid.columns == 6, "the bag is a grid of 30 slots in 6 columns")
 	check(bag.find_children("*", "Button", true, false).any(func(b): return b.text == "CLOSE" and b.custom_minimum_size.y >= 56), "it has a big CLOSE button")
-	bag_button.pressed.emit()
+	bag.find_children("*", "Button", true, false).filter(func(b): return b.text == "CLOSE")[0].pressed.emit()
 	await process_frame
-	check(app.game_screens.bag_panel == null, "BAG again closes it")
-	bag_button.pressed.emit()
+	check(app.game_screens.bag_panel == null, "CLOSE closes the bag")
+	bag_button.call()
 	await process_frame
-	social.pressed.emit()
+	check(is_instance_valid(game.bag_panel) and game.menu_panel == null, "BAG opens the bag and closes the menu")
+	game.on_escape()
 	await process_frame
-	check(app.game_screens.bag_panel == null and is_instance_valid(app.game_screens.social_flyout), "opening SOCIAL closes the bag")
-	social.pressed.emit()
+	check(game.bag_panel == null and game.menu_panel == null, "Esc closes the bag instead of opening the menu")
+	character.call()
 	await process_frame
-	character.pressed.emit()
+	social.call()
 	await process_frame
-	character.pressed.emit()
-	await process_frame
-	social.pressed.emit()
-	await process_frame
-	check(app.game_screens.character_panel == null and is_instance_valid(app.game_screens.social_flyout), "opening SOCIAL closes the character sheet")
+	check(is_instance_valid(game.character_panel) and is_instance_valid(game.social_flyout), "the SOCIAL options open beside the menu while the sheet stays on the left")
 	quit(1 if failures > 0 else 0)
+
+
+## Presses a row of the menu, opening the menu first if needed.
+func row(game, title: String) -> void:
+	if not is_instance_valid(game.menu_panel):
+		game.toggle_menu_panel(game.game_hud)
+	for button in game.menu_panel.find_children("*", "Button", true, false):
+		if button.text == title:
+			button.pressed.emit()
+			return
+	failures += 1
+	print("FAIL: no menu row ", title)

@@ -4,8 +4,11 @@ extends "res://scripts/screens/screen_base.gd"
 const HudLayout := preload("res://scripts/screens/hud_layout.gd")
 const SheetModel := preload("res://scripts/screens/sheet_model.gd")
 
-## The pop-up above the SOCIAL button, while it is open.
+## The SOCIAL options beside the menu, while they are open.
 var social_flyout: PanelContainer
+## The menu (CHARACTER, BAG, SKILLS, SOCIAL, SYSTEM) that MENU or Esc opens, and the HUD it lives on.
+var menu_panel: PanelContainer
+var game_hud: Control
 ## The character sheet, while it is open, and the newest combat numbers it shows.
 var character_panel: PanelContainer
 var character_stats: Label
@@ -196,7 +199,7 @@ func show_game():
 	add_hud_panel(hud, Vector2(1010, 185), Vector2(230, 112), "PARTY", "Solo expedition\nInvite players from Social")
 	## The party list stays on the right edge, under the map, whatever the screen width.
 	var party: Control = hud.get_child(hud.get_child_count() - 1)
-	var dock_party := func(): party.position = Vector2(hud.size.x - 230 - 20, 186)
+	var dock_party := func(): party.position = Vector2(hud.size.x - 230 - 20, HudLayout.party_top())
 	dock_party.call()
 	hud.resized.connect(dock_party)
 	app.event_bus.publish("chat.line", {"channel": "World", "text": "Welcome to Foundry City"})
@@ -204,7 +207,6 @@ func show_game():
 	var view: Vector2 = hud.get_viewport_rect().size
 	var bar := HudLayout.bar_rect(view)
 	var slot_size := HudLayout.slot_size(view)
-	var menu_size := HudLayout.menu_size(view)
 	app.hotbar_rect = bar
 	var action = PanelContainer.new()
 	action.position = bar.position
@@ -219,11 +221,6 @@ func show_game():
 	action.add_child(action_row)
 	app.hotbar_slots = []
 	for index in range(1, HudLayout.SLOTS + 1):
-		if index == HudLayout.ORBS_AFTER + 1:
-			# Room for the life and mana orbs, side by side between slots 5 and 6.
-			var orb_space = Control.new()
-			orb_space.custom_minimum_size.x = 2.0 * HudLayout.orb_space(view) + HudLayout.GAP
-			action_row.add_child(orb_space)
 		var slot = Button.new()
 		slot.text = str(index % 10)
 		slot.custom_minimum_size = slot_size
@@ -237,44 +234,126 @@ func show_game():
 		slot.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
 		action_row.add_child(slot)
 		app.hotbar_slots.append(slot)
-	var menu_buttons: Array = []
-	for title in ["CHARACTER", "BAG", "SKILLS", "SOCIAL", "SYSTEM"]:
-		var utility = Button.new()
-		utility.text = title
-		utility.custom_minimum_size = menu_size
-		utility.clip_text = true
-		utility.size = menu_size
-		utility.position = HudLayout.menu_rect(view, menu_buttons.size()).position
-		utility.focus_mode = Control.FOCUS_NONE
-		utility.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		utility.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		utility.add_theme_font_size_override("font_size", 12)
-		var rim: Color = appearance.color_for("#ffe19a") if title == "CHARACTER" else Color("#c99342")
-		utility.add_theme_stylebox_override("normal", control_style(appearance.color_for("#28576b") if title == "CHARACTER" else Color("#17374a"), rim, 8, 2))
-		utility.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
-		utility.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
-		hud.add_child(utility)
-		menu_buttons.append(utility)
-		if title == "SOCIAL":
-			utility.pressed.connect(func(): toggle_social_flyout(hud))
-		elif title == "CHARACTER":
-			utility.pressed.connect(func(): toggle_character_panel(hud))
-		elif title == "BAG":
-			utility.pressed.connect(func(): toggle_bag_panel(hud))
-	## The life and mana orbs sit side by side in the middle of the hotbar, between slots 5 and 6.
+	game_hud = hud
+	var menu_button := Button.new()
+	menu_button.text = "MENU"
+	menu_button.focus_mode = Control.FOCUS_NONE
+	menu_button.size = HudLayout.MENU_BUTTON
+	menu_button.position = HudLayout.menu_button_rect(view).position
+	menu_button.add_theme_font_size_override("font_size", 16)
+	menu_button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
+	menu_button.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
+	menu_button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
+	menu_button.pressed.connect(func(): toggle_menu_panel(hud))
+	hud.add_child(menu_button)
+	var escape := EscapeKey.new()
+	escape.on_escape = on_escape
+	hud.add_child(escape)
+	## The big life orb at the left end of the hotbar and the mana orb at its right end.
+	var orb := HudLayout.orb_space(view)
+	hp_orb.set_diameter(orb)
+	mp_orb.set_diameter(orb)
 	var spots := HudLayout.orbs_at(view)
 	hp_orb.position = spots[0]
 	mp_orb.position = spots[1]
-	## A resized window keeps the hotbar centred on the bottom edge, the menu buttons beside it.
+	## A resized window keeps the hotbar and orbs centred on the bottom edge and MENU under the map.
 	var recentre := func():
 		var now: Vector2 = hud.get_viewport_rect().size
 		action.position = HudLayout.bar_rect(now).position
-		for index in menu_buttons.size():
-			menu_buttons[index].position = HudLayout.menu_rect(now, index).position
+		menu_button.position = HudLayout.menu_button_rect(now).position
 		var places := HudLayout.orbs_at(now)
 		hp_orb.position = places[0]
 		mp_orb.position = places[1]
 	hud.resized.connect(recentre)
+
+
+## The rows of the menu, top to bottom. SKILLS and SYSTEM have no screen yet.
+const MENU_OPTIONS := ["CHARACTER", "BAG", "SKILLS", "SOCIAL", "SYSTEM"]
+
+
+## MENU (or Esc) opens the menu under the minimap; pressing it again closes it.
+func toggle_menu_panel(hud: Control) -> void:
+	if is_instance_valid(menu_panel):
+		close_menu_panel()
+		return
+	close_bag_panel()
+	var rect := HudLayout.menu_panel_rect(hud.get_viewport_rect().size)
+	menu_panel = PanelContainer.new()
+	menu_panel.position = rect.position
+	menu_panel.custom_minimum_size = rect.size
+	menu_panel.z_index = 40
+	var style = panel_style(Color("#0d2437f2"), appearance.color_for("#ffe19a"))
+	style.set_content_margin_all(HudLayout.GAP)
+	menu_panel.add_theme_stylebox_override("panel", style)
+	hud.add_child(menu_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", int(HudLayout.GAP))
+	menu_panel.add_child(column)
+	for title: String in MENU_OPTIONS:
+		var button := Button.new()
+		button.text = title
+		button.custom_minimum_size.y = HudLayout.TOUCH_MIN
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 15)
+		button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
+		button.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
+		button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
+		button.pressed.connect(func(): open_menu_option(hud, title))
+		column.add_child(button)
+
+
+func open_menu_option(hud: Control, title: String) -> void:
+	match title:
+		"CHARACTER":
+			close_menu_panel()
+			toggle_character_panel(hud)
+		"BAG":
+			close_menu_panel()
+			toggle_bag_panel(hud)
+		"SOCIAL":
+			toggle_social_flyout(hud)
+
+
+func close_menu_panel() -> void:
+	if is_instance_valid(social_flyout):
+		social_flyout.queue_free()
+	social_flyout = null
+	if is_instance_valid(menu_panel):
+		menu_panel.queue_free()
+	menu_panel = null
+
+
+## True while any menu or panel is open.
+func any_panel_open() -> bool:
+	for node in [menu_panel, social_flyout, character_panel, details_panel, bag_panel]:
+		if is_instance_valid(node):
+			return true
+	return false
+
+
+## Esc: while an attack is running it only stops the attack (combat does that); otherwise it
+## closes whatever is open, or opens the menu when nothing is.
+func on_escape() -> void:
+	if not is_instance_valid(game_hud) or screen != ScreenIds.Screen.GAME:
+		return
+	var combat = app.module_manager.modules.get("combat", {}).get("provider") if app.module_manager != null else null
+	if combat != null and combat.get("attacking") == true:
+		return
+	if any_panel_open():
+		close_menu_panel()
+		close_character_panel()
+		close_bag_panel()
+	else:
+		toggle_menu_panel(game_hud)
+
+
+## Hands Esc presses to the game screen. A node of its own, because the screens are not nodes.
+class EscapeKey extends Node:
+	var on_escape: Callable
+
+	func _unhandled_key_input(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			on_escape.call()
 
 
 ## The options in the SOCIAL pop-up, top to bottom: label and action name.
@@ -289,8 +368,6 @@ func toggle_social_flyout(hud: Control) -> void:
 		social_flyout.queue_free()
 		social_flyout = null
 		return
-	close_character_panel()
-	close_bag_panel()
 	var view: Vector2 = hud.get_viewport_rect().size
 	var rect := HudLayout.flyout_rect(view, 3, SOCIAL_OPTIONS.size())
 	social_flyout = PanelContainer.new()
@@ -753,9 +830,7 @@ func refresh_character_stats() -> void:
 
 
 func run_social_option(action: String) -> void:
-	if is_instance_valid(social_flyout):
-		social_flyout.queue_free()
-		social_flyout = null
+	close_menu_panel()
 	var messenger = app.messenger_desktop
 	match action:
 		"messenger":
