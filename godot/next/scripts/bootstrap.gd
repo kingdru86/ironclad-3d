@@ -428,12 +428,7 @@ func show_title_settings():
 	panel.add_child(content)
 	add_title("SETTINGS", 28, appearance.color_for("#ffe2a0"))
 	add_title("Client content version %s" % update_service.installed_version, 14, appearance.color_for("#75e5d5"))
-	var feedback = Label.new()
-	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	feedback.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
-	content.add_child(feedback)
-	update_service.status_changed.connect(func(message): feedback.text = message)
+	content.add_child(update_service.make_status_view(appearance.color_for("#c6d5dc")))
 	var check = Button.new()
 	check.text = "CHECK FOR UPDATES"
 	check.custom_minimum_size.y = 44
