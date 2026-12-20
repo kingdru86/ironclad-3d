@@ -186,6 +186,7 @@ func show_game():
 	var orb_space = Control.new()
 	orb_space.custom_minimum_size.x = 142
 	action_row.add_child(orb_space)
+	app.hotbar_slots = []
 	for index in range(1, 9):
 		var slot = Button.new()
 		slot.text = str(index)
@@ -197,6 +198,7 @@ func show_game():
 		slot.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 6, 2))
 		slot.add_theme_stylebox_override("pressed", control_style(Color("#102b3a"), appearance.color_for("#ffe19a"), 6, 2))
 		action_row.add_child(slot)
+		app.hotbar_slots.append(slot)
 	var skill = Button.new()
 	skill.text = "SKILL"
 	skill.custom_minimum_size = Vector2(58, 46)
@@ -216,6 +218,9 @@ func show_game():
 
 
 func build_touch_controls(parent:Control):
+	if app.touch_controls_on():
+		add_jump_button(parent)
+		return
 	# Compact hold-to-move pad for Android clients without a physical keyboard.
 	var pad = PanelContainer.new()
 	pad.position = Vector2(320, 516)
@@ -257,7 +262,7 @@ func build_touch_controls(parent:Control):
 func add_jump_button(parent:Control):
 	var button = Button.new()
 	button.text = "JUMP"
-	button.position = Vector2(480, 532)
+	button.position = Vector2(1150, 470) if app.touch_controls_on() else Vector2(480, 532)
 	button.custom_minimum_size = Vector2(64, 56)
 	button.add_theme_font_size_override("font_size", 11)
 	button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 10, 2))

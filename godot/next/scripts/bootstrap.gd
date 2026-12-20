@@ -55,6 +55,8 @@ var event_bus:IroncladEventBus
 var module_manager:ModuleManager
 var update_service
 var local_world
+## The eight numbered hotbar buttons of the current game screen (rebuilt with it).
+var hotbar_slots: Array = []
 ## "login" or "register" while Single Player is signing in to its own world, else "".
 var solo_step := ""
 var remote_auth
@@ -371,6 +373,11 @@ func start_single_player():
 
 
 ## True while the client is signed in to the on-device world.
+## True while the touch-controls module is on (it replaces the old arrow pad).
+func touch_controls_on() -> bool:
+	return module_manager.get_state("touch-controls") == "enabled"
+
+
 func solo_mode() -> bool:
 	return local_world != null and local_world.running and remote_auth.api_url == LocalWorldType.URL
 

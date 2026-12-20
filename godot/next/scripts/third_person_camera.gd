@@ -36,6 +36,8 @@ var enabled := false:
 			_set_orbiting(false)
 
 var _orbiting := false
+## Off while the touch-controls module turns the camera itself from the right half of the screen.
+var touch_look_enabled := true
 
 func _init():
 	arm = SpringArm3D.new()
@@ -119,7 +121,7 @@ func _unhandled_input(event:InputEvent):
 			zoom(-zoom_step)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom(zoom_step)
-	elif event is InputEventScreenDrag:
+	elif event is InputEventScreenDrag and touch_look_enabled:
 		rotate_view(event.relative, touch_sensitivity)
 	elif event is InputEventMagnifyGesture:
 		zoom(-(event.factor - 1.0) * 4.0)
