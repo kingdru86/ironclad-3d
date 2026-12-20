@@ -201,9 +201,10 @@ func show_game():
 	app.hotbar_slots = []
 	for index in range(1, HudLayout.SLOTS + 1):
 		var slot = Button.new()
-		slot.text = str(index)
+		slot.text = str(index % 10)
 		slot.custom_minimum_size = slot_size
 		slot.focus_mode = Control.FOCUS_NONE
+		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slot.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		slot.add_theme_font_size_override("font_size", 20)
 		slot.add_theme_color_override("font_color", Color("#f6e7bf"))
@@ -212,15 +213,16 @@ func show_game():
 		slot.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
 		action_row.add_child(slot)
 		app.hotbar_slots.append(slot)
-	for title in ["SKILL", "BAG", "SKILLS", "SOCIAL", "SYSTEM"]:
+	for title in ["CHARACTER", "BAG", "SKILLS", "SOCIAL", "SYSTEM"]:
 		var utility = Button.new()
 		utility.text = title
 		utility.custom_minimum_size = menu_size
 		utility.focus_mode = Control.FOCUS_NONE
+		utility.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		utility.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		utility.add_theme_font_size_override("font_size", 13)
-		var rim: Color = appearance.color_for("#ffe19a") if title == "SKILL" else Color("#c99342")
-		utility.add_theme_stylebox_override("normal", control_style(appearance.color_for("#28576b") if title == "SKILL" else Color("#17374a"), rim, 8, 2))
+		utility.add_theme_font_size_override("font_size", 12)
+		var rim: Color = appearance.color_for("#ffe19a") if title == "CHARACTER" else Color("#c99342")
+		utility.add_theme_stylebox_override("normal", control_style(appearance.color_for("#28576b") if title == "CHARACTER" else Color("#17374a"), rim, 8, 2))
 		utility.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
 		utility.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
 		action_row.add_child(utility)

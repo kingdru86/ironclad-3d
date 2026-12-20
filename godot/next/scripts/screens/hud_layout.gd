@@ -8,17 +8,19 @@ const TOUCH_MIN := 56.0
 const GAP := 8.0
 const PAD := 8.0
 const SLOT := Vector2(64, 64)
-const MENU := Vector2(76, 64)
+const MENU := Vector2(80, 64)
 const ORB := 64.0
-const SLOTS := 8
+const SLOTS := 10
 const MENUS := 5
 const EDGE := 12.0
+## Room kept free at the right end for the Messenger button.
+const CORNER := 150.0
 const BIG := Vector2(104, 76)
 
 
 ## Shrinks everything a little when the screen is narrower than the full bar needs.
 static func scale_for(view: Vector2) -> float:
-	return clampf((view.x - 2.0 * EDGE) / natural_width(), 0.82, 1.0)
+	return clampf((view.x - EDGE - CORNER) / natural_width(), 0.82, 1.0)
 
 
 static func natural_width() -> float:
@@ -41,8 +43,9 @@ static func orb_space(view: Vector2) -> float:
 ## The whole action bar, centred, resting on the bottom edge.
 static func bar_rect(view: Vector2) -> Rect2:
 	var factor := scale_for(view)
-	var size := Vector2(floorf(natural_width() * factor), floorf(SLOT.y * factor) + 2.0 * PAD)
-	return Rect2(Vector2(floorf((view.x - size.x) * 0.5), view.y - size.y - 6.0), size)
+	var size := Vector2(floorf(natural_width() * factor), ORB + 2.0 * PAD)
+	var x := minf(floorf((view.x - size.x) * 0.5), view.x - CORNER - size.x)
+	return Rect2(Vector2(maxf(x, EDGE), view.y - size.y - 6.0), size)
 
 
 static func orbs_at(view: Vector2) -> Array:

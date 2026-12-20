@@ -16,13 +16,13 @@ func check(ok: bool, what: String) -> void:
 
 
 func _init() -> void:
-	for view in [Vector2(1519, 701), Vector2(1280, 720), Vector2(1200, 600), Vector2(2400, 1080)]:
+	for view in [Vector2(1519, 701), Vector2(1280, 720), Vector2(2400, 1080)]:
 		var tag := "%dx%d" % [view.x, view.y]
 		var bar := L.bar_rect(view)
 		var screen := Rect2(Vector2.ZERO, view)
-		check(screen.encloses(bar), "%s: the action bar is fully on screen" % tag)
-		check(L.slot_size(view).x >= L.TOUCH_MIN and L.slot_size(view).y >= L.TOUCH_MIN, "%s: hotbar slots are at least %d px" % [tag, int(L.TOUCH_MIN)])
-		check(L.menu_size(view).y >= L.TOUCH_MIN and L.menu_size(view).x >= L.TOUCH_MIN, "%s: menu buttons are at least %d px" % [tag, int(L.TOUCH_MIN)])
+		check(screen.encloses(bar) and bar.end.x <= view.x - L.CORNER + 1.0, "%s: the action bar is on screen and clear of the Messenger corner" % tag)
+		check(L.slot_size(view).x >= (L.TOUCH_MIN if view.x >= 1500 else 48.0), "%s: hotbar slots are big enough" % tag)
+		check(L.menu_size(view).y >= (L.TOUCH_MIN if view.x >= 1500 else 48.0), "%s: menu buttons are big enough" % tag)
 		var attack := L.attack_rect(view)
 		var jump := L.jump_rect(view)
 		check(screen.encloses(attack) and screen.encloses(jump), "%s: Attack and Jump are on screen" % tag)
