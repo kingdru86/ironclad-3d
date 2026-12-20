@@ -17,10 +17,11 @@ Change providers at restart, not mid-session.
 ## Exploring
 
 Spawn at Foundry City center. Travel west along the main road through the
-gate at local x = -197. Cross into sector_2_3 at x < -250 and turn north
+gate at local x = -137. Cross into sector_2_3 at x < -250 and turn north
 at x = -500 to enter the mill. North is negative local Z. The circular map
 stays north up, showing the camera bearing and sector pair above island
-coordinates referenced to the southwest corner. The city contains 54 lots,
+coordinates referenced to the southwest corner. The walled city is 280 m square. Lots keep real-town distances (8 m between buildings, 12 m streets,
+10 m main roads); `city_layout.gd` computes them. The city contains 54 lots,
 42 with accessible ground floors including six guildhalls. The mill and
 granary are additional buildings. Residential ground floors use procedural furnishing. The cellar
 dungeon, gameplay services and server enforcement of safe areas are pending.

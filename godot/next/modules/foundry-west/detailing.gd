@@ -126,13 +126,14 @@ static func field(g: Geometry, x: int, side: int):
 		g.root.add_child(fence)
 
 static func fortifications(g: Geometry):
+	var half := WorldConfig.SAFE_CITY_HALF_M
 	for side in [-1,1]:
 		for axis in [Vector3.RIGHT,Vector3.BACK]:
 			var along: Vector3 = axis.rotated(Vector3.UP,PI/2)
-			for half in [-1,1]:
-				var center: Vector3 = axis*side*199 + along*half*102
-				g.part(center + Vector3.UP*5.94, axis*2.34 + along.abs()*196 + Vector3.UP*0.34, BLOCK,"box",S.MASONRY)
-				var tower: Vector3 = axis*side*197 + along*half*7
+			for h in [-1,1]:
+				var center: Vector3 = axis*side*(half-1) + along*h*(half+4)/2
+				g.part(center + Vector3.UP*5.94, axis*2.34 + along.abs()*(half-4) + Vector3.UP*0.34, BLOCK,"box",S.MASONRY)
+				var tower: Vector3 = axis*side*(half-3) + along*h*7
 				for y in [0.52,7.65,9.94]:
 					g.part(tower+Vector3.UP*y, Vector3(6.46,0.44,6.46),BLOCK,"box",S.MASONRY)
 				for outside in [-1,1]:
@@ -140,5 +141,5 @@ static func fortifications(g: Geometry):
 					g.part(anchor + Vector3.UP*5.6,axis*0.09+along.abs()*1.64+Vector3.UP*3.7,Color("923033"))
 					g.part(anchor + Vector3.UP*7.42,axis*0.16+along.abs()*2.1+Vector3.UP*0.15,OAK,"box",S.WOOD)
 					g.part(anchor + Vector3.UP*5.68 + axis*outside*0.07,axis*0.06+along.abs()*0.23+Vector3.UP*2.1,Color("d69a45"))
-				for i in range(13,197,4):
-					g.part(axis*side*199+along*half*i+Vector3.UP*6.55,Vector3(1.8,1.02,1.8),BLOCK,"box",S.MASONRY)
+				for i in range(13,int(half)-3,4):
+					g.part(axis*side*(half-1)+along*h*i+Vector3.UP*6.55,Vector3(1.8,1.02,1.8),BLOCK,"box",S.MASONRY)

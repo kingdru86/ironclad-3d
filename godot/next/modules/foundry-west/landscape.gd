@@ -18,18 +18,8 @@ func plant(g: Geometry):
 	for field in Geometry.FIELDS:
 		for bank in [-1, 1]:
 			grass.excluded.append(Rect2(field - 45, bank * 85 - 65, 90, 130))
-	# Lawns along the avenue and between the blocks. Leave the cross streets clear.
+	_street_trees(g)
 	for side in [-1, 1]:
-		for bank in [-1, 1]:
-			for row in 3:
-				var center := Vector3(side * 8.0, 0, bank * (28 + 60 * row))
-				_meadow(g, center, Vector2(5.6, 38))
-				for offset in [-15, -2, 13]:
-					_tree(g, center + Vector3(0, 0, offset), false)
-			for x in [43, 92, 140]:
-				_meadow(g, Vector3(side * x, 0, bank * 95), Vector2(12, 166))
-				for j in 10:
-					_tree(g, Vector3(side * (x + rng.randf_range(-3, 3)), 0, bank * (18 + 16 * j)), false)
 		_meadow(g, Vector3(-500, 0, side * 12), Vector2(500, 13))
 		_meadow(g, Vector3(-500, 0, side * 86), Vector2(500, 135))
 		_hills(g, side)
@@ -43,6 +33,30 @@ func plant(g: Geometry):
 		_grove(g, side, 22, -744, -264, 10, 16, false)
 		_grove(g, side, 28, -744, -264, 156, 193, false)
 		_grove(g, side, 123, -744, -264, 157, 246, true)
+
+## Street trees inside the walls: on free ground, 4 m clear of every building and off the roads.
+func _street_trees(g: Geometry):
+	var half := WorldConfig.SAFE_CITY_HALF_M
+	var planted := 0
+	for attempt in 3000:
+		var point := Vector2(rng.randf_range(-half + 6, half - 6), rng.randf_range(-half + 6, half - 6))
+		if absf(point.x) < 9 or absf(point.y) < 9 or not _available(point):
+			continue
+		var clear := true
+		for rect in g.footprints:
+			if rect.grow(4.0).has_point(point):
+				clear = false
+				break
+		if not clear:
+			continue
+		var cell := Vector2i((point / MIN_SPACE).floor())
+		if not occupied.has(cell):
+			occupied[cell] = []
+		occupied[cell].append(point)
+		_tree(g, Vector3(point.x, 0, point.y), false)
+		planted += 1
+		if planted == 60:
+			return
 
 var occupied := {}
 const MIN_SPACE := 5.0

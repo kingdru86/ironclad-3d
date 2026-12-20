@@ -88,7 +88,7 @@ func verify():
 			for uv in model.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
 				tags[int(uv.y)] = true
 			check(tags.has(1) and tags.has(Crops.PLANTS[kind]+1),kind+" foliage and identifying detail")
-	check(population == 526, "original tree population")
+	check(population == 430, "tree population (%d)" % population)
 	check(totals.size() == 15 and forms.size() == 150, "15 tree types with ten forms each")
 	check(sprays.size() == 15, "one shared foliage mesh per species")
 	for id in range(1,151):
@@ -113,10 +113,10 @@ func verify():
 			check(app.status.text.contains("outskirts"), "left city through west gate")
 	check(player.position.x < -260 and player.is_on_floor(), "continuous traversal across sector seam")
 	check(app.status.text.contains("Farmland"), "western region on HUD")
-	player.teleport(Vector3(-190, 0.05, 24))
+	player.teleport(Vector3(-WorldConfig.SAFE_CITY_HALF_M + 10, 0.05, 24))
 	for tick in 150:
 		await physics_frame
-	check(player.position.x > -198 and player.position.x < -197, "solid perimeter outside gate")
+	check(player.position.x > 2 - WorldConfig.SAFE_CITY_HALF_M and player.position.x < 3 - WorldConfig.SAFE_CITY_HALF_M, "solid perimeter outside gate")
 	for side in [-1, 1]:
 		var origin := Vector3(-510, 65, side * 225)
 		var ray := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 70, 1)

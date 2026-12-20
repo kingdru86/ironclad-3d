@@ -76,7 +76,7 @@ func _patch(key: Vector2i):
 	for point in points:
 		var vigor := 0.5 + 0.5 * sin(point.x * 1.7 + point.y) * cos(point.y * 2.4)
 		var height := rng.randf_range(0.155, 0.245) * (0.80 + 0.54 * vigor)
-		if point.x > -200:
+		if point.x > -WorldConfig.SAFE_CITY_HALF_M:
 			height *= 0.72
 		var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(1, height, 1))
 		batch.set_instance_transform(count, Transform3D(basis, Vector3(point.x, 0.012, point.y)))
