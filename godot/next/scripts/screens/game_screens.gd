@@ -212,9 +212,9 @@ func show_game():
 	action_row.add_theme_constant_override("separation", int(HudLayout.GAP))
 	action_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	action.add_child(action_row)
-	var orb_space = Control.new()
-	orb_space.custom_minimum_size.x = HudLayout.orb_space(view)
-	action_row.add_child(orb_space)
+	var left_orb_space = Control.new()
+	left_orb_space.custom_minimum_size.x = HudLayout.orb_space(view)
+	action_row.add_child(left_orb_space)
 	app.hotbar_slots = []
 	for index in range(1, HudLayout.SLOTS + 1):
 		var slot = Button.new()
@@ -230,10 +230,17 @@ func show_game():
 		slot.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
 		action_row.add_child(slot)
 		app.hotbar_slots.append(slot)
+	var right_orb_space = Control.new()
+	right_orb_space.custom_minimum_size.x = HudLayout.orb_space(view)
+	action_row.add_child(right_orb_space)
+	var menu_buttons: Array = []
 	for title in ["CHARACTER", "BAG", "SKILLS", "SOCIAL", "SYSTEM"]:
 		var utility = Button.new()
 		utility.text = title
 		utility.custom_minimum_size = menu_size
+		utility.clip_text = true
+		utility.size = menu_size
+		utility.position = HudLayout.menu_rect(view, menu_buttons.size()).position
 		utility.focus_mode = Control.FOCUS_NONE
 		utility.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		utility.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -242,21 +249,24 @@ func show_game():
 		utility.add_theme_stylebox_override("normal", control_style(appearance.color_for("#28576b") if title == "CHARACTER" else Color("#17374a"), rim, 8, 2))
 		utility.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
 		utility.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
-		action_row.add_child(utility)
+		hud.add_child(utility)
+		menu_buttons.append(utility)
 		if title == "SOCIAL":
 			utility.pressed.connect(func(): toggle_social_flyout(hud))
 		elif title == "CHARACTER":
 			utility.pressed.connect(func(): toggle_character_panel(hud))
 		elif title == "BAG":
 			utility.pressed.connect(func(): toggle_bag_panel(hud))
-	## The orbs sit inside the left end of the bar.
+	## The life orb sits at the left end of the hotbar and the mana orb at its right end.
 	var spots := HudLayout.orbs_at(view)
 	hp_orb.position = spots[0]
 	mp_orb.position = spots[1]
-	## A resized window keeps the bar centred on the bottom edge.
+	## A resized window keeps the hotbar centred on the bottom edge, the menu buttons beside it.
 	var recentre := func():
 		var now: Vector2 = hud.get_viewport_rect().size
 		action.position = HudLayout.bar_rect(now).position
+		for index in menu_buttons.size():
+			menu_buttons[index].position = HudLayout.menu_rect(now, index).position
 		var places := HudLayout.orbs_at(now)
 		hp_orb.position = places[0]
 		mp_orb.position = places[1]
