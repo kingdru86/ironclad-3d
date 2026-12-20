@@ -1,0 +1,24 @@
+{
+  "manifest_version": 2,
+  "id": "combat-rebirth",
+  "name": "Combat: Rebirth",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "combat": "^0.2.2"
+  },
+  "uses": ["combat.core"],
+  "entrypoint": "res://modules/combat/rebirth/server.gd",
+  "config": {
+    "defaults": {
+      "rebirth_level": 120,
+      "restart_level": 15,
+      "points_per_rebirth": 10
+    },
+    "schema": {}
+  },
+  "migration_namespace": "combat-rebirth"
+}

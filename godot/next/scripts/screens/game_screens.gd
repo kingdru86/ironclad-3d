@@ -10,6 +10,10 @@ var social_flyout: PanelContainer
 var character_panel: PanelContainer
 var character_stats: Label
 var character_snapshot: Dictionary = {}
+var character_tab := 0
+var character_tab_buttons: Array = []
+var character_title: Label
+var character_body: VBoxContainer
 ## The details box beside the sheet, the server's last sheet, and the bag panel.
 var details_panel: PanelContainer
 var details_rows: VBoxContainer
@@ -302,9 +306,14 @@ func toggle_social_flyout(hud: Control) -> void:
 ## equipment arrives with items and crafting.
 const EQUIPMENT_LEFT := ["HEAD", "WEAPON", "ARMOR", "GLOVES"]
 const EQUIPMENT_RIGHT := ["NECK", "OFFHAND", "RING", "BOOTS"]
+## The four tabs down the left edge of the sheet: glyph, name.
+const SHEET_TABS := [["☻", "CHARACTER"], ["▣", "EQUIPMENT"], ["⚔", "WEAPON SKILLS"], ["✦", "CLASS SKILLS"]]
+const ATTRIBUTE_NAMES := ["strength", "dexterity", "intelligence", "willpower"]
+const CLASS_SKILLS := ["shock_burst", "repair_pulse", "phase_drive"]
 
 
-## CHARACTER opens (or closes) the character sheet docked on the left, with a big CLOSE.
+## CHARACTER opens (or closes) the character sheet docked on the left: a tab rail, the open tab
+## and a big CLOSE.
 func toggle_character_panel(hud: Control) -> void:
 	if is_instance_valid(character_panel):
 		close_character_panel()
@@ -321,38 +330,39 @@ func toggle_character_panel(hud: Control) -> void:
 	frame.set_content_margin_all(10)
 	character_panel.add_theme_stylebox_override("panel", frame)
 	hud.add_child(character_panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	character_panel.add_child(row)
+	var rail := VBoxContainer.new()
+	rail.add_theme_constant_override("separation", 8)
+	row.add_child(rail)
+	character_tab_buttons = []
+	for index in SHEET_TABS.size():
+		var tab := Button.new()
+		tab.text = SHEET_TABS[index][0]
+		tab.tooltip_text = SHEET_TABS[index][1]
+		tab.custom_minimum_size = Vector2(HudLayout.TOUCH_MIN, HudLayout.TOUCH_MIN)
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.add_theme_font_size_override("font_size", 24)
+		tab.pressed.connect(func(): show_character_tab(index))
+		rail.add_child(tab)
+		character_tab_buttons.append(tab)
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 8)
-	character_panel.add_child(column)
+	row.add_child(column)
 	var head := HBoxContainer.new()
 	column.add_child(head)
-	var title := Label.new()
-	title.text = "Survivor-01\nLEVEL 1  " + selected_class
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
-	head.add_child(title)
+	character_title = Label.new()
+	character_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	character_title.add_theme_font_size_override("font_size", 18)
+	character_title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	head.add_child(character_title)
 	head.add_child(sheet_button("✕", close_character_panel, Vector2(HudLayout.TOUCH_MIN, HudLayout.TOUCH_MIN)))
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 8)
-	column.add_child(body)
-	body.add_child(equipment_column(EQUIPMENT_LEFT))
-	var figure := PanelContainer.new()
-	figure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	figure.add_theme_stylebox_override("panel", control_style(Color("#081a28"), Color("#28576b"), 8, 2))
-	body.add_child(figure)
-	var shape := Label.new()
-	shape.text = "☗"
-	shape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	shape.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	shape.add_theme_font_size_override("font_size", 72)
-	shape.add_theme_color_override("font_color", Color("#28576b"))
-	figure.add_child(shape)
-	body.add_child(equipment_column(EQUIPMENT_RIGHT))
-	character_stats = Label.new()
-	character_stats.add_theme_font_size_override("font_size", 15)
-	column.add_child(character_stats)
+	character_body = VBoxContainer.new()
+	character_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	character_body.add_theme_constant_override("separation", 6)
+	column.add_child(character_body)
 	var note := Label.new()
 	note.text = "Equipment and items arrive with crafting."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -366,7 +376,100 @@ func toggle_character_panel(hud: Control) -> void:
 	bottom.add_child(sheet_button("HELP", func(): note.visible = not note.visible, Vector2(0, HudLayout.TOUCH_MIN)))
 	bottom.add_child(sheet_button("CLOSE", close_character_panel, Vector2(0, HudLayout.TOUCH_MIN)))
 	app.event_bus.published.connect(on_character_event)
+	app.event_bus.publish("combat.sheet_request", {})
+	show_character_tab(0)
+
+
+## Opens one tab of the character sheet (0 character, 1 equipment, 2 weapon skills, 3 class skills).
+func show_character_tab(index: int) -> void:
+	if not is_instance_valid(character_body):
+		return
+	character_tab = index
+	character_stats = null
+	for child in character_body.get_children():
+		child.queue_free()
+	for number in character_tab_buttons.size():
+		var tab: Button = character_tab_buttons[number]
+		tab.add_theme_stylebox_override("normal", control_style(Color("#28576b") if number == index else Color("#17374a"), appearance.color_for("#ffe19a") if number == index else Color("#c99342"), 8, 2))
+	var guild := "—"
+	var name_text := "Survivor-01"
+	character_title.text = "%s\n%s" % [name_text, SHEET_TABS[index][1]]
+	match index:
+		0:
+			build_character_tab(guild)
+		1:
+			var body := HBoxContainer.new()
+			body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			body.add_theme_constant_override("separation", 8)
+			character_body.add_child(body)
+			body.add_child(equipment_column(EQUIPMENT_LEFT))
+			var figure := PanelContainer.new()
+			figure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			figure.add_theme_stylebox_override("panel", control_style(Color("#081a28"), Color("#28576b"), 8, 2))
+			body.add_child(figure)
+			var shape := Label.new()
+			shape.text = "☗"
+			shape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			shape.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			shape.add_theme_font_size_override("font_size", 72)
+			shape.add_theme_color_override("font_color", Color("#28576b"))
+			figure.add_child(shape)
+			body.add_child(equipment_column(EQUIPMENT_RIGHT))
+		2:
+			add_sheet_line(character_body, "No weapon skills yet.", Color("#c6d5dc"))
+			add_sheet_line(character_body, "They arrive with weapons and crafting.", Color("#7f9aa8"))
+		3:
+			for number in CLASS_SKILLS.size():
+				var left := float(character_snapshot.get("cd", {}).get(CLASS_SKILLS[number], 0.0))
+				add_sheet_line(character_body, "%d   %s%s" % [number + 1, str(CLASS_SKILLS[number]).replace("_", " ").capitalize(), "   (%ds)" % int(ceilf(left)) if left > 0.0 else ""], Color.WHITE)
+			var passives: Variant = character_snapshot.get("passives", [])
+			if passives is Array and not passives.is_empty():
+				add_sheet_line(character_body, "Passive", appearance.color_for("#ffe2a0"))
+				for passive in passives:
+					add_sheet_line(character_body, str(passive).replace("_", " ").capitalize(), Color.WHITE)
+			add_sheet_line(character_body, "Tap hotbar slots 1-3 to cast.", Color("#7f9aa8"))
+
+
+func add_sheet_line(parent: Control, text: String, color: Color) -> void:
+	var line := Label.new()
+	line.text = text
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.add_theme_font_size_override("font_size", 16)
+	line.add_theme_color_override("font_color", color)
+	parent.add_child(line)
+
+
+## The character tab: who you are, life and energy, the four attributes with + buttons for the
+## points earned by rebirth, and REBIRTH once the level allows it.
+func build_character_tab(guild: String) -> void:
+	var sheet := character_sheet
+	var points := int(sheet.get("points", 0))
+	add_sheet_line(character_body, "Guild  %s" % guild, Color("#c6d5dc"))
+	add_sheet_line(character_body, "Rebirths  %d" % int(sheet.get("rebirths", 0)), Color("#c6d5dc"))
+	character_stats = Label.new()
+	character_stats.add_theme_font_size_override("font_size", 16)
+	character_body.add_child(character_stats)
 	refresh_character_stats()
+	add_sheet_line(character_body, "Attribute points  %d" % points, appearance.color_for("#ffe2a0"))
+	var attributes: Dictionary = sheet.get("attributes", {})
+	for attribute in ATTRIBUTE_NAMES:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		character_body.add_child(line)
+		var name_label := Label.new()
+		name_label.text = str(attribute).capitalize()
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.add_theme_font_size_override("font_size", 16)
+		line.add_child(name_label)
+		var value_label := Label.new()
+		value_label.text = SheetModel.number(float(attributes[attribute])) if attributes.has(attribute) else "–"
+		value_label.add_theme_font_size_override("font_size", 16)
+		line.add_child(value_label)
+		var plus := sheet_button("+", func(): app.event_bus.publish("combat.allocate", {"attribute": attribute}), Vector2(HudLayout.TOUCH_MIN, 44))
+		plus.disabled = points <= 0
+		line.add_child(plus)
+	if int(sheet.get("level", 0)) >= int(sheet.get("rebirth_level", 999999)):
+		character_body.add_child(sheet_button("REBIRTH", func(): app.event_bus.publish("combat.rebirth", {}), Vector2(0, HudLayout.TOUCH_MIN)))
 
 
 func equipment_column(names: Array) -> VBoxContainer:
@@ -417,6 +520,8 @@ func on_character_event(topic: String, payload: Dictionary) -> void:
 	elif topic == "combat.sheet":
 		character_sheet = payload
 		refresh_details()
+		if is_instance_valid(character_panel) and character_tab == 0:
+			show_character_tab(0)
 
 
 ## DETAILS opens the full stats box beside the sheet (asking the server for the numbers).

@@ -32,6 +32,9 @@ const REASONS := {
 	"dead": "You are defeated",
 	"energy": "Not enough energy",
 	"skill": "Unknown skill",
+	"points": "No attribute points to spend",
+	"attribute": "Unknown attribute",
+	"rebirth": "Your level is too low to be reborn",
 }
 
 var _app
@@ -183,6 +186,10 @@ func _on_event(topic: String, payload: Dictionary) -> void:
 		cast_skill(str(payload.get("id", "")))
 	elif topic == "combat.sheet_request" and _world != null and _world.is_online():
 		_world.send(CHANNEL, {"op": "sheet"})
+	elif topic == "combat.allocate" and _world != null and _world.is_online():
+		_world.send(CHANNEL, {"op": "allocate", "attribute": str(payload.get("attribute", "")), "amount": 1})
+	elif topic == "combat.rebirth" and _world != null and _world.is_online():
+		_world.send(CHANNEL, {"op": "rebirth"})
 
 
 ## Casts a skill at the current target (the server checks range, cost and cooldown).

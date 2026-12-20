@@ -84,7 +84,7 @@ static func flyout_rect(view: Vector2, index: int, count := 1) -> Rect2:
 ## The character sheet: docked to the left, from the top edge down to just above the bar.
 static func character_rect(view: Vector2) -> Rect2:
 	var top := 12.0
-	return Rect2(Vector2(12.0, top), Vector2(344.0, bar_rect(view).position.y - GAP - top))
+	return Rect2(Vector2(12.0, top), Vector2(380.0, bar_rect(view).position.y - GAP - top))
 
 
 ## The details box that opens beside the character sheet, and the bag docked on the right

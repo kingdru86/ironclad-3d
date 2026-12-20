@@ -26,13 +26,14 @@ const Statuses := preload("res://modules/combat/statuses/server.gd")
 const Skills := preload("res://modules/combat/skills/server.gd")
 const Tiers := preload("res://modules/combat/tiers/server.gd")
 const Thorns := preload("res://modules/combat/thorns/server.gd")
+const Rebirth := preload("res://modules/combat/rebirth/server.gd")
 const ALL_PARTS := ["classes", "critical", "attack-speed", "progression"]
 ## Every part the harness can start. ALL_PARTS stays the original four, which the older tests fight with;
 ## the attribute, damage and defense parts are added per test because they change every number.
 const PART_SCRIPTS := {"classes": Classes, "critical": Critical, "attack-speed": AttackSpeed, "progression": Progression,
 	"attributes": Attributes, "damage": Damage, "defense": Defense, "vitality": Vitality, "shields": Shields,
 	"energy": Energy, "statuses": Statuses,
-	"skills": Skills, "tiers": Tiers, "thorns": Thorns}
+	"skills": Skills, "tiers": Tiers, "thorns": Thorns, "rebirth": Rebirth}
 
 var failures := 0
 ## The parts the last start_module call started, by folder name.
@@ -139,6 +140,8 @@ func _initialize() -> void:
 	test_tiers()
 	test_recovery_and_reflection()
 	test_snapshots()
+	test_rebirth()
+	test_real_store()
 	if failures == 0:
 		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, skills, tiers, thorns, kill and kit recovery, elemental damage, snapshots, class passives, parts alone and missing")
 	quit(0 if failures == 0 else 1)
@@ -835,7 +838,7 @@ func test_stat_parts() -> void:
 	parts = {}
 	var parent_manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
 	var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modules/catalog.json"))
-	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses", "skills", "tiers", "thorns"]:
+	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses", "skills", "tiers", "thorns", "rebirth"]:
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/%s/manifest.json" % folder))
 		check(manifest["id"] == "combat-" + folder and manifest["requires"]["combat"] == "^" + str(parent_manifest["version"]), "%s requires this parent version" % folder)
 		check(catalog.has("res://modules/combat/%s/manifest.json" % folder), "%s is in the module catalog" % folder)
@@ -1544,5 +1547,82 @@ func test_snapshots() -> void:
 	keys.sort()
 	check(keys == ["dead", "hp", "lvl", "max"], "without parts the snapshot is the same as before")
 	check(not combat.snapshot_for(1)["mobs"][0].has("tier"), "and a monster row has no tier")
+	combat.module_stop({})
+	parts = {}
+
+
+## Rebirth: points from rebirths, spending them on attributes, saving, and the level cap.
+func test_rebirth() -> void:
+	var world := FakeWorld.new()
+	var realtime := FakeRealtime.new()
+	var documents := FakeDocuments.new()
+	var config := parts_config()
+	config["regen_per_second"] = 0.0
+	var combat := start_module(world, realtime, config, ["classes", "progression", "attributes", "rebirth"], documents)
+	join(world, combat, 1, "Warrior")
+	var fighter: Dictionary = combat.fighters[1]
+	var before: float = fighter["attributes"]["strength"]
+	combat.realtime_message(1, "p1", {"op": "allocate", "attribute": "strength"})
+	check(realtime.ops(1, "denied").back()["msg"]["reason"] == "points", "no points, nothing to spend")
+	combat.realtime_message(1, "p1", {"op": "rebirth"})
+	check(realtime.ops(1, "denied").back()["msg"]["reason"] == "rebirth" and fighter["rebirths"] == 0, "a low level cannot be reborn")
+	# Level 140 is the cap and costs from level 70 grow; the cap is the real limit.
+	var cap_result: Dictionary = parts["progression"].Progress.add_xp(139, 0, 100000000, 100.0, 1.5)
+	check(cap_result["level"] == 140 and cap_result["xp"] == 0, "the level cap is 140")
+	combat.set_level(1, 120)
+	fighter["xp"] = 5
+	combat.realtime_message(1, "p1", {"op": "rebirth"})
+	check(fighter["rebirths"] == 1 and fighter["stat_points"] == 10 and fighter["level"] == 15 and fighter["xp"] == 0, "rebirth restarts at level 15 with 10 points")
+	var sheet: Dictionary = realtime.ops(1, "sheet").back()["msg"]
+	check(sheet["rebirths"] == 1 and sheet["points"] == 10 and sheet["rebirth_level"] == 120, "the sheet carries rebirths and points")
+	combat.realtime_message(1, "p1", {"op": "allocate", "attribute": "bogus"})
+	check(realtime.ops(1, "denied").back()["msg"]["reason"] == "attribute" and fighter["stat_points"] == 10, "an unknown attribute is refused")
+	combat.realtime_message(1, "p1", {"op": "allocate", "attribute": "strength", "amount": 4})
+	var after: float = fighter["attributes"]["strength"]
+	check(fighter["stat_points"] == 6 and fighter["bonus_attributes"]["strength"] == 4 and after == combat.fighters[1]["attributes"]["strength"], "spending points adds to the attribute")
+	check(after > before - 1.0 and realtime.ops(1, "sheet").back()["msg"]["points"] == 6, "the new sheet shows the points left")
+	combat.realtime_message(1, "p1", {"op": "allocate", "attribute": "dexterity", "amount": 99})
+	check(realtime.ops(1, "denied").back()["msg"]["reason"] == "points" and fighter["stat_points"] == 6, "spending more than you have is refused")
+	check(documents.docs.has("rebirth_p_char101") and documents.docs["rebirth_p_char101"]["points"] == 6 and documents.docs["rebirth_p_char101"]["spent"]["strength"] == 4, "points and spending are saved")
+	combat.module_stop({})
+	parts = {}
+	# The same character coming back keeps its points and spending.
+	world = FakeWorld.new()
+	realtime = FakeRealtime.new()
+	combat = start_module(world, realtime, config, ["classes", "progression", "attributes", "rebirth"], documents)
+	join(world, combat, 1, "Warrior")
+	check(combat.fighters[1]["rebirths"] == 1 and combat.fighters[1]["stat_points"] == 6 and combat.fighters[1]["bonus_attributes"]["strength"] == 4, "rebirths, points and spending load on the next join")
+	combat.module_stop({})
+	parts = {}
+	# Without the part the messages are ignored.
+	world = FakeWorld.new()
+	realtime = FakeRealtime.new()
+	combat = start_module(world, realtime, config, ["classes", "progression", "attributes"])
+	join(world, combat, 1, "Warrior")
+	combat.realtime_message(1, "p1", {"op": "allocate", "attribute": "strength"})
+	check(realtime.ops(1, "denied").is_empty() and realtime.ops(1, "sheet").is_empty(), "without the rebirth part nothing can be spent")
+	combat.module_stop({})
+	parts = {}
+
+
+## The real document store answers {"ok","data"}; saved levels must survive it.
+func test_real_store() -> void:
+	var directory := "user://combat_real_store_test"
+	DirAccess.make_dir_recursive_absolute(directory)
+	var store := preload("res://module_document_store.gd").new()
+	check(store.configure("combat", directory, null), "the real document store starts")
+	var world := FakeWorld.new()
+	var realtime := FakeRealtime.new()
+	var config := parts_config()
+	var combat := start_module(world, realtime, config, ["classes", "progression"], store)
+	join(world, combat, 1, "Warrior")
+	combat.set_level(1, 7)
+	combat.fighters[1]["dirty"] = true
+	combat.module_stop({})
+	parts = {}
+	world = FakeWorld.new()
+	combat = start_module(world, FakeRealtime.new(), config, ["classes", "progression"], store)
+	join(world, combat, 1, "Warrior")
+	check(combat.fighters[1]["level"] == 7, "a saved level loads again through the real store")
 	combat.module_stop({})
 	parts = {}
