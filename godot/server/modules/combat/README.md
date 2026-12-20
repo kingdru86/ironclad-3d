@@ -43,8 +43,8 @@ player positions and sends players home. Client side: `godot/next/modules/combat
   in the client's town plaza until the wilderness terrain exists: the south-west of the
   plaza around the spawn is safe (`safe_center` [-6, 6], half extent 9 m), two Scrap Raiders
   stand in the north-east corner and two Rust Hounds in the north-west, with short aggro
-  and leash ranges. For the planned map, set a 400 m safe Foundry City (`safe_center`
-  [0, 0], `safe_half_extent` 200) and move `spawns` out to the wilderness.
+  and leash ranges. For the planned map, set a 280 m safe Foundry City (`safe_center`
+  [0, 0], `safe_half_extent` 140) and move `spawns` out to the wilderness.
 - Progression (`combat-progression`, settings `xp_base`, `xp_exponent`, `kill_xp_share`,
   `save_seconds` on that module): kills give XP to everyone who damaged the monster, split by damage, using
   the BALANCE.md reward fraction and enemy tiers (monster `tier`) scaled by

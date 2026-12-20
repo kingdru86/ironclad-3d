@@ -4,6 +4,7 @@ const Housing = preload("res://modules/foundry-west/housing.gd")
 const Detail = preload("res://modules/foundry-west/detailing.gd")
 const Geometry = preload("res://modules/foundry-west/geometry.gd")
 const Map = preload("res://modules/foundry-west/map.gd")
+const CityLayout = preload("res://modules/foundry-west/city_layout.gd")
 const Timber := Color("4c3530")
 const Stone := Color("737580")
 const Brass := Color("dda354")
@@ -20,11 +21,10 @@ func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	var land := Rect2(-1.5 * Chunk, -0.5 * Chunk, 2 * Chunk, Chunk)
 	g.solid(Vector3(-Chunk / 2, -0.5, 0), Vector3(land.size.x, 1, land.size.y), Color("769451"), Geometry.Surface.GRASS)
 	g.part(Vector3(0, -0.04, 0), Vector3(City.x, 0.1, City.y), Color("94877a"), "box", Geometry.Surface.PAVING)
-	g.part(Vector3(0, -0.03, 0), Vector3(400, 0.1, 10), Color("ae9c85"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 1)
-	g.part(Vector3(0, -0.025, 0), Vector3(10, 0.1, 400), Color("ae9c85"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 1)
+	g.part(Vector3(0, -0.03, 0), Vector3(City.x, 0.1, 10), Color("ae9c85"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 1)
+	g.part(Vector3(0, -0.025, 0), Vector3(10, 0.1, City.y), Color("ae9c85"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 1)
 	g.part(Vector3(0, -0.01, 0), Vector3(15.4, 0.1, 18), Color("9e978e"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 3)
 	_city(g)
-	_cottage_rows(g)
 	preload("res://modules/foundry-west/pasture.gd").new().install(g)
 	_farms(g)
 	var terrain := preload("res://modules/foundry-west/landscape.gd").new()
@@ -74,49 +74,66 @@ func build_map(hud: Control, player: CharacterBody3D, status: Label):
 	map.footprints = footprints
 	hud.add_child(map)
 
+func _cottage_sizes() -> Array:
+	var sizes := []
+	for i in 6:
+		var layout := Housing.plan(i % 4, 8 + i)
+		sizes.append(Vector3(layout.size.x, 6.4 + 0.31 * (i % 3), layout.size.y))
+	return sizes
+
 func _city(g: Geometry):
+	var half := WorldConfig.SAFE_CITY_HALF_M
+	var wall := (half + 4.0) / 2.0
 	for side in [-1, 1]:
-		for half in [-1, 1]:
-			g.solid(Vector3(side * 199, 3, half * 102), Vector3(2, 6, 196), Stone)
-			g.solid(Vector3(half * 102, 3, side * 199), Vector3(196, 6, 2), Stone)
-			g.solid(Vector3(side * 197, 5, half * 7), Vector3(6, 10, 6), Stone)
-			g.solid(Vector3(half * 7, 5, side * 197), Vector3(6, 10, 6), Stone)
-		g.solid(Vector3(side * 197, 6, 0), Vector3(5, 3, 8), Timber)
-		g.solid(Vector3(0, 6, side * 197), Vector3(8, 3, 5), Timber)
+		for h in [-1, 1]:
+			g.solid(Vector3(side * (half - 1), 3, h * wall), Vector3(2, 6, half - 4), Stone)
+			g.solid(Vector3(h * wall, 3, side * (half - 1)), Vector3(half - 4, 6, 2), Stone)
+			g.solid(Vector3(side * (half - 3), 5, h * 7), Vector3(6, 10, 6), Stone)
+			g.solid(Vector3(h * 7, 5, side * (half - 3)), Vector3(6, 10, 6), Stone)
+		g.solid(Vector3(side * (half - 3), 6, 0), Vector3(5, 3, 8), Timber)
+		g.solid(Vector3(0, 6, side * (half - 3)), Vector3(8, 3, 5), Timber)
 	Detail.fortifications(g)
-	var lots := ["farmhouse", "apartment", "clinic", "blacksmith", "manor", "tannery"]
 	var halls := WorldConfig.CLASS_GUILDHALLS
-	for row in 6:
-		var z: int = [-152, -86, -26, 26, 86, 152][row]
-		for col in 8:
-			var x: int = [-166, -117, -67, -24, 24, 67, 117, 166][col]
-			var kind: String = lots[(row + col) % lots.size()]
-			var size: Vector3 = WorldConfig.BUILDING_DIMENSIONS[kind]
-			var title := ""
+	var names := ["Wren Cottage", "Orchard House", "Flax House", "Hearth Cottage", "Willow House", "Millstone House"]
+	for lot in CityLayout.lots(_cottage_sizes()):
+		var row: int = lot.row
+		var col: int = lot.col
+		var size: Vector3 = lot.size
+		var kind: String = lot.kind
+		var front: int = lot.front
+		var center: Vector3 = lot.center
+		var title := ""
+		var layout := {}
+		var open := true
+		if kind == "cottage":
+			var i: int = lot.cottage
+			title = names[i]
+			layout = Housing.plan(i % 4, 8 + i)
+			plans.append(layout)
+		else:
 			if row in [1, 2, 3] and col in [3, 4]:
-				var spec: Dictionary = halls[(row - 1) * 2 + col - 3]
-				size = spec.size
-				title = spec.name
+				title = halls[(row - 1) * 2 + col - 3].name
 			elif row == 2 and col == 2:
 				title = "Foundry Bank"
 			elif row == 2 and col == 5:
 				title = "Market Hall"
-			var open := col in [3, 4] or (col in [2, 5] and row in [1, 2, 3, 4]) or (row == 2 and col in [0, 7])
-			var residential := title.is_empty() and kind in ["farmhouse","manor","apartment"]
-			var layout := {}
-			if residential:
+			open = col in [3, 4] or (col in [2, 5] and row in [1, 2, 3, 4]) or (row == 2 and col in [0, 7])
+			if title.is_empty() and kind in ["farmhouse", "manor", "apartment"]:
 				var id := plans.size()
-				layout = Housing.plan(id%15,6 if id==15 else (row*8+col)%15,Vector2(size.x,size.z))
+				layout = Housing.plan(id % 15, 6 if id == 15 else (row * 8 + col) % 15, Vector2(size.x, size.z))
 				plans.append(layout)
 				open = true
-			_house(g, Vector3(x, 0, z), size, open, title, layout)
-			# Brick entry courts rest just above the flagstone plane.
-			var apron := Vector3(x,0.006,z-signi(z)*(size.z*0.5+1.44))
-			g.part(apron,Vector3(minf(size.x,9.6),0.022,2.88),Color("aa674a"),"box",Geometry.Surface.BRICK,Basis.IDENTITY,(row+col*3)%10)
-			if kind == "blacksmith" and title.is_empty():
-				for offset in [-3, 0, 3]:
-					Detail.chimney(g, Vector3(x+offset,0,z), 17.0 + offset)
-	for x in range(-180, 181, 20):
+		_house(g, center, size, open, title, layout)
+		# Brick entry courts rest just above the flagstone plane, on the street side.
+		var apron := center + Vector3(0, 0.006, front * (size.z * 0.5 + 1.44))
+		g.part(apron, Vector3(minf(size.x, 9.6), 0.022, 2.88), Color("aa674a"), "box", Geometry.Surface.BRICK, Basis.IDENTITY, posmod(row + col * 3, 10))
+		if kind == "cottage":
+			Detail.barrel(g, apron + Vector3(2.78, 0, front * 0.66))
+		if kind == "blacksmith" and title.is_empty():
+			for offset in [-3, 0, 3]:
+				Detail.chimney(g, Vector3(center.x + offset, 0, center.z), 17.0 + offset)
+	var lamps := int(half) - 20
+	for x in range(-lamps, lamps + 1, 20):
 		for side in [-1, 1]:
 			var p := Vector3(x, 0, side * 6)
 			if x == 0:
@@ -219,19 +236,3 @@ func _farms(g: Geometry):
 	for x in Geometry.FIELDS:
 		for side in [-1, 1]:
 			Detail.field(g, x, side)
-
-func _cottage_rows(g: Geometry):
-	var names := ["Wren Cottage","Orchard House","Flax House","Hearth Cottage","Willow House","Millstone House"]
-	for i in 6:
-		var front := 1 if i<3 else -1
-		var center := Vector3([-117,-67,67][i%3],0,-57*front)
-		var layout := Housing.plan(i%4,8+i)
-		var size := Vector3(layout.size.x,6.4+0.31*(i%3),layout.size.y)
-		plans.append(layout)
-		_house(g,center,size,true,names[i],layout)
-		var apron := center+Vector3(0,0.006,front*(size.z/2+1.45))
-		g.part(apron,Vector3(8.6,0.022,2.9),Color("97624b"),"box",Geometry.Surface.BRICK,Basis.IDENTITY,3+i)
-		Detail.barrel(g,apron+Vector3(2.78,0,front*0.66))
-		var stack := center+Vector3(2.15,size.y-1.0,-front*2)
-		g.part(stack,Vector3(0.84,3.0,0.78),Color("955442"),"box",Geometry.Surface.BRICK)
-		g.part(stack+Vector3.UP*1.49,Vector3(1.02,0.16,0.96),Stone)

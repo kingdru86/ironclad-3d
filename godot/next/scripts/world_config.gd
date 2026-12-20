@@ -10,7 +10,8 @@ const INTERIOR_CEILING_MIN_M := 3.5
 const INTERIOR_CEILING_MAX_M := 4.0
 const STANDARD_DOOR := Vector2(1.6,2.5)
 const STANDARD_HALLWAY_M := 2.8
-const SAFE_CITY_FOOTPRINT_M := Vector2(400.0,400.0)
+const SAFE_CITY_HALF_M := 140.0
+const SAFE_CITY_FOOTPRINT_M := Vector2(280.0,280.0)
 const SETTLEMENT_MIN_SPACING_M := 350.0
 const SETTLEMENT_MAX_SPACING_M := 500.0
 const STARTER_BUFFER_MIN_M := 800.0
@@ -28,7 +29,7 @@ const PLAYER_JUMP_SPEED_MPS := 5.5
 const PLAYER_GRAVITY_SCALE := 1.5
 
 const SETTLEMENTS := {
-	"safe_city": {"count":1,"footprint":Vector2(400,400),"buildings":Vector2i(45,55),"claimable":false},
+	"safe_city": {"count":1,"footprint":Vector2(280,280),"buildings":Vector2i(45,55),"claimable":false},
 	"frontier_city": {"count":2,"footprint":Vector2(250,250),"buildings":Vector2i(20,25),"claimable":true},
 	"zombie_town": {"count":2,"footprint":Vector2(250,250),"buildings":Vector2i(20,25),"claimable":true},
 	"raider_stronghold": {"count":2,"footprint":Vector2(150,150),"buildings":Vector2i(8,12),"claimable":true},
