@@ -13,17 +13,13 @@ const TOPIC := "combat.snapshot"
 const TIER_COLORS := {"regular": "#ABB4BF", "elite": "#269AFF", "enhanced": "#BB58FF", "boss": "#FF781B",
 	"uber": "#FF283C", "world": "#FFCE39"}
 const ICON := Vector2(40, 40)
-## Where the pieces sit on the 1280 x 720 screen (kept together so they are easy to move).
-const PLAYER_BARS_AT := Vector2(24, 560)
-const ABILITIES_AT := Vector2(24, 640)
-const STATUSES_AT := Vector2(24, 516)
-const TARGET_AT := Vector2(512, 24)
 
 var me: Dictionary = {}
 var target: Dictionary = {}
 var _events
 var _root: Control
 var _bars: Dictionary = {}
+var _bars_holder: Control
 var _status_row: HBoxContainer
 var _ability_row: HBoxContainer
 var _target_box: VBoxContainer
@@ -78,23 +74,30 @@ func _build(layer: Node) -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_root)
 	var bars := Control.new()
-	bars.position = PLAYER_BARS_AT
 	_root.add_child(bars)
+	_bars_holder = bars
 	## Life, with Barrier and Fortify drawn over it at the same spot, then Energy below.
 	for id in ["life", "barrier", "fortify"]:
 		_bars[id] = _make_bar(bars, id, Vector2.ZERO)
 	_bars["energy"] = _make_bar(bars, "energy", Vector2(0, Model.BAR_SIZE.y + 2))
-	_status_row = _row(STATUSES_AT)
-	_ability_row = _row(ABILITIES_AT)
+	_status_row = _row()
+	_ability_row = _row()
 	_target_box = VBoxContainer.new()
-	_target_box.position = TARGET_AT
 	_target_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_target_box)
 
 
-func _row(at: Vector2) -> HBoxContainer:
+## Puts the pieces where Model.layout says for this screen size.
+func place(view: Vector2) -> void:
+	var spots := Model.layout(view)
+	_bars_holder.position = spots["bars"]
+	_status_row.position = spots["statuses"]
+	_ability_row.position = spots["abilities"]
+	_target_box.position = spots["target"]
+
+
+func _row() -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.position = at
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	_root.add_child(row)
@@ -134,6 +137,7 @@ func _set_bar(id: String, frac: float, solid: bool) -> void:
 
 
 func refresh() -> void:
+	place(_root.get_viewport_rect().size)
 	var life_max := float(me.get("max", 0))
 	_set_bar("life", Model.fraction(float(me.get("hp", 0)), life_max), true)
 	_set_bar("energy", Model.fraction(float(me.get("en", 0)), float(me.get("enmax", 0))), true)

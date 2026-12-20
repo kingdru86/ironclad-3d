@@ -48,6 +48,9 @@ func _init() -> void:
 	var abilities := Model.ability_rows(["reactive_armor", "mystery"], {"shock_burst": 4.0})
 	check(abilities.size() == 4 and abilities[0]["left"] == 4.0 and abilities[3]["id"] == "reactive_armor", "abilities: three skills with cooldowns, then own passives")
 
+	var spots := Model.layout(Vector2(1519, 701))
+	check(spots["bars"].y + 66 <= 701 - 214 and spots["statuses"].y > 220, "on a phone screen the bars sit above the chat panel and below the hint text")
+	check(spots["abilities"].x + 4 * 46 <= 1519 and spots["abilities"].y + 40 < 701 - 79, "ability icons stay on screen above the action bar")
 	# the provider inside a scene
 	var app := FakeApp.new()
 	app.screen = ScreenIds.Screen.GAME
