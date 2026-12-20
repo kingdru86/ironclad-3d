@@ -1,0 +1,62 @@
+extends RefCounted
+## Where the bottom controls go and how big they are, so a thumb can hit them. Everything is
+## computed from the view size: the action bar sits centred on the bottom edge and the touch
+## buttons (Jump, Attack) stack above its right end, inside reach of the right thumb.
+
+## Smallest comfortable touch target (about 9 mm on a phone).
+const TOUCH_MIN := 56.0
+const GAP := 8.0
+const PAD := 8.0
+const SLOT := Vector2(64, 64)
+const MENU := Vector2(76, 64)
+const ORB := 64.0
+const SLOTS := 8
+const MENUS := 5
+const EDGE := 12.0
+const BIG := Vector2(104, 76)
+
+
+## Shrinks everything a little when the screen is narrower than the full bar needs.
+static func scale_for(view: Vector2) -> float:
+	return clampf((view.x - 2.0 * EDGE) / natural_width(), 0.82, 1.0)
+
+
+static func natural_width() -> float:
+	var parts := 1 + SLOTS + MENUS
+	return 2.0 * PAD + (2.0 * ORB + GAP) + SLOTS * SLOT.x + MENUS * MENU.x + (parts - 1) * GAP
+
+
+static func slot_size(view: Vector2) -> Vector2:
+	return (SLOT * scale_for(view)).floor()
+
+
+static func menu_size(view: Vector2) -> Vector2:
+	return (MENU * scale_for(view)).floor()
+
+
+static func orb_space(view: Vector2) -> float:
+	return floorf((2.0 * ORB + GAP) * scale_for(view))
+
+
+## The whole action bar, centred, resting on the bottom edge.
+static func bar_rect(view: Vector2) -> Rect2:
+	var factor := scale_for(view)
+	var size := Vector2(floorf(natural_width() * factor), floorf(SLOT.y * factor) + 2.0 * PAD)
+	return Rect2(Vector2(floorf((view.x - size.x) * 0.5), view.y - size.y - 6.0), size)
+
+
+static func orbs_at(view: Vector2) -> Array:
+	var bar := bar_rect(view)
+	var step := (ORB + GAP) * scale_for(view)
+	return [bar.position + Vector2(PAD, PAD), bar.position + Vector2(PAD + step, PAD)]
+
+
+## Attack sits right above the bar's right end; Jump above it.
+static func attack_rect(view: Vector2) -> Rect2:
+	var bar := bar_rect(view)
+	return Rect2(Vector2(view.x - EDGE - BIG.x, bar.position.y - EDGE - BIG.y), BIG)
+
+
+static func jump_rect(view: Vector2) -> Rect2:
+	var attack := attack_rect(view)
+	return Rect2(attack.position - Vector2(0, EDGE + BIG.y), BIG)

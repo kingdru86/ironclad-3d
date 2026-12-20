@@ -1,6 +1,8 @@
 extends "res://scripts/screens/screen_base.gd"
 ## Game selection, server and character choice, the in-game HUD and touch controls.
 
+const HudLayout := preload("res://scripts/screens/hud_layout.gd")
+
 
 func show_game_selection():
 	screen = ScreenIds.Screen.GAME_SELECT
@@ -177,49 +179,63 @@ func show_game():
 	hud.resized.connect(dock_party)
 	app.event_bus.publish("chat.line", {"channel": "World", "text": "Welcome to Foundry City"})
 	app.event_bus.publish("chat.line", {"channel": "System", "text": "Wilderness routes are open"})
+	var view: Vector2 = hud.get_viewport_rect().size
+	var bar := HudLayout.bar_rect(view)
+	var slot_size := HudLayout.slot_size(view)
+	var menu_size := HudLayout.menu_size(view)
+	app.hotbar_rect = bar
 	var action = PanelContainer.new()
-	action.position = Vector2(100, 645)
-	action.custom_minimum_size = Vector2(1080, 64)
+	action.position = bar.position
+	action.custom_minimum_size = bar.size
 	var action_style = panel_style(Color("#0d2437f2"), appearance.color_for("#d9a957"))
-	action_style.set_content_margin_all(5)
+	action_style.set_content_margin_all(HudLayout.PAD)
 	action.add_theme_stylebox_override("panel", action_style)
 	hud.add_child(action)
 	var action_row = HBoxContainer.new()
-	action_row.add_theme_constant_override("separation", 5)
+	action_row.add_theme_constant_override("separation", int(HudLayout.GAP))
 	action_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	action.add_child(action_row)
 	var orb_space = Control.new()
-	orb_space.custom_minimum_size.x = 142
+	orb_space.custom_minimum_size.x = HudLayout.orb_space(view)
 	action_row.add_child(orb_space)
 	app.hotbar_slots = []
-	for index in range(1, 9):
+	for index in range(1, HudLayout.SLOTS + 1):
 		var slot = Button.new()
 		slot.text = str(index)
-		slot.custom_minimum_size = Vector2(38, 46)
+		slot.custom_minimum_size = slot_size
+		slot.focus_mode = Control.FOCUS_NONE
 		slot.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		slot.add_theme_font_size_override("font_size", 14)
+		slot.add_theme_font_size_override("font_size", 20)
 		slot.add_theme_color_override("font_color", Color("#f6e7bf"))
-		slot.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 6, 2))
-		slot.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 6, 2))
-		slot.add_theme_stylebox_override("pressed", control_style(Color("#102b3a"), appearance.color_for("#ffe19a"), 6, 2))
+		slot.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
+		slot.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
+		slot.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
 		action_row.add_child(slot)
 		app.hotbar_slots.append(slot)
-	var skill = Button.new()
-	skill.text = "SKILL"
-	skill.custom_minimum_size = Vector2(58, 46)
-	skill.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	skill.add_theme_font_size_override("font_size", 10)
-	skill.add_theme_stylebox_override("normal", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 6, 2))
-	action_row.add_child(skill)
-	for title in ["BAG", "SKILLS", "SOCIAL", "SYSTEM"]:
+	for title in ["SKILL", "BAG", "SKILLS", "SOCIAL", "SYSTEM"]:
 		var utility = Button.new()
 		utility.text = title
-		utility.custom_minimum_size = Vector2(52, 46)
+		utility.custom_minimum_size = menu_size
+		utility.focus_mode = Control.FOCUS_NONE
 		utility.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		utility.add_theme_font_size_override("font_size", 9)
-		utility.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 6, 2))
-		utility.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 6, 2))
+		utility.add_theme_font_size_override("font_size", 13)
+		var rim: Color = appearance.color_for("#ffe19a") if title == "SKILL" else Color("#c99342")
+		utility.add_theme_stylebox_override("normal", control_style(appearance.color_for("#28576b") if title == "SKILL" else Color("#17374a"), rim, 8, 2))
+		utility.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
+		utility.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
 		action_row.add_child(utility)
+	## The orbs sit inside the left end of the bar.
+	var spots := HudLayout.orbs_at(view)
+	hp_orb.position = spots[0]
+	mp_orb.position = spots[1]
+	## A resized window keeps the bar centred on the bottom edge.
+	var recentre := func():
+		var now: Vector2 = hud.get_viewport_rect().size
+		action.position = HudLayout.bar_rect(now).position
+		var places := HudLayout.orbs_at(now)
+		hp_orb.position = places[0]
+		mp_orb.position = places[1]
+	hud.resized.connect(recentre)
 
 
 func build_touch_controls(parent:Control):
@@ -267,10 +283,13 @@ func build_touch_controls(parent:Control):
 func add_jump_button(parent:Control):
 	var button = Button.new()
 	button.text = "JUMP"
-	button.position = Vector2(1150, 470) if app.touch_controls_on() else Vector2(480, 532)
-	button.custom_minimum_size = Vector2(64, 56)
-	button.add_theme_font_size_override("font_size", 11)
-	button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 10, 2))
+	var rect := HudLayout.jump_rect(parent.get_viewport_rect().size)
+	button.position = rect.position if app.touch_controls_on() else Vector2(480, 532)
+	button.custom_minimum_size = rect.size if app.touch_controls_on() else Vector2(64, 56)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 18 if app.touch_controls_on() else 11)
+	button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 12, 2))
+	button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 12, 3))
 	button.pressed.connect(func(): player.request_jump())
 	parent.add_child(button)
 

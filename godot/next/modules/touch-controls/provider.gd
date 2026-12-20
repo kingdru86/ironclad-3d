@@ -15,6 +15,8 @@ var _app
 var _events
 var _layer: Control
 var _slots: Array = []
+## One countdown label per skill slot, drawn over the icon.
+var _timers: Array = []
 var _cooldowns: Dictionary = {}
 
 
@@ -62,6 +64,7 @@ func _stop() -> void:
 	if _app != null:
 		_app.camera_rig.touch_look_enabled = true
 	_slots = []
+	_timers = []
 
 
 ## Gives hotbar slots 1-3 their skills. The hotbar is rebuilt whenever the game screen is,
@@ -74,6 +77,7 @@ func _bind_hotbar() -> void:
 	if not _slots.is_empty() and _slots[0] == slots[0]:
 		return
 	_slots = slots.duplicate()
+	_timers = []
 	for index in mini(Model.SKILL_SLOTS.size(), slots.size()):
 		var id: String = Model.SKILL_SLOTS[index]
 		var slot: Button = slots[index]
@@ -85,6 +89,16 @@ func _bind_hotbar() -> void:
 		else:
 			slot.text = id.get_slice("_", 0).substr(0, 4).to_upper()
 		slot.pressed.connect(func(): cast(id))
+		var timer := Label.new()
+		timer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		timer.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		timer.add_theme_font_size_override("font_size", 26)
+		timer.add_theme_color_override("font_outline_color", Color("#0d2437"))
+		timer.add_theme_constant_override("outline_size", 7)
+		slot.add_child(timer)
+		_timers.append(timer)
 	_show_cooldowns()
 
 
@@ -95,12 +109,10 @@ func cast(id: String) -> void:
 
 func _show_cooldowns() -> void:
 	for index in mini(Model.SKILL_SLOTS.size(), _slots.size()):
-		if not is_instance_valid(_slots[index]):
+		if not is_instance_valid(_slots[index]) or index >= _timers.size() or not is_instance_valid(_timers[index]):
 			continue
 		var slot: Button = _slots[index]
 		var left := float(_cooldowns.get(Model.SKILL_SLOTS[index], 0.0))
 		slot.modulate = Color(0.5, 0.5, 0.55) if left > 0.0 else Color.WHITE
-		if slot.icon != null:
-			slot.tooltip_text = Model.cooldown_text(left)
-		elif left > 0.0:
-			slot.text = Model.cooldown_text(left)
+		_timers[index].text = Model.cooldown_text(left)
+		slot.tooltip_text = Model.cooldown_text(left)
