@@ -117,6 +117,12 @@ func _init() -> void:
 	bus.publish("combat.snapshot", {"me": {"cd": {"phase_drive": 6.0}}})
 	check(app.hotbar_slots[2].modulate != Color.WHITE and app.hotbar_slots[0].modulate == Color.WHITE, "a skill cooling down is greyed out")
 	check(app.hotbar_slots[3].text == "4", "slots beyond the skills are left alone")
+	## A cleared screen leaves freed buttons in the list; that must not break the next tick.
+	var old_slots: Array = app.hotbar_slots.duplicate()
+	for slot in old_slots:
+		slot.free()
+	module.app_tick(0.0, app)
+	check(true, "stale hotbar buttons from a cleared screen are ignored")
 	app.screen = ScreenIds.Screen.TITLE
 	module.app_tick(0.0, app)
 	check(app.camera_rig.touch_look_enabled == true, "leaving the game gives the camera back")

@@ -68,7 +68,10 @@ func _stop() -> void:
 ## so this runs again for new buttons.
 func _bind_hotbar() -> void:
 	var slots: Array = _app.hotbar_slots
-	if slots.is_empty() or (not _slots.is_empty() and _slots[0] == slots[0]):
+	## The list can still hold buttons of a screen that was just cleared; wait for the new ones.
+	if slots.is_empty() or slots.any(func(slot): return not is_instance_valid(slot)):
+		return
+	if not _slots.is_empty() and _slots[0] == slots[0]:
 		return
 	_slots = slots.duplicate()
 	for index in mini(Model.SKILL_SLOTS.size(), slots.size()):
@@ -92,9 +95,9 @@ func cast(id: String) -> void:
 
 func _show_cooldowns() -> void:
 	for index in mini(Model.SKILL_SLOTS.size(), _slots.size()):
-		var slot: Button = _slots[index]
-		if not is_instance_valid(slot):
+		if not is_instance_valid(_slots[index]):
 			continue
+		var slot: Button = _slots[index]
 		var left := float(_cooldowns.get(Model.SKILL_SLOTS[index], 0.0))
 		slot.modulate = Color(0.5, 0.5, 0.55) if left > 0.0 else Color.WHITE
 		if slot.icon != null:
