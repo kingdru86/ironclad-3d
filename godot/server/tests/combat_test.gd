@@ -1250,6 +1250,9 @@ func test_skills() -> void:
 	check(denied.size() == 1 and denied[0]["msg"]["reason"] == "skill", "a refused skill is reported to the client")
 	combat.realtime_message(1, "p1", skill_message("repair_pulse"))
 	check(combat.get("_realtime").ops(1, "skill").size() == 1, "a skill that worked is reported to the client")
+	combat.realtime_message(1, "p1", {"op": "sheet"})
+	var sheets: Array = combat.get("_realtime").ops(1, "sheet")
+	check(sheets.size() == 1 and sheets[0]["msg"]["stats"]["life"] == combat.fighters[1]["stats"]["life"] and sheets[0]["msg"]["stats"]["damage"].size() == 2 and sheets[0]["msg"]["level"] == combat.fighters[1]["level"], "a sheet request returns the class, level and the numeric stats")
 	# Without energy skills are free; without statuses nothing is afflicted.
 	fighter = combat.fighters[1]
 	raider = combat.mobs[0]

@@ -79,3 +79,22 @@ static func flyout_rect(view: Vector2, index: int, count := 1) -> Rect2:
 	var button := menu_rect(view, index)
 	var size := Vector2(maxf(button.size.x, 150.0), count * (TOUCH_MIN + GAP) + GAP)
 	return Rect2(Vector2(button.end.x - size.x, bar_rect(view).position.y - GAP - size.y), size)
+
+
+## The character sheet: docked to the left, from the top edge down to just above the bar.
+static func character_rect(view: Vector2) -> Rect2:
+	var top := 12.0
+	return Rect2(Vector2(12.0, top), Vector2(344.0, bar_rect(view).position.y - GAP - top))
+
+
+## The details box that opens beside the character sheet, and the bag docked on the right
+## (it stops above the Jump button so the thumb controls stay usable).
+static func details_rect(view: Vector2) -> Rect2:
+	var sheet := character_rect(view)
+	return Rect2(Vector2(sheet.end.x + GAP, sheet.position.y), Vector2(300.0, sheet.size.y))
+
+
+static func inventory_rect(view: Vector2) -> Rect2:
+	var top := 12.0
+	var width := 340.0
+	return Rect2(Vector2(view.x - 12.0 - width, top), Vector2(width, jump_rect(view).position.y - GAP - top))

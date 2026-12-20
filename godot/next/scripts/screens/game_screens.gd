@@ -2,9 +2,19 @@ extends "res://scripts/screens/screen_base.gd"
 ## Game selection, server and character choice, the in-game HUD and touch controls.
 
 const HudLayout := preload("res://scripts/screens/hud_layout.gd")
+const SheetModel := preload("res://scripts/screens/sheet_model.gd")
 
 ## The pop-up above the SOCIAL button, while it is open.
 var social_flyout: PanelContainer
+## The character sheet, while it is open, and the newest combat numbers it shows.
+var character_panel: PanelContainer
+var character_stats: Label
+var character_snapshot: Dictionary = {}
+## The details box beside the sheet, the server's last sheet, and the bag panel.
+var details_panel: PanelContainer
+var details_rows: VBoxContainer
+var character_sheet: Dictionary = {}
+var bag_panel: PanelContainer
 
 
 func show_game_selection():
@@ -231,6 +241,10 @@ func show_game():
 		action_row.add_child(utility)
 		if title == "SOCIAL":
 			utility.pressed.connect(func(): toggle_social_flyout(hud))
+		elif title == "CHARACTER":
+			utility.pressed.connect(func(): toggle_character_panel(hud))
+		elif title == "BAG":
+			utility.pressed.connect(func(): toggle_bag_panel(hud))
 	## The orbs sit inside the left end of the bar.
 	var spots := HudLayout.orbs_at(view)
 	hp_orb.position = spots[0]
@@ -257,6 +271,8 @@ func toggle_social_flyout(hud: Control) -> void:
 		social_flyout.queue_free()
 		social_flyout = null
 		return
+	close_character_panel()
+	close_bag_panel()
 	var view: Vector2 = hud.get_viewport_rect().size
 	var rect := HudLayout.flyout_rect(view, 3, SOCIAL_OPTIONS.size())
 	social_flyout = PanelContainer.new()
@@ -280,6 +296,281 @@ func toggle_social_flyout(hud: Control) -> void:
 		var action: String = option[1]
 		button.pressed.connect(func(): run_social_option(action))
 		column.add_child(button)
+
+
+## The slots on the character sheet, left column then right column. Nothing can be worn yet;
+## equipment arrives with items and crafting.
+const EQUIPMENT_LEFT := ["HEAD", "WEAPON", "ARMOR", "GLOVES"]
+const EQUIPMENT_RIGHT := ["NECK", "OFFHAND", "RING", "BOOTS"]
+
+
+## CHARACTER opens (or closes) the character sheet docked on the left, with a big CLOSE.
+func toggle_character_panel(hud: Control) -> void:
+	if is_instance_valid(character_panel):
+		close_character_panel()
+		return
+	if is_instance_valid(social_flyout):
+		social_flyout.queue_free()
+		social_flyout = null
+	var rect := HudLayout.character_rect(hud.get_viewport_rect().size)
+	character_panel = PanelContainer.new()
+	character_panel.position = rect.position
+	character_panel.z_index = 50
+	character_panel.custom_minimum_size = rect.size
+	var frame = panel_style(Color("#0d2437f5"), appearance.color_for("#ffe19a"))
+	frame.set_content_margin_all(10)
+	character_panel.add_theme_stylebox_override("panel", frame)
+	hud.add_child(character_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	character_panel.add_child(column)
+	var head := HBoxContainer.new()
+	column.add_child(head)
+	var title := Label.new()
+	title.text = "Survivor-01\nLEVEL 1  " + selected_class
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	head.add_child(title)
+	head.add_child(sheet_button("✕", close_character_panel, Vector2(HudLayout.TOUCH_MIN, HudLayout.TOUCH_MIN)))
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 8)
+	column.add_child(body)
+	body.add_child(equipment_column(EQUIPMENT_LEFT))
+	var figure := PanelContainer.new()
+	figure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	figure.add_theme_stylebox_override("panel", control_style(Color("#081a28"), Color("#28576b"), 8, 2))
+	body.add_child(figure)
+	var shape := Label.new()
+	shape.text = "☗"
+	shape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shape.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	shape.add_theme_font_size_override("font_size", 72)
+	shape.add_theme_color_override("font_color", Color("#28576b"))
+	figure.add_child(shape)
+	body.add_child(equipment_column(EQUIPMENT_RIGHT))
+	character_stats = Label.new()
+	character_stats.add_theme_font_size_override("font_size", 15)
+	column.add_child(character_stats)
+	var note := Label.new()
+	note.text = "Equipment and items arrive with crafting."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.visible = false
+	note.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	column.add_child(note)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 8)
+	column.add_child(bottom)
+	bottom.add_child(sheet_button("DETAILS", func(): toggle_details_panel(hud), Vector2(0, HudLayout.TOUCH_MIN)))
+	bottom.add_child(sheet_button("HELP", func(): note.visible = not note.visible, Vector2(0, HudLayout.TOUCH_MIN)))
+	bottom.add_child(sheet_button("CLOSE", close_character_panel, Vector2(0, HudLayout.TOUCH_MIN)))
+	app.event_bus.published.connect(on_character_event)
+	refresh_character_stats()
+
+
+func equipment_column(names: Array) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	for slot_name in names:
+		var slot := PanelContainer.new()
+		slot.custom_minimum_size = Vector2(64, 64)
+		slot.add_theme_stylebox_override("panel", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
+		var caption := Label.new()
+		caption.text = slot_name
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		caption.add_theme_font_size_override("font_size", 10)
+		caption.add_theme_color_override("font_color", Color("#7f9aa8"))
+		slot.add_child(caption)
+		column.add_child(slot)
+	return column
+
+
+func sheet_button(text: String, action: Callable, minimum: Vector2) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = minimum
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if minimum.x == 0.0 else Control.SIZE_SHRINK_END
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
+	button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
+	button.pressed.connect(action)
+	return button
+
+
+func close_character_panel() -> void:
+	close_details_panel()
+	if is_instance_valid(character_panel):
+		character_panel.queue_free()
+	character_panel = null
+	if app.event_bus.published.is_connected(on_character_event):
+		app.event_bus.published.disconnect(on_character_event)
+
+
+## Keeps the numbers on the sheet current from the combat client's snapshots.
+func on_character_event(topic: String, payload: Dictionary) -> void:
+	if topic == "combat.snapshot" and payload.get("me") is Dictionary:
+		character_snapshot = payload["me"]
+		refresh_character_stats()
+	elif topic == "combat.sheet":
+		character_sheet = payload
+		refresh_details()
+
+
+## DETAILS opens the full stats box beside the sheet (asking the server for the numbers).
+func toggle_details_panel(hud: Control) -> void:
+	if is_instance_valid(details_panel):
+		close_details_panel()
+		return
+	var rect := HudLayout.details_rect(hud.get_viewport_rect().size)
+	details_panel = PanelContainer.new()
+	details_panel.position = rect.position
+	details_panel.z_index = 50
+	details_panel.custom_minimum_size = rect.size
+	var frame = panel_style(Color("#0d2437f5"), appearance.color_for("#ffe19a"))
+	frame.set_content_margin_all(10)
+	details_panel.add_theme_stylebox_override("panel", frame)
+	hud.add_child(details_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	details_panel.add_child(column)
+	var head := HBoxContainer.new()
+	column.add_child(head)
+	var title := Label.new()
+	title.text = "DETAILS"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	head.add_child(title)
+	head.add_child(sheet_button("✕", close_details_panel, Vector2(HudLayout.TOUCH_MIN, HudLayout.TOUCH_MIN)))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	details_rows = VBoxContainer.new()
+	details_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details_rows.add_theme_constant_override("separation", 2)
+	scroll.add_child(details_rows)
+	app.event_bus.publish("combat.sheet_request", {})
+	refresh_details()
+
+
+func close_details_panel() -> void:
+	if is_instance_valid(details_panel):
+		details_panel.queue_free()
+	details_panel = null
+	details_rows = null
+
+
+func refresh_details() -> void:
+	if not is_instance_valid(details_rows):
+		return
+	for child in details_rows.get_children():
+		child.queue_free()
+	var rows: Array = SheetModel.rows(character_sheet)
+	if rows.is_empty():
+		var wait := Label.new()
+		wait.text = "Loading…  (needs the world connection)"
+		wait.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+		details_rows.add_child(wait)
+		return
+	for row in rows:
+		if row[0] == "":
+			var gap := Control.new()
+			gap.custom_minimum_size.y = 8
+			details_rows.add_child(gap)
+			continue
+		var line := HBoxContainer.new()
+		var name_label := Label.new()
+		name_label.text = row[0]
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.add_theme_font_size_override("font_size", 15)
+		name_label.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+		var value_label := Label.new()
+		value_label.text = row[1]
+		value_label.add_theme_font_size_override("font_size", 15)
+		line.add_child(name_label)
+		line.add_child(value_label)
+		details_rows.add_child(line)
+
+
+## BAG opens the item grid docked on the right. Nothing can be carried yet (items arrive with
+## crafting), so every slot is empty.
+const BAG_COLUMNS := 6
+const BAG_ROWS := 5
+
+
+func toggle_bag_panel(hud: Control) -> void:
+	if is_instance_valid(bag_panel):
+		close_bag_panel()
+		return
+	if is_instance_valid(social_flyout):
+		social_flyout.queue_free()
+		social_flyout = null
+	var rect := HudLayout.inventory_rect(hud.get_viewport_rect().size)
+	bag_panel = PanelContainer.new()
+	bag_panel.position = rect.position
+	bag_panel.z_index = 50
+	bag_panel.custom_minimum_size = rect.size
+	var frame = panel_style(Color("#0d2437f5"), appearance.color_for("#ffe19a"))
+	frame.set_content_margin_all(10)
+	bag_panel.add_theme_stylebox_override("panel", frame)
+	hud.add_child(bag_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	bag_panel.add_child(column)
+	var head := HBoxContainer.new()
+	column.add_child(head)
+	var title := Label.new()
+	title.text = "BAG"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	head.add_child(title)
+	head.add_child(sheet_button("✕", close_bag_panel, Vector2(HudLayout.TOUCH_MIN, HudLayout.TOUCH_MIN)))
+	var grid := GridContainer.new()
+	grid.columns = BAG_COLUMNS
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	column.add_child(grid)
+	for index in BAG_COLUMNS * BAG_ROWS:
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(48, 48)
+		cell.add_theme_stylebox_override("panel", control_style(Color("#102b3a"), Color("#28576b"), 6, 2))
+		grid.add_child(cell)
+	var gold := Label.new()
+	gold.text = "Gold  0"
+	gold.add_theme_font_size_override("font_size", 16)
+	gold.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	column.add_child(gold)
+	var note := Label.new()
+	note.text = "Items arrive with crafting."
+	note.visible = false
+	note.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	column.add_child(note)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 8)
+	column.add_child(bottom)
+	bottom.add_child(sheet_button("HELP", func(): note.visible = not note.visible, Vector2(0, HudLayout.TOUCH_MIN)))
+	bottom.add_child(sheet_button("CLOSE", close_bag_panel, Vector2(0, HudLayout.TOUCH_MIN)))
+
+
+func close_bag_panel() -> void:
+	if is_instance_valid(bag_panel):
+		bag_panel.queue_free()
+	bag_panel = null
+
+
+func refresh_character_stats() -> void:
+	if not is_instance_valid(character_stats):
+		return
+	var me := character_snapshot
+	if me.is_empty():
+		character_stats.text = "Life  –\nEnergy  –"
+		return
+	character_stats.text = "Level %d\nLife  %d / %d\nEnergy  %d / %d" % [int(me.get("lvl", 1)), int(me.get("hp", 0)), int(me.get("max", 0)), int(me.get("en", 0)), int(me.get("enmax", 0))]
 
 
 func run_social_option(action: String) -> void:

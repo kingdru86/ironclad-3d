@@ -36,4 +36,52 @@ func _init() -> void:
 	social.pressed.emit()
 	await process_frame
 	check(app.game_screens.social_flyout == null or not is_instance_valid(app.game_screens.social_flyout), "SOCIAL again closes it")
+
+	# The character sheet.
+	var character: Button = app.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "CHARACTER")[0]
+	character.pressed.emit()
+	await process_frame
+	var sheet = app.game_screens.character_panel
+	check(sheet != null and is_instance_valid(sheet), "CHARACTER opens the character sheet")
+	var sheet_buttons: Array = sheet.find_children("*", "Button", true, false)
+	check(sheet_buttons.any(func(b): return b.text == "CLOSE" and b.custom_minimum_size.y >= 56) and sheet_buttons.any(func(b): return b.text == "✕"), "it has big CLOSE and ✕ buttons")
+	check(app.game_screens.character_stats.text.contains("Life"), "it shows the life and energy lines")
+	app.event_bus.publish("combat.snapshot", {"me": {"lvl": 2, "hp": 150, "max": 270, "en": 40, "enmax": 100}, "target": {}})
+	check(app.game_screens.character_stats.text.contains("150 / 270") and app.game_screens.character_stats.text.contains("Level 2"), "the numbers follow the combat snapshot")
+	sheet_buttons.filter(func(b): return b.text == "DETAILS")[0].pressed.emit()
+	await process_frame
+	check(is_instance_valid(app.game_screens.details_panel) and app.game_screens.details_rows.get_child_count() == 1, "DETAILS opens the stats box, waiting for the server")
+	app.event_bus.publish("combat.sheet", {"class": "warrior", "level": 2, "attributes": {"strength": 9}, "stats": {"life": 270, "crit": 0.05}})
+	await process_frame
+	check(app.game_screens.details_rows.get_children().filter(func(c): return not c.is_queued_for_deletion()).size() >= 6, "the stats box fills in when the sheet arrives")
+	sheet_buttons.filter(func(b): return b.text == "CLOSE")[0].pressed.emit()
+	await process_frame
+	check(app.game_screens.character_panel == null and app.game_screens.details_panel == null, "CLOSE closes the sheet and its details box")
+
+	# The bag.
+	var bag_button: Button = app.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "BAG")[0]
+	bag_button.pressed.emit()
+	await process_frame
+	var bag = app.game_screens.bag_panel
+	check(bag != null and is_instance_valid(bag), "BAG opens the bag")
+	var grid: GridContainer = bag.find_children("*", "GridContainer", true, false)[0]
+	check(grid.get_child_count() == 30 and grid.columns == 6, "the bag is a grid of 30 slots in 6 columns")
+	check(bag.find_children("*", "Button", true, false).any(func(b): return b.text == "CLOSE" and b.custom_minimum_size.y >= 56), "it has a big CLOSE button")
+	bag_button.pressed.emit()
+	await process_frame
+	check(app.game_screens.bag_panel == null, "BAG again closes it")
+	bag_button.pressed.emit()
+	await process_frame
+	social.pressed.emit()
+	await process_frame
+	check(app.game_screens.bag_panel == null and is_instance_valid(app.game_screens.social_flyout), "opening SOCIAL closes the bag")
+	social.pressed.emit()
+	await process_frame
+	character.pressed.emit()
+	await process_frame
+	character.pressed.emit()
+	await process_frame
+	social.pressed.emit()
+	await process_frame
+	check(app.game_screens.character_panel == null and is_instance_valid(app.game_screens.social_flyout), "opening SOCIAL closes the character sheet")
 	quit(1 if failures > 0 else 0)

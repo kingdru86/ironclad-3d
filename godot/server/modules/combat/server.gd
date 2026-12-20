@@ -82,12 +82,14 @@ extends RefCounted
 ##   client: {"op":"join"}                     after joining "world"
 ##           {"op":"attack","target":<monster id>}
 ##           {"op":"respawn"}
+##           {"op":"sheet"}                    asks for the character sheet
 ##   server: {"op":"ready","class","level","xp","next","life","range","interval","respawn",
 ##                    "safe":{"center":[x,z],"half_extent"}}
 ##           {"op":"snap","me":{"hp","max","dead","lvl"},"mobs":[{"id","k","n","p","hp","max","lvl"}],
 ##                    "players":[{"id","hp","max","lvl"}]}       unreliable, nearest first
 ##           {"op":"hit","src","dst","amount","crit","dodged","hp","max"}
 ##                    src/dst are "p<peer id>" for players and "m<monster id>" for monsters
+##           {"op":"sheet","class","level","attributes","stats"}   the reply to "sheet"
 ##           {"op":"die","who"}  {"op":"denied","reason"}  {"op":"respawned","hp","max"}
 ##           {"op":"xp","gain","level","xp","next"}           sent by combat-progression
 ##           {"op":"level","who","level","hp","max"}          to everyone near a level-up
@@ -369,6 +371,8 @@ func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
 				_realtime.send(peer_id, CHANNEL, {"op": "denied", "reason": reason})
 		"respawn":
 			respawn(peer_id, Time.get_ticks_msec())
+		"sheet":
+			_realtime.send(peer_id, CHANNEL, sheet_for(fighter))
 		_:
 			for part: Object in _hooks["combat_message"]:
 				var verdict: Variant = part.call("combat_message", peer_id, fighter, message, Time.get_ticks_msec())
@@ -693,6 +697,26 @@ func _give_up(mob: Dictionary) -> void:
 
 
 # --- views ------------------------------------------------------------------
+
+## The character sheet a client asks for with {"op":"sheet"}: the class, level, attributes and
+## every numeric stat the parts have set, so a new part's stats show up without changes here.
+func sheet_for(fighter: Dictionary) -> Dictionary:
+	var numbers := {}
+	for key: String in fighter["stats"]:
+		var value: Variant = fighter["stats"][key]
+		if value is float or value is int:
+			numbers[key] = value
+		elif value is Array and value.size() == 2 and (value[0] is float or value[0] is int):
+			numbers[key] = [value[0], value[1]]
+		elif value is Dictionary:
+			var inner := {}
+			for name: String in value:
+				if value[name] is float or value[name] is int:
+					inner[name] = value[name]
+			numbers[key] = inner
+	return {"op": "sheet", "class": fighter["class"], "level": fighter["level"], "attributes": fighter.get("attributes", {}),
+		"stats": numbers}
+
 
 ## What `peer_id` sees: its own life, then nearby monsters and players, nearest first.
 func snapshot_for(peer_id: int) -> Dictionary:

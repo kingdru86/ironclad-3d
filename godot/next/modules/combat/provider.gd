@@ -144,6 +144,9 @@ func _message(message: Dictionary) -> void:
 			_show_hit(message)
 		"skill":
 			_show_cast(message)
+		"sheet":
+			if _events != null:
+				_events.publish("combat.sheet", message)
 		"die":
 			var who := str(message.get("who", ""))
 			if who.begins_with("m"):
@@ -174,10 +177,12 @@ func _message(message: Dictionary) -> void:
 				_say("Level up! You are now level %d" % int(message.get("level", level)))
 
 
-## Other modules ask for things through the event bus: "combat.cast" {"id"} casts a skill.
+## Other modules ask for things through the event bus: "combat.cast" {"id"} casts a skill; "combat.sheet_request" asks for the character sheet, answered on "combat.sheet".
 func _on_event(topic: String, payload: Dictionary) -> void:
 	if topic == "combat.cast":
 		cast_skill(str(payload.get("id", "")))
+	elif topic == "combat.sheet_request" and _world != null and _world.is_online():
+		_world.send(CHANNEL, {"op": "sheet"})
 
 
 ## Casts a skill at the current target (the server checks range, cost and cooldown).
