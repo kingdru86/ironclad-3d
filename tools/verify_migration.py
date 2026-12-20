@@ -51,6 +51,7 @@ run(['godot','--headless','--path','godot/server','--script','tests/activity_mod
 directory=tempfile.mkdtemp(prefix='world-network-',dir=WORK)
 run(['godot','--headless','--path','godot/server','--script','tests/world_network_test.gd'],dict(os.environ,AUTH_TEST_DIR=directory,AUTH_STORAGE='json'))
 run(['godot','--headless','--path','godot/server','--script','tests/combat_test.gd'])
+run(['godot','--headless','--path','godot/server','--script','tests/items_test.gd'])
 run(['godot','--headless','--path','godot/build/server','--script',str(ROOT/'godot/tests/unit.gd')])
 run(['python','godot/tests/image_retention_test.py'])
 run([sys.executable,'tools/modules.py','validate'])

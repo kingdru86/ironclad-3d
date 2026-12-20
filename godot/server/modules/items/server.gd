@@ -1,0 +1,271 @@
+extends RefCounted
+## Items, a parent module. Every player has a bag saved with their character: some gold and up to
+## `capacity` item slots. The server owns it all, so a client can only ask: look, use, discard.
+##
+##   client: {"op":"join"}                         opens the bag (the reply is {"op":"bag"})
+##           {"op":"bag"}                          asks for it again
+##           {"op":"use","slot":0}                 uses one item from a slot (a potion, say)
+##           {"op":"discard","slot":0,"qty":1}     throws items away
+##   server: {"op":"bag","gold":0,"capacity":30,"slots":[{"slot","uid","id","name","type","qty",
+##            "rarity", ...what the parts add, such as "bp"}]}
+##           {"op":"used","id":"heal_potion"}      after a use      {"op":"denied","reason":"..."}
+##   denied reasons: "slot", "use" (nothing happens when you use it), "unavailable", "busy"
+##
+## Other modules reach it through the "items.core" service: add_item, add_gold, take_gold, count_of.
+## Parts (sub-modules) call add_part and may implement:
+##   items_use(peer_id, item, def) -> Variant       null if not theirs, true if used, a reason if refused
+##   items_describe(item, def) -> Dictionary        extra fields for the client's view of an item
+## The bag is saved in this module's own documents as "bag_<character key>" after each change.
+## With no part, items can be held and thrown away, nothing more.
+
+const Rules := preload("res://modules/items/rules.gd")
+const CHANNEL := "items"
+const SERVICE := "items.core"
+const HOOKS := ["items_use", "items_describe"]
+const MIN_OP_MS: int = 40
+
+var capacity: int = 30
+var defs: Dictionary = {}
+var documents
+## Peer id -> {"key", "bag", "op_ms"}.
+var players: Dictionary = {}
+var parts: Dictionary = {}
+var _hooks: Dictionary = {}
+var _realtime
+var _world
+
+
+func _init() -> void:
+	_rebuild_hooks()
+
+
+func module_start(context: Dictionary) -> Variant:
+	_realtime = context["services"].get_service("core.realtime")
+	_world = context["services"].get_service("world.players")
+	if _realtime == null or _world == null:
+		return "core.realtime and world.players are required"
+	var config: Dictionary = context["config"]
+	capacity = clampi(int(config.get("capacity", 30)), 1, Rules.MAX_CAPACITY)
+	defs = {}
+	var raw: Variant = config.get("items", {})
+	if raw is Dictionary:
+		for id: Variant in raw:
+			var def := Rules.clean_def(raw[id])
+			if id is String and not def.is_empty():
+				defs[id] = def
+	documents = context.get("documents")
+	players.clear()
+	if not _realtime.register_channel(context["id"], CHANNEL, self):
+		return "the realtime channel \"items\" is already taken"
+	if context["services"].has_method("register") and not context["services"].register(context["id"], SERVICE, self):
+		_realtime.unregister_channel(CHANNEL)
+		return "the service \"%s\" is already taken" % SERVICE
+	return true
+
+
+func module_stop(_context: Dictionary) -> void:
+	for part: Object in parts.values():
+		if part.has_method("items_parent_stopping"):
+			part.call("items_parent_stopping")
+	for peer_id: int in players.keys():
+		_save(players[peer_id])
+	players.clear()
+	if _realtime != null:
+		_realtime.unregister_channel(CHANNEL)
+
+
+func add_part(id: String, part: Object) -> void:
+	parts[id] = part
+	_rebuild_hooks()
+
+
+func remove_part(id: String) -> void:
+	parts.erase(id)
+	_rebuild_hooks()
+
+
+func _rebuild_hooks() -> void:
+	_hooks.clear()
+	for hook: String in HOOKS:
+		var having: Array = []
+		for part: Object in parts.values():
+			if part.has_method(hook):
+				having.append(part)
+		_hooks[hook] = having
+
+
+# --- the channel --------------------------------------------------------------
+
+func realtime_join(peer_id: int, _user: String, message: Dictionary) -> Variant:
+	if message.get("op", "") != "join":
+		return "Join items first."
+	if not _world.in_world(peer_id):
+		return "Join the world first."
+	var key: String = str(_world.call("key_of", peer_id))
+	if key.is_empty():
+		return "Join the world first."
+	for other_id: int in players.keys():
+		if other_id != peer_id and players[other_id]["key"] == key:
+			players[peer_id] = players[other_id]
+			players.erase(other_id)
+			send_bag(peer_id)
+			return true
+	var bag: Variant = _load(key)
+	if bag == null:
+		return "Your bag could not be read. Try again soon."
+	players[peer_id] = {"key": key, "bag": bag, "op_ms": 0}
+	send_bag(peer_id)
+	return true
+
+
+func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
+	var player: Dictionary = players.get(peer_id, {})
+	if player.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	if now - int(player["op_ms"]) < MIN_OP_MS:
+		_deny(peer_id, "busy")
+		return
+	player["op_ms"] = now
+	match message.get("op", ""):
+		"bag":
+			send_bag(peer_id)
+		"use":
+			var reason := use_slot(peer_id, message.get("slot"))
+			if not reason.is_empty():
+				_deny(peer_id, reason)
+		"discard":
+			var qty: Variant = message.get("qty", 1)
+			var slot: Variant = message.get("slot")
+			if not (slot is int or slot is float) or not (qty is int or qty is float):
+				_deny(peer_id, "slot")
+			elif Rules.take(player["bag"], int(slot), int(qty)) == 0:
+				_deny(peer_id, "slot")
+			else:
+				_changed(peer_id)
+
+
+func realtime_leave(peer_id: int, _user: String) -> void:
+	if players.has(peer_id):
+		_save(players[peer_id])
+		players.erase(peer_id)
+
+
+## Uses one item from `slot`. Returns "" when it worked, otherwise the reason.
+func use_slot(peer_id: int, slot: Variant) -> String:
+	var player: Dictionary = players.get(peer_id, {})
+	if player.is_empty():
+		return "unavailable"
+	if not (slot is int or slot is float) or int(slot) < 0 or int(slot) >= player["bag"]["slots"].size():
+		return "slot"
+	var item: Dictionary = player["bag"]["slots"][int(slot)]
+	var def: Dictionary = defs.get(item["id"], {})
+	if def.is_empty() or str(def["use"]).is_empty():
+		return "use"
+	for part: Object in _hooks["items_use"]:
+		var verdict: Variant = part.call("items_use", peer_id, item, def)
+		if verdict == null:
+			continue
+		if verdict is String:
+			return verdict
+		Rules.take(player["bag"], int(slot), 1)
+		_changed(peer_id)
+		_realtime.send(peer_id, CHANNEL, {"op": "used", "id": item["id"]})
+		return ""
+	return "unavailable"
+
+
+# --- the service for other modules ---------------------------------------------
+
+## Puts items in a player's bag. Returns how many fitted (the rest did not).
+func add_item(peer_id: int, id: String, qty: int) -> int:
+	var player: Dictionary = players.get(peer_id, {})
+	if player.is_empty():
+		return 0
+	var added := Rules.add(player["bag"], defs, id, qty, capacity)
+	if added > 0:
+		_changed(peer_id)
+	return added
+
+
+func count_of(peer_id: int, id: String) -> int:
+	var total := 0
+	for item: Dictionary in players.get(peer_id, {}).get("bag", {}).get("slots", []):
+		if item["id"] == id:
+			total += int(item["qty"])
+	return total
+
+
+## Adds gold (capped). Returns how much was added.
+func add_gold(peer_id: int, amount: int) -> int:
+	var player: Dictionary = players.get(peer_id, {})
+	if player.is_empty() or amount <= 0:
+		return 0
+	var added := Rules.add_gold(player["bag"], amount)
+	if added > 0:
+		_changed(peer_id)
+	return added
+
+
+## Takes exactly `amount` gold, or nothing when the player has less. True when taken.
+func take_gold(peer_id: int, amount: int) -> bool:
+	var player: Dictionary = players.get(peer_id, {})
+	if player.is_empty() or amount <= 0 or int(player["bag"]["gold"]) < amount:
+		return false
+	player["bag"]["gold"] = int(player["bag"]["gold"]) - amount
+	_changed(peer_id)
+	return true
+
+
+func gold_of(peer_id: int) -> int:
+	return int(players.get(peer_id, {}).get("bag", {}).get("gold", 0))
+
+
+# --- views and saving ------------------------------------------------------------
+
+func bag_view(peer_id: int) -> Dictionary:
+	var bag: Dictionary = players[peer_id]["bag"]
+	var slots: Array = []
+	for index in bag["slots"].size():
+		var item: Dictionary = bag["slots"][index]
+		var def: Dictionary = defs.get(item["id"], {"name": item["id"], "type": "misc", "rarity": "common"})
+		var view := item.duplicate()
+		view["slot"] = index
+		view["name"] = def["name"]
+		view["type"] = def["type"]
+		for part: Object in _hooks["items_describe"]:
+			view.merge(part.call("items_describe", item, def), true)
+		slots.append(view)
+	return {"op": "bag", "gold": bag["gold"], "capacity": capacity, "slots": slots}
+
+
+func send_bag(peer_id: int) -> void:
+	if players.has(peer_id):
+		_realtime.send(peer_id, CHANNEL, bag_view(peer_id))
+
+
+func _changed(peer_id: int) -> void:
+	_save(players[peer_id])
+	send_bag(peer_id)
+
+
+func _deny(peer_id: int, reason: String) -> void:
+	_realtime.send(peer_id, CHANNEL, {"op": "denied", "reason": reason})
+
+
+## The saved bag of `key`, or null when the store could not be read (never an empty bag in its
+## place: saving that would wipe the real one).
+func _load(key: String) -> Variant:
+	if documents == null:
+		return Rules.clean_bag({}, capacity)
+	var raw: Variant = documents.read_document("bag_" + key, {})
+	if raw is Dictionary and raw.has("ok"):
+		if not raw["ok"]:
+			return null
+		raw = raw.get("data", {})
+	return Rules.clean_bag(raw, capacity)
+
+
+func _save(player: Dictionary) -> void:
+	if documents != null:
+		documents.write_document("bag_" + str(player["key"]), player["bag"])

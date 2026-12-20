@@ -1,0 +1,33 @@
+{
+  "manifest_version": 2,
+  "id": "items",
+  "name": "Items",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "world-network": "^0.1.0"
+  },
+  "uses": ["core.realtime", "world.players"],
+  "provides": ["items.core"],
+  "entrypoint": "res://modules/items/server.gd",
+  "config": {
+    "defaults": {
+      "capacity": 30,
+      "items": {
+        "heal_potion": {"name": "Heal Potion", "type": "consumable", "stack": 99, "rarity": "common", "sell": 5, "use": "heal_potion"},
+        "mana_potion": {"name": "Mana Potion", "type": "consumable", "stack": 99, "rarity": "common", "sell": 5, "use": "mana_potion"},
+        "rusty_blade": {"name": "Rusty Blade", "type": "weapon", "stack": 1, "rarity": "common", "sell": 8},
+        "padded_vest": {"name": "Padded Vest", "type": "armor", "stack": 1, "rarity": "common", "sell": 8},
+        "scrap_ring": {"name": "Scrap Ring", "type": "ring", "stack": 1, "rarity": "uncommon", "sell": 20}
+      }
+    },
+    "schema": {
+      "capacity": "int",
+      "items": "dictionary"
+    }
+  },
+  "migration_namespace": "items"
+}

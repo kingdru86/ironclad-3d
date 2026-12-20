@@ -19,6 +19,11 @@ var details_panel: PanelContainer
 var details_rows: VBoxContainer
 var character_sheet: Dictionary = {}
 var bag_panel: PanelContainer
+var bag_grid: GridContainer
+var bag_gold: Label
+var bag_note: Label
+var bag_data: Dictionary = {}
+var bag_drop_mode := false
 
 
 func show_game_selection():
@@ -650,29 +655,89 @@ func toggle_bag_panel(hud: Control) -> void:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	column.add_child(grid)
-	for index in BAG_COLUMNS * BAG_ROWS:
-		var cell := PanelContainer.new()
-		cell.custom_minimum_size = Vector2(48, 48)
-		cell.add_theme_stylebox_override("panel", control_style(Color("#102b3a"), Color("#28576b"), 6, 2))
-		grid.add_child(cell)
+	bag_grid = grid
 	var gold := Label.new()
-	gold.text = "Gold  0"
 	gold.add_theme_font_size_override("font_size", 16)
 	gold.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
 	column.add_child(gold)
+	bag_gold = gold
 	var note := Label.new()
-	note.text = "Items arrive with crafting."
-	note.visible = false
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
 	column.add_child(note)
+	bag_note = note
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 8)
 	column.add_child(bottom)
-	bottom.add_child(sheet_button("HELP", func(): note.visible = not note.visible, Vector2(0, HudLayout.TOUCH_MIN)))
+	var drop := sheet_button("DROP 1", func(): set_bag_drop_mode(not bag_drop_mode), Vector2(0, HudLayout.TOUCH_MIN))
+	bottom.add_child(drop)
 	bottom.add_child(sheet_button("CLOSE", close_bag_panel, Vector2(0, HudLayout.TOUCH_MIN)))
+	bag_drop_mode = false
+	if not app.event_bus.published.is_connected(on_bag_event):
+		app.event_bus.published.connect(on_bag_event)
+	refresh_bag()
+	app.event_bus.publish("items.request", {})
+
+
+## Draws the bag from the newest copy the server sent: one cell per slot of capacity.
+func refresh_bag() -> void:
+	if not is_instance_valid(bag_grid):
+		return
+	for child in bag_grid.get_children():
+		child.queue_free()
+	var slots: Array = bag_data.get("slots", [])
+	var cells: int = maxi(BAG_COLUMNS * BAG_ROWS, int(bag_data.get("capacity", 0)))
+	for index in cells:
+		var entry: Dictionary = {}
+		for slot in slots:
+			if slot is Dictionary and int(slot.get("slot", -1)) == index:
+				entry = slot
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(48, 48)
+		var border := Color("#28576b")
+		if not entry.is_empty():
+			border = Color(str(entry.get("color", "#ffffff")))
+		cell.add_theme_stylebox_override("panel", control_style(Color("#102b3a"), border, 6, 2))
+		bag_grid.add_child(cell)
+		if entry.is_empty():
+			continue
+		var label := Label.new()
+		label.text = "%s\n%d" % [str(entry.get("name", "?")).left(6), int(entry.get("qty", 1))]
+		label.add_theme_font_size_override("font_size", 11)
+		label.add_theme_color_override("font_color", border)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(label)
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		cell.gui_input.connect(func(event): on_bag_cell_input(event, index))
+	if is_instance_valid(bag_gold):
+		bag_gold.text = "Gold  %d" % int(bag_data.get("gold", 0))
+
+
+func on_bag_cell_input(event: InputEvent, slot: int) -> void:
+	var pressed: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
+		or (event is InputEventScreenTouch and event.pressed)
+	if not pressed:
+		return
+	app.event_bus.publish("items.discard" if bag_drop_mode else "items.use", {"slot": slot, "qty": 1})
+
+
+func set_bag_drop_mode(on: bool) -> void:
+	bag_drop_mode = on
+	if is_instance_valid(bag_note):
+		bag_note.text = "Tap an item to throw one away." if on else ""
+
+
+func on_bag_event(topic: String, payload: Dictionary) -> void:
+	if topic == "items.bag":
+		bag_data = payload
+		refresh_bag()
+	elif topic == "items.notice" and is_instance_valid(bag_note):
+		bag_note.text = str(payload.get("text", ""))
 
 
 func close_bag_panel() -> void:
+	if app != null and app.event_bus.published.is_connected(on_bag_event):
+		app.event_bus.published.disconnect(on_bag_event)
 	if is_instance_valid(bag_panel):
 		bag_panel.queue_free()
 	bag_panel = null
