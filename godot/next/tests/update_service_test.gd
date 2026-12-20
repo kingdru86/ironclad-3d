@@ -21,6 +21,7 @@ func _initialize():
 	var asked: Array = service.manifest_candidates()
 	assert(asked==["https://example.invalid/update.json","http://127.0.0.1:1/v1/updates/manifest"],str(asked))
 	ProjectSettings.set_setting("ironclad/update_manifest_url","")
-	assert(service.manifest_candidates()==["http://127.0.0.1:1/v1/updates/manifest"])
+	assert(service.manifest_candidates()==[service.DEFAULT_MANIFEST_URL,"http://127.0.0.1:1/v1/updates/manifest"],"a build without the setting still asks the release address first")
+	assert(service._short_address("https://github.com/a/b/update.json?cache=5")=="github.com/a/b/update.json")
 	print("Content update service contract OK")
 	quit()
