@@ -217,11 +217,13 @@ func show_game():
 	action_row.add_theme_constant_override("separation", int(HudLayout.GAP))
 	action_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	action.add_child(action_row)
-	var left_orb_space = Control.new()
-	left_orb_space.custom_minimum_size.x = HudLayout.orb_space(view)
-	action_row.add_child(left_orb_space)
 	app.hotbar_slots = []
 	for index in range(1, HudLayout.SLOTS + 1):
+		if index == HudLayout.ORBS_AFTER + 1:
+			# Room for the life and mana orbs, side by side between slots 5 and 6.
+			var orb_space = Control.new()
+			orb_space.custom_minimum_size.x = 2.0 * HudLayout.orb_space(view) + HudLayout.GAP
+			action_row.add_child(orb_space)
 		var slot = Button.new()
 		slot.text = str(index % 10)
 		slot.custom_minimum_size = slot_size
@@ -235,9 +237,6 @@ func show_game():
 		slot.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
 		action_row.add_child(slot)
 		app.hotbar_slots.append(slot)
-	var right_orb_space = Control.new()
-	right_orb_space.custom_minimum_size.x = HudLayout.orb_space(view)
-	action_row.add_child(right_orb_space)
 	var menu_buttons: Array = []
 	for title in ["CHARACTER", "BAG", "SKILLS", "SOCIAL", "SYSTEM"]:
 		var utility = Button.new()
@@ -262,7 +261,7 @@ func show_game():
 			utility.pressed.connect(func(): toggle_character_panel(hud))
 		elif title == "BAG":
 			utility.pressed.connect(func(): toggle_bag_panel(hud))
-	## The life orb sits at the left end of the hotbar and the mana orb at its right end.
+	## The life and mana orbs sit side by side in the middle of the hotbar, between slots 5 and 6.
 	var spots := HudLayout.orbs_at(view)
 	hp_orb.position = spots[0]
 	mp_orb.position = spots[1]

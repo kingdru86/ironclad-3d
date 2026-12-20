@@ -20,7 +20,8 @@ func _init() -> void:
 		var tag := "%dx%d" % [view.x, view.y]
 		var bar := L.bar_rect(view)
 		var screen := Rect2(Vector2.ZERO, view)
-		check(screen.encloses(bar) and absf((bar.position.x + bar.end.x) * 0.5 - view.x * 0.5) <= 1.0, "%s: the hotbar is on screen and centred" % tag)
+		var row_end := L.menu_rect(view, L.MENUS - 1).end.x
+		check(screen.encloses(bar) and absf((bar.position.x + row_end) * 0.5 - view.x * 0.5) <= 1.0, "%s: the hotbar and the menu buttons are on screen and centred as one row" % tag)
 		check(L.slot_size(view).x >= (L.TOUCH_MIN if view.x >= 1500 else 48.0), "%s: hotbar slots are big enough" % tag)
 		check(L.menu_size(view).y >= (L.TOUCH_MIN if view.x >= 1500 else 48.0), "%s: menu buttons are big enough" % tag)
 		var attack := L.attack_rect(view)
@@ -31,12 +32,18 @@ func _init() -> void:
 		check(attack.position.y - jump.end.y >= L.GAP and bar.position.y - attack.end.y >= L.GAP, "%s: Jump, Attack and the bar are spaced apart" % tag)
 		var orbs := L.orbs_at(view)
 		check(bar.encloses(Rect2(orbs[0], Vector2(L.ORB, L.ORB))) and bar.encloses(Rect2(orbs[1], Vector2(L.ORB, L.ORB))), "%s: the orbs sit inside the bar" % tag)
-		check(absf((orbs[0].x - bar.position.x) - (bar.end.x - orbs[1].x - L.ORB)) <= 1.0 and orbs[1].x > orbs[0].x + L.ORB, "%s: the life orb is at the left end and the mana orb at the right end, evenly" % tag)
+		var orb := L.orb_space(view)
+		var slot := L.slot_size(view).x
+		var fifth_end := bar.position.x + L.PAD + L.ORBS_AFTER * slot + (L.ORBS_AFTER - 1) * L.GAP
+		check(orbs[0].x >= fifth_end + L.GAP - 0.5 and orbs[1].x >= orbs[0].x + orb + L.GAP - 0.5, "%s: the life orb comes after slot 5 and the mana orb after it, not overlapping" % tag)
+		check(absf((orbs[0].x + orbs[1].x + orb) * 0.5 - bar.get_center().x) <= 2.0, "%s: the two orbs are centred in the hotbar, between slots 5 and 6" % tag)
 		var buttons: Array = []
 		for index in L.MENUS:
 			buttons.append(L.menu_rect(view, index))
 		check(screen.encloses(buttons[0]) and screen.encloses(buttons[4]), "%s: every menu button is on screen" % tag)
-		check(buttons[1].end.x <= bar.position.x and buttons[2].position.x >= bar.end.x, "%s: two menu buttons left of the hotbar and three right of it" % tag)
+		check(buttons[0].position.x >= bar.end.x, "%s: all five menu buttons are right of the hotbar, in order" % tag)
+		for index in range(1, L.MENUS):
+			check(buttons[index].position.x > buttons[index - 1].position.x, "%s: menu button %d follows button %d" % [tag, index, index - 1])
 		for index in range(1, L.MENUS):
 			check(not buttons[index - 1].intersects(buttons[index]), "%s: menu buttons do not overlap" % tag)
 		check(not attack.intersects(buttons[4]) and not jump.intersects(buttons[4]), "%s: the right menu buttons clear Attack and Jump" % tag)

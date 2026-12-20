@@ -1,6 +1,6 @@
 extends RefCounted
 ## Where the bottom controls go and how big they are, so a thumb can hit them. Everything is
-## computed from the view size: the action bar sits centred on the bottom edge and the touch
+## computed from the view size: the action bar and menu buttons sit centred on the bottom edge and the touch
 ## buttons (Jump, Attack) stack above its right end, inside reach of the right thumb.
 
 ## Smallest comfortable touch target (about 9 mm on a phone).
@@ -12,8 +12,8 @@ const MENU := Vector2(92, 64)
 const ORB := 64.0
 const SLOTS := 10
 const MENUS := 5
-const LEFT_MENUS := 2
-const RIGHT_MENUS := 3
+## The orbs sit after this many slots: between 5 and 6, in the middle of the bar.
+const ORBS_AFTER := 5
 const EDGE := 12.0
 const BIG := Vector2(104, 76)
 
@@ -23,14 +23,14 @@ static func scale_for(view: Vector2) -> float:
 	return clampf((view.x - 2.0 * EDGE) / natural_width(), 0.82, 1.0)
 
 
-## The hotbar group: a life orb, the ten slots and a mana orb, side by side.
+## The hotbar group: slots 1-5, the life and mana orbs, then slots 6-0, side by side.
 static func core_width() -> float:
 	return 2.0 * PAD + 2.0 * ORB + SLOTS * SLOT.x + (SLOTS + 1) * GAP
 
 
-## Both button groups reserve the room of the larger one, so the hotbar stays in the middle.
+## The hotbar group and the five menu buttons to its right, side by side.
 static func natural_width() -> float:
-	return core_width() + 2.0 * (GAP + RIGHT_MENUS * MENU.x + RIGHT_MENUS * GAP)
+	return core_width() + GAP + MENUS * MENU.x + (MENUS - 1) * GAP
 
 
 static func slot_size(view: Vector2) -> Vector2:
@@ -45,17 +45,23 @@ static func orb_space(view: Vector2) -> float:
 	return floorf(ORB * scale_for(view))
 
 
-## The hotbar group, centred on the screen and resting on the bottom edge.
+## The hotbar group. It and the menu buttons on its right are centred on the screen as one row,
+## resting on the bottom edge.
 static func bar_rect(view: Vector2) -> Rect2:
 	var factor := scale_for(view)
 	var size := Vector2(floorf(core_width() * factor), ORB + 2.0 * PAD)
-	return Rect2(Vector2(floorf((view.x - size.x) * 0.5), view.y - size.y - 6.0), size)
+	var row := floorf(natural_width() * factor)
+	return Rect2(Vector2(floorf((view.x - row) * 0.5), view.y - size.y - 6.0), size)
 
 
-## The life orb sits at the left end of the hotbar and the mana orb at its right end.
+## The life and mana orbs, side by side in the middle of the hotbar between slots 5 and 6
+## (as in Diablo 4): [life position, mana position].
 static func orbs_at(view: Vector2) -> Array:
 	var bar := bar_rect(view)
-	return [bar.position + Vector2(PAD, PAD), Vector2(bar.end.x - PAD - ORB, bar.position.y + PAD)]
+	var slot := slot_size(view).x
+	var orb := orb_space(view)
+	var left := Vector2(bar.position.x + PAD + ORBS_AFTER * (slot + GAP), bar.position.y + PAD)
+	return [left, left + Vector2(orb + GAP, 0)]
 
 
 ## Attack sits right above the bar's right end; Jump above it.
@@ -69,16 +75,12 @@ static func jump_rect(view: Vector2) -> Rect2:
 	return Rect2(attack.position - Vector2(0, EDGE + BIG.y), BIG)
 
 
-## The n-th menu button (0 = CHARACTER ... 4 = SYSTEM). The first LEFT_MENUS stand left of the
-## hotbar, the rest right of it, all level with it.
+## The n-th menu button (0 = CHARACTER, 1 = BAG, 2 = SKILLS, 3 = SOCIAL, 4 = SYSTEM), all to the
+## right of the hotbar and level with it.
 static func menu_rect(view: Vector2, index: int) -> Rect2:
 	var bar := bar_rect(view)
 	var menu := menu_size(view)
-	var x: float
-	if index < LEFT_MENUS:
-		x = bar.position.x - GAP - (LEFT_MENUS - index) * menu.x - (LEFT_MENUS - index - 1) * GAP
-	else:
-		x = bar.end.x + GAP + (index - LEFT_MENUS) * (menu.x + GAP)
+	var x := bar.end.x + GAP + index * (menu.x + GAP)
 	return Rect2(Vector2(x, bar.position.y + (bar.size.y - menu.y) * 0.5), menu)
 
 
