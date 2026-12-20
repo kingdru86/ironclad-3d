@@ -24,6 +24,7 @@ Denied reasons: `slot`, `use` (nothing to do with it), `unavailable`, `busy` (op
 |---|---|---|---|
 | `items-rarity` | `rarity/` | rarity (white, light green, blue, red, purple) and Battle Power: rarity 1-5 + enhancement (max 12) + 3 per socket (max 2) + 2 per greater affix | no colour or BP in the view |
 | `items-potions` | `potions/` | Heal and Mana Potions work through combat (60 at once + 0.4 a second for 10 seconds) | potions stay in the bag |
+| `items-loot` | `loot/` | monsters drop gold, shared by damage dealt (placeholder numbers, see its README) | monsters drop nothing |
 
 Hooks a part may implement: `items_use(peer, item, def)` and `items_describe(item, def)`.
 

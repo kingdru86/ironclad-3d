@@ -9,6 +9,7 @@ const Rules := preload("res://modules/items/rules.gd")
 const Items := preload("res://modules/items/server.gd")
 const Rarity := preload("res://modules/items/rarity/server.gd")
 const Potions := preload("res://modules/items/potions/server.gd")
+const Loot := preload("res://modules/items/loot/server.gd")
 
 var failures := 0
 
@@ -100,6 +101,12 @@ class FakeEnergy:
 class FakeCombat:
 	var parts := {}
 
+	func add_part(id: String, part: Object) -> void:
+		parts[id] = part
+
+	func remove_part(id: String) -> void:
+		parts.erase(id)
+
 
 func check(condition: bool, message: String) -> void:
 	if not condition:
@@ -112,6 +119,7 @@ func _init() -> void:
 	test_module()
 	test_rarity()
 	test_potions()
+	test_loot()
 	test_parts_off_and_saving()
 	test_manifests()
 	print("items test: ", "PASS" if failures == 0 else "%d failures" % failures)
@@ -285,7 +293,7 @@ func test_parts_off_and_saving() -> void:
 
 
 func test_manifests() -> void:
-	for folder in ["items", "items/rarity", "items/potions"]:
+	for folder in ["items", "items/rarity", "items/potions", "items/loot"]:
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/%s/manifest.json" % folder))
 		check(manifest.get("manifest_version") == 2 and manifest.get("entrypoint", "") != "" and FileAccess.file_exists(str(manifest["entrypoint"])), "%s: manifest and entrypoint exist" % folder)
 		check(FileAccess.file_exists("res://modules/%s/README.md" % folder), "%s: has a README" % folder)
@@ -293,3 +301,35 @@ func test_manifests() -> void:
 	for id: String in config["items"]:
 		check(not Rules.clean_def(config["items"][id]).is_empty(), "the shipped item %s is valid" % id)
 	check(Rules.clean_def({"name": 5}).is_empty() and Rules.clean_def("x").is_empty(), "bad item definitions are refused")
+
+
+func test_loot() -> void:
+	var rig := start()
+	join(rig, 1)
+	join(rig, 2, "p_two")
+	var loot := Loot.new()
+	check(loot.module_start({"id": "items-loot", "services": rig.services, "config": {}}) == true, "loot starts")
+	check(rig.combat.parts.has("items-loot"), "loot plugs into combat")
+	check(loot.gold_for(10, "regular", 0.5) == 23, "level 10 regular: (3 + 20) gold at the middle of the spread")
+	check(loot.gold_for(10, "regular", 0.0) == 17 and loot.gold_for(10, "regular", 1.0) == 29, "the spread is plus or minus a quarter")
+	check(loot.gold_for(10, "boss", 0.5) == 184, "a boss pays 8 times a regular monster")
+	check(loot.gold_for(10, "mystery", 0.5) == 23 and loot.gold_for(0, "regular", 0.5) == 5, "an unknown tier pays like regular and level 0 counts as 1")
+	check(loot.gold_for(5, "regular", 7.0) == loot.gold_for(5, "regular", 1.0), "a bad roll is clamped")
+	var mob := {"hurt_by": {1: 30.0, 2: 10.0}, "kind": {"level": 10, "tier": "regular"}}
+	loot.rng.seed = 1
+	var before: int = rig.items.gold_of(1) + rig.items.gold_of(2)
+	loot.combat_monster_killed(mob)
+	var paid: int = rig.items.gold_of(1) + rig.items.gold_of(2) - before
+	check(paid >= 16 and paid <= 30, "a kill pays a regular level 10 monster's gold: %d" % paid)
+	check(rig.items.gold_of(1) > rig.items.gold_of(2), "the player who did more damage gets more")
+	var stranger := {"hurt_by": {9: 50.0}, "kind": {"level": 10, "tier": "regular"}}
+	loot.combat_monster_killed(stranger)
+	check(rig.items.gold_of(9) == 0, "a player with no bag is skipped without an error")
+	var nobody: int = rig.items.gold_of(1)
+	loot.combat_monster_killed({"hurt_by": {}, "kind": {}})
+	loot.combat_monster_killed({"kind": {"level": 3}})
+	check(rig.items.gold_of(1) == nobody, "a monster nobody hurt pays nothing")
+	loot.module_stop({})
+	check(not rig.combat.parts.has("items-loot"), "stopping unplugs it")
+	var no_combat := start(true, false)
+	check(Loot.new().module_start({"id": "items-loot", "services": no_combat.services, "config": {}}) is String, "loot refuses to start without combat")

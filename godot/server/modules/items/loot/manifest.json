@@ -1,0 +1,29 @@
+{
+  "manifest_version": 2,
+  "id": "items-loot",
+  "name": "Items: Loot",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "items": "^0.1.0",
+    "combat": "^0.2.2"
+  },
+  "uses": ["items.core", "combat.core"],
+  "entrypoint": "res://modules/items/loot/server.gd",
+  "config": {
+    "defaults": {
+      "gold_base": 3,
+      "gold_per_level": 2,
+      "tier_multiplier": {"regular": 1, "elite": 2, "enhanced": 2.5, "boss": 8, "uber": 14, "world": 25}
+    },
+    "schema": {
+      "gold_base": "float",
+      "gold_per_level": "float",
+      "tier_multiplier": "dictionary"
+    }
+  },
+  "migration_namespace": "items-loot"
+}
