@@ -63,3 +63,19 @@ static func attack_rect(view: Vector2) -> Rect2:
 static func jump_rect(view: Vector2) -> Rect2:
 	var attack := attack_rect(view)
 	return Rect2(attack.position - Vector2(0, EDGE + BIG.y), BIG)
+
+
+## The n-th menu button (0 = CHARACTER ... 4 = SYSTEM) inside the action bar.
+static func menu_rect(view: Vector2, index: int) -> Rect2:
+	var bar := bar_rect(view)
+	var slot := slot_size(view)
+	var menu := menu_size(view)
+	var x := bar.position.x + PAD + orb_space(view) + GAP + SLOTS * (slot.x + GAP) + index * (menu.x + GAP)
+	return Rect2(Vector2(x, bar.position.y + (bar.size.y - menu.y) * 0.5), menu)
+
+
+## The small pop-up that opens straight above a menu button, right edges lined up.
+static func flyout_rect(view: Vector2, index: int) -> Rect2:
+	var button := menu_rect(view, index)
+	var size := Vector2(maxf(button.size.x, 150.0), TOUCH_MIN + 8.0)
+	return Rect2(Vector2(button.end.x - size.x, bar_rect(view).position.y - GAP - size.y), size)

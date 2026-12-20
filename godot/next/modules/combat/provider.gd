@@ -482,9 +482,9 @@ func _build_ui() -> void:
 	_xp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_xp_track.add_child(_xp_fill)
 	_xp_label = Label.new()
-	_xp_label.position = Vector2(attack_box.position.x - 190.0, bar.position.y - 34.0)
+	_xp_label.position = Vector2(bar.position.x + bar.size.x * 0.5 - 90.0, bar.position.y - 30.0)
 	_xp_label.custom_minimum_size = Vector2(180, 20)
-	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_xp_label.add_theme_font_size_override("font_size", 14)
 	_xp_label.add_theme_color_override("font_color", Color("#d9c2ff"))
 	_xp_label.add_theme_color_override("font_outline_color", Color("#0d2437"))

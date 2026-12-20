@@ -72,11 +72,10 @@ static func ability_rows(passives: Variant, cd: Variant) -> Array:
 ## panel, the ability icons bottom-right above the action bar, and the target at top centre.
 static func layout(view: Vector2) -> Dictionary:
 	var bar := HudLayout.bar_rect(view)
-	var attack := HudLayout.attack_rect(view)
 	var bars_y := view.y - 200.0 - 8.0 - (BAR_SIZE.y * 2.0 + 2.0)
 	return {
 		"bars": Vector2(20, bars_y),
 		"statuses": Vector2(20, bars_y - 46.0),
-		"abilities": Vector2(attack.position.x - 14.0 - 4.0 * 46.0, bar.position.y - 34.0 - 50.0),
+		"abilities": Vector2(floorf(view.x * 0.5 - 2.0 * 46.0), bar.position.y - 34.0 - 50.0),
 		"target": Vector2(view.x * 0.5 - 128.0 + 40.0, 24),
 	}

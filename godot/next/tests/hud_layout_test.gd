@@ -32,6 +32,12 @@ func _init() -> void:
 		var orbs := L.orbs_at(view)
 		check(bar.encloses(Rect2(orbs[0], Vector2(L.ORB, L.ORB))) and bar.encloses(Rect2(orbs[1], Vector2(L.ORB, L.ORB))), "%s: the orbs sit inside the bar" % tag)
 		check(orbs[1].x - (orbs[0].x + L.ORB * L.scale_for(view)) >= 2.0, "%s: the two orbs do not touch" % tag)
+	for view in [Vector2(1519, 701), Vector2(1280, 720)]:
+		var social := L.menu_rect(view, 3)
+		var fly := L.flyout_rect(view, 3)
+		check(L.bar_rect(view).encloses(social), "%dx%d: the SOCIAL button is inside the bar" % [view.x, view.y])
+		check(Rect2(Vector2.ZERO, view).encloses(fly) and not fly.intersects(L.bar_rect(view)) and not fly.intersects(L.attack_rect(view)), "%dx%d: the pop-up sits on screen right above SOCIAL, clear of the bar and Attack" % [view.x, view.y])
+		check(fly.size.y >= L.TOUCH_MIN and abs(fly.end.x - social.end.x) < 1.0, "%dx%d: its button is big and lines up with SOCIAL" % [view.x, view.y])
 	var pieces := L.PAD * 2 + L.orb_space(Vector2(1519, 701)) + 13 * L.GAP + 8 * L.slot_size(Vector2(1519, 701)).x + 5 * L.menu_size(Vector2(1519, 701)).x
 	check(pieces <= L.bar_rect(Vector2(1519, 701)).size.x + 1.0, "the bar is wide enough for every button and gap")
 	quit(1 if failures > 0 else 0)

@@ -3,6 +3,9 @@ extends "res://scripts/screens/screen_base.gd"
 
 const HudLayout := preload("res://scripts/screens/hud_layout.gd")
 
+## The pop-up above the SOCIAL button, while it is open.
+var social_flyout: PanelContainer
+
 
 func show_game_selection():
 	screen = ScreenIds.Screen.GAME_SELECT
@@ -226,6 +229,8 @@ func show_game():
 		utility.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
 		utility.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
 		action_row.add_child(utility)
+		if title == "SOCIAL":
+			utility.pressed.connect(func(): toggle_social_flyout(hud))
 	## The orbs sit inside the left end of the bar.
 	var spots := HudLayout.orbs_at(view)
 	hp_orb.position = spots[0]
@@ -238,6 +243,40 @@ func show_game():
 		hp_orb.position = places[0]
 		mp_orb.position = places[1]
 	hud.resized.connect(recentre)
+
+
+## SOCIAL opens a small pop-up right above it with the MESSENGER button on its own; SOCIAL
+## again (or MESSENGER) closes it. MESSENGER shows or hides the buddy list; each messenger
+## window also has its own close button.
+func toggle_social_flyout(hud: Control) -> void:
+	if is_instance_valid(social_flyout):
+		social_flyout.queue_free()
+		social_flyout = null
+		return
+	var view: Vector2 = hud.get_viewport_rect().size
+	var rect := HudLayout.flyout_rect(view, 3)
+	social_flyout = PanelContainer.new()
+	social_flyout.position = rect.position
+	social_flyout.custom_minimum_size = rect.size
+	var fly_style = panel_style(Color("#0d2437f2"), appearance.color_for("#ffe19a"))
+	fly_style.set_content_margin_all(4)
+	social_flyout.add_theme_stylebox_override("panel", fly_style)
+	hud.add_child(social_flyout)
+	var messenger = app.messenger_desktop
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 13)
+	if messenger != null and messenger.active():
+		button.text = "✉  MESSENGER"
+		button.pressed.connect(func():
+			messenger.toggle_buddy_list()
+			if is_instance_valid(social_flyout):
+				social_flyout.queue_free()
+				social_flyout = null)
+	else:
+		button.text = "Sign in to chat"
+		button.disabled = true
+	social_flyout.add_child(button)
 
 
 func build_touch_controls(parent:Control):
