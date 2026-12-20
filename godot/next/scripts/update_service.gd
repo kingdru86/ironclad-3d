@@ -23,6 +23,9 @@ signal mandatory_update(version:String, apk_url:String)
 
 ## The content version built into this executable.
 const CURRENT_VERSION := "0.3.3"
+## Used when the project setting `ironclad/update_manifest_url` is missing, so an app built
+## without it can still find updates.
+const DEFAULT_MANIFEST_URL := "https://github.com/kingdru86/ironclad-3d/releases/download/dev-latest/update.json"
 var manifest_urls:Array[String]=[]
 var server_url:=""
 const DOWNLOAD_DIR := "user://updates"
@@ -110,7 +113,9 @@ func check_for_updates() -> void:
 ## `ironclad/update_manifest_url` setting, then `<server_url>/v1/updates/manifest`.
 func manifest_candidates() -> Array[String]:
 	var urls:Array[String]=[]
-	var configured:=str(ProjectSettings.get_setting("ironclad/update_manifest_url",""))
+	var configured:=str(ProjectSettings.get_setting("ironclad/update_manifest_url",DEFAULT_MANIFEST_URL))
+	if configured.is_empty():
+		configured=DEFAULT_MANIFEST_URL
 	if not configured.is_empty():
 		urls.append(configured)
 	if not server_url.is_empty():
@@ -132,7 +137,7 @@ func _request_manifest():
 func _manifest_received(result:int, response_code:int, _headers:PackedStringArray, body:PackedByteArray) -> void:
 	_cleanup_request()
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
-		_try_next_manifest("Update service returned no usable manifest.")
+		_try_next_manifest("Update service returned no usable manifest (%s: %s)." % [_short_address(manifest_urls[manifest_request_index]), str(response_code) if result == HTTPRequest.RESULT_SUCCESS else "no connection, code %d" % result])
 		return
 	var parsed=JSON.parse_string(body.get_string_from_utf8())
 	if not parsed is Dictionary or not _valid_manifest(parsed):
@@ -158,6 +163,10 @@ func _manifest_received(result:int, response_code:int, _headers:PackedStringArra
 	update_available.emit(version)
 	status_changed.emit("Content update %s is ready. Downloading…" % version)
 	_download_pack()
+
+## "host/path" of an address, for messages the player can read back to us.
+static func _short_address(url:String) -> String:
+	return url.trim_prefix("https://").trim_prefix("http://").get_slice("?",0).left(60)
 
 func _try_next_manifest(reason:String):
 	_cleanup_request()
