@@ -20,7 +20,7 @@ extends RefCounted
 ## body is one save and can never duplicate or lose an item.
 ##
 ## Stats: weapon base damage adds to damage (half for an off-hand weapon), other base values to
-## armour, bows, crossbows and glaives set the attack range, and each affix to its
+## armour, bows and crossbows set the attack range, and each affix to its
 ## combat stat (percent affixes as fractions). Attack Speed, Cooldown Reduction and Movement Speed
 ## have no combat stat yet, so they show on the item but do nothing for now.
 ##

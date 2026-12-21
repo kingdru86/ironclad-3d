@@ -164,7 +164,7 @@ func test_endpoint() -> void:
 func test_world() -> void:
 	var alice := register("alice")
 	var bob := register("bob")
-	call_as(alice, "POST", "/v1/characters", {"name": "Aria", "class": "Mage"})
+	call_as(alice, "POST", "/v1/characters", {"name": "Aria", "class": "Sorcerer"})
 	call_as(bob, "POST", "/v1/characters", {"name": "Bram", "class": "Warrior"})
 
 	# Sign-in is required and checked.
@@ -196,7 +196,7 @@ func test_world() -> void:
 	check(welcome_a.get("p") == [0.0, 0.1, 4.0], "a new character starts at the spawn point")
 	var b := enter(bob, "Bram")
 	var roster: Array = b.last("world", "welcome").get("players", [])
-	check(roster.size() == 1 and roster[0].name == "Aria" and roster[0]["class"] == "Mage", "the newcomer is told who is already there")
+	check(roster.size() == 1 and roster[0].name == "Aria" and roster[0]["class"] == "Sorcerer", "the newcomer is told who is already there")
 	check(until(func() -> bool: return a.last("world", "add").get("name") == "Bram", [a, b]), "others are told about the newcomer")
 	var a_id := int(welcome_a.id)
 
@@ -207,7 +207,7 @@ func test_world() -> void:
 	var combat_parent: Object = service.ctx.modules.host.services.get_service("combat.core")
 	check(combat_parent != null and combat_parent.parts.size() == 4, "every part plugs into the combat parent")
 	a.send({"ch": "combat", "op": "join"})
-	check(until(func() -> bool: return a.last("combat", "ready").get("class") == "Mage", [a, b]), "combat ready carries the character's class")
+	check(until(func() -> bool: return a.last("combat", "ready").get("class") == "Sorcerer", [a, b]), "combat ready carries the character's class")
 	check(until(func() -> bool: return int(a.last("combat", "snap").get("me", {}).get("max", 0)) == 150, [a, b]), "combat snapshots carry own life")
 	a.send({"ch": "combat", "op": "attack", "target": 1})
 	check(until(func() -> bool: return a.last("combat", "denied").get("reason") == "safe", [a, b]), "no attacks from the safe city")

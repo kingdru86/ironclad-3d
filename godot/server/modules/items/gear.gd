@@ -33,22 +33,19 @@ const PIECE := {
 	"module": "Amulet", "weapon": "Sword",
 }
 ## Weapon kinds: shown name, hands (1 leaves the off-hand free, 2 fills both), base damage
-## multiplier, and range in metres for ranged weapons (0 = the class's own reach).
+## multiplier (one-handed 1x, two-handed 2x) and range in metres for ranged weapons (0 = the
+## class's own reach).
 const WEAPONS := {
 	"sword": {"name": "Sword", "hands": 1, "power": 1.0, "range": 0.0},
 	"axe": {"name": "Axe", "hands": 1, "power": 1.0, "range": 0.0},
 	"mace": {"name": "Mace", "hands": 1, "power": 1.0, "range": 0.0},
-	"dagger": {"name": "Dagger", "hands": 1, "power": 0.85, "range": 0.0},
-	"rapier": {"name": "Rapier", "hands": 1, "power": 0.95, "range": 0.0},
-	"claw": {"name": "Claws", "hands": 1, "power": 0.9, "range": 0.0},
-	"wand": {"name": "Wand", "hands": 1, "power": 0.9, "range": 0.0},
-	"greatsword": {"name": "Greatsword", "hands": 2, "power": 1.45, "range": 0.0},
-	"greataxe": {"name": "Greataxe", "hands": 2, "power": 1.45, "range": 0.0},
-	"warhammer": {"name": "Warhammer", "hands": 2, "power": 1.5, "range": 0.0},
-	"glaive": {"name": "Glaive", "hands": 2, "power": 1.4, "range": 3.2},
-	"bow": {"name": "Longbow", "hands": 2, "power": 1.3, "range": 22.0},
-	"crossbow": {"name": "Crossbow", "hands": 2, "power": 1.35, "range": 20.0},
-	"staff": {"name": "Staff", "hands": 2, "power": 1.4, "range": 0.0},
+	"wand": {"name": "Wand", "hands": 1, "power": 1.0, "range": 0.0},
+	"greatsword": {"name": "Greatsword", "hands": 2, "power": 2.0, "range": 0.0},
+	"greataxe": {"name": "Greataxe", "hands": 2, "power": 2.0, "range": 0.0},
+	"warhammer": {"name": "Warhammer", "hands": 2, "power": 2.0, "range": 0.0},
+	"bow": {"name": "Longbow", "hands": 2, "power": 2.0, "range": 22.0},
+	"crossbow": {"name": "Crossbow", "hands": 2, "power": 2.0, "range": 20.0},
+	"staff": {"name": "Staff", "hands": 2, "power": 2.0, "range": 0.0},
 }
 ## Off-hand kinds: shown name and armour multiplier (a shield is the sturdy one).
 const OFFHANDS := {
@@ -64,21 +61,16 @@ const CLASS_GEAR := {
 	"Warrior": {"main": ["sword", "axe", "mace", "greatsword", "greataxe", "warhammer"], "off": ["shield"], "dual": []},
 	"Paladin": {"main": ["sword", "mace", "warhammer"], "off": ["shield", "tome"], "dual": []},
 	"Trojan": {"main": ["sword", "axe", "mace", "greatsword"], "off": [], "dual": ["sword", "axe", "mace"]},
-	"Dragon Warrior": {"main": ["sword", "glaive"], "off": ["shield"], "dual": []},
-	"Windwalker": {"main": ["claw", "glaive"], "off": [], "dual": ["claw"]},
-	"Monk": {"main": ["mace", "staff"], "off": ["tome"], "dual": []},
-	"Assassin": {"main": ["dagger"], "off": [], "dual": ["dagger"]},
-	"Duelist": {"main": ["rapier", "crossbow"], "off": ["quiver"], "dual": ["dagger"]},
 	"Archer": {"main": ["bow", "crossbow"], "off": ["quiver"], "dual": []},
 	"Cleric": {"main": ["mace", "wand", "staff"], "off": ["tome", "orb"], "dual": []},
-	"Mage": {"main": ["wand", "staff"], "off": ["orb", "tome"], "dual": []},
-	"Thunderstriker": {"main": ["wand", "staff"], "off": ["orb"], "dual": []},
+	"Sorcerer": {"main": ["wand", "staff"], "off": ["orb", "tome"], "dual": []},
 }
 ## How often a drop is rolled as something the killer's class can use (the rest is any kind,
 ## worth trading).
 const CLASS_KIND_CHANCE := 0.6
 ## The original's robot weapon kinds, read from old saves as their medieval match.
-const OLD_KINDS := {"pulse": "wand", "rail": "crossbow", "scatter": "crossbow", "bat": "mace", "hammer": "warhammer"}
+const OLD_KINDS := {"pulse": "wand", "rail": "crossbow", "scatter": "crossbow", "bat": "mace", "hammer": "warhammer",
+	"dagger": "sword", "rapier": "sword", "claw": "axe", "glaive": "greatsword"}
 const RARITIES := [
 	{"name": "Common", "prefix": "Iron", "color": "#f0f0f0", "bp": 1},
 	{"name": "Uncommon", "prefix": "Emerald", "color": "#a3eb91", "bp": 2},

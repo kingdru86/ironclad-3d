@@ -12,7 +12,7 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 
   | Module | Folder | Does | Switched off |
   |---|---|---|---|
-  | `combat-classes` | `classes/` | the twelve class stat blocks (Warrior, Trojan, Archer, Mage, Paladin, Assassin, Cleric, Monk, Duelist, Dragon Warrior, Windwalker, Thunderstriker); unknown classes fight as Warriors | every player is a "Fighter" with the parent's fallback block |
+  | `combat-classes` | `classes/` | the six class stat blocks (Warrior, Trojan, Archer, Sorcerer, Paladin, Cleric); unknown classes fight as Warriors | every player is a "Fighter" with the parent's fallback block |
   | `combat-critical` | `critical/` | critical strikes (chance capped at 75%, 1.5x damage) | no hit is critical |
   | `combat-attack-speed` | `attack-speed/` | each fighter's swing interval and `grace_ms` (100) | everyone swings every `base_swing_seconds`, no grace |
   | `combat-progression` | `progression/` | XP, levels, kill rewards, saving | everyone is level 1; ready reports xp 0, next 0 |

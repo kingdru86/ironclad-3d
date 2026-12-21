@@ -726,7 +726,8 @@ func test_deathbag() -> void:
 
 func test_weapons_and_hands() -> void:
 	# The tables.
-	check(Gear.WEAPONS.size() == 14 and Gear.OFFHANDS.size() == 4, "14 weapon kinds and 4 off-hand kinds")
+	check(Gear.WEAPONS.size() == 10 and Gear.OFFHANDS.size() == 4, "10 weapon kinds and 4 off-hand kinds")
+	check(Gear.WEAPONS.values().all(func(w): return w["power"] == float(w["hands"])), "one-handed weapons deal 1x damage and two-handed 2x")
 	check(Gear.WEAPONS["sword"]["hands"] == 1 and Gear.WEAPONS["bow"]["hands"] == 2 and Gear.WEAPONS["staff"]["hands"] == 2, "swords are one-handed; bows and staves two-handed")
 	var Classes = load("res://modules/combat/classes/server.gd")
 	var Attributes = load("res://modules/combat/attributes/server.gd")
@@ -734,7 +735,7 @@ func test_weapons_and_hands() -> void:
 	classes.sort()
 	var geared: Array = Gear.CLASS_GEAR.keys()
 	geared.sort()
-	check(classes.size() == 12 and classes == geared, "the 12 combat classes are exactly the 12 with gear rules: %s" % str(classes))
+	check(classes.size() == 6 and classes == geared, "the 6 combat classes are exactly the 6 with gear rules: %s" % str(classes))
 	check(classes.all(func(c): return Attributes.PROFILES.has(c)), "every class has an attribute profile")
 	var passives: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/skills/manifest.json"))["config"]["defaults"]["class_passives"]
 	check(classes.all(func(c): return passives.has(c)), "every class has a passive")
@@ -749,11 +750,12 @@ func test_weapons_and_hands() -> void:
 		var kind := Gear.roll_kind("weapon", "Archer", rng)
 		if kind in ["bow", "crossbow"]:
 			usable += 1
-	check(usable > 1150 and usable < 1350, "about 60%% (+ chance) of an Archer's weapon drops are bows or crossbows: %d of 2000" % usable)
+	check(usable > 1260 and usable < 1460, "about 68%% (60%% + chance) of an Archer's weapon drops are bows or crossbows: %d of 2000" % usable)
 	check(Gear.roll_kind("head", "Archer", rng) == "", "armour has no kind")
 	var axe := Gear.make("weapon", 0, 3, 50, seeded(2), [], "greataxe")
 	var plain := Gear.make("weapon", 0, 3, 50, seeded(2), [], "sword")
-	check(axe["name"] == "Crimson Greataxe" and axe["base"] > plain["base"], "a two-handed greataxe hits harder than a sword: %d vs %d" % [axe["base"], plain["base"]])
+	check(axe["name"] == "Crimson Greataxe" and absi(axe["base"] - 2 * plain["base"]) <= 1, "a two-handed greataxe hits twice as hard as a sword: %d vs %d" % [axe["base"], plain["base"]])
+	check(Gear.clean({"slot": "weapon", "rarity": 1, "kind": "dagger", "base": 10})["kind"] == "sword", "an old dagger reads as a sword")
 	check(Gear.make("offhand", 1, 1, 10, seeded(1), [], "shield")["name"] == "Emerald Shield", "off-hand items are named by kind")
 	# Old saves read medieval.
 	var old := Gear.clean({"slot": "reactor", "rarity": 2, "level": 30, "name": "Azure Reactor", "base": 20})
@@ -814,8 +816,8 @@ func test_weapons_and_hands() -> void:
 	rig.items.add_gear(3, gear_with("weapon", [], 40, "", "axe"))
 	check(equipment.equip(3, 0) == "" and equipment.equip(3, 0, "off") == "", "a Trojan dual wields a sword and an axe")
 	check(rig.combat.fighters[3]["stats"]["damage"] == [80.0, 90.0], "the off-hand axe adds half its 40: 20 + 40 + 20, 30 + 40 + 20")
-	rig.items.add_gear(3, gear_with("weapon", [], 40, "", "dagger"))
-	check(equipment.equip(3, last.call(3), "off") == "class", "a Trojan cannot dual wield daggers")
+	rig.items.add_gear(3, gear_with("weapon", [], 40, "", "wand"))
+	check(equipment.equip(3, last.call(3), "off") == "class", "a Trojan cannot dual wield wands")
 	rig.items.add_gear(1, gear_with("weapon", [], 40, "", "axe"))
 	check(equipment.equip(1, last.call(1), "off") == "class", "a Warrior cannot dual wield")
 	rig.items.add_gear(3, gear_with("weapon", [], 60, "", "greatsword"))

@@ -43,10 +43,10 @@ armour, item level = killer level +-7, 2% class-bound, 0.1% hidden weapon traits
 runs to 140 (the original capped at 70). Stored in a bag slot as `{"id":"gear","gear":{...}}`; it
 never stacks. It is worn through the `items-equipment` part.
 
-Weapons are 14 medieval kinds, one- or two-handed: sword, axe, mace, dagger, rapier, claws, wand
-(one-handed); greatsword, greataxe, warhammer, glaive, longbow, crossbow, staff (two-handed). The
-off-hand holds a shield, orb, tome or quiver. Each of the twelve classes uses only its own kinds
-(`CLASS_GEAR` in gear.gd), and 60% of weapon and off-hand drops are rolled for the killer's class.
+Weapons are 10 medieval kinds. One-handed (1x damage, the off-hand stays free): sword, axe, mace,
+wand. Two-handed (2x damage, both hands): greatsword, greataxe, warhammer, longbow, crossbow,
+staff. The off-hand holds a shield, orb, tome or quiver. Each of the six classes uses only its own
+kinds (`CLASS_GEAR` in gear.gd), and 60% of weapon and off-hand drops are rolled for the killer's class.
 Gear saved under the original's robot names and its Core slot is read as its medieval match.
 
 ## Settings

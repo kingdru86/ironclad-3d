@@ -412,8 +412,7 @@ func toggle_social_flyout(hud: Control) -> void:
 
 
 ## The twelve playable classes, as the server's combat module names them.
-const CLASSES := ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin",
-	"Cleric", "Monk", "Duelist", "Dragon Warrior", "Windwalker", "Thunderstriker"]
+const CLASSES := ["Warrior", "Trojan", "Archer", "Sorcerer", "Paladin", "Cleric"]
 ## The ten equipment slots on the character sheet (the server's slot ids), left column then right.
 const EQUIPMENT_LEFT := ["head", "shoulders", "chassis", "arms", "hands"]
 const EQUIPMENT_RIGHT := ["weapon", "offhand", "module", "legs", "drive"]

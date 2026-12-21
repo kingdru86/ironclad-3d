@@ -15,9 +15,7 @@
   "config": {
     "defaults": {
       "class_passives": {"Warrior": "reactive_armor", "Trojan": "assault_calibration", "Archer": "evasion_matrix",
-        "Mage": "assault_calibration", "Paladin": "reactive_armor", "Assassin": "evasion_matrix",
-        "Monk": "reactive_armor", "Cleric": "reactive_armor", "Duelist": "assault_calibration",
-        "Dragon Warrior": "assault_calibration", "Windwalker": "evasion_matrix", "Thunderstriker": "assault_calibration"}
+        "Sorcerer": "assault_calibration", "Paladin": "reactive_armor", "Cleric": "reactive_armor"}
     },
     "schema": {
       "class_passives": "dictionary"
