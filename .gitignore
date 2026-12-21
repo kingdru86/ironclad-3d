@@ -27,5 +27,3 @@ pilots.json
 ironclad_session.json
 .DS_Store
 /godot/next/localworld/
-# Written by the release build from the IRONCLAD_API_URL variable.
-/godot/next/config/server.json

@@ -45,12 +45,13 @@ jobs:
         env:
           API_URL: ${{ vars.IRONCLAD_API_URL }}
         run: |
-          # Multiplayer connects here; players never type an address.
+          # Multiplayer connects here; players never type an address. The variable, when set,
+          # replaces the address kept in godot/next/config/server.json.
           if [ -n "$API_URL" ]; then
             mkdir -p godot/next/config
             python3 -c 'import json, os; json.dump({"api_url": os.environ["API_URL"].strip().rstrip("/")}, open("godot/next/config/server.json", "w"))'
           else
-            echo "::warning::The repository variable IRONCLAD_API_URL is not set; Multiplayer will look for a server on the phone itself (127.0.0.1:8080)."
+            echo "Using the server address in godot/next/config/server.json"
           fi
 
       - name: Build content pack and manifest

@@ -51,8 +51,9 @@ func stop() -> void:
 
 
 ## Where Multiplayer connects: always the game's own server (players never type an address).
-## Release builds write it to SERVER_FILE from the repository variable IRONCLAD_API_URL; without
-## that file it is the project setting `ironclad/api_url` (a local server, for development).
+## It is SERVER_FILE (the host PC on the home network); a release build replaces that file when the
+## repository variable IRONCLAD_API_URL is set. Without the file it is the project setting
+## `ironclad/api_url` (a local server, for development).
 const SERVER_FILE := "res://config/server.json"
 
 
