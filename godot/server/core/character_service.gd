@@ -1,8 +1,8 @@
 extends "res://core/service_base.gd"
-## The account's character list. Gameplay data lives in `payload`, which this
+## The account's character list, up to MAX_CHARACTERS, each with its own name. Gameplay data lives in `payload`, which this
 ## service stores but does not interpret.
 
-const MAX_CHARACTERS := 10
+const MAX_CHARACTERS := 5
 const MAX_NAME_LENGTH := 24
 const MAX_CLASS_LENGTH := 32
 const MAX_PAYLOAD_BYTES := 4096
@@ -27,8 +27,12 @@ func handle(method: String, username: String, body: Dictionary) -> Dictionary:
 func _validate(account: Dictionary, body: Dictionary) -> String:
 	if account.characters.size() >= MAX_CHARACTERS:
 		return "You can have up to %d characters." % MAX_CHARACTERS
-	if _clean(_string_field(body, "name"), MAX_NAME_LENGTH).is_empty():
+	var name := _clean(_string_field(body, "name"), MAX_NAME_LENGTH)
+	if name.is_empty():
 		return "Give your character a name of up to %d characters." % MAX_NAME_LENGTH
+	for existing: Dictionary in account.characters:
+		if str(existing.get("name", "")).to_lower() == name.to_lower():
+			return "You already have a character called %s." % name
 	if _clean(_class_of(body), MAX_CLASS_LENGTH).is_empty():
 		return "Choose a class."
 	var payload: Variant = body.get("payload", {})

@@ -80,10 +80,15 @@ func test_characters_and_friends() -> void:
 	check(call_as(alice, "POST", "/v1/characters", {"name": "", "class": "Sorcerer"}).code == 400, "empty name refused")
 	check(call_as(alice, "POST", "/v1/characters", {"name": "x".repeat(60)}).body.characters[-1].name.length() == 24, "long names are trimmed to 24")
 	check(call_as(alice, "POST", "/v1/characters", {"name": "Big", "payload": {"blob": "z".repeat(5000)}}).code == 400, "oversized payload refused")
+	check(call_as(alice, "POST", "/v1/characters", {"name": "ARIA", "class": "Archer"}).code == 400, "a second character with the same name is refused")
+	for name in ["Bo", "Cy", "Di"]:
+		call_as(alice, "POST", "/v1/characters", {"name": name, "class": "Cleric"})
+	var full := call_as(alice, "POST", "/v1/characters", {"name": "Ed", "class": "Cleric"})
+	check(full.code == 400 and call_as(alice, "GET", "/v1/characters", {}).body.characters.size() == 5, "an account keeps at most 5 characters")
 	check(call_as(alice, "POST", "/v1/characters", {"name": "Odd", "payload": [1, 2]}).code == 400, "non-object payload refused")
 	for index in 12:
 		call_as(alice, "POST", "/v1/characters", {"name": "Hero%d" % index})
-	check(call_as(alice, "GET", "/v1/characters").body.characters.size() == 10, "character count is capped at 10")
+	check(call_as(alice, "GET", "/v1/characters").body.characters.size() == 5, "character count stays capped at 5")
 
 	var bob_id := str(service.accounts["bob"].user_id)
 	check(call_as(alice, "POST", "/v1/friends/request", {"user_id": bob_id}).code == 200, "friend request sent")
