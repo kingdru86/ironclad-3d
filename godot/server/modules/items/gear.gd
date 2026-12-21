@@ -220,6 +220,7 @@ static func describe(gear: Dictionary) -> Dictionary:
 		lines.append("+%s%s %s" % [_short(float(affix["value"])), row[3], row[0]])
 	return {
 		"name": gear.get("name", ""), "type": "gear", "slot_name": SLOTS.get(gear.get("slot", ""), ""),
+		"gear_slot": gear.get("slot", ""), "kind": gear.get("kind", ""),
 		"rarity": str(rarity["name"]).to_lower(), "rarity_name": rarity["name"], "color": rarity["color"],
 		"level": gear.get("level", 1), "base": gear.get("base", 0),
 		"base_name": "Damage" if gear.get("base_type") == "damage" else "Armor", "lines": lines,

@@ -130,6 +130,13 @@ func _init() -> void:
 	check(manager.event_bus.seen.back()[0] == "items.worn" and manager.event_bus.seen.back()[1]["bp"] == 3, "a screen that asks gets what is worn right away")
 	world.handler.call({"op": "denied", "reason": "class"})
 	check(manager.event_bus.seen.back()[1]["text"] == "Your class cannot wear that", "a class lock is explained")
+	# Icons: gear views get the art for their slot, a weapon by its kind.
+	var Items2 = preload("res://modules/items/provider.gd")
+	check(Items2.icon_for({"type": "gear", "gear_slot": "head"}).ends_with("helmet.png"), "a helm shows the helmet icon")
+	check(Items2.icon_for({"type": "gear", "gear_slot": "weapon", "kind": "rail"}).ends_with("bow.png") and Items2.icon_for({"type": "gear", "gear_slot": "weapon", "kind": "hammer"}).ends_with("sword.png"), "ranged weapons show the bow, melee the sword")
+	check(Items2.icon_for({"type": "gear", "gear_slot": "legs"}) == "" and Items2.icon_for({"id": "heal_potion"}) == "", "slots without art (and potions) show text")
+	world.handler.call({"op": "bag", "gold": 0, "capacity": 30, "slots": [{"slot": 0, "type": "gear", "gear_slot": "drive", "name": "Iron Striders"}]})
+	check(str(items.slots[0].get("icon", "")).ends_with("boots.png"), "bag views carry the icon path")
 	world.session = 2
 	items.app_tick(0.1, app)
 	check(world.sent.back() == {"op": "join"} and items.gold == 0 and items.worn.is_empty(), "a new connection clears the bag and what is worn, and joins again")

@@ -9,6 +9,8 @@ extends RefCounted
 ## beam of light in its rarity colour with its name above it; within reach a PICK UP button (or E)
 ## asks the server for the nearest one you may take.
 ##
+## Item views carry "icon" (a texture path) when there is art for them.
+##
 ## Events it publishes:  items.bag {gold, capacity, slots}   items.notice {text}
 ##                       items.drops {list}   items.worn {slots, bp}
 ## Events it listens to: items.request {}   items.use {slot}   items.discard {slot, qty}
@@ -34,6 +36,10 @@ const HudLayout := preload("res://scripts/screens/hud_layout.gd")
 ## How close you must be for the PICK UP button (the server allows a little more, for lag).
 const REACH := 3.5
 const BEAM_HEIGHT := 2.4
+## Icon art per gear slot; a weapon picks its icon by kind. Slots with no art yet show text.
+const ICONS := "res://modules/items/icons/%s.png"
+const SLOT_ICONS := {"head": "helmet", "chassis": "chest", "hands": "gauntlets", "drive": "boots", "module": "amulet"}
+const RANGED_KINDS := ["pulse", "rail", "scatter", "bow"]
 
 var gold: int = 0
 var capacity: int = 0
@@ -126,6 +132,9 @@ func _message(message: Dictionary) -> void:
 			gold = int(message.get("gold", 0))
 			capacity = int(message.get("capacity", 0))
 			slots = message.get("slots", []) if message.get("slots") is Array else []
+			for entry: Variant in slots:
+				if entry is Dictionary:
+					_add_icon(entry)
 			_publish("items.bag", snapshot())
 		"drops":
 			var list: Array = message.get("list", []) if message.get("list") is Array else []
@@ -133,6 +142,9 @@ func _message(message: Dictionary) -> void:
 			_publish("items.drops", {"list": list})
 		"worn":
 			worn = message.get("slots", {}) if message.get("slots") is Dictionary else {}
+			for entry: Variant in worn.values():
+				if entry is Dictionary:
+					_add_icon(entry)
 			worn_bp = int(message.get("bp", 0))
 			_publish("items.worn", {"slots": worn.duplicate(true), "bp": worn_bp})
 		"picked":
@@ -297,3 +309,29 @@ func _make_pickup_button() -> void:
 func pick_up_nearest() -> void:
 	if _nearest != -1 and _world != null and _world.is_online():
 		_world.send(CHANNEL, {"op": "pickup", "drop": _nearest})
+
+
+# --- icons ----------------------------------------------------------------------
+
+## The icon art for a piece of gear (by its slot, and a weapon by its kind), or "" when there is none.
+static func icon_for(entry: Dictionary) -> String:
+	if entry.get("type") != "gear":
+		return ""
+	var slot := str(entry.get("gear_slot", ""))
+	var name := ""
+	if slot == "weapon":
+		var kind := str(entry.get("kind", ""))
+		name = "staff" if kind == "staff" else ("bow" if RANGED_KINDS.has(kind) else "sword")
+	else:
+		name = str(SLOT_ICONS.get(slot, ""))
+	if name.is_empty():
+		return ""
+	var path := ICONS % name
+	return path if ResourceLoader.exists(path) else ""
+
+
+## Adds "icon" (a texture path) to an item view, so any screen can draw it.
+static func _add_icon(entry: Dictionary) -> void:
+	var path := icon_for(entry)
+	if not path.is_empty():
+		entry["icon"] = path
