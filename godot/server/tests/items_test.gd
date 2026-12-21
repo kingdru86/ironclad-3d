@@ -10,6 +10,7 @@ const Items := preload("res://modules/items/server.gd")
 const Rarity := preload("res://modules/items/rarity/server.gd")
 const Potions := preload("res://modules/items/potions/server.gd")
 const Loot := preload("res://modules/items/loot/server.gd")
+const Gear := preload("res://modules/items/gear.gd")
 
 var failures := 0
 
@@ -41,6 +42,10 @@ class FakeRealtime:
 
 class FakeWorld:
 	var here := {}
+	var where := {}
+
+	func position_of(peer_id: int) -> Variant:
+		return where.get(peer_id)
 
 	func in_world(peer_id: int) -> bool:
 		return here.has(peer_id)
@@ -100,6 +105,7 @@ class FakeEnergy:
 
 class FakeCombat:
 	var parts := {}
+	var fighters := {}
 
 	func add_part(id: String, part: Object) -> void:
 		parts[id] = part
@@ -120,6 +126,9 @@ func _init() -> void:
 	test_rarity()
 	test_potions()
 	test_loot()
+	test_gear()
+	test_gear_in_bags()
+	test_ground_loot()
 	test_parts_off_and_saving()
 	test_manifests()
 	print("items test: ", "PASS" if failures == 0 else "%d failures" % failures)
@@ -333,3 +342,157 @@ func test_loot() -> void:
 	check(not rig.combat.parts.has("items-loot"), "stopping unplugs it")
 	var no_combat := start(true, false)
 	check(Loot.new().module_start({"id": "items-loot", "services": no_combat.services, "config": {}}) is String, "loot refuses to start without combat")
+
+
+func seeded(seed_value: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	return rng
+
+
+func test_gear() -> void:
+	check(is_equal_approx(Gear.level_multiplier(140), 1.0) and Gear.level_multiplier(1) < 0.05 and Gear.level_multiplier(999) == 1.0, "the item-level curve runs to 1.0 at level 140")
+	check(Gear.level_multiplier(70) > Gear.level_multiplier(69), "higher item levels are stronger")
+	# Rarity odds match the original's tables (100,000 rolls).
+	var rng := seeded(7)
+	var counts := {"regular": [0, 0, 0, 0, 0], "boss": [0, 0, 0, 0, 0]}
+	for tier: String in counts:
+		for i in 100000:
+			counts[tier][Gear.roll_rarity(tier, rng)] += 1
+	check(absf(counts["regular"][0] / 1000.0 - 45.0) < 1.0 and absf(counts["regular"][2] / 1000.0 - 20.0) < 1.0, "regular monsters: about 45%% Common, 20%% Rare: %s" % str(counts["regular"]))
+	check(counts["regular"][4] > 40 and counts["regular"][4] < 200, "regular monsters: Mythic is about 1 in 1000: %d" % counts["regular"][4])
+	check(counts["boss"][0] == 0 and absf(counts["boss"][3] / 1000.0 - 35.0) < 1.0, "bosses never drop Common and give 35% Legendary")
+	check(Gear.roll_rarity("nonsense", seeded(1)) == Gear.roll_rarity("regular", seeded(1)), "an unknown tier rolls like regular")
+	# Affix count and eligibility per rarity.
+	for rarity in 5:
+		var gear := Gear.make("hands", 1, rarity, 140, seeded(rarity))
+		var types: Array = gear["affixes"].map(func(a): return a["type"])
+		check(types.size() == [0, 1, 2, 3, 5][rarity], "%s gloves have %d affixes" % [Gear.RARITIES[rarity]["name"], types.size()])
+		check(types.all(func(t): return Gear.pool("hands").has(t)), "every affix may roll on gloves")
+		var unique := {}
+		for type in types:
+			unique[type] = true
+		check(unique.size() == types.size(), "no affix rolls twice on one item")
+	check(not Gear.pool("hands").has("reduction") and Gear.pool("chassis").has("reduction") and Gear.pool("hands").has("life"), "slot rules: Damage Reduction only on armour slots, Life anywhere")
+	var mythic := Gear.make("chassis", 2, 4, 140, seeded(3))
+	check(mythic["base"] == round(360 * 1.70) and mythic["name"] == "Astral Frame Plate" and mythic["base_type"] == "armor", "a level 140 Mythic chest has 612 armour and the Astral name")
+	check(is_equal_approx(Gear.affix_value("life", 4, 140), 1800.0) and is_equal_approx(Gear.affix_value("life", 2, 140), 540.0), "Life tops out at 1800 on Mythic and 540 on Rare")
+	check(Gear.affix_value("life", 4, 1) < 50.0, "a level 1 Mythic is weak (about 41 Life)")
+	var rare := Gear.make("weapon", 0, 2, 50, seeded(11))
+	check(Gear.WEAPON_KINDS.has(rare.get("kind", "")) and rare["base_type"] == "damage" and rare["name"].begins_with("Azure "), "a weapon gets a weapon kind, damage and its rarity prefix: %s" % rare["name"])
+	check(rare["sell"] == int((100 + 20 * 50) / 4), "it sells for (100 + 20 x level) / 4")
+	check(Gear.battle_power(mythic) == 5 and Gear.battle_power({"rarity": 2, "enhance": 4, "sockets": 2}) == 13, "Battle Power: rarity + enhancement + 3 per socket")
+	# Killer level +-7, class-bound items, hidden traits.
+	rng = seeded(5)
+	var low := 999
+	var high := 0
+	var bound := 0
+	for i in 20000:
+		var gear := Gear.roll("elite", 60, rng, ["Warrior", "Archer"])
+		low = mini(low, gear["level"])
+		high = maxi(high, gear["level"])
+		if gear.has("class"):
+			bound += 1
+			check(gear["class"] in ["Warrior", "Archer"], "a class-bound item names a real class")
+	check(low == 53 and high == 67, "item level is the killer's level +-7: %d..%d" % [low, high])
+	check(bound > 300 and bound < 500, "about 2%% of drops are class-bound: %d of 20000" % bound)
+	check(Gear.roll("regular", 1, seeded(2))["level"] >= 1 and Gear.roll("world", 140, seeded(2))["level"] <= 140, "item level stays within 1..140")
+	# Cleaning saved gear.
+	check(Gear.clean({"slot": "nowhere"}).is_empty() and Gear.clean("x").is_empty(), "gear for an unknown slot is refused")
+	var dirty := Gear.clean({"slot": "head", "rarity": 99, "level": -4, "base": 1e12, "affixes": [{"type": "life", "value": 50}, {"type": "made_up", "value": 9}, "junk"], "evil": 1})
+	check(dirty["rarity"] == 4 and dirty["level"] == 1 and dirty["base"] == 100000 and dirty["affixes"].size() == 1 and not dirty.has("evil") and dirty["name"] == "Astral Visor", "saved gear is clamped and unknown affixes dropped")
+	var shown := Gear.describe(mythic)
+	check(shown["rarity_name"] == "Mythic" and shown["color"] == "#da7cff" and shown["lines"].size() == 5 and shown["base_name"] == "Armor", "the view has the rarity colour and one line per affix")
+
+
+func test_gear_in_bags() -> void:
+	var bag := Rules.clean_bag({}, 2)
+	var gear := Gear.make("head", 0, 2, 20, seeded(4))
+	check(Rules.add_gear(bag, gear, 2) and Rules.add_gear(bag, gear, 2) and not Rules.add_gear(bag, gear, 2), "each piece of gear takes its own slot until the bag is full")
+	check(bag["slots"][0]["id"] == "gear" and bag["slots"][0]["qty"] == 1 and bag["slots"][0]["uid"] != bag["slots"][1]["uid"], "gear never stacks")
+	check(not Rules.add_gear(Rules.clean_bag({}, 5), {"slot": "nowhere"}, 5), "broken gear is refused")
+	var saved := Rules.clean_bag(JSON.parse_string(JSON.stringify(bag)), 30)
+	check(saved["slots"].size() == 2 and saved["slots"][0]["gear"]["name"] == gear["name"] and saved["slots"][0]["gear"]["affixes"].size() == 2, "gear survives saving and loading")
+	check(Rules.clean_bag({"slots": [{"id": "gear", "uid": 1}]}, 30)["slots"].is_empty(), "a gear slot without its record is dropped")
+	var rig := start()
+	join(rig, 1)
+	check(rig.items.add_gear(1, gear) and rig.items.free_slots(1) == 29, "the service adds gear and counts free slots")
+	var view: Dictionary = rig.realtime.last(1, "bag")["slots"][0]
+	check(view["name"] == gear["name"] and view["rarity"] == "rare" and view["color"] == "#66b6ff" and view["bp"] == 3 and view["lines"].size() == 2, "the bag shows gear with its rarity, colour, BP and affix lines")
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "use", "slot": 0})
+	check(rig.realtime.last(1, "denied").get("reason") == "use" and rig.items.free_slots(1) == 29, "gear cannot be used (equipping comes next)")
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "made_up"})
+	check(rig.realtime.last(1, "denied").get("reason") == "op", "an op nobody knows is refused")
+	check(rig.items.free_slots(77) == 0 and not rig.items.add_gear(77, gear), "players with no bag get nothing")
+
+
+func test_ground_loot() -> void:
+	var rig := start()
+	join(rig, 1)
+	join(rig, 2, "p_two")
+	rig.world.where = {1: Vector3(10, 0, 10), 2: Vector3(10, 0, 12)}
+	rig.combat.fighters = {1: {"level": 40}, 2: {"level": 5}}
+	var loot := Loot.new()
+	check(loot.module_start({"id": "items-loot", "services": rig.services, "config": {"drop_chance": {"regular": 1.0}, "owner_seconds": 60}}) == true, "loot starts with world positions")
+	check(rig.items.parts.has("items-loot"), "loot also plugs into items for pickups")
+	loot.rng.seed = 9
+	loot.combat_monster_killed({"hurt_by": {1: 90.0, 2: 10.0}, "kind": {"level": 10, "tier": "regular"}, "p": Vector3(11, 0, 11)})
+	check(loot.ground.size() == 1, "a kill with a 100% chance drops one piece of gear")
+	var entry: Dictionary = loot.ground.values()[0]
+	check(entry["owner"] == 1 and entry["gear"]["level"] >= 33 and entry["gear"]["level"] <= 47, "it belongs to the top damage dealer first and is rolled for their level (40 +-7)")
+	var shown: Dictionary = rig.realtime.last(1, "drops")
+	check(shown["list"].size() == 1 and shown["list"][0]["yours"] == true and shown["list"][0]["name"] == entry["gear"]["name"], "the owner is shown the drop as theirs")
+	check(rig.realtime.last(2, "drops")["list"][0]["yours"] == false, "others see it but may not take it yet")
+	var id: int = entry["id"]
+	OS.delay_msec(60)
+	rig.items.realtime_message(2, "user", {"op": "pickup", "drop": id})
+	check(rig.realtime.last(2, "denied").get("reason") == "not_yours" and loot.ground.has(id), "someone else cannot take it during the owner's minute")
+	rig.world.where[1] = Vector3(40, 0, 40)
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "pickup", "drop": id})
+	check(rig.realtime.last(1, "denied").get("reason") == "far", "you must stand next to it")
+	rig.world.where[1] = Vector3(11, 0, 12)
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "pickup", "drop": id})
+	check(not loot.ground.has(id) and rig.items.count_of(1, "gear") == 1, "the owner picks it up into their bag")
+	check(rig.realtime.last(1, "picked")["name"] == entry["gear"]["name"], "and is told what they got")
+	check(rig.realtime.last(1, "drops")["list"].is_empty() and rig.realtime.last(2, "drops")["list"].is_empty(), "it disappears from everyone's ground")
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "pickup", "drop": id})
+	check(rig.realtime.last(1, "denied").get("reason") == "gone", "it cannot be picked up twice")
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "pickup", "drop": "7"})
+	check(rig.realtime.last(1, "denied").get("reason") == "gone", "a bad drop id is refused")
+	# After the owner's window anyone may take it; a full bag keeps it on the ground.
+	loot.owner_seconds = 0.0
+	var free_id: int = loot.drop(Gear.make("legs", 0, 1, 10, seeded(1)), Vector3(10, 0, 12), 1)
+	rig.items.capacity = rig.items.players[2]["bag"]["slots"].size()
+	OS.delay_msec(60)
+	rig.items.realtime_message(2, "user", {"op": "pickup", "drop": free_id})
+	check(rig.realtime.last(2, "denied").get("reason") == "full" and loot.ground.has(free_id), "a full bag leaves it on the ground")
+	rig.items.capacity = 30
+	OS.delay_msec(60)
+	rig.items.realtime_message(2, "user", {"op": "pickup", "drop": free_id})
+	check(rig.items.count_of(2, "gear") == 1, "after the owner's window anyone can take it")
+	# Expiry.
+	loot.expire_seconds = 0.001
+	loot.drop(Gear.make("legs", 0, 1, 10, seeded(1)), Vector3(10, 0, 12), 1)
+	OS.delay_msec(5)
+	loot.items_tick(1.1)
+	check(loot.ground.is_empty(), "unclaimed drops vanish when their time runs out")
+	# Chances by tier.
+	loot.drop_chance = {"regular": 0.0, "boss": 1.0}
+	loot.combat_monster_killed({"hurt_by": {1: 5.0}, "kind": {"level": 3, "tier": "regular"}, "p": Vector3(10, 0, 10)})
+	check(loot.ground.is_empty(), "a 0% tier drops no gear")
+	loot.combat_monster_killed({"hurt_by": {1: 5.0}, "kind": {"level": 3, "tier": "boss"}, "p": Vector3(10, 0, 10)})
+	check(loot.ground.size() == 1 and loot.ground.values()[0]["gear"]["rarity"] >= 1, "a boss always drops, never Common")
+	var far_view: int = rig.realtime.ops(1, "drops").size()
+	rig.world.where[1] = Vector3(500, 0, 500)
+	loot.items_tick(1.1)
+	check(rig.realtime.last(1, "drops")["list"].is_empty(), "drops out of view are not sent")
+	loot.items_tick(1.1)
+	check(rig.realtime.ops(1, "drops").size() == far_view + 1, "an empty list is sent once, not every second")
+	loot.module_stop({})
+	check(not rig.items.parts.has("items-loot") and loot.ground.is_empty(), "switching off unplugs it and clears the ground")

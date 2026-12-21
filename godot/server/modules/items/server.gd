@@ -6,22 +6,29 @@ extends RefCounted
 ##           {"op":"bag"}                          asks for it again
 ##           {"op":"use","slot":0}                 uses one item from a slot (a potion, say)
 ##           {"op":"discard","slot":0,"qty":1}     throws items away
+##           any other op is offered to the parts (items_op), such as {"op":"pickup","drop":7}
 ##   server: {"op":"bag","gold":0,"capacity":30,"slots":[{"slot","uid","id","name","type","qty",
 ##            "rarity", ...what the parts add, such as "bp"}]}
 ##           {"op":"used","id":"heal_potion"}      after a use      {"op":"denied","reason":"..."}
-##   denied reasons: "slot", "use" (nothing happens when you use it), "unavailable", "busy"
+##   denied reasons: "slot", "use" (nothing happens when you use it), "unavailable", "busy", "op"
+##   (no part knows that op); parts add their own, such as "full", "far", "gone", "not_yours"
 ##
-## Other modules reach it through the "items.core" service: add_item, add_gold, take_gold, count_of.
+## Other modules reach it through the "items.core" service: add_item, add_gear, add_gold,
+## take_gold, count_of, free_slots, send_to, deny, peers.
 ## Parts (sub-modules) call add_part and may implement:
 ##   items_use(peer_id, item, def) -> Variant       null if not theirs, true if used, a reason if refused
 ##   items_describe(item, def) -> Dictionary        extra fields for the client's view of an item
+##   items_op(peer_id, message) -> bool             handles an op the parent does not know (true = handled)
+##   items_tick(delta)                              every server frame
+## Rolled gear (id "gear") is described by gear.gd itself, so it shows the same with or without parts.
 ## The bag is saved in this module's own documents as "bag_<character key>" after each change.
 ## With no part, items can be held and thrown away, nothing more.
 
 const Rules := preload("res://modules/items/rules.gd")
+const Gear := preload("res://modules/items/gear.gd")
 const CHANNEL := "items"
 const SERVICE := "items.core"
-const HOOKS := ["items_use", "items_describe"]
+const HOOKS := ["items_use", "items_describe", "items_op", "items_tick"]
 const MIN_OP_MS: int = 40
 
 var capacity: int = 30
@@ -143,6 +150,16 @@ func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
 				_deny(peer_id, "slot")
 			else:
 				_changed(peer_id)
+		_:
+			for part: Object in _hooks["items_op"]:
+				if part.call("items_op", peer_id, message) == true:
+					return
+			_deny(peer_id, "op")
+
+
+func realtime_tick(delta: float) -> void:
+	for part: Object in _hooks["items_tick"]:
+		part.call("items_tick", delta)
 
 
 func realtime_leave(peer_id: int, _user: String) -> void:
@@ -186,6 +203,36 @@ func add_item(peer_id: int, id: String, qty: int) -> int:
 	if added > 0:
 		_changed(peer_id)
 	return added
+
+
+## Puts one piece of rolled gear (see gear.gd) in a player's bag. False when it did not fit.
+func add_gear(peer_id: int, gear: Dictionary) -> bool:
+	var player: Dictionary = players.get(peer_id, {})
+	if player.is_empty() or not Rules.add_gear(player["bag"], gear, capacity):
+		return false
+	_changed(peer_id)
+	return true
+
+
+## Empty slots left in a player's bag (0 for a player with no bag).
+func free_slots(peer_id: int) -> int:
+	var player: Dictionary = players.get(peer_id, {})
+	return 0 if player.is_empty() else maxi(capacity - player["bag"]["slots"].size(), 0)
+
+
+## Players who have opened their bag.
+func peers() -> Array:
+	return players.keys()
+
+
+## Sends a message on this module's channel to one player (parts use it for their own replies).
+func send_to(peer_id: int, message: Dictionary) -> void:
+	if players.has(peer_id):
+		_realtime.send(peer_id, CHANNEL, message)
+
+
+func deny(peer_id: int, reason: String) -> void:
+	_deny(peer_id, reason)
 
 
 func count_of(peer_id: int, id: String) -> int:
@@ -233,8 +280,11 @@ func bag_view(peer_id: int) -> Dictionary:
 		view["slot"] = index
 		view["name"] = def["name"]
 		view["type"] = def["type"]
-		for part: Object in _hooks["items_describe"]:
-			view.merge(part.call("items_describe", item, def), true)
+		if item.has("gear"):
+			view.merge(Gear.describe(item["gear"]), true)
+		else:
+			for part: Object in _hooks["items_describe"]:
+				view.merge(part.call("items_describe", item, def), true)
 		slots.append(view)
 	return {"op": "bag", "gold": bag["gold"], "capacity": capacity, "slots": slots}
 
