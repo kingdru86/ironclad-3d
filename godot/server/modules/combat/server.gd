@@ -53,6 +53,7 @@ extends RefCounted
 ##   combat_ready_fields(fighter) -> Dictionary           merged into "ready" (every part)
 ##   combat_fighter_leaving(peer_id, fighter)             before the fighter is forgotten (every part)
 ##   combat_monster_killed(mob)                           before the kill credit is cleared (every part)
+##   combat_player_killed(peer_id, where)                 a player just died (where: Vector3 or null; every part)
 ##   combat_tick(now_ms)                                  once per simulation step (every part)
 ##   combat_parent_stopping()                             when this module stops (every part)
 ##
@@ -107,7 +108,7 @@ const FALLBACK_FIGHTER := {"life": 260, "armor": 220, "resistance": 60, "damage"
 ## order they were added, so the simulation step allocates nothing to find them.
 const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_message", "combat_healing_scale", "combat_mob_spawned", "combat_mob_absorb", "combat_monster_hit", "combat_snapshot_me", "combat_snapshot_mob", "combat_swing_seconds", "combat_swing_grace_ms",
 	"combat_fighter_joining", "combat_ready_fields", "combat_sheet", "combat_fighter_leaving", "combat_monster_killed",
-	"combat_tick", "combat_parent_stopping"]
+	"combat_player_killed", "combat_tick", "combat_parent_stopping"]
 
 var _realtime
 var _world
@@ -539,6 +540,8 @@ func kill_player(peer_id: int, now_ms: int) -> void:
 	for mob in mobs:
 		if mob["target"] == peer_id:
 			_give_up(mob)
+	for part: Object in _hooks["combat_player_killed"]:
+		part.call("combat_player_killed", peer_id, there)
 
 
 ## How fast a monster moves now, after the parts' speed scales (chilled, staggered).

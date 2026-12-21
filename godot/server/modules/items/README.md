@@ -1,4 +1,4 @@
-# Items (`items` 0.3.0)
+# Items (`items` 0.4.0)
 
 The bag every character carries: gold and up to `capacity` (30) item slots. The server owns it,
 so a client can only look, use and discard. Saved per character in this module's own documents as
@@ -18,7 +18,7 @@ Denied reasons: `slot`, `use` (nothing to do with it), `unavailable`, `busy` (op
 `add_item(peer, id, qty) -> int added`, `add_gear(peer, gear) -> bool`, `count_of(peer, id)`,
 `free_slots(peer)`, `add_gold(peer, n) -> int added`, `take_gold(peer, n) -> bool`, `gold_of(peer)`,
 `send_to(peer, message)`, `deny(peer, reason)`, `peers()`, `bag_of(peer)`, `part_data(peer, part)`,
-`key_of(peer)`, `commit(peer)`. Parts may keep their own record on the saved bag (`part_data`). Death bags, the trader, loot and the market will use these.
+`key_of(peer)`, `commit(peer)`, `describe_item(item)`, `part(id)`. Parts may keep their own record on the saved bag (`part_data`). Death bags, the trader, loot and the market will use these.
 
 ## Parts
 
@@ -27,6 +27,7 @@ Denied reasons: `slot`, `use` (nothing to do with it), `unavailable`, `busy` (op
 | `items-rarity` | `rarity/` | rarity (white, light green, blue, red, purple) and Battle Power: rarity 1-5 + enhancement (max 12) + 3 per socket (max 2) + 2 per greater affix | no colour or BP in the view |
 | `items-potions` | `potions/` | Heal and Mana Potions work through combat (60 at once + 0.4 a second for 10 seconds) | potions stay in the bag |
 | `items-equipment` | `equipment/` | wear rolled gear in its 10 slots; worn gear adds to combat stats | nothing can be worn; worn gear stays saved |
+| `items-deathbag` | `deathbag/` | dying drops your bag and worn gear as remains anyone can loot for 45 min; gold is kept | dying drops nothing |
 | `items-loot` | `loot/` | monsters drop gold (shared by damage) and sometimes rolled gear that lies on the ground: the top damage dealer gets 60 s first pick, then anyone, gone after 5 min | monsters drop nothing |
 
 Hooks a part may implement: `items_use(peer, item, def)`, `items_describe(item, def)`,

@@ -123,6 +123,16 @@ func unequip(peer_id: int, slot: Variant) -> String:
 	return ""
 
 
+## Takes everything a player wears off them and returns it (for a death bag); [] if nothing.
+func strip(peer_id: int) -> Array:
+	var worn := worn_of(peer_id)
+	if worn.is_empty():
+		return []
+	var removed: Array = worn.values()
+	_store(peer_id, {})
+	return removed
+
+
 func _store(peer_id: int, worn: Dictionary) -> void:
 	var record: Dictionary = _items.call("part_data", peer_id, PART)
 	record["worn"] = worn

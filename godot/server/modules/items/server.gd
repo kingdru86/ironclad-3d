@@ -14,7 +14,8 @@ extends RefCounted
 ##   (no part knows that op); parts add their own, such as "full", "far", "gone", "not_yours"
 ##
 ## Other modules reach it through the "items.core" service: add_item, add_gear, add_gold,
-## take_gold, count_of, free_slots, send_to, deny, peers, bag_of, part_data, key_of, commit.
+## take_gold, count_of, free_slots, send_to, deny, peers, bag_of, part_data, key_of, commit,
+## describe_item, part (another part by id, for parts that work together).
 ## Parts (sub-modules) call add_part and may implement:
 ##   items_use(peer_id, item, def) -> Variant       null if not theirs, true if used, a reason if refused
 ##   items_describe(item, def) -> Dictionary        extra fields for the client's view of an item
@@ -245,6 +246,11 @@ func part_data(peer_id: int, part_id: String) -> Dictionary:
 	return bag["parts"][part_id]
 
 
+## Another running part, by id (null when it is off), for parts that offer each other calls.
+func part(id: String) -> Object:
+	return parts.get(id)
+
+
 ## The character key a player's bag is saved under ("" with no bag).
 func key_of(peer_id: int) -> String:
 	return str(players.get(peer_id, {}).get("key", ""))
@@ -315,19 +321,24 @@ func bag_view(peer_id: int) -> Dictionary:
 	var bag: Dictionary = players[peer_id]["bag"]
 	var slots: Array = []
 	for index in bag["slots"].size():
-		var item: Dictionary = bag["slots"][index]
-		var def: Dictionary = defs.get(item["id"], {"name": item["id"], "type": "misc", "rarity": "common"})
-		var view := item.duplicate()
+		var view := describe_item(bag["slots"][index])
 		view["slot"] = index
-		view["name"] = def["name"]
-		view["type"] = def["type"]
-		if item.has("gear"):
-			view.merge(Gear.describe(item["gear"]), true)
-		else:
-			for part: Object in _hooks["items_describe"]:
-				view.merge(part.call("items_describe", item, def), true)
 		slots.append(view)
 	return {"op": "bag", "gold": bag["gold"], "capacity": capacity, "slots": slots}
+
+
+## What a client is shown about one item (a bag slot, or an item lying in a part's container).
+func describe_item(item: Dictionary) -> Dictionary:
+	var def: Dictionary = defs.get(item.get("id", ""), {"name": item.get("id", "?"), "type": "misc", "rarity": "common"})
+	var view := item.duplicate()
+	view["name"] = def["name"]
+	view["type"] = def["type"]
+	if item.has("gear"):
+		view.merge(Gear.describe(item["gear"]), true)
+	else:
+		for part: Object in _hooks["items_describe"]:
+			view.merge(part.call("items_describe", item, def), true)
+	return view
 
 
 func send_bag(peer_id: int) -> void:
