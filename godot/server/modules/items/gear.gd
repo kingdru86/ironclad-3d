@@ -10,10 +10,11 @@ extends RefCounted
 ## affixes you get. 2% of found items are bound to one class; 0.1% of found weapons carry a hidden
 ## trait.
 ##
-## Weapons are one of 14 medieval kinds, one- or two-handed (WEAPONS); the off-hand holds a shield,
-## orb, tome or quiver (OFFHANDS), or a second one-handed weapon for classes that dual wield. Each of
-## the twelve classes may only use its own kinds (CLASS_GEAR), and 60% of weapon and off-hand drops
-## are rolled as a kind the killer's class can use. Names are always rebuilt from these tables, so
+## Weapons are one of 14 medieval kinds, one-handed (1x damage) or two-handed (2x) (WEAPONS); the
+## off-hand holds a shield, orb, tome or quiver (OFFHANDS), or a second one-handed weapon for classes
+## that dual wield. Any class may use any kind except the class-only ones (CLASS_ONLY: bows,
+## crossbows and quivers are the Archer's), and 60% of weapon and off-hand drops are rolled from the
+## killer's own kit (CLASS_GEAR). Names are always rebuilt from these tables, so
 ## gear saved under the original's robot names (and its "reactor" slot) reads medieval.
 ##
 ## Stored on a bag slot as {"uid", "id": "gear", "qty": 1, "gear": {...}} (see clean()).
@@ -39,10 +40,14 @@ const WEAPONS := {
 	"sword": {"name": "Sword", "hands": 1, "power": 1.0, "range": 0.0},
 	"axe": {"name": "Axe", "hands": 1, "power": 1.0, "range": 0.0},
 	"mace": {"name": "Mace", "hands": 1, "power": 1.0, "range": 0.0},
+	"dagger": {"name": "Dagger", "hands": 1, "power": 1.0, "range": 0.0},
+	"rapier": {"name": "Rapier", "hands": 1, "power": 1.0, "range": 0.0},
+	"claw": {"name": "Claws", "hands": 1, "power": 1.0, "range": 0.0},
 	"wand": {"name": "Wand", "hands": 1, "power": 1.0, "range": 0.0},
 	"greatsword": {"name": "Greatsword", "hands": 2, "power": 2.0, "range": 0.0},
 	"greataxe": {"name": "Greataxe", "hands": 2, "power": 2.0, "range": 0.0},
 	"warhammer": {"name": "Warhammer", "hands": 2, "power": 2.0, "range": 0.0},
+	"glaive": {"name": "Glaive", "hands": 2, "power": 2.0, "range": 3.2},
 	"bow": {"name": "Longbow", "hands": 2, "power": 2.0, "range": 22.0},
 	"crossbow": {"name": "Crossbow", "hands": 2, "power": 2.0, "range": 20.0},
 	"staff": {"name": "Staff", "hands": 2, "power": 2.0, "range": 0.0},
@@ -54,13 +59,15 @@ const OFFHANDS := {
 	"tome": {"name": "Tome", "power": 0.8},
 	"quiver": {"name": "Quiver", "power": 0.6},
 }
-## What each class may use: main-hand weapons, off-hand items, and the one-handed weapons it may
-## hold in the off-hand (dual wield). A two-handed weapon empties the off-hand, except that a bow
-## or crossbow still takes a quiver.
+## Any class may use any weapon or off-hand item except these, which belong to the listed classes.
+const CLASS_ONLY := {"bow": ["Archer"], "crossbow": ["Archer"], "quiver": ["Archer"]}
+## Each class's own kit: the weapons and off-hand items its drops lean toward (`main`, `off`), and
+## the one-handed weapons it may hold in the off-hand (`dual`, the only list that limits equipping).
+## A two-handed weapon empties the off-hand, except that a bow or crossbow still takes a quiver.
 const CLASS_GEAR := {
 	"Warrior": {"main": ["sword", "axe", "mace", "greatsword", "greataxe", "warhammer"], "off": ["shield"], "dual": []},
 	"Paladin": {"main": ["sword", "mace", "warhammer"], "off": ["shield", "tome"], "dual": []},
-	"Trojan": {"main": ["sword", "axe", "mace", "greatsword"], "off": [], "dual": ["sword", "axe", "mace"]},
+	"Trojan": {"main": ["sword", "axe", "mace", "greatsword", "glaive"], "off": [], "dual": ["sword", "axe", "mace", "dagger", "rapier", "claw"]},
 	"Archer": {"main": ["bow", "crossbow"], "off": ["quiver"], "dual": []},
 	"Cleric": {"main": ["mace", "wand", "staff"], "off": ["tome", "orb"], "dual": []},
 	"Sorcerer": {"main": ["wand", "staff"], "off": ["orb", "tome"], "dual": []},
@@ -69,8 +76,7 @@ const CLASS_GEAR := {
 ## worth trading).
 const CLASS_KIND_CHANCE := 0.6
 ## The original's robot weapon kinds, read from old saves as their medieval match.
-const OLD_KINDS := {"pulse": "wand", "rail": "crossbow", "scatter": "crossbow", "bat": "mace", "hammer": "warhammer",
-	"dagger": "sword", "rapier": "sword", "claw": "axe", "glaive": "greatsword"}
+const OLD_KINDS := {"pulse": "wand", "rail": "crossbow", "scatter": "crossbow", "bat": "mace", "hammer": "warhammer"}
 const RARITIES := [
 	{"name": "Common", "prefix": "Iron", "color": "#f0f0f0", "bp": 1},
 	{"name": "Uncommon", "prefix": "Emerald", "color": "#a3eb91", "bp": 2},
@@ -318,8 +324,11 @@ static func hands_of(gear: Dictionary) -> int:
 
 ## Whether a class may hold this weapon or off-hand kind, in "main", "off" or "dual".
 static func class_allows(class_id: String, role: String, kind: String) -> bool:
-	var gear: Dictionary = CLASS_GEAR.get(class_id, {})
-	return gear.is_empty() or gear.get(role, []).has(kind)
+	if role == "dual":
+		var gear: Dictionary = CLASS_GEAR.get(class_id, {})
+		return gear.is_empty() or gear.get("dual", []).has(kind)
+	var owners: Array = CLASS_ONLY.get(kind, [])
+	return owners.is_empty() or owners.has(class_id)
 
 
 static func _short(value: float) -> String:

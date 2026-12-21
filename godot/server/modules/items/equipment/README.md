@@ -3,7 +3,8 @@
 A sub-module of `items` that also plugs into `combat`. Rolled gear from the bag is worn in its slot
 (Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Off-hand, Amulet, Weapon), one piece per slot.
 
-Hands: each class wields only its own weapon kinds and off-hand items (gear.gd `CLASS_GEAR`). A
+Hands: any class may wield any kind except the class-only ones (gear.gd `CLASS_ONLY`: bows,
+crossbows and quivers are the Archer's, refused with `class`). A
 two-handed weapon empties the off-hand into the bag (refused with `full` if there is no room),
 except that a bow or crossbow keeps a quiver; an off-hand item is refused (`hands`) while a
 two-handed weapon is held. Classes that dual wield put a second one-handed weapon in the off-hand

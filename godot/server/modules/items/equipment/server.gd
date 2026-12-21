@@ -3,8 +3,8 @@ extends RefCounted
 ## can be worn in its slot (Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Off-hand, Amulet,
 ## Weapon), one piece per slot, and what is worn adds to the player's combat stats.
 ##
-## Hands (see gear.gd WEAPONS and CLASS_GEAR): each class may only wield its own weapon kinds and
-## off-hand items. A two-handed weapon empties the off-hand (into the bag), except that a bow or
+## Hands (see gear.gd WEAPONS, CLASS_ONLY and CLASS_GEAR): any class may wield any kind except the
+## class-only ones (bows, crossbows and quivers are the Archer's). A two-handed weapon empties the off-hand (into the bag), except that a bow or
 ## crossbow keeps a quiver. A class that dual wields may hold a second one-handed weapon in the
 ## off-hand, where it counts at half its base damage.
 ##

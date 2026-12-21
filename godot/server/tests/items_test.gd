@@ -726,7 +726,7 @@ func test_deathbag() -> void:
 
 func test_weapons_and_hands() -> void:
 	# The tables.
-	check(Gear.WEAPONS.size() == 10 and Gear.OFFHANDS.size() == 4, "10 weapon kinds and 4 off-hand kinds")
+	check(Gear.WEAPONS.size() == 14 and Gear.OFFHANDS.size() == 4, "14 weapon kinds and 4 off-hand kinds")
 	check(Gear.WEAPONS.values().all(func(w): return w["power"] == float(w["hands"])), "one-handed weapons deal 1x damage and two-handed 2x")
 	check(Gear.WEAPONS["sword"]["hands"] == 1 and Gear.WEAPONS["bow"]["hands"] == 2 and Gear.WEAPONS["staff"]["hands"] == 2, "swords are one-handed; bows and staves two-handed")
 	var Classes = load("res://modules/combat/classes/server.gd")
@@ -742,6 +742,7 @@ func test_weapons_and_hands() -> void:
 	for class_id: String in Gear.CLASS_GEAR:
 		var rules: Dictionary = Gear.CLASS_GEAR[class_id]
 		check(rules["main"].all(func(k): return Gear.WEAPONS.has(k)) and rules["off"].all(func(k): return Gear.OFFHANDS.has(k)), "%s only names real kinds" % class_id)
+		check((rules["main"] + rules["off"]).all(func(k): return Gear.class_allows(class_id, "main", k)), "%s may use its whole kit" % class_id)
 		check(rules["dual"].all(func(k): return Gear.WEAPONS[k]["hands"] == 1), "%s only dual wields one-handed weapons" % class_id)
 	# Drops lean toward the killer's class.
 	var rng := seeded(12)
@@ -750,12 +751,11 @@ func test_weapons_and_hands() -> void:
 		var kind := Gear.roll_kind("weapon", "Archer", rng)
 		if kind in ["bow", "crossbow"]:
 			usable += 1
-	check(usable > 1260 and usable < 1460, "about 68%% (60%% + chance) of an Archer's weapon drops are bows or crossbows: %d of 2000" % usable)
+	check(usable > 1200 and usable < 1420, "about 66%% (60%% + chance) of an Archer's weapon drops are bows or crossbows: %d of 2000" % usable)
 	check(Gear.roll_kind("head", "Archer", rng) == "", "armour has no kind")
 	var axe := Gear.make("weapon", 0, 3, 50, seeded(2), [], "greataxe")
 	var plain := Gear.make("weapon", 0, 3, 50, seeded(2), [], "sword")
 	check(axe["name"] == "Crimson Greataxe" and absi(axe["base"] - 2 * plain["base"]) <= 1, "a two-handed greataxe hits twice as hard as a sword: %d vs %d" % [axe["base"], plain["base"]])
-	check(Gear.clean({"slot": "weapon", "rarity": 1, "kind": "dagger", "base": 10})["kind"] == "sword", "an old dagger reads as a sword")
 	check(Gear.make("offhand", 1, 1, 10, seeded(1), [], "shield")["name"] == "Emerald Shield", "off-hand items are named by kind")
 	# Old saves read medieval.
 	var old := Gear.clean({"slot": "reactor", "rarity": 2, "level": 30, "name": "Azure Reactor", "base": 20})
@@ -777,7 +777,11 @@ func test_weapons_and_hands() -> void:
 	rig.items.add_gear(1, gear_with("offhand", [], 20, "", "shield"))
 	check(equipment.equip(1, 0) == "" and equipment.equip(1, 0) == "", "a Warrior wears a sword and a shield")
 	rig.items.add_gear(1, gear_with("offhand", [], 20, "", "orb"))
-	check(equipment.equip(1, last.call(1)) == "class", "a Warrior cannot use an orb")
+	check(equipment.equip(1, last.call(1)) == "", "a Warrior may use an orb if he wants")
+	rig.items.add_gear(1, gear_with("weapon", [], 40, "", "bow"))
+	check(equipment.equip(1, last.call(1)) == "class", "bows are for Archers only")
+	rig.items.add_gear(1, gear_with("offhand", [], 20, "", "quiver"))
+	check(equipment.equip(1, last.call(1)) == "class", "quivers are for Archers only")
 	rig.items.add_gear(1, gear_with("weapon", [], 60, "", "greatsword"))
 	var before: int = rig.items.bag_of(1)["slots"].size()
 	check(equipment.equip(1, last.call(1)) == "", "a Warrior can take up a greatsword")
@@ -803,14 +807,14 @@ func test_weapons_and_hands() -> void:
 			big_at = i
 	check(equipment.worn_of(1).has("offhand") and equipment.equip(1, big_at) == "full", "with no room for the shield, the greatsword is refused")
 	rig.items.capacity = 30
-	# Archer: bow keeps the quiver; a sword is not for Archers.
+	# Archer: bow keeps the quiver; Archers may also take up a sword or a dagger.
 	rig.items.add_gear(2, gear_with("offhand", [], 10, "", "quiver"))
 	rig.items.add_gear(2, gear_with("weapon", [], 40, "", "bow"))
 	check(equipment.equip(2, 0) == "" and equipment.equip(2, 0) == "", "an Archer wears a quiver and takes up a bow")
 	check(equipment.worn_of(2).has("offhand") and equipment.worn_of(2)["weapon"]["kind"] == "bow", "the bow keeps the quiver")
 	check(is_equal_approx(rig.combat.fighters[2]["stats"]["range"], 22.0), "a longbow shoots 22 m")
-	rig.items.add_gear(2, gear_with("weapon", [], 40, "", "sword"))
-	check(equipment.equip(2, last.call(2)) == "class", "an Archer cannot use a sword")
+	rig.items.add_gear(2, gear_with("weapon", [], 40, "", "dagger"))
+	check(equipment.equip(2, last.call(2)) == "" and equipment.worn_of(2)["weapon"]["kind"] == "dagger", "an Archer may switch to a dagger")
 	# Trojan dual wield: a second sword in the off-hand counts at half.
 	rig.items.add_gear(3, gear_with("weapon", [], 40, "", "sword"))
 	rig.items.add_gear(3, gear_with("weapon", [], 40, "", "axe"))
