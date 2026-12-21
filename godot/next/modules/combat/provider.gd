@@ -433,13 +433,6 @@ func _build_ui() -> void:
 	_target_bar.add_theme_stylebox_override("fill", fill)
 	column.add_child(_target_bar)
 	_target_frame.visible = false
-	var hint := Label.new()
-	hint.text = "Tab Target  •  F Attack  •  Esc Stop"
-	hint.position = Vector2(20, 212)
-	hint.add_theme_color_override("font_color", Color("#ffe2a0"))
-	hint.add_theme_color_override("font_outline_color", Color("#0d2437"))
-	hint.add_theme_constant_override("outline_size", 5)
-	_ui.add_child(hint)
 	var attack := Button.new()
 	attack.text = "ATTACK"
 	var touch: bool = _app != null and _app.touch_controls_on()
@@ -525,7 +518,7 @@ func _tick_ui(delta: float) -> void:
 	_show_life()
 
 
-## Puts this player's life and level into the HUD's HP orb and character plate.
+## Puts this player's life into the HUD's HP orb (the level shows on the XP bar).
 func _show_life() -> void:
 	if max_hp <= 0:
 		return
@@ -533,12 +526,6 @@ func _show_life() -> void:
 		if node.get("title") == "HP" and node.get("value") != null:
 			node.value = clampf(float(hp) / max_hp, 0.0, 1.0)
 			node.queue_redraw()
-		elif node is Label and node.text.contains("\nHP "):
-			var lines: PackedStringArray = node.text.split("\n")
-			if lines.size() == 3 and lines[1].begins_with("LEVEL "):
-				lines[1] = "LEVEL %d  %s" % [level, lines[1].get_slice("  ", 1)]
-			lines[lines.size() - 1] = "HP %d / %d" % [hp, max_hp]
-			node.text = "\n".join(lines)
 
 
 func _say(text: String) -> void:

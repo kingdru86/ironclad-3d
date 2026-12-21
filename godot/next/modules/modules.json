@@ -16,5 +16,6 @@
   "res://modules/actor-motion/manifest.json",
   "res://modules/touch-controls/manifest.json",
   "res://modules/chat-feed/manifest.json",
-  "res://modules/items/manifest.json"
+  "res://modules/items/manifest.json",
+  "res://modules/hud-frames/manifest.json"
 ]
