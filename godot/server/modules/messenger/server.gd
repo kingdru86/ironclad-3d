@@ -26,6 +26,9 @@ const THREAD_POLLS_PER_MINUTE := 120
 const LIST_POLLS_PER_MINUTE := 30
 const DELETES_PER_MINUTE := 30
 const MAX_CACHED := 200
+## The conversation list shows this many of the viewer's most recently active conversations.
+## Reading each one costs a storage read when it is not cached, so the list is bounded.
+const MAX_LIST_ROWS := 100
 
 var max_message_chars := 1000
 var max_history := 500
@@ -85,21 +88,25 @@ func handle(method: String, endpoint: String, body: Dictionary, context: Diction
 			"/v1/messages/send": return _send(viewer, body, context)
 			"/v1/messages/delete": return _delete(viewer, body, context)
 			"/v1/messages/report": return _report(viewer, body, context)
+			"/v1/messages/reports/resolve": return _resolve_report(body, context)
 	return _fail(404, "Not found.")
 
 
 # --- reading ----------------------------------------------------------------
 
-## Every conversation the viewer has, newest first, with the last message and unread count.
-## Conversations with players the viewer has blocked (or who blocked them) are left out, and
-## so are conversations that cannot be read from storage right now.
+## The viewer's MAX_LIST_ROWS most recently active conversations, newest first, with the last
+## message and unread count. Conversations with players the viewer has blocked (or who blocked
+## them) are left out, and so are conversations that cannot be read from storage right now.
+## "unread" counts only the conversations listed.
 func _conversations(viewer: String, context: Dictionary) -> Dictionary:
 	if not context["rate"].call("list:" + viewer, LIST_POLLS_PER_MINUTE, 60):
 		return _fail(429, "You are refreshing too fast.")
 	var me: String = _api.user_id_of(viewer)
 	var rows: Array = []
 	var unread_total := 0
-	for peer_id in _index["peers"].get(me, []):
+	var peer_ids: Array = _index["peers"].get(me, [])
+	# The index keeps peers in order of last activity (see _remember_pair), newest last.
+	for peer_id in peer_ids.slice(maxi(0, peer_ids.size() - MAX_LIST_ROWS)):
 		var peer: String = _api.resolve_user(str(peer_id))
 		if peer == "" or _api.is_blocked(viewer, peer):
 			continue
@@ -237,7 +244,38 @@ func _reports(context: Dictionary) -> Dictionary:
 	var loaded: Dictionary = _documents.read_document("reports", {"v": 1, "items": []})
 	if not loaded.get("ok", false):
 		return _fail(503, "Reports are unavailable. Try again.")
-	return {"code": 200, "body": {"ok": true, "reports": loaded["data"]["items"]}}
+	var rows: Array = []
+	for item in loaded["data"]["items"]:
+		var row: Dictionary = item.duplicate()
+		row["id"] = _report_id(item)
+		rows.append(row)
+	return {"code": 200, "body": {"ok": true, "reports": rows}}
+
+
+## Closes one report (removes it from the saved list). Only players with "content.moderate"
+## may do this. The reported message itself is not changed: only its sender or the
+## recipient can delete a message, and moderators act on the account through the staff tools.
+func _resolve_report(body: Dictionary, context: Dictionary) -> Dictionary:
+	if "content.moderate" not in context["permissions"]:
+		return _fail(403, "You do not have permission to do that.")
+	if typeof(body.get("report_id")) != TYPE_STRING:
+		return _fail(400, "Provide a report id.")
+	var loaded: Dictionary = _documents.read_document("reports", {"v": 1, "items": []})
+	if not loaded.get("ok", false):
+		return _fail(503, "Reports are unavailable. Try again.")
+	var items: Array = loaded["data"]["items"]
+	for index in items.size():
+		if _report_id(items[index]) == body["report_id"]:
+			items.remove_at(index)
+			if not _documents.write_document("reports", loaded["data"]):
+				return _fail(503, "Reports are unavailable. Try again.")
+			return {"code": 200, "body": {"ok": true}}
+	return _fail(404, "Report not found.")
+
+
+## A report's identity: when it was made (milliseconds), who made it and which message.
+func _report_id(item: Dictionary) -> String:
+	return "%d-%s-%d" % [int(float(item.get("at", 0)) * 1000.0), str(item.get("reporter", "")), int(item.get("message_id", 0))]
 
 
 # --- helpers ----------------------------------------------------------------
@@ -347,13 +385,15 @@ func _store(conversation: Dictionary) -> bool:
 	return _documents.write_document(str(conversation["key"]), conversation)
 
 
-## Records that the two players share a conversation (each lists the other) and saves the
-## index only when something was added.
+## Records that the two players share a conversation (each lists the other) and moves each to
+## the end of the other's list, so the lists run from least to most recently active. The index
+## is saved only when an entry was added or moved.
 func _remember_pair(first: String, second: String) -> bool:
 	var changed := false
 	for pair in [[first, second], [second, first]]:
 		var peers: Array = _index["peers"].get(pair[0], [])
-		if pair[1] not in peers:
+		if peers.is_empty() or peers.back() != pair[1]:
+			peers.erase(pair[1])
 			peers.append(pair[1])
 			_index["peers"][pair[0]] = peers
 			changed = true

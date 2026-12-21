@@ -161,3 +161,77 @@ Core (always on, because privacy must hold with every module off):
 Optional module `presence` (`/v1/presence/heartbeat`, `/v1/presence/friends`): in memory only, 120 s TTL,
 states online/away/invisible, friends only, never across a block. Removing it loses nothing but the dots.
 Tests: `tools/test_friends_http.py`.
+
+## P5 – messenger (optional module `messenger`)
+
+`/v1/messages/conversations|thread|send|delete|report|reports`. Sending needs a current friendship; after
+unfriending, both players can still read the history. A block in either direction hides the conversation and
+rejects every action. One document per conversation; reports keep a copy of the text. Limits: 1000
+characters, 20 sends/minute, 300/hour, 500 messages per conversation, 10 reports/hour. Text with control
+characters or text-direction overrides is rejected. Tests: `tools/test_messenger_http.py`.
+
+## P6 – posts (optional module `activity-center`)
+
+Edit, delete, replies, comment delete, reports and moderator resolution (`content.moderate`). Per-player
+hourly limits on posting, editing, commenting, reacting, reporting and deleting. At most 300 screenshots are kept.
+After a saved change it publishes `activity.commented` and `activity.reacted`. Tests: `tools/test_posts_http.py`.
+
+## Pop-out messenger and chat rooms (optional module `chatrooms`, client `messenger`)
+
+Rooms under `/v1/rooms/`: four official rooms plus player rooms; members expire 45 seconds after their
+last poll; owners and moderators manage a room; blocks hide messages and members. Messages and members
+are in memory only. Limits: joins, polls, management actions, messages, room creation, rooms per player.
+Tests: `tools/test_chatrooms_http.py`, `godot/next/tests/messenger_windows_test.gd`.
+
+## P7 – notifications (optional module `notifications`)
+
+`GET /v1/notifications/list`, `POST /v1/notifications/read|clear|settings`. The module only listens to events
+(`friends.requested`, `friends.accepted`, `messenger.sent`, `activity.commented`, `activity.reacted`) and to
+`notify.send` {to, kind, text, target} from other modules (kinds `system`, `group`, `event` only).
+Messages from one friend and reactions from one player to one post update a single entry. A player can mute
+kinds. Nothing is created for yourself or across a block. The newest 100 entries are kept (`max_per_player`).
+Client: a floating ALERTS button with the list; the dashboard's Notifications button opens it.
+Tests: `tools/test_notifications_http.py`, `godot/next/tests/notifications_bell_test.gd`.
+
+## P7 – showcase, groups, events, library (four optional modules)
+
+- `showcase` (`/v1/showcase/view|save|modes`): one chosen character per player (name and class only, never gameplay
+  data), tagline, up to 5 highlights, visibility public/friends/private. Hidden showcases answer like missing ones;
+  blocks and private profiles hide it. Display modes come from the module config `modes` (default `standard`).
+  **The three owner-approved Showcase display modes are not in the repository.** Only `standard` is built; attach the
+  approved designs and the other two are added as config plus a layout, with no change to this module's rules.
+- `groups` (`/v1/groups/list|detail|create|join|leave|invite|remove|describe|delete`): public or invite-only groups,
+  owner tools, caps (3 owned, 10 joined, 50 members), invitations arrive as notifications, moderators can delete.
+- `events` (`/v1/events/list|create|answer|cancel`): public or friends-only events one minute to one year ahead,
+  going/maybe/no, the creator is told who is going, ended events are deleted after six hours, 5 upcoming per player.
+- `library` (`/v1/library/mine|add|remove|favorite|collection/save|collection/delete`): registered games (module config
+  `catalog`), favourites and named collections, private to the player.
+- `core.api.characters_of(username)` exposes name and class only.
+Client: dashboard pages Groups, Events and Collections (generic `show_module_page`, `scripts/module_page.gd` base) and a
+Showcase card on profiles (slot `profile.showcase`). Tests: `tools/test_p7_modules_http.py`, `godot/next/tests/module_pages_test.gd`.
+
+## P8 headers and P9 staff console
+
+- **P8 headers:** the 12 zodiac header images are chosen separately from the interface theme (Settings > Header artwork). Choosing a header changes only the artwork, an unknown header id is refused, and the artwork fades in when the dashboard opens. Missing artwork leaves the header empty instead of failing. Not built: animated or per-user custom headers.
+- **P9 staff console:** the client module `staff-console` (Settings > STAFF CONSOLE, shown only to accounts holding a staff permission) lists accounts with a name search and level buttons, the audit log, message and post reports (post reports can be dismissed or have the content removed) and module on/off. It adds no server routes; the existing server checks every permission and writes the audit log. Not built: resolving message reports, custom ranks, per-permission editing in the page.
+- **P10:** not complete. Nothing has been tested on a real Android phone or against a live server with two real clients.
+
+## Gap fixes after P9
+
+- The messenger conversation list shows the viewer's 100 most recently active conversations (the index keeps peers in order of last activity), so a long friend list no longer loads every conversation. The unread total counts only those.
+- Message reports can be closed: `POST /v1/messages/reports/resolve` (needs `content.moderate`). The message itself is not changed. Reports now carry an `id` in the list.
+- The chat window has a report reason picker (Harassment, Spam, Scam or phishing, Inappropriate content, Other).
+- The staff console can grant, deny or clear the five grantable permissions on an account.
+- Not changed: `outgoing_of` still scans every account when the friends screen opens (requests are stored on the recipient and a second index would have to stay in step with every change). Custom rank names are not built; levels 15, 25 and 35 stay reserved for them.
+
+## Performance guard (client module)
+
+`performance-guard` adds your MobileFPSGuard to the app: it raises the mesh LOD threshold when the frame rate nears 30 and lowers it again at 52 or more, never below the limit chosen from the device's RAM, CPU cores and GPU. Changes from the version supplied: unknown memory (the engine returns -1) counts as a mid-range device instead of low end; it restores the frame cap, LOD threshold and only the nodes it hid or thinned when the module is turned off; the tier logic can be driven by `react_to_fps()` for tests. Not verified: real frame rates on a phone (the thresholds are the ones supplied, untuned) and whether the 3D game scene uses mesh LOD at all.
+
+## Modernisation for slow networks and phones
+
+- **Server:** JSON replies of 1 KB or more are gzip-compressed when the request sends `Accept-Encoding: gzip` (every Godot client does); small replies and other clients get plain JSON. `tools/test_gzip_http.py` checks the content is identical.
+- **Client network:** reads (GET) that fail to connect or time out are retried up to twice with a growing wait; writes are never retried, because they may already have happened.
+- **Client screen:** the community dashboard's page margins include the phone's safe area (camera cut-out, rounded corners, gesture bar), capped at a quarter of the screen.
+- **Client power:** modules tick once a second while the app is in the background.
+- **Not done:** no real-device measurements; touch-target size review; load-time and cache work for large art.

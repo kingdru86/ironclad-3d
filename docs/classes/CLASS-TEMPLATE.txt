@@ -1,0 +1,51 @@
+# IRONCLAD 3D: NEW CLASS TEMPLATE
+# Fill in every answer after the colon. Lines starting with # are help and are ignored.
+# Save the file as <id>.txt, then check it and turn it into a class with:
+#     python tools/class_template.py check  my-class.txt
+#     python tools/class_template.py add    my-class.txt
+# Numbers use a dot for decimals (0.05). Nothing is added if any answer is wrong; the tool lists every problem.
+
+# 1. What is the class called? 1 to 24 letters, digits or spaces. Example: Warrior
+name:
+
+# 2. A short id used in files and saves. Lower-case letters, digits and dashes, 2 to 32 characters. Example: warrior
+id:
+
+# 3. One sentence describing how it plays (up to 140 characters).
+description:
+
+# 4. Life at level 1. Whole number, 50 to 2000. (Warrior 260, Mage 150)
+life:
+
+# 5. Armor at level 1: blocks physical damage. Whole number, 0 to 1000. (Warrior 220, Mage 60)
+armor:
+
+# 6. Resistance at level 1: blocks magic damage. Whole number, 0 to 1000. (Warrior 60, Mage 140)
+resistance:
+
+# 7. Damage per hit at level 1, before the enemy's defence. Two numbers: lowest, highest. Example: 22, 30
+damage:
+
+# 8. Damage type: physical or magic.
+damage_type:
+
+# 9. How many separate hits one swing makes, 1 to 4. (Trojan 2, everyone else 1)
+hits_per_swing:
+
+# 10. Attack range in metres, 1.5 to 40. (melee 2.5, Archer 22, Mage 18)
+range:
+
+# 11. Seconds between swings, 0.3 to 4. (Assassin 0.8, Mage 1.6)
+interval:
+
+# 12. Critical chance, 0 to 0.75 (0.10 means 10%). (Assassin 0.18)
+crit:
+
+# 13. Dodge chance, 0 to 0.5 (0.12 means 12%). (Assassin 0.12)
+dodge:
+
+# 14. Which realm element is it tied to, if any? One of: none, light, dark, death, fire, ice, lightning, water, earth, wind, poison
+element: none
+
+# 15. Who may play it? any, or the name of a requirement the game checks later (for example: level-10). Use any if unsure.
+unlock: any

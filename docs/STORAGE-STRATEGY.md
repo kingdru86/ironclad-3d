@@ -1,6 +1,13 @@
 # Storage strategy: from snapshots to record-level persistence
 
-Status: **investigation and plan only. Nothing here is implemented.** Major storage changes wait for review of this document.
+Status: the plan below is **not implemented**. Only the file backend's safety work (next section) is done. The record-level MySQL backend waits for review of this document and for a MariaDB server to test against.
+
+## Done: file backend safety (`godot/server/json_file.gd`)
+- Every save of `accounts.json` and of module documents writes `<file>.tmp`, keeps the previous readable file as `<file>.bak`, then renames over the real file. A failed write leaves the old file in place.
+- A damaged `accounts.json` stops the server from starting (fails closed). The operator can restore the previous save by starting with `AUTH_RECOVER_FROM_BACKUP=1`. It is opt-in because the backup is one save older and could bring back a session revoked in that last save.
+- Module documents (messages, posts and so on) fall back to their backup automatically.
+- Tests: `godot/server/tests/json_file_test.gd`, `tools/test_storage_recovery_http.py`.
+- Not solved by this: write amplification (the whole account file is still rewritten on each change) and everything about the MySQL backend.
 
 ## Today
 - Default backend: one JSON file (`accounts.json`) per server, rewritten as a whole for each change.
@@ -42,6 +49,6 @@ Rules: parameterised statements only; one transaction per request; optimistic `v
 - Reinstalling resumes from `module_state` (applied steps), so migrations never replay.
 - Until the relational backend lands, module documents keep using `ModuleDocumentStore`; the module API (`read_document`/`write_document`) stays the same so modules need no change.
 
-## Open decisions for the owner
-- Hosted MariaDB/MySQL only, or also SQLite for single-server installs?
-- Acceptable maintenance window for the import step.
+## Open decisions for the owner (proposed defaults in brackets)
+- Hosted MariaDB/MySQL only, or also SQLite for single-server installs? [MariaDB/MySQL only: Godot has no built-in SQLite and the JSON backend already covers a single small server.]
+- Acceptable maintenance window for the import step. [A few minutes with the server stopped.]
