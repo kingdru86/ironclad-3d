@@ -1,74 +1,155 @@
-# Ironclad 3D — New World
+# Ironclad: New World
 
-Godot 4 project: third-person survival PvPvE MMORPG and a modular social
-platform. Work continues on `development`; `main` is the reviewed migration
-baseline. Source history starts here without Robot Arena's browser application or
-historical build binaries.
+A third-person, stylized 3D **survival PvPvE MMORPG** built in Godot 4, with a social
+hub around it. Players start in **Foundry City**, a safe walled settlement on
+Sharktooth Island, pick one of six classes and fight their way into the wilderness for
+loot, levels and gear. Character PvP is the main competitive focus. Everything else
+(pets, professions, guilds, events) is meant to plug in as optional modules.
 
-## Integrated visuals and PvE
+It plays on **Windows and Android**, solo (an offline world that runs on the device) or
+online against a dedicated, server-authoritative Godot server. It is adapted from the
+browser game [Ironclad Robot Arena](https://github.com/kingdru86/ironclad-robot-arena),
+whose item, class and combat rules it carries over into a medieval-fantasy setting.
 
-This checkout combines Foundry West, player movement, replicated avatars and server-authoritative combat. Visit the South Paddock at (-24, 56) for the animated bay horse. The four training spawns around (9, -10) and (-8, -12) use the server combat defaults. Each northwest slot rolls a 25% chance for Carrion, including on respawn. The separate wildlife encounters are ambient and do not apply server damage. The combat safe-zone border follows server configuration.
+> **Status:** early development. The first playable slice (Foundry City, combat, loot,
+> gear and characters) works end to end; most of the wider world is still ahead. See
+> [What's next](#whats-next).
 
-The [motion module](godot/next/modules/actor-motion/README.md) contains the 75-joint player, Scrap Raider and Rust Hound. The [combat module](godot/next/modules/combat/README.md) owns Carrion. Use Tab to select an enemy, F or 1 to attack, and Esc to stop.
+---
 
-### Opening the combined checkout
+## What works today
 
-Use Git with symlinks enabled. Both godot/next/modkit and godot/server/modkit must resolve to godot/shared/modkit. On Windows, enable Developer Mode and clone with git -c core.symlinks=true. Import the client before running headless script tests.
+### Play and accounts
+- **Title screen → Single Player or Multiplayer.** Single Player starts a private world on
+  the device with no sign-in. Multiplayer connects to the game's server by itself; players
+  only sign in or register (no server address to type).
+- **Accounts:** registration, sign-in, hashed passwords, sessions, remembered username and
+  device, recovery codes, staff levels and audited permissions.
+- **Characters:** up to **5 per account**, created with a name and class, picked on a
+  character select screen (picking plays at once), and deleted after typing the name to
+  confirm. New characters always start fresh, even with a reused name.
+- **Shared world:** players see each other move in real time over UDP (DTLS-encrypted when
+  the server enables it), and the server corrects positions and saves where you left off.
+- **In-app updates:** the client finds, downloads (with progress) and applies new content
+  packs from GitHub releases.
 
-    godot --headless --path godot/next --import
-    godot --headless --path godot/next --script modules/actor-motion/test.gd
-    godot --headless --fixed-fps 60 --path godot/next --script modules/foundry-west/test.gd
-    godot --headless --path godot/next --script tests/combat_client_test.gd
-    godot --headless --path godot/server --script tests/combat_test.gd
+### Classes and combat
+- **Six classes:** Warrior, Trojan, Archer, Sorcerer (fire and elemental), Paladin and
+  Cleric (water healer), each with its own stats, attribute profile and passive.
+- **Server-authoritative combat:** targeting, auto-attack, three skills with cooldowns,
+  crits, dodge, armour and resistance, elemental damage, shields, energy, status effects
+  (burning, chilled, shocked, poisoned and more), thorns, monster tiers up to world bosses,
+  death and respawn, XP and levels, four attributes and rebirth.
+- **Monsters:** Scrap Raiders, Rust Hounds and Carrion around Foundry, with tiered
+  elites and bosses.
 
-## Projects
+### Items and gear
+- **Bag and gold**, potions, and **Diablo-style drops**: rarities from Common to Mythic,
+  rolled affixes, item levels and Battle Power, with drops leaning toward the killer's class.
+- **14 weapon types.** One-handed weapons (sword, axe, mace, dagger, rapier, claws, wand)
+  deal 1× damage; two-handed weapons (greatsword, greataxe, warhammer, glaive, longbow,
+  crossbow, staff) deal 2×. Any class may use any weapon except **bows, crossbows and
+  quivers, which are Archer-only**. Trojans dual wield.
+- **Off-hand slot:** shield, orb, tome or quiver. A two-handed weapon frees the off-hand,
+  except that a bow or crossbow keeps its quiver.
+- **Ten equipment slots** whose gear adds to your combat stats, with icons and the
+  equipped weapon shown in the character's hand.
+- **Ground loot** with a short owner window, and a **death bag**: when you die, your bag
+  and worn gear stay where you fell for 45 minutes; you keep your gold.
 
-- `godot/next`: current 3D client, approved Community Hub, 15 themes, 12 supplied
-  Zodiac images, modules, Windows and Android export settings.
-- `godot/server`: independently runnable dedicated server, account API, credential
-  hashing, sessions, optional MySQL adapter and account migration.
-- `godot/shared`, `godot/plugins`: server contracts and existing reusable plugins.
-- `docs`: current directives, migration evidence and preserved design references.
+### Interface
+- **Gothic iron HUD:** a centred hotbar with life and mana orbs at its ends, a top-left
+  plate (portrait, level, Power, name, class, effects), minimap, party list, chat feed and
+  a MENU (Character, Bag, Skills, Social, System; Esc opens it too).
+- **Character sheet** (stats, attributes, equipment) and **bag** panels in the same iron
+  style as the title, sign-in and character screens.
+- **Touch controls** for phones; keyboard and mouse on PC.
 
-Use the installed Godot version **4.7.2** for the migrated baseline.
+### Community Hub
+- Profiles with avatars, pictures and covers, privacy settings, friends and presence
+  (online, offline, in-game), a Yahoo-style **messenger**, chat rooms and an activity feed.
+- 15 themes and the 12 Zodiac art sets.
+
+### Under the hood
+- **Plug-and-play modules:** every feature is a versioned module with a manifest, README
+  and tests that talks to others only through contracts. Optional modules can be switched
+  off without breaking the game, and the server checks every action.
+- **Automated tests** for the client, the server and module independence run on every pull
+  request.
+
+---
+
+## What's next
+
+**World**
+- The rest of Sharktooth Island: 49 sectors of 500 m with 3×3 streaming, settlements,
+  farms, class guildhalls, outposts, dungeons and hostile territory.
+- A 3×3 map grid and procedurally generated maps.
+- Wilderness camps, commanders and hunters.
+- Seasonal, Blitz and Hardcore worlds (with a graveyard Hall of Fame).
+
+**Game loop**
+- NPCs, a starter quest, merchants and trainers (buy, sell and train in Foundry).
+- More class and weapon skills, appearance customization, mounts, and achievements and
+  titles.
+- Professions (mining, woodcutting, fishing, farming, smithing, crafting, alchemy, cooking).
+- Economy: shops, player trading and a marketplace, a treasury, and a recovery shelf for
+  death-bag items that expire.
+- PvP modes: duels, open zones, ranked arenas, guild wars, territory and tournaments.
+- Guilds, and Battle Pets as an optional module.
+
+**Items and art**
+- Icons and 3D models for every weapon type and off-hand item (only the sword model exists
+  so far), and other players seeing your held weapon.
+- Attack Speed, Cooldown Reduction and Movement Speed affixes taking effect.
+- Optional iron frames for panels and item cells, and a title logo.
+
+**Community and platform**
+- Notifications, Character Showcase, groups, events, game library and collections.
+- Scalable database storage, HTTPS for public servers, real biometric unlock, and full
+  Windows ↔ Android testing.
+
+---
+
+## Repository
+
+| Folder | What's in it |
+|---|---|
+| `godot/next` | The 3D client: core, modules (`modules/`), screens, Windows and Android export settings |
+| `godot/server` | The dedicated server: accounts API, game modules, storage, migrations |
+| `godot/shared`, `godot/plugins` | Shared contracts (`modkit`) and reusable plugins |
+| `docs` | The owner's development directive (`MASTER-DEVELOPMENT.md`), module architecture and design references |
+| `tools` | Verification, module checks, content-pack and local-world builders |
+
+Development happens on feature branches merged into `main` after review.
+
+## Running it
+
+Use **Godot 4.7.2**. Clone with symlinks enabled: `godot/next/modkit` and
+`godot/server/modkit` must point at `godot/shared/modkit`. On Windows, turn on Developer
+Mode and clone with `git -c core.symlinks=true`.
 
 ```
-python tools/verify_migration.py
+python tools/verify_migration.py                      # full client and server test suite
+python tools/build_localworld.py                      # pack the server for Single Player
 sh godot/build.sh server
-HTTP_PORT=18080 PORT=17400 godot --headless --path godot/build/server
-godot --path godot/next
+HTTP_PORT=8080 PORT=17400 godot --headless --path godot/build/server
+godot --path godot/next                               # run the client
 ```
 
-On the login screen, configure the actual server URL. A phone's `127.0.0.1` is the
-phone itself; use the server's reachable address. The 3D client and older gameplay
-transport still have unfinished integration. See `godot/server/AUTH_STATUS.md`;
-this migration does not make the full game or security roadmap complete.
+**Server address.** Multiplayer connects to the address in
+`godot/next/config/server.json`, currently the host PC on the home network,
+`http://192.168.0.13:8080`. Release builds replace it with the repository variable
+`IRONCLAD_API_URL` when that is set. Phones must be on the same network as a LAN server.
+Turn on HTTPS before opening a server to the internet.
 
-## Database and deployment
+## Deployment and releases
 
-Read `godot/server/storage/mysql/README.md`. Validate Compose configuration before
-deployment. Native server and database configuration use secrets outside Git.
-`godot/build-server.sh` retains the current image and one rollback image, scoped
-to this repository's `ironclad-3d-server` images. The original repository's images
-and deployments are unaffected. Stage a verified Godot executable as
-`godot/build/godot` for container builds; it is intentionally excluded from Git.
-
-## Client updates
-
-See `updates/README.md`. A private GitHub repository cannot provide anonymous
-download URLs to installed clients. The Godot server can distribute staged builds
-through its public update endpoints; clients need no GitHub tokens. Configure TLS
-before exposing the existing HTTP/authentication implementation publicly.
-
-Compiled releases live outside source history. Build workflows keep current and
-one previous artifact per platform. Runtime deployment must likewise retain only
-current and previous validated packages. The initial migration has no previous
-validated release in the new repository; one is created on the next validated build.
-
-## Export
-
-`godot/next/export_presets.cfg` preserves `Windows` and `Android` presets.
-Install matching Godot export templates and Android SDK/JDK; keep signing material
-outside Git. `sh godot/android.sh` exports the current 3D client. Windows builds
-are available through the manual GitHub Actions workflow. See migration evidence
-for exactly which builds and tests have been executed.
+- **Database:** see `godot/server/storage/mysql/README.md`. Server and database secrets
+  stay outside Git.
+- **Docker:** `sh godot/build-server.sh` keeps the current image and one rollback image.
+- **Releases:** the Android release workflow builds the content pack and a signed APK
+  (when signing secrets are set) and publishes them as the `dev-latest` release, keeping
+  one previous release. Installed clients update from there (`updates/README.md`).
+- **Exports:** `godot/next/export_presets.cfg` has Windows and Android presets;
+  `sh godot/android.sh` exports Android locally. Signing material never goes in Git.
