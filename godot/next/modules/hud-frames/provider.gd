@@ -4,7 +4,9 @@ extends RefCounted
 ## life and mana orbs and a skull plate on the MENU button. It only paints over the HUD the core already built; it moves nothing.
 ## Through the "game.style" UI slot it also gives every in-game button the iron plate, and any
 ## panel or item cell its frame when `art/panel_frame.png` or `art/slot_frame.png` is supplied,
-## and through "game.logo" the title screen's logo when `art/title_logo.png` is supplied.
+## through "game.logo" the title screen's logo when `art/title_logo.png` is supplied, and through
+## "game.backdrop" the still pictures behind the title and menus (`art/title_background.png`,
+## `art/menu_background.png`) once they are supplied.
 ## Switched off (or missing art), the plain HUD comes back exactly as it was.
 
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
@@ -40,7 +42,16 @@ func module_enable(manager) -> bool:
 	if manager != null and manager.has_method("register_ui"):
 		manager.register_ui("hud-frames", "game.style", game_style)
 		manager.register_ui("hud-frames", "game.logo", func(_context): return art("title_logo"))
+		manager.register_ui("hud-frames", "game.backdrop", backdrop_art)
 	return true
+
+
+## The "game.backdrop" slot: the still picture behind the title ("title") or the other screens
+## before the game ("menu", which falls back to the title picture), or null.
+func backdrop_art(context: Dictionary) -> Variant:
+	if str(context.get("screen", "")) == "menu" and art("menu_background") != null:
+		return art("menu_background")
+	return art("title_background")
 
 
 ## The "game.style" slot: art for an in-game UI role, or null to keep the plain look.

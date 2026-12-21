@@ -414,15 +414,16 @@ func show_title():
 
 
 ## Gives the screens before the game (title, sign-in, register, recovery, settings, world and
-## character choice) the in-game look, with a dark vignette over the world behind them. Runs after
-## a screen is built; the community pages and the game keep their own looks.
+## character choice) the in-game look over a still picture. The live world is not drawn behind
+## them (3D rendering is paused until the game or the community pages open). Runs after a screen
+## is built; the community pages and the game keep their own looks.
 func dress_pregame() -> void:
-	if not screen in [Screen.TITLE, Screen.LOGIN, Screen.GAME_SELECT, Screen.SERVER, Screen.CHARACTER]:
-		return
-	if ui.get_child_count() == 0:
+	var pregame: bool = screen in [Screen.TITLE, Screen.LOGIN, Screen.GAME_SELECT, Screen.SERVER, Screen.CHARACTER]
+	get_viewport().disable_3d = pregame
+	if not pregame or ui.get_child_count() == 0:
 		return
 	if ui.find_child("Backdrop", false, false) == null:
-		game_style.backdrop(ui, screen == Screen.TITLE)
+		game_style.backdrop(ui, screen == Screen.TITLE, game_style.scene_art("title" if screen == Screen.TITLE else "menu"))
 	game_style.dress(ui)
 
 

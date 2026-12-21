@@ -10,8 +10,11 @@ It also answers two UI slots of the core in-game look (`scripts/screens/game_sty
   pressed and disabled); panels and item cells get frames once `art/panel_frame.png` (9-slice,
   48 px corners) and `art/slot_frame.png` (12 px corners) are added.
 - `game.logo`: the title screen shows `art/title_logo.png` in place of the lettered title, once added.
+- `game.backdrop`: the still picture behind the title (`art/title_background.png`) and the other
+  screens before the game (`art/menu_background.png`, else the title picture), once added.
+  Without them a dark painted backdrop is drawn; the live world is never shown there.
 
 Switched off, or with its art missing, every replaced style comes back and the plain HUD shows.
 Art: `art/` (hotbar_frame, orb_frame, button_plate), from the supplied HUD art; panel_frame,
-slot_frame and title_logo are optional.
+slot_frame, title_logo, title_background and menu_background are optional.
 Tests: `tests/hud_frames_test.gd`.

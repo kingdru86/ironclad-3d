@@ -8,7 +8,9 @@ extends RefCounted
 ## below. Roles: panel, button, button_hover, button_pressed, button_disabled, button_small,
 ## button_small_hover, button_small_pressed, slot. Without a theme (or with it switched off) the
 ## plain look is used, so nothing depends on the theme. A theme may also supply the title screen's
-## logo through the "game.logo" UI slot (a Texture2D); without one the title is lettered.
+## logo through the "game.logo" UI slot (a Texture2D); without one the title is lettered. The
+## screens before the game show a still picture, never the live world: the "game.backdrop" slot
+## ({"screen": "title" or "menu"}) gives a Texture2D, else a dark painted fallback is drawn.
 ##
 ## The screens before the game (title, sign-in, world and character choice) are dressed the same
 ## way by `dress()`, which styles a built screen by node type; a node may ask for a variant with
@@ -160,9 +162,54 @@ func logo() -> Texture2D:
 	return null
 
 
-## Darkens the edges of the screen behind a menu (and the left side more, when `left` is set, so
-## a title there reads over the world).
-static func backdrop(parent: Node, left := false) -> void:
+## The still picture behind the screens before the game: the theme's art for `screen` ("title"
+## or "menu"), or null.
+func scene_art(screen: String) -> Texture2D:
+	if _manager != null:
+		var art: Variant = _manager.build_ui("game.backdrop", {"screen": screen})
+		if art is Texture2D:
+			return art
+	return null
+
+
+## Fills the screen behind a menu with a still picture (`art`, covering the screen, or a dark
+## painted fallback), then darkens its edges, and the left side more when `left` is set so a
+## title there reads.
+static func backdrop(parent: Node, left := false, art: Texture2D = null) -> void:
+	var scene := TextureRect.new()
+	scene.name = "Scene"
+	scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	if art != null:
+		scene.texture = art
+	else:
+		# Dark iron at the top fading to near black, with a low ember glow from below.
+		var sky := Gradient.new()
+		sky.set_color(0, Color("#1d2026"))
+		sky.set_color(1, Color("#08090b"))
+		var sky_texture := GradientTexture2D.new()
+		sky_texture.gradient = sky
+		sky_texture.fill_from = Vector2(0.5, 0.0)
+		sky_texture.fill_to = Vector2(0.5, 1.0)
+		scene.texture = sky_texture
+		var ember := Gradient.new()
+		ember.set_color(0, Color(0.55, 0.3, 0.12, 0.35))
+		ember.set_color(1, Color(0.55, 0.3, 0.12, 0.0))
+		var ember_texture := GradientTexture2D.new()
+		ember_texture.gradient = ember
+		ember_texture.fill = GradientTexture2D.FILL_RADIAL
+		ember_texture.fill_from = Vector2(0.55, 1.05)
+		ember_texture.fill_to = Vector2(1.15, 0.2)
+		var glow := TextureRect.new()
+		glow.name = "Glow"
+		glow.texture = ember_texture
+		glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scene.add_child(glow)
+	parent.add_child(scene)
+	parent.move_child(scene, 0)
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color(0, 0, 0, 0.15))
 	gradient.set_color(1, Color(0, 0, 0, 0.8))
@@ -177,7 +224,7 @@ static func backdrop(parent: Node, left := false) -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(shade)
-	parent.move_child(shade, 0)
+	parent.move_child(shade, 1)
 	if left:
 		var side := Gradient.new()
 		side.set_color(0, Color(0, 0, 0, 0.75))
@@ -191,7 +238,7 @@ static func backdrop(parent: Node, left := false) -> void:
 		band.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parent.add_child(band)
-		parent.move_child(band, 1)
+		parent.move_child(band, 2)
 
 
 ## Styles a built screen by node type: windows, buttons, fields, check boxes and text.
