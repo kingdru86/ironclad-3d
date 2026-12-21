@@ -11,6 +11,7 @@ const Rarity := preload("res://modules/items/rarity/server.gd")
 const Potions := preload("res://modules/items/potions/server.gd")
 const Loot := preload("res://modules/items/loot/server.gd")
 const Gear := preload("res://modules/items/gear.gd")
+const Equipment := preload("res://modules/items/equipment/server.gd")
 
 var failures := 0
 
@@ -106,6 +107,21 @@ class FakeEnergy:
 class FakeCombat:
 	var parts := {}
 	var fighters := {}
+	var sent: Array = []
+
+	## Like the real build_stats: a fixed class block, then every part's combat_stats.
+	func build_stats(fighter: Dictionary) -> Dictionary:
+		var stats := {"life": 300, "armor": 100.0, "damage": [20.0, 30.0], "crit": 0.05, "dodge": 0.03}
+		for part: Object in parts.values():
+			if part.has_method("combat_stats"):
+				part.combat_stats(stats, fighter)
+		return stats
+
+	func sheet_for(fighter: Dictionary) -> Dictionary:
+		return {"op": "sheet", "life": fighter["stats"]["life"]}
+
+	func send(peer_id: int, message: Dictionary) -> void:
+		sent.append([peer_id, message])
 
 	func add_part(id: String, part: Object) -> void:
 		parts[id] = part
@@ -129,6 +145,7 @@ func _init() -> void:
 	test_gear()
 	test_gear_in_bags()
 	test_ground_loot()
+	test_equipment()
 	test_parts_off_and_saving()
 	test_manifests()
 	print("items test: ", "PASS" if failures == 0 else "%d failures" % failures)
@@ -496,3 +513,102 @@ func test_ground_loot() -> void:
 	check(rig.realtime.ops(1, "drops").size() == far_view + 1, "an empty list is sent once, not every second")
 	loot.module_stop({})
 	check(not rig.items.parts.has("items-loot") and loot.ground.is_empty(), "switching off unplugs it and clears the ground")
+
+
+func gear_with(slot: String, affixes: Array, base := 10, class_id := "") -> Dictionary:
+	var gear := Gear.make(slot, 0, 0, 10, seeded(1))
+	gear["base"] = base
+	gear["affixes"] = affixes
+	if not class_id.is_empty():
+		gear["class"] = class_id
+	return gear
+
+
+func test_equipment() -> void:
+	var rig := start()
+	rig.combat.fighters = {1: {"key": "p_one", "class": "Warrior", "level": 10, "hp": 300.0}}
+	join(rig, 1)
+	var equipment := Equipment.new()
+	check(equipment.module_start({"id": "items-equipment", "services": rig.services, "config": {}}) == true, "equipment starts")
+	check(rig.items.parts.has("items-equipment") and rig.combat.parts.has("items-equipment"), "it plugs into items and combat")
+	check(rig.realtime.last(1, "worn")["slots"].is_empty(), "a player already in the world is told they wear nothing")
+	var helm := gear_with("head", [{"type": "life", "value": 200.0}, {"type": "precision", "value": 3.0}], 40)
+	var sword := gear_with("weapon", [{"type": "force", "value": 15.0}, {"type": "fire", "value": 20.0}], 50)
+	rig.items.add_gear(1, helm)
+	rig.items.add_gear(1, sword)
+	rig.items.add_item(1, "heal_potion", 2)
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "equip", "slot": 0})
+	var worn: Dictionary = rig.realtime.last(1, "worn")
+	check(worn["slots"].has("head") and worn["slots"]["head"]["name"] == helm["name"] and rig.items.count_of(1, "gear") == 1, "equipping moves the helm from the bag to the head")
+	var stats: Dictionary = rig.combat.fighters[1]["stats"]
+	check(stats["life"] == 500 and is_equal_approx(stats["crit"], 0.08) and is_equal_approx(stats["armor"], 140.0), "the helm adds 200 Life, 3% crit and its 40 armour to combat")
+	check(rig.combat.fighters[1]["hp"] == 300.0 and rig.combat.sent.back()[1]["op"] == "sheet", "life is kept and the sheet is refreshed")
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "equip", "slot": 0})
+	stats = rig.combat.fighters[1]["stats"]
+	check(stats["damage"] == [85.0, 95.0] and is_equal_approx(stats["resist_rating"]["fire"], 20.0), "the sword adds its 50 base and 15 damage to both ends, and 20 fire resistance")
+	check(rig.realtime.last(1, "worn")["bp"] == 2, "Battle Power adds up over worn gear")
+	# A swap: the worn helm comes back into the same bag slot the new one left.
+	var helm2 := gear_with("head", [{"type": "evasion", "value": 2.0}], 5)
+	rig.items.add_gear(1, helm2)
+	var bag: Dictionary = rig.items.bag_of(1)
+	var index: int = bag["slots"].size() - 1
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "equip", "slot": index})
+	check(rig.items.count_of(1, "gear") == 1 and bag["slots"][index]["gear"]["name"] == helm["name"], "swapping puts the old helm where the new one was")
+	stats = rig.combat.fighters[1]["stats"]
+	check(stats["life"] == 300 and is_equal_approx(stats["dodge"], 0.05), "the old helm's stats leave and the new one's arrive")
+	# Refusals.
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "equip", "slot": 0})
+	check(rig.realtime.last(1, "denied")["reason"] == "not_gear", "potions cannot be worn")
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "equip", "slot": 99})
+	check(rig.realtime.last(1, "denied")["reason"] == "slot", "a missing bag slot is refused")
+	rig.items.add_gear(1, gear_with("legs", [], 5, "Archer"))
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "equip", "slot": rig.items.bag_of(1)["slots"].size() - 1})
+	check(rig.realtime.last(1, "denied")["reason"] == "class", "an Archer-bound piece cannot be worn by a Warrior")
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "unequip", "worn": "legs"})
+	check(rig.realtime.last(1, "denied")["reason"] == "empty", "nothing to take off")
+	# Taking off needs a free bag slot.
+	var before: int = rig.items.bag_of(1)["slots"].size()
+	rig.items.capacity = before
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "unequip", "worn": "weapon"})
+	check(rig.realtime.last(1, "denied")["reason"] == "full" and rig.realtime.last(1, "worn")["slots"].has("weapon"), "a full bag keeps the weapon worn")
+	rig.items.capacity = 30
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "unequip", "worn": "weapon"})
+	check(not rig.realtime.last(1, "worn")["slots"].has("weapon") and rig.items.bag_of(1)["slots"].size() == before + 1, "taking it off puts it back in the bag")
+	check(rig.combat.fighters[1]["stats"]["damage"] == [20.0, 30.0], "and its damage is gone")
+	# Saved with the bag, back after a reconnect, and nothing is ever duplicated.
+	var total_gear: int = rig.items.count_of(1, "gear") + equipment.worn_of(1).size()
+	rig.items.realtime_leave(1, "user")
+	join(rig, 2, "p_one")
+	rig.combat.fighters = {2: {"key": "p_one", "class": "Warrior", "level": 10, "hp": 300.0}}
+	equipment.items_joined(2)
+	check(equipment.worn_of(2).has("head") and rig.items.count_of(2, "gear") + equipment.worn_of(2).size() == total_gear, "what is worn comes back after a reconnect, with no item lost or doubled")
+	check(is_equal_approx(rig.combat.fighters[2]["stats"]["dodge"], 0.05), "and counts in combat again")
+	# Tampered saves are cleaned: a piece saved under the wrong slot is ignored.
+	rig.items.part_data(2, "items-equipment")["worn"]["legs"] = gear_with("head", [], 99)
+	check(not equipment.worn_of(2).has("legs"), "gear saved in the wrong slot is ignored")
+	# Switching off removes the stats but keeps the gear saved.
+	equipment.module_stop({})
+	check(rig.combat.fighters[2]["stats"]["dodge"] == 0.03 and rig.items.part_data(2, "items-equipment")["worn"].has("head"), "switched off, worn gear adds nothing but stays saved")
+	OS.delay_msec(60)
+	rig.items.realtime_message(2, "user", {"op": "equip", "slot": 0})
+	check(rig.realtime.last(2, "denied")["reason"] == "op", "and nothing can be equipped")
+	# Affix mapping.
+	var block := {"life": 100, "crit": 0.0}
+	Equipment.add_affix(block, "critical", 50.0)
+	Equipment.add_affix(block, "exposure", 8.0)
+	Equipment.add_affix(block, "reduction", 14.0)
+	Equipment.add_affix(block, "haste", 7.0)
+	Equipment.add_affix(block, "physicalWard", 80.0)
+	check(is_equal_approx(block["crit_damage"], 2.0) and is_equal_approx(block["vulnerable_multiplier"], 1.28) and is_equal_approx(block["damage_reduction"], 0.14), "percent affixes add to the real defaults as fractions")
+	check(not block.has("attack_speed") and is_equal_approx(block["resist_rating"]["physical"], 80.0), "attack speed does nothing yet; physical resistance is a rating")
+	var lonely := start(true, false)
+	check(Equipment.new().module_start({"id": "items-equipment", "services": lonely.services, "config": {}}) == true, "equipment works without combat")

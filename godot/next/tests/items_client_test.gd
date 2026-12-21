@@ -120,9 +120,19 @@ func _init() -> void:
 	check(items.ground.is_empty() and app.world_root.get_node_or_null("LootDrop5") == null, "taken drops vanish")
 	world.handler.call({"op": "denied", "reason": "not_yours"})
 	check(manager.event_bus.seen.back()[1]["text"].contains("first pick"), "the owner's minute is explained")
+	# Equipment: what is worn is kept and published; equip and take off go to the server.
+	world.handler.call({"op": "worn", "slots": {"head": {"name": "Azure Visor", "color": "#66b6ff"}}, "bp": 3})
+	check(items.worn.has("head") and items.worn_bp == 3 and manager.event_bus.seen.back()[0] == "items.worn", "keeps and publishes what is worn")
+	manager.event_bus.publish("items.equip", {"slot": 4})
+	manager.event_bus.publish("items.unequip", {"worn": "head"})
+	check(world.sent.slice(-2) == [{"op": "equip", "slot": 4}, {"op": "unequip", "worn": "head"}], "forwards equip and take off")
+	manager.event_bus.publish("items.request", {})
+	check(manager.event_bus.seen.back()[0] == "items.worn" and manager.event_bus.seen.back()[1]["bp"] == 3, "a screen that asks gets what is worn right away")
+	world.handler.call({"op": "denied", "reason": "class"})
+	check(manager.event_bus.seen.back()[1]["text"] == "Your class cannot wear that", "a class lock is explained")
 	world.session = 2
 	items.app_tick(0.1, app)
-	check(world.sent.back() == {"op": "join"} and items.gold == 0, "a new connection clears the bag and joins again")
+	check(world.sent.back() == {"op": "join"} and items.gold == 0 and items.worn.is_empty(), "a new connection clears the bag and what is worn, and joins again")
 	world.online = false
 	var before := world.sent.size()
 	manager.event_bus.publish("items.use", {"slot": 0})

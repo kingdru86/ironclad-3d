@@ -14,9 +14,14 @@ const MAX_CAPACITY: int = 200
 ## A bag read from a saved document, with every number clamped and every slot checked. Unknown
 ## items are kept (a module that is switched off must not eat its players' things); broken ones go.
 static func clean_bag(raw: Variant, capacity: int) -> Dictionary:
-	var bag := {"gold": 0, "uid": 1, "slots": []}
+	var bag := {"gold": 0, "uid": 1, "slots": [], "parts": {}}
 	if not raw is Dictionary:
 		return bag
+	# Records parts keep on the bag (equipment's worn gear); each part checks its own on use.
+	if raw.get("parts") is Dictionary:
+		for id: Variant in raw["parts"]:
+			if id is String and id.length() <= 40 and raw["parts"][id] is Dictionary:
+				bag["parts"][id] = raw["parts"][id]
 	bag["gold"] = clampi(int(_number(raw.get("gold"), 0)), 0, MAX_GOLD)
 	bag["uid"] = maxi(int(_number(raw.get("uid"), 1)), 1)
 	var slots: Variant = raw.get("slots")

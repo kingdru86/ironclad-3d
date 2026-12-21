@@ -1,0 +1,232 @@
+extends RefCounted
+## Items: Equipment, a sub-module of `items` that also plugs into `combat`. Rolled gear from the bag
+## can be worn in its slot (Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Core, Amulet, Weapon),
+## one piece per slot, and what is worn adds to the player's combat stats.
+##
+##   client: {"op":"equip","slot":3}         wears the gear in bag slot 3 (what was worn there swaps
+##                                           into the bag, so a swap never needs a free slot)
+##           {"op":"unequip","worn":"head"}  takes it off into the bag
+##   server: {"op":"worn","slots":{"head": <gear view>, ...},"bp":total}  after joining and every change
+##   refusals: "slot", "not_gear", "class" (bound to another class), "empty", "full"
+##
+## Worn gear is kept on the saved bag (part record "items-equipment"), so a swap between bag and
+## body is one save and can never duplicate or lose an item.
+##
+## Stats: weapon base damage adds to damage, other base values to armour, and each affix to its
+## combat stat (percent affixes as fractions). Attack Speed, Cooldown Reduction and Movement Speed
+## have no combat stat yet, so they show on the item but do nothing for now.
+##
+## Switched off: nothing can be equipped and worn gear adds nothing; what was worn stays saved and
+## counts again when the part is back.
+
+const Gear := preload("res://modules/items/gear.gd")
+const PART := "items-equipment"
+## Affix -> [combat stat, divisor]. Percent affixes are divided by 100.
+const STAT := {
+	"life": ["life", 1.0], "reduction": ["damage_reduction", 100.0], "critical": ["crit_damage", 100.0],
+	"plating": ["armor", 1.0], "force": ["damage", 1.0], "precision": ["crit", 100.0],
+	"evasion": ["dodge", 100.0], "block": ["block_chance", 100.0], "capacity": ["energy", 1.0],
+	"efficiency": ["cost_reduction", 100.0], "generation": ["resource_generation", 100.0],
+	"recovery": ["life_on_hit", 1.0], "scavenging": ["life_on_kill", 1.0], "retaliation": ["thorns", 1.0],
+	"fortune": ["lucky_hit_bonus", 100.0], "exposure": ["vulnerable_multiplier", 100.0], "repairBoost": ["heal", 100.0],
+}
+## Affixes that add to a resistance rating instead.
+const RESIST := {"fire": "fire", "lightning": "lightning", "physicalWard": "physical"}
+## Starting values for stats a player may not have yet, so a bonus adds to the real default.
+const DEFAULTS := {"crit_damage": 1.5, "vulnerable_multiplier": 1.2, "heal": 1.0, "energy": 100.0}
+
+var _items: Object
+var _combat: Object
+var _id: String = ""
+## Character key -> {slot: gear}, for players whose bags are open (combat looks fighters up by key).
+var _worn_by_key: Dictionary = {}
+
+
+func module_start(context: Dictionary) -> Variant:
+	var services: Object = context["services"]
+	_items = services.get_service("items.core")
+	if _items == null:
+		return "the items module is not running"
+	_combat = services.get_service("combat.core")
+	_id = str(context["id"])
+	_items.call("add_part", _id, self)
+	if _combat != null:
+		_combat.call("add_part", _id, self)
+	for peer_id: int in _items.call("peers"):
+		items_joined(peer_id)
+	return true
+
+
+func module_stop(_context: Dictionary) -> void:
+	var peers: Array = _items.call("peers") if _items != null else []
+	_worn_by_key.clear()
+	if _items != null:
+		_items.call("remove_part", _id)
+	if _combat != null:
+		_combat.call("remove_part", _id)
+		for peer_id: int in peers:
+			_restat(peer_id)
+	_items = null
+	_combat = null
+
+
+## What a player wears: slot -> gear (cleaned; broken pieces are left out).
+func worn_of(peer_id: int) -> Dictionary:
+	var record: Dictionary = _items.call("part_data", peer_id, PART)
+	if record.is_empty() or not record.get("worn") is Dictionary:
+		return {}
+	var worn := {}
+	for slot: Variant in record["worn"]:
+		var gear := Gear.clean(record["worn"][slot])
+		if not gear.is_empty() and gear["slot"] == slot:
+			worn[slot] = gear
+	return worn
+
+
+## Wears the gear in bag slot `index`. Returns "" when it worked, otherwise the reason.
+func equip(peer_id: int, index: Variant) -> String:
+	var bag: Dictionary = _items.call("bag_of", peer_id)
+	if bag.is_empty() or not (index is int or index is float) or int(index) < 0 or int(index) >= bag["slots"].size():
+		return "slot"
+	var item: Dictionary = bag["slots"][int(index)]
+	var gear := Gear.clean(item.get("gear"))
+	if item.get("id") != Gear.ID or gear.is_empty():
+		return "not_gear"
+	var needed := str(gear.get("class", ""))
+	if not needed.is_empty() and needed.to_lower() != _class_of(peer_id).to_lower():
+		return "class"
+	var worn := worn_of(peer_id)
+	var slot: String = gear["slot"]
+	if worn.has(slot):
+		# The piece taken off goes into the bag slot the new one leaves, so the order stays put.
+		bag["slots"][int(index)] = {"uid": bag["uid"], "id": Gear.ID, "qty": 1, "gear": worn[slot]}
+		bag["uid"] = int(bag["uid"]) + 1
+	else:
+		bag["slots"].remove_at(int(index))
+	worn[slot] = gear
+	_store(peer_id, worn)
+	return ""
+
+
+## Takes off what is worn in `slot`. Returns "" when it worked, otherwise the reason.
+func unequip(peer_id: int, slot: Variant) -> String:
+	var worn := worn_of(peer_id)
+	if not slot is String or not worn.has(slot):
+		return "empty"
+	if int(_items.call("free_slots", peer_id)) <= 0:
+		return "full"
+	var bag: Dictionary = _items.call("bag_of", peer_id)
+	bag["slots"].append({"uid": bag["uid"], "id": Gear.ID, "qty": 1, "gear": worn[slot]})
+	bag["uid"] = int(bag["uid"]) + 1
+	worn.erase(slot)
+	_store(peer_id, worn)
+	return ""
+
+
+func _store(peer_id: int, worn: Dictionary) -> void:
+	var record: Dictionary = _items.call("part_data", peer_id, PART)
+	record["worn"] = worn
+	_worn_by_key[str(_items.call("key_of", peer_id))] = worn
+	_items.call("commit", peer_id)
+	_send(peer_id)
+	_restat(peer_id)
+
+
+# --- hooks for items ------------------------------------------------------------
+
+func items_op(peer_id: int, message: Dictionary) -> bool:
+	var reason := ""
+	match str(message.get("op", "")):
+		"equip":
+			reason = equip(peer_id, message.get("slot"))
+		"unequip":
+			reason = unequip(peer_id, message.get("worn"))
+		_:
+			return false
+	if not reason.is_empty():
+		_items.call("deny", peer_id, reason)
+	return true
+
+
+func items_joined(peer_id: int) -> void:
+	_worn_by_key[str(_items.call("key_of", peer_id))] = worn_of(peer_id)
+	_send(peer_id)
+	_restat(peer_id)
+
+
+func items_leaving(peer_id: int) -> void:
+	_worn_by_key.erase(str(_items.call("key_of", peer_id)))
+
+
+## The client's view of what is worn, and the total Battle Power.
+func view_of(peer_id: int) -> Dictionary:
+	var slots := {}
+	var bp := 0
+	var worn := worn_of(peer_id)
+	for slot: String in worn:
+		slots[slot] = Gear.describe(worn[slot])
+		bp += Gear.battle_power(worn[slot])
+	return {"op": "worn", "slots": slots, "bp": bp}
+
+
+func _send(peer_id: int) -> void:
+	_items.call("send_to", peer_id, view_of(peer_id))
+
+
+# --- hooks for combat -----------------------------------------------------------
+
+## Adds every worn piece's base value and affixes to the player's combat stats.
+func combat_stats(stats: Dictionary, fighter: Dictionary) -> void:
+	var worn: Dictionary = _worn_by_key.get(str(fighter.get("key", "")), {})
+	for gear: Dictionary in worn.values():
+		if gear["base_type"] == "damage":
+			_add_damage(stats, float(gear["base"]))
+		else:
+			stats["armor"] = float(stats.get("armor", 0.0)) + float(gear["base"])
+		for affix: Dictionary in gear["affixes"]:
+			add_affix(stats, str(affix["type"]), float(affix["value"]))
+
+
+## Adds one affix to a stat block.
+static func add_affix(stats: Dictionary, type: String, value: float) -> void:
+	if RESIST.has(type):
+		var ratings: Dictionary = stats.get("resist_rating", {})
+		ratings[RESIST[type]] = float(ratings.get(RESIST[type], 0.0)) + value
+		stats["resist_rating"] = ratings
+		return
+	if not STAT.has(type):
+		return
+	var key: String = STAT[type][0]
+	var amount: float = value / float(STAT[type][1])
+	if key == "damage":
+		_add_damage(stats, amount)
+	elif key == "life":
+		stats["life"] = int(round(float(stats.get("life", 0)) + amount))
+	else:
+		stats[key] = float(stats.get(key, DEFAULTS.get(key, 0.0))) + amount
+
+
+static func _add_damage(stats: Dictionary, amount: float) -> void:
+	var damage: Variant = stats.get("damage", [0, 0])
+	if damage is Array and damage.size() == 2:
+		stats["damage"] = [float(damage[0]) + amount, float(damage[1]) + amount]
+
+
+## Rebuilds a fighter's stats after the worn gear changed, keeping life within the new maximum.
+func _restat(peer_id: int) -> void:
+	if _combat == null:
+		return
+	var fighters: Variant = _combat.get("fighters")
+	if not fighters is Dictionary or not fighters.has(peer_id):
+		return
+	var fighter: Dictionary = fighters[peer_id]
+	fighter["stats"] = _combat.call("build_stats", fighter)
+	fighter["hp"] = minf(float(fighter.get("hp", 0.0)), float(fighter["stats"]["life"]))
+	_combat.call("send", peer_id, _combat.call("sheet_for", fighter))
+
+
+func _class_of(peer_id: int) -> String:
+	var fighters: Variant = _combat.get("fighters") if _combat != null else null
+	if fighters is Dictionary and fighters.has(peer_id):
+		return str(fighters[peer_id].get("class", ""))
+	return ""
