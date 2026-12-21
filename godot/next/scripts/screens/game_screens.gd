@@ -157,15 +157,6 @@ func show_game():
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hud)
-	var plate = PanelContainer.new()
-	plate.position = Vector2(20, 20)
-	plate.custom_minimum_size = Vector2(250, 86)
-	plate.add_theme_stylebox_override("panel", panel_style(Color("#0d2437e8"), appearance.color_for("#d9a957")))
-	hud.add_child(plate)
-	var label = Label.new()
-	label.text = "Survivor-01\nLEVEL 1  " + selected_class + "\nHP 100 / 100"
-	label.add_theme_font_size_override("font_size", 17)
-	plate.add_child(label)
 	var hp_orb = preload("res://scripts/orb.gd").new()
 	hp_orb.title = "HP"
 	hp_orb.tint = Color("#d84b55")
@@ -180,7 +171,7 @@ func show_game():
 	hud.add_child(mp_orb)
 	var help = Label.new()
 	help.text = "WASD Move  •  Shift Sprint  •  Space Jump\nRight-drag Orbit  •  Wheel Zoom"
-	help.position = Vector2(20, 152)
+	help.position = Vector2(20, 48)
 	help.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
 	help.add_theme_color_override("font_outline_color", Color("#0d2437"))
 	help.add_theme_constant_override("outline_size", 5)
@@ -188,7 +179,9 @@ func show_game():
 	build_touch_controls(hud)
 	status = Label.new()
 	status.text = "Foundry City  •  Safe settlement  •  World: Eternal"
-	status.position = Vector2(20, 115)
+	status.position = Vector2(20, 20)
+	status.add_theme_color_override("font_outline_color", Color("#0d2437"))
+	status.add_theme_constant_override("outline_size", 5)
 	status.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
 	hud.add_child(status)
 	var environment = app.world_builder.environment_provider
@@ -197,11 +190,18 @@ func show_game():
 	else:
 		add_hud_panel(hud, Vector2(1010, 20), Vector2(250, 150), "SHARKTOOTH ISLAND", "MINIMAP\nFoundry City\nSafe settlement\nN  •  3,500m world")
 	add_hud_panel(hud, Vector2(1010, 185), Vector2(230, 112), "PARTY", "Solo expedition\nInvite players from Social")
-	## The party list stays on the right edge, under the map, whatever the screen width.
+	## The party list is locked to the right edge of the screen, under MENU, whatever the width.
 	var party: Control = hud.get_child(hud.get_child_count() - 1)
-	var dock_party := func(): party.position = Vector2(hud.size.x - 230 - 20, HudLayout.party_top())
-	dock_party.call()
-	hud.resized.connect(dock_party)
+	party.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	party.offset_left = -HudLayout.PARTY_WIDTH
+	party.offset_right = 0.0
+	party.offset_top = HudLayout.party_top()
+	party.offset_bottom = HudLayout.party_top() + 112.0
+	var docked: StyleBoxFlat = party.get_theme_stylebox("panel").duplicate()
+	docked.border_width_right = 0
+	docked.corner_radius_top_right = 0
+	docked.corner_radius_bottom_right = 0
+	party.add_theme_stylebox_override("panel", docked)
 	app.event_bus.publish("chat.line", {"channel": "World", "text": "Welcome to Foundry City"})
 	app.event_bus.publish("chat.line", {"channel": "System", "text": "Wilderness routes are open"})
 	var view: Vector2 = hud.get_viewport_rect().size

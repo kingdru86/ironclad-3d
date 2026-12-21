@@ -19,7 +19,6 @@ func _ready():
 	position = Vector2(get_parent_control().size.x - 180, 6)
 	for i in 96:
 		disc.append(CENTER + Vector2.RIGHT.rotated(i * TAU / 96) * RADIUS)
-	status.position = Vector2(32, 112)
 	status.add_theme_constant_override("outline_size", 5)
 	status.add_theme_color_override("font_outline_color", INK)
 	_process(0)

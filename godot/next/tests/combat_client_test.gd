@@ -133,9 +133,10 @@ func verify() -> void:
 	# The HUD shows own life.
 	world.deliver({"op": "hit", "src": "m3", "dst": "p7", "amount": 40, "crit": false, "dodged": false, "hp": 210, "max": 260})
 	combat.app_tick(0.016, app)
-	check(app.ui.find_children("*", "Label", true, false).any(func(label): return label.text.ends_with("HP 210 / 260")), "the character plate shows current life")
+	var hp_orb = app.ui.find_children("*", "Control", true, false).filter(func(n): return n.get("title") == "HP")[0]
+	check(is_equal_approx(hp_orb.value, 210.0 / 260.0), "the HP orb shows current life")
 
-	# Experience and levels: the bar, the plate and the level-up announcement.
+	# Experience and levels: the bar, its level label and the level-up announcement.
 	world.deliver({"op": "xp", "gain": 50, "level": 2, "xp": 80, "next": 283})
 	combat.app_tick(0.016, app)
 	check(is_equal_approx(combat._xp_fill.size.x, combat._xp_track.size.x * 80.0 / 283.0) and combat._xp_track.size.y == 6 and combat._xp_label.text.contains("80 / 283"), "the XP bar follows earned XP and stays thin")
@@ -144,7 +145,7 @@ func verify() -> void:
 	world.deliver({"op": "xp", "gain": 210, "level": 3, "xp": 7, "next": 520})
 	combat.app_tick(0.016, app)
 	check(combat.level == 3 and combat.max_hp == 262 and combat._notice.text.contains("level 3"), "a level-up updates life and says so")
-	check(app.ui.find_children("*", "Label", true, false).any(func(label): return label.text.contains("\nLEVEL 3  ") and label.text.ends_with("HP 262 / 262")), "the character plate shows the new level")
+	check(combat._xp_label.text.begins_with("Lv 3") and is_equal_approx(hp_orb.value, 1.0), "the XP label shows the new level and the HP orb is full")
 	check(combat.target_id == 4 and combat._target_name.text.begins_with("Lv 1 Rust Hound"), "the target frame shows the monster level")
 
 	# Floating text stays in the open middle of the screen and goes away.

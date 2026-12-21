@@ -23,6 +23,8 @@ const MENU_PANEL_WIDTH := 200.0
 const FLYOUT_WIDTH := 180.0
 ## Top of the MENU button: under the minimap and its coordinates line.
 const MENU_TOP := 186.0
+## The party list's width; it is flush with the right edge of the screen.
+const PARTY_WIDTH := 230.0
 
 
 ## Shrinks everything a little when the screen is narrower than the orbs and the bar need.
