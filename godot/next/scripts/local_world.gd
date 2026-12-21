@@ -50,13 +50,19 @@ func stop() -> void:
 	running = false
 
 
-## Where the client should connect when the player picks Multiplayer again: the address from
-## the project settings, unless a normal server address was saved. A saved local address is
-## dropped so Multiplayer never points at a world that is not running.
-static func multiplayer_url(current: String) -> String:
-	if current == URL or current.is_empty():
-		return str(ProjectSettings.get_setting("ironclad/api_url", "http://127.0.0.1:8080"))
-	return current
+## Where Multiplayer connects: always the game's own server (players never type an address).
+## Release builds write it to SERVER_FILE from the repository variable IRONCLAD_API_URL; without
+## that file it is the project setting `ironclad/api_url` (a local server, for development).
+const SERVER_FILE := "res://config/server.json"
+
+
+static func multiplayer_url(_current := "") -> String:
+	var address := str(ProjectSettings.get_setting("ironclad/api_url", "http://127.0.0.1:8080"))
+	if FileAccess.file_exists(SERVER_FILE):
+		var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SERVER_FILE))
+		if saved is Dictionary and str(saved.get("api_url", "")).begins_with("http"):
+			address = str(saved["api_url"])
+	return address.strip_edges().rstrip("/")
 
 
 const ACCOUNT_FILE := "user://local_world_account.cfg"

@@ -19,10 +19,9 @@ func show_login():
 	content.add_theme_constant_override("separation", 12)
 	panel.add_child(content)
 	add_title("IRONCLAD ACCOUNT", 25, appearance.color_for("#ffe2a0"))
-	add_title("Independent login • session protected", 13, appearance.color_for("#75e5d5"))
+	add_title("Sign in to play online", 13, appearance.color_for("#75e5d5"))
 	var notice_text := login_notice
 	login_notice = ""
-	var server_url = add_field("Server URL (PC LAN address)", false, remote_auth.api_url, 38)
 	var user = add_field("Username", false, auth.get_remembered_username(), 42)
 	var passcode = add_field("Password", true, "", 42)
 	var login_options = HBoxContainer.new()
@@ -45,7 +44,7 @@ func show_login():
 	var sign_in = Button.new()
 	sign_in.text = "SIGN IN"
 	sign_in.custom_minimum_size.y = 44
-	sign_in.pressed.connect(attempt_login.bind(server_url, user, passcode, remember_username, remember_device, message))
+	sign_in.pressed.connect(attempt_login.bind(user, passcode, remember_username, remember_device, message))
 	content.add_child(sign_in)
 	var quick_unlock = Button.new()
 	quick_unlock.text = "USE BIOMETRIC / DEVICE UNLOCK"
@@ -68,7 +67,7 @@ func show_login():
 	register_button.text = "REGISTER"
 	register_button.set_meta("style", "link")
 	register_button.pressed.connect(func():
-		show_register(server_url.text.strip_edges().rstrip("/"), remember_device.button_pressed)
+		show_register(remember_device.button_pressed)
 	)
 	links.add_child(register_button)
 	var forgot_button = Button.new()
@@ -79,7 +78,9 @@ func show_login():
 	add_button("BACK", app.show_title)
 
 
-func show_register(address: String = "", remember: bool = true):
+## Creating an account: username and password only. The account is made on the game's own server
+## (the address Multiplayer set; see LocalWorld.multiplayer_url).
+func show_register(remember: bool = true):
 	clear_ui()
 	var root = CenterContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -92,7 +93,6 @@ func show_register(address: String = "", remember: bool = true):
 	content.add_theme_constant_override("separation", 12)
 	panel.add_child(content)
 	add_title("CREATE IRONCLAD ACCOUNT", 23, appearance.color_for("#ffe2a0"))
-	var server = add_field("Server URL", false, address if address != "" else remote_auth.api_url, 38)
 	var user = add_field("Username", false, "", 42)
 	var passcode = add_field("Password (8+ characters)", true, "", 42)
 	var confirm = add_field("Confirm password", true, "", 42)
@@ -110,14 +110,6 @@ func show_register(address: String = "", remember: bool = true):
 	create.custom_minimum_size.y = 52
 	create.focus_mode = Control.FOCUS_ALL
 	create.pressed.connect(func():
-		var target: String = server.text.strip_edges().rstrip("/")
-		if not (target.begins_with("https://") or target.begins_with("http://")):
-			message.text = "Enter the server address including https:// or http://."
-			return
-		if target != remote_auth.api_url and (not remote_auth.session_token.is_empty() or not remote_auth.queued_requests.is_empty()):
-			message.text = "Finish connecting or sign out before switching servers."
-			return
-		remote_auth.api_url = target
 		remote_auth.remember_device = remember
 		attempt_register(user, passcode, confirm, message)
 	)
@@ -141,8 +133,7 @@ func attempt_register(user:LineEdit, passcode:LineEdit, confirm:LineEdit, messag
 	remote_auth.request_register(user.text, passcode.text)
 
 
-func attempt_login(server_url:LineEdit, user:LineEdit, passcode:LineEdit, remember_username:CheckBox, remember_device:CheckBox, message:Label):
-	remote_auth.api_url = server_url.text.strip_edges().rstrip("/")
+func attempt_login(user:LineEdit, passcode:LineEdit, remember_username:CheckBox, remember_device:CheckBox, message:Label):
 	remote_auth.remember_device = remember_device.button_pressed
 	auth.remember(user.text if remember_username.button_pressed else "", remember_device.button_pressed)
 	pending_auth_mode = "login"
@@ -157,7 +148,6 @@ func show_reset_password():
 	begin_card(Vector2(480, 500))
 	add_title("RECOVER ACCOUNT", 25, appearance.color_for("#ffe2a0"))
 	add_title("Use one of the recovery codes you saved when you registered. Each code works once.", 14, appearance.color_for("#c6d5dc"))
-	var server_url = add_field("Server URL", false, remote_auth.api_url, 38)
 	var user = add_field("Username", false, auth.get_remembered_username())
 	var code = add_field("Recovery code (XXXX-XXXX-XXXX-XXXX)")
 	var fresh = add_field("New password (8+ characters)", true)
@@ -166,19 +156,18 @@ func show_reset_password():
 	var reset = Button.new()
 	reset.text = "RESET PASSWORD"
 	reset.custom_minimum_size.y = 44
-	reset.pressed.connect(attempt_recovery.bind(server_url, user, code, fresh, confirm, message))
+	reset.pressed.connect(attempt_recovery.bind(user, code, fresh, confirm, message))
 	content.add_child(reset)
 	add_button("BACK TO SIGN IN", show_login)
 
 
-func attempt_recovery(server_url:LineEdit, user:LineEdit, code:LineEdit, fresh:LineEdit, confirm:LineEdit, message:Label):
+func attempt_recovery(user:LineEdit, code:LineEdit, fresh:LineEdit, confirm:LineEdit, message:Label):
 	if fresh.text.length()<8:
 		message.text = "New password must be at least 8 characters."
 		return
 	if fresh.text != confirm.text:
 		message.text = "Passwords do not match."
 		return
-	remote_auth.api_url = server_url.text.strip_edges().rstrip("/")
 	pending_auth_message = message
 	message.text = "Checking recovery code…"
 	remote_auth.request_recover(user.text, code.text, fresh.text)

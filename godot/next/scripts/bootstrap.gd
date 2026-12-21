@@ -660,16 +660,16 @@ func attempt_register(user:LineEdit, passcode:LineEdit, confirm:LineEdit, messag
 	return auth_screens.attempt_register(user, passcode, confirm, message)
 
 
-func attempt_login(server_url:LineEdit, user:LineEdit, passcode:LineEdit, remember_username:CheckBox, remember_device:CheckBox, message:Label):
-	auth_screens.attempt_login(server_url, user, passcode, remember_username, remember_device, message)
+func attempt_login(user:LineEdit, passcode:LineEdit, remember_username:CheckBox, remember_device:CheckBox, message:Label):
+	auth_screens.attempt_login(user, passcode, remember_username, remember_device, message)
 
 
 func show_reset_password():
 	auth_screens.show_reset_password()
 
 
-func attempt_recovery(server_url:LineEdit, user:LineEdit, code:LineEdit, fresh:LineEdit, confirm:LineEdit, message:Label):
-	return auth_screens.attempt_recovery(server_url, user, code, fresh, confirm, message)
+func attempt_recovery(user:LineEdit, code:LineEdit, fresh:LineEdit, confirm:LineEdit, message:Label):
+	return auth_screens.attempt_recovery(user, code, fresh, confirm, message)
 
 
 func show_recovery_codes(codes: Array):

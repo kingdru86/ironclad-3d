@@ -41,6 +41,18 @@ jobs:
           echo "VERSION=0.4.${{ github.run_number }}" >> "$GITHUB_ENV"
           echo "BASE_URL=https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}" >> "$GITHUB_ENV"
 
+      - name: Game server address
+        env:
+          API_URL: ${{ vars.IRONCLAD_API_URL }}
+        run: |
+          # Multiplayer connects here; players never type an address.
+          if [ -n "$API_URL" ]; then
+            mkdir -p godot/next/config
+            python3 -c 'import json, os; json.dump({"api_url": os.environ["API_URL"].strip().rstrip("/")}, open("godot/next/config/server.json", "w"))'
+          else
+            echo "::warning::The repository variable IRONCLAD_API_URL is not set; Multiplayer will look for a server on the phone itself (127.0.0.1:8080)."
+          fi
+
       - name: Build content pack and manifest
         run: |
           sh tools/import_project.sh
