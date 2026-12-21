@@ -27,6 +27,7 @@ const AuthScreensType = preload("res://scripts/screens/auth_screens.gd")
 const SocialScreensType = preload("res://scripts/screens/social_screens.gd")
 const GameScreensType = preload("res://scripts/screens/game_screens.gd")
 const CharacterScreensType = preload("res://scripts/screens/character_screens.gd")
+const GameStyleType = preload("res://scripts/screens/game_style.gd")
 
 var appearance = preload("res://scripts/appearance_service.gd").new()
 var screen := Screen.TITLE
@@ -77,12 +78,15 @@ var auth_screens = AuthScreensType.new(self)
 var social_screens = SocialScreensType.new(self)
 var game_screens = GameScreensType.new(self)
 var character_screens = CharacterScreensType.new(self)
+## The in-game UI look; a UI theme module can dress it through the "game.style" UI slot.
+var game_style = GameStyleType.new()
 const PRIVACY_CHOICES := [["public", "Public"], ["friends", "Friends only"], ["private", "Only me"]]
 
 
 func _ready():
 	event_bus = EventBusType.new()
 	module_manager = ModuleManagerType.new(event_bus)
+	game_style = GameStyleType.new(module_manager)
 	update_service = UpdateServiceType.new()
 	add_child(update_service)
 	local_world = LocalWorldType.new()

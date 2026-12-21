@@ -442,6 +442,7 @@ func _build_ui() -> void:
 	attack.custom_minimum_size = attack_box.size if touch else Vector2(84, 56)
 	attack.add_theme_font_size_override("font_size", 18 if touch else 14)
 	attack.focus_mode = Control.FOCUS_NONE
+	_dress(attack)
 	attack.pressed.connect(_start_attack)
 	_ui.add_child(attack)
 	_notice = Label.new()
@@ -450,7 +451,7 @@ func _build_ui() -> void:
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.add_theme_font_size_override("font_size", 20)
 	_notice.add_theme_color_override("font_color", Color("#ffb0a0"))
-	_notice.add_theme_color_override("font_outline_color", Color("#0d2437"))
+	_notice.add_theme_color_override("font_outline_color", Color("#08090b"))
 	_notice.add_theme_constant_override("outline_size", 6)
 	_ui.add_child(_notice)
 	_death_panel = PanelContainer.new()
@@ -466,16 +467,19 @@ func _build_ui() -> void:
 	title.text = "YOU WERE DEFEATED"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", Color("#ff8a80"))
+	title.add_theme_color_override("font_color", Color("#e0574c"))
+	title.add_theme_color_override("font_outline_color", Color("#08090b"))
+	title.add_theme_constant_override("outline_size", 5)
 	box.add_child(title)
 	_respawn_button = Button.new()
 	_respawn_button.custom_minimum_size = Vector2(240, 48)
 	_respawn_button.focus_mode = Control.FOCUS_NONE
+	_dress(_respawn_button)
 	_respawn_button.pressed.connect(_respawn)
 	box.add_child(_respawn_button)
 	# Experience: a thin bar along the top of the action bar.
 	_xp_track = ColorRect.new()
-	_xp_track.color = Color("#0d2437d0")
+	_xp_track.color = Color("#0b0c0ed0")
 	var bar := HudLayout.bar_rect(view)
 	_xp_track.position = Vector2(bar.position.x, bar.position.y - 9.0)
 	_xp_track.size = Vector2(bar.size.x, 6)
@@ -492,7 +496,7 @@ func _build_ui() -> void:
 	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_xp_label.add_theme_font_size_override("font_size", 14)
 	_xp_label.add_theme_color_override("font_color", Color("#d9c2ff"))
-	_xp_label.add_theme_color_override("font_outline_color", Color("#0d2437"))
+	_xp_label.add_theme_color_override("font_outline_color", Color("#08090b"))
 	_xp_label.add_theme_constant_override("outline_size", 5)
 	_ui.add_child(_xp_label)
 
@@ -534,7 +538,19 @@ func _say(text: String) -> void:
 		_notice_left = NOTICE_SECONDS
 
 
-func _panel_style() -> StyleBoxFlat:
+## Dresses a button in the app's in-game look (core `game_style`), when the app has one.
+func _dress(button: Button) -> void:
+	var look = _app.get("game_style") if _app != null else null
+	if look != null:
+		look.button(button)
+
+
+func _panel_style() -> StyleBox:
+	var look = _app.get("game_style") if _app != null else null
+	if look != null:
+		var themed: StyleBox = look.box("panel").duplicate()
+		themed.set_content_margin_all(8)
+		return themed
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#0d2437e8")
 	style.border_color = Color("#d9a957")

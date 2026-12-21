@@ -2,6 +2,8 @@ extends RefCounted
 ## HUD Frames (client), a UI theme. Dresses the core HUD in the gothic iron art: a chained iron
 ## frame over the hotbar whose ten openings sit on the slots, a chained ring with a skull on the
 ## life and mana orbs and a skull plate on the MENU button. It only paints over the HUD the core already built; it moves nothing.
+## Through the "game.style" UI slot it also gives every in-game button the iron plate, and any
+## panel or item cell its frame when `art/panel_frame.png` or `art/slot_frame.png` is supplied.
 ## Switched off (or missing art), the plain HUD comes back exactly as it was.
 
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
@@ -16,6 +18,12 @@ const BAR_ART_FIRST := Vector2(169.0, 127.5)
 const BAR_ART_SIZE := Vector2(2048.0, 256.0)
 ## Where the MENU plate stretches, in its own pixels.
 const BUTTON_MARGIN := Vector4(22, 18, 22, 19)
+## Where optional panel and cell frames stretch (9-slice margins, in their own pixels).
+const PANEL_MARGIN := Vector4(48, 48, 48, 48)
+const SLOT_MARGIN := Vector4(12, 12, 12, 12)
+## How each button state tints the plate.
+const PLATE_TINT := {"button": Color(1, 1, 1), "button_hover": Color(1.25, 1.15, 1.0),
+	"button_pressed": Color(0.75, 0.7, 0.65), "button_disabled": Color(0.5, 0.5, 0.5)}
 const TAG := "hud_frames"
 
 var _bar: Control
@@ -27,8 +35,28 @@ var _textures: Dictionary = {}
 var _hooks: Array = []
 
 
-func module_enable(_manager) -> bool:
+func module_enable(manager) -> bool:
+	if manager != null and manager.has_method("register_ui"):
+		manager.register_ui("hud-frames", "game.style", game_style)
 	return true
+
+
+## The "game.style" slot: art for an in-game UI role, or null to keep the plain look.
+func game_style(context: Dictionary) -> Variant:
+	var role := str(context.get("role", ""))
+	if PLATE_TINT.has(role) and art("button_plate") != null:
+		var plate := _plate_style(art("button_plate"), BUTTON_MARGIN)
+		plate.modulate_color = PLATE_TINT[role]
+		plate.content_margin_left = 18
+		plate.content_margin_right = 18
+		return plate
+	if role == "panel" and art("panel_frame") != null:
+		var frame := _plate_style(art("panel_frame"), PANEL_MARGIN)
+		frame.set_content_margin_all(20)
+		return frame
+	if role == "slot" and art("slot_frame") != null:
+		return _plate_style(art("slot_frame"), SLOT_MARGIN)
+	return null
 
 
 func module_disable(_manager) -> bool:
