@@ -9,6 +9,10 @@ extends RefCounted
 ## beam of light in its rarity colour with its name above it; within reach a PICK UP button (or E)
 ## asks the server for the nearest one you may take.
 ##
+## Remains: when someone dies, their items lie in their remains (a dark marker with their name).
+## Within reach a LOOT button opens the remains: TAKE one item or TAKE ALL. When you die you are
+## told how many items dropped and for how long.
+##
 ## Item views carry "icon" (a texture path) when there is art for them.
 ##
 ## Events it publishes:  items.bag {gold, capacity, slots}   items.notice {text}
@@ -62,6 +66,14 @@ var _session := -1
 var ground: Dictionary = {}
 var pickup_button: Button
 var _nearest := -1
+## Remains id -> {"data", "node"} on the ground, the LOOT button, the open remains and its panel.
+var graves: Dictionary = {}
+var loot_button: Button
+var loot_panel: PanelContainer
+var open_remains := -1
+var _nearest_grave := -1
+var _toast: Label
+var _toast_left := 0.0
 
 
 func module_enable(manager) -> bool:
@@ -73,6 +85,13 @@ func module_enable(manager) -> bool:
 
 func module_disable(_manager) -> bool:
 	_show_ground([])
+	_show_graves([])
+	_close_loot()
+	for node in [loot_button, _toast]:
+		if is_instance_valid(node):
+			node.queue_free()
+	loot_button = null
+	_toast = null
 	if is_instance_valid(pickup_button):
 		pickup_button.queue_free()
 	pickup_button = null
@@ -86,7 +105,7 @@ func module_disable(_manager) -> bool:
 	return true
 
 
-func app_tick(_delta: float, app) -> void:
+func app_tick(delta: float, app) -> void:
 	_app = app
 	var world = _world_provider()
 	if world != _world:
@@ -104,6 +123,7 @@ func app_tick(_delta: float, app) -> void:
 		_session = _world.session
 		_world.send(CHANNEL, {"op": "join"})
 	_update_pickup()
+	_update_loot(delta)
 
 
 func _world_provider():
@@ -117,6 +137,8 @@ func _world_provider():
 func _reset() -> void:
 	_session = -1
 	_show_ground([])
+	_show_graves([])
+	_close_loot()
 	if not worn.is_empty():
 		_publish("actor.hold", {"key": "local", "model": ""})
 	worn = {}
@@ -153,8 +175,15 @@ func _message(message: Dictionary) -> void:
 			worn_bp = int(message.get("bp", 0))
 			_publish("items.worn", {"slots": worn.duplicate(true), "bp": worn_bp})
 			_publish("actor.hold", {"key": "local", "model": held_model(worn)})
+		"remains_near":
+			_show_graves(message.get("list", []) if message.get("list") is Array else [])
+		"remains":
+			_show_loot(message)
+		"lost_items":
+			toast("You died. %d items lie where you fell for %d minutes." % [int(message.get("count", 0)), int(message.get("minutes", 0))])
 		"picked":
 			_publish("items.notice", {"text": "Picked up %s" % str(message.get("name", "an item"))})
+			toast("Picked up %s" % str(message.get("name", "an item")))
 		"used":
 			_publish("items.notice", {"text": "Used %s" % str(message.get("name", message.get("id", "item")))})
 		"denied":
@@ -351,3 +380,256 @@ static func _add_icon(entry: Dictionary) -> void:
 	var path := icon_for(entry)
 	if not path.is_empty():
 		entry["icon"] = path
+
+
+# --- remains --------------------------------------------------------------------
+
+func _show_graves(list: Array) -> void:
+	var seen := {}
+	for entry: Variant in list:
+		if not entry is Dictionary or not entry.get("p") is Array or entry["p"].size() != 3:
+			continue
+		var id := int(entry.get("id", -1))
+		seen[id] = true
+		if not graves.has(id):
+			graves[id] = {"data": entry, "node": _make_grave(entry)}
+		else:
+			graves[id]["data"] = entry
+			var label: Variant = graves[id]["node"].get_node_or_null("Name") if is_instance_valid(graves[id]["node"]) else null
+			if label != null:
+				label.text = _grave_title(entry)
+	for id: int in graves.keys():
+		if not seen.has(id):
+			if is_instance_valid(graves[id]["node"]):
+				graves[id]["node"].queue_free()
+			graves.erase(id)
+			if id == open_remains:
+				_close_loot()
+
+
+static func _grave_title(entry: Dictionary) -> String:
+	return "%s's remains (%d)" % [str(entry.get("owner", "Someone")), int(entry.get("count", 0))]
+
+
+func _make_grave(entry: Dictionary) -> Node3D:
+	if _app == null or _app.get("world_root") == null:
+		return null
+	var root := Node3D.new()
+	root.name = "Remains%d" % int(entry.get("id", 0))
+	var p: Array = entry["p"]
+	root.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+	var sack := MeshInstance3D.new()
+	var shape := SphereMesh.new()
+	shape.radius = 0.38
+	shape.height = 0.45
+	sack.mesh = shape
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color("#3b2f26")
+	cloth.roughness = 0.95
+	sack.material_override = cloth
+	sack.position.y = 0.2
+	root.add_child(sack)
+	var glow := MeshInstance3D.new()
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.04
+	tube.bottom_radius = 0.12
+	tube.height = 1.6
+	glow.mesh = tube
+	var faint := StandardMaterial3D.new()
+	faint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	faint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	faint.albedo_color = Color(0.85, 0.25, 0.2, 0.35)
+	glow.material_override = faint
+	glow.position.y = 0.8
+	root.add_child(glow)
+	var name := Label3D.new()
+	name.name = "Name"
+	name.text = _grave_title(entry)
+	name.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name.modulate = Color("#e8b4a8") if entry.get("yours") == true else Color("#c9c0b8")
+	name.outline_size = 8
+	name.font_size = 36
+	name.pixel_size = 0.006
+	name.no_depth_test = true
+	name.position.y = 1.9
+	root.add_child(name)
+	_app.world_root.add_child(root)
+	return root
+
+
+## LOOT shows when remains are within reach (unless PICK UP is showing); walking away closes the panel.
+func _update_loot(delta: float) -> void:
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		if is_instance_valid(_toast):
+			_toast.modulate.a = clampf(_toast_left, 0.0, 1.0)
+	_nearest_grave = -1
+	var best := REACH
+	var player = _app.get("player") if _app != null else null
+	if player != null and is_instance_valid(player):
+		for id: int in graves:
+			var p: Array = graves[id]["data"]["p"]
+			var gap := Vector2(player.global_position.x - float(p[0]), player.global_position.z - float(p[2])).length()
+			if gap <= best:
+				best = gap
+				_nearest_grave = id
+	if open_remains != -1 and (not graves.has(open_remains) or _nearest_grave != open_remains):
+		_close_loot()
+	var show: bool = _nearest_grave != -1 and open_remains == -1 and not (is_instance_valid(pickup_button) and pickup_button.visible)
+	if not show:
+		if is_instance_valid(loot_button):
+			loot_button.visible = false
+		return
+	if not is_instance_valid(loot_button):
+		loot_button = _action_button("Loot", func(): open_nearest_remains())
+		var key := InputEventKey.new()
+		key.keycode = KEY_E
+		var shortcut := Shortcut.new()
+		shortcut.events = [key]
+		loot_button.shortcut = shortcut
+	if loot_button == null:
+		return
+	loot_button.text = "LOOT  " + _grave_title(graves[_nearest_grave]["data"])
+	_place_action(loot_button)
+	loot_button.visible = true
+
+
+func open_nearest_remains() -> void:
+	if _nearest_grave != -1 and _world != null and _world.is_online():
+		_world.send(CHANNEL, {"op": "open_remains", "remains": _nearest_grave})
+
+
+func take_from_remains(index: int) -> void:
+	if open_remains != -1 and _world != null and _world.is_online():
+		_world.send(CHANNEL, {"op": "take_remains", "remains": open_remains, "index": index})
+
+
+## The panel listing what is in the open remains, each with TAKE, plus TAKE ALL and CLOSE.
+func _show_loot(message: Dictionary) -> void:
+	if _app == null or _app.get("ui") == null:
+		return
+	_close_loot()
+	open_remains = int(message.get("id", -1))
+	loot_panel = PanelContainer.new()
+	loot_panel.name = "RemainsPanel"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#0d1a24f2")
+	style.border_color = Color("#c99342")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(12)
+	loot_panel.add_theme_stylebox_override("panel", style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	loot_panel.add_child(column)
+	var title := Label.new()
+	var minutes := int(ceil(float(message.get("seconds_left", 0)) / 60.0))
+	title.text = "%s  •  %d min left" % ["Your remains" if message.get("yours") == true else "%s's remains" % str(message.get("owner", "Someone")), minutes]
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", Color("#ffe2a0"))
+	column.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(360, 260)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 6)
+	scroll.add_child(rows)
+	for view: Variant in message.get("items", []):
+		if not view is Dictionary:
+			continue
+		_add_icon(view)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		rows.add_child(row)
+		var icon_path := str(view.get("icon", ""))
+		var picture := TextureRect.new()
+		picture.custom_minimum_size = Vector2(40, 40)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if not icon_path.is_empty():
+			picture.texture = load(icon_path)
+		row.add_child(picture)
+		var name := Label.new()
+		var qty := int(view.get("qty", 1))
+		name.text = str(view.get("name", "?")) + ("  x%d" % qty if qty > 1 else "")
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name.add_theme_color_override("font_color", Color(str(view.get("color", "#ffffff"))))
+		row.add_child(name)
+		var index := int(view.get("slot", -1))
+		row.add_child(_small_button("TAKE", func(): take_from_remains(index)))
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 8)
+	column.add_child(bottom)
+	bottom.add_child(_small_button("TAKE ALL", func(): take_from_remains(-1)))
+	bottom.add_child(_small_button("CLOSE", _close_loot))
+	_app.ui.add_child(loot_panel)
+	var view_size: Vector2 = loot_panel.get_viewport_rect().size
+	loot_panel.position = Vector2((view_size.x - 384.0) * 0.5, 90.0)
+	if is_instance_valid(loot_button):
+		loot_button.visible = false
+
+
+func _close_loot() -> void:
+	if is_instance_valid(loot_panel):
+		loot_panel.queue_free()
+	loot_panel = null
+	open_remains = -1
+
+
+func _small_button(text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(88, 44)
+	button.pressed.connect(action)
+	return button
+
+
+## A wide action button above the hotbar (PICK UP, LOOT), styled the same.
+func _action_button(name: String, action: Callable) -> Button:
+	if _app == null or _app.get("ui") == null:
+		return null
+	var button := Button.new()
+	button.name = name
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(300, HudLayout.TOUCH_MIN)
+	button.size = button.custom_minimum_size
+	button.add_theme_font_size_override("font_size", 16)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#0d0b0acc")
+	style.border_color = Color("#c99342")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	for state in ["normal", "hover", "pressed"]:
+		button.add_theme_stylebox_override(state, style)
+	button.pressed.connect(action)
+	_app.ui.add_child(button)
+	return button
+
+
+func _place_action(button: Button) -> void:
+	var view: Vector2 = button.get_viewport_rect().size
+	var bar := HudLayout.bar_rect(view)
+	button.position = Vector2((view.x - button.size.x) * 0.5, bar.position.y - 150.0)
+
+
+## A short message in the middle of the screen that fades after a few seconds.
+func toast(text: String) -> void:
+	if _app == null or _app.get("ui") == null:
+		return
+	if not is_instance_valid(_toast):
+		_toast = Label.new()
+		_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_toast.add_theme_font_size_override("font_size", 20)
+		_toast.add_theme_color_override("font_color", Color("#ffe2a0"))
+		_toast.add_theme_color_override("font_outline_color", Color.BLACK)
+		_toast.add_theme_constant_override("outline_size", 6)
+		_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_app.ui.add_child(_toast)
+	_toast.text = text
+	_toast.size = Vector2(900, 40)
+	_toast.position = Vector2((_toast.get_viewport_rect().size.x - 900.0) * 0.5, 140.0)
+	_toast.modulate.a = 1.0
+	_toast_left = 6.0

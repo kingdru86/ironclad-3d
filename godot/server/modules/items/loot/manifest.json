@@ -9,7 +9,7 @@
   },
   "requires": {
     "items": "^0.1.0",
-    "combat": "^0.2.2",
+    "combat": "^0.3.0",
     "world-network": "^0.1.0"
   },
   "uses": [

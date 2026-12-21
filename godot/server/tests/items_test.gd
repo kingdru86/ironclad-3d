@@ -12,6 +12,7 @@ const Potions := preload("res://modules/items/potions/server.gd")
 const Loot := preload("res://modules/items/loot/server.gd")
 const Gear := preload("res://modules/items/gear.gd")
 const Equipment := preload("res://modules/items/equipment/server.gd")
+const DeathBag := preload("res://modules/items/deathbag/server.gd")
 
 var failures := 0
 
@@ -47,6 +48,9 @@ class FakeWorld:
 
 	func position_of(peer_id: int) -> Variant:
 		return where.get(peer_id)
+
+	func name_of(peer_id: int) -> String:
+		return "Hero%d" % peer_id
 
 	func in_world(peer_id: int) -> bool:
 		return here.has(peer_id)
@@ -146,6 +150,7 @@ func _init() -> void:
 	test_gear_in_bags()
 	test_ground_loot()
 	test_equipment()
+	test_deathbag()
 	test_parts_off_and_saving()
 	test_manifests()
 	print("items test: ", "PASS" if failures == 0 else "%d failures" % failures)
@@ -612,3 +617,105 @@ func test_equipment() -> void:
 	check(not block.has("attack_speed") and is_equal_approx(block["resist_rating"]["physical"], 80.0), "attack speed does nothing yet; physical resistance is a rating")
 	var lonely := start(true, false)
 	check(Equipment.new().module_start({"id": "items-equipment", "services": lonely.services, "config": {}}) == true, "equipment works without combat")
+
+
+func test_deathbag() -> void:
+	var rig := start()
+	rig.combat.fighters = {1: {"key": "p_one", "class": "Warrior", "level": 10, "hp": 0.0}, 2: {"key": "p_two", "class": "Archer", "level": 10, "hp": 100.0}}
+	join(rig, 1)
+	join(rig, 2, "p_two")
+	rig.world.where = {1: Vector3(50, 0, 50), 2: Vector3(51, 0, 50)}
+	var equipment := Equipment.new()
+	equipment.module_start({"id": "items-equipment", "services": rig.services, "config": {}})
+	var store := FakeStore.new()
+	var bag := DeathBag.new()
+	check(bag.module_start({"id": "items-deathbag", "services": rig.services, "config": {}, "documents": store}) == true, "the death bag starts")
+	check(rig.combat.parts.has("items-deathbag") and rig.items.parts.has("items-deathbag"), "it plugs into combat and items")
+	var helm := gear_with("head", [{"type": "life", "value": 100.0}], 30)
+	var sword := gear_with("weapon", [], 40)
+	rig.items.add_gear(1, helm)
+	rig.items.add_gear(1, sword)
+	rig.items.add_item(1, "heal_potion", 7)
+	rig.items.add_gold(1, 500)
+	equipment.equip(1, 0)
+	check(equipment.worn_of(1).has("head") and rig.items.bag_of(1)["slots"].size() == 2, "player one wears a helm and carries a sword and potions")
+	bag.combat_player_killed(1, Vector3(50, 0, 50))
+	check(rig.items.bag_of(1)["slots"].is_empty() and equipment.worn_of(1).is_empty(), "dying empties the bag and strips what is worn")
+	check(rig.items.gold_of(1) == 500, "gold is kept")
+	check(bag.remains.size() == 1 and bag.remains.values()[0]["items"].size() == 3, "everything lands in one set of remains")
+	var lost: Dictionary = rig.realtime.last(1, "lost_items")
+	check(lost["count"] == 3 and lost["minutes"] == 45, "the dead player is told what dropped and for how long")
+	var near: Dictionary = rig.realtime.last(2, "remains_near")
+	check(near["list"].size() == 1 and near["list"][0]["owner"] == "Hero1" and near["list"][0]["count"] == 3 and near["list"][0]["yours"] == false, "a player nearby sees Hero1's remains with 3 items")
+	check(rig.realtime.last(1, "remains_near")["list"][0]["yours"] == true, "the owner sees them as theirs")
+	check(store.docs.has("remains"), "remains are saved")
+	var id: int = bag.remains.keys()[0]
+	# Looting.
+	rig.world.where[2] = Vector3(70, 0, 70)
+	OS.delay_msec(60)
+	rig.items.realtime_message(2, "user", {"op": "open_remains", "remains": id})
+	check(rig.realtime.last(2, "denied")["reason"] == "far", "you must stand next to the remains")
+	rig.world.where[2] = Vector3(51, 0, 50)
+	OS.delay_msec(60)
+	rig.items.realtime_message(2, "user", {"op": "open_remains", "remains": id})
+	var opened: Dictionary = rig.realtime.last(2, "remains")
+	check(opened["items"].size() == 3 and opened["owner"] == "Hero1" and opened["yours"] == false and opened["seconds_left"] > 2600, "opening shows the 3 items and the time left")
+	var sword_at := -1
+	for view: Dictionary in opened["items"]:
+		if view.get("gear_slot") == "weapon":
+			sword_at = view["slot"]
+	OS.delay_msec(60)
+	rig.items.realtime_message(2, "user", {"op": "take_remains", "remains": id, "index": sword_at})
+	check(rig.items.count_of(2, "gear") == 1 and bag.remains[id]["items"].size() == 2, "another player takes the sword")
+	OS.delay_msec(60)
+	rig.items.realtime_message(2, "user", {"op": "take_remains", "remains": id, "index": 9})
+	check(rig.realtime.last(2, "denied")["reason"] == "slot", "a missing item is refused")
+	# The owner takes the rest after respawning and walking back; a full bag takes only what fits.
+	rig.world.where[1] = Vector3(50, 0, 51)
+	rig.items.capacity = 1
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "take_remains", "remains": id, "index": -1})
+	check(rig.items.bag_of(1)["slots"].size() == 1 and bag.remains[id]["items"].size() == 1, "take all with one free slot takes one item and leaves the rest")
+	rig.items.capacity = 30
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "take_remains", "remains": id, "index": -1})
+	check(not bag.remains.has(id) and rig.items.bag_of(1)["slots"].size() == 2, "emptied remains disappear")
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "open_remains", "remains": id})
+	check(rig.realtime.last(1, "denied")["reason"] == "gone", "and cannot be opened again")
+	# Nothing to drop: nothing is placed.
+	rig.items.bag_of(2)["slots"] = []
+	bag.combat_player_killed(2, Vector3(1, 0, 1))
+	check(bag.remains.is_empty(), "dying with an empty bag leaves no remains")
+	bag.combat_player_killed(1, null)
+	check(bag.remains.is_empty() and rig.items.bag_of(1)["slots"].size() == 2, "a death with no position drops nothing")
+	# Expiry and saving across a restart.
+	rig.items.add_item(1, "heal_potion", 3)
+	var carried: int = rig.items.bag_of(1)["slots"].size()
+	bag.combat_player_killed(1, Vector3(50, 0, 50))
+	var saved: Dictionary = store.docs["remains"]
+	check(saved["remains"].size() == 1 and saved["remains"][0]["items"].size() == carried, "the remains and their items are saved")
+	var again := DeathBag.new()
+	again.module_start({"id": "items-deathbag-2", "services": rig.services, "config": {}, "documents": store})
+	check(again.remains.size() == 1 and again.remains.values()[0]["items"].size() == carried and again.remains.values()[0]["p"] == Vector3(50, 0, 50), "remains come back after a restart")
+	store.docs["remains"]["remains"][0]["gone_unix"] = Time.get_unix_time_from_system() - 5.0
+	var late := DeathBag.new()
+	late.module_start({"id": "items-deathbag-3", "services": rig.services, "config": {}, "documents": store})
+	check(late.remains.is_empty(), "remains whose time ran out while the server was down are gone")
+	var broken := FakeStore.new()
+	broken.broken = true
+	var safe := DeathBag.new()
+	safe.module_start({"id": "items-deathbag-4", "services": rig.services, "config": {}, "documents": broken})
+	safe.place([{"uid": 1, "id": "heal_potion", "qty": 1}], Vector3.ZERO, "x", "k")
+	check(broken.writes == 0, "an unreadable save is never written over")
+	again.module_stop({})
+	late.module_stop({})
+	safe.module_stop({})
+	bag.expire_minutes = 0.0001
+	bag.remains.values()[0]["gone_ms"] = Time.get_ticks_msec() - 1
+	bag.items_tick(1.1)
+	check(bag.remains.is_empty(), "remains vanish when their time runs out")
+	bag.module_stop({})
+	check(not rig.combat.parts.has("items-deathbag"), "switching off unplugs it")
+	var lonely := start(true, false)
+	check(DeathBag.new().module_start({"id": "items-deathbag", "services": lonely.services, "config": {}}) is String, "it needs combat")

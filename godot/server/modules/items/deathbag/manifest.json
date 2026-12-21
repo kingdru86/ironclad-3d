@@ -1,0 +1,32 @@
+{
+  "manifest_version": 2,
+  "id": "items-deathbag",
+  "name": "Items: Death Bag (full loot on death)",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "items": "^0.4.0",
+    "combat": "^0.3.0",
+    "world-network": "^0.1.0"
+  },
+  "uses": ["items.core", "combat.core", "world.players"],
+  "entrypoint": "res://modules/items/deathbag/server.gd",
+  "config": {
+    "defaults": {
+      "expire_minutes": 45,
+      "reach": 4,
+      "view_range": 60,
+      "drop_worn": true
+    },
+    "schema": {
+      "expire_minutes": "float",
+      "reach": "float",
+      "view_range": "float",
+      "drop_worn": "bool"
+    }
+  },
+  "migration_namespace": "items-deathbag"
+}

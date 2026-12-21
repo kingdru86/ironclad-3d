@@ -145,6 +145,33 @@ func _init() -> void:
 	check(Items2.icon_for({"type": "gear", "gear_slot": "legs"}) == "" and Items2.icon_for({"id": "heal_potion"}) == "", "slots without art (and potions) show text")
 	world.handler.call({"op": "bag", "gold": 0, "capacity": 30, "slots": [{"slot": 0, "type": "gear", "gear_slot": "drive", "name": "Iron Striders"}]})
 	check(str(items.slots[0].get("icon", "")).ends_with("boots.png"), "bag views carry the icon path")
+	# Remains: markers on the ground, LOOT within reach, the panel, TAKE and TAKE ALL.
+	world.handler.call({"op": "remains_near", "list": [{"id": 3, "p": [0.0, 0.0, 0.0], "owner": "Hero1", "count": 2, "yours": false}]})
+	check(app.world_root.get_node_or_null("Remains3") != null and app.world_root.get_node("Remains3/Name").text == "Hero1's remains (2)", "remains show on the ground with their owner and item count")
+	app.player.position = Vector3(1, 0, 1)
+	items.app_tick(0.1, app)
+	check(items.loot_button != null and items.loot_button.visible and items.loot_button.text.contains("Hero1"), "LOOT shows within reach")
+	items.open_nearest_remains()
+	check(world.sent.back() == {"op": "open_remains", "remains": 3}, "LOOT opens the nearest remains")
+	world.handler.call({"op": "remains", "id": 3, "owner": "Hero1", "yours": false, "seconds_left": 2650, "items": [
+		{"slot": 0, "type": "gear", "gear_slot": "head", "name": "Azure Visor", "color": "#66b6ff"},
+		{"slot": 1, "id": "heal_potion", "name": "Heal Potion", "qty": 7}]})
+	check(items.loot_panel != null and items.open_remains == 3 and not items.loot_button.visible, "the loot panel opens and LOOT hides")
+	var texts: Array = items.loot_panel.find_children("*", "Label", true, false).map(func(l): return l.text)
+	check(texts.has("Hero1's remains  •  45 min left") and texts.has("Heal Potion  x7"), "it lists the items and the time left")
+	var takes: Array = items.loot_panel.find_children("*", "Button", true, false).filter(func(b): return b.text == "TAKE")
+	takes[1].pressed.emit()
+	check(world.sent.back() == {"op": "take_remains", "remains": 3, "index": 1}, "TAKE asks for that item")
+	items.loot_panel.find_children("*", "Button", true, false).filter(func(b): return b.text == "TAKE ALL")[0].pressed.emit()
+	check(world.sent.back() == {"op": "take_remains", "remains": 3, "index": -1}, "TAKE ALL asks for everything")
+	app.player.position = Vector3(30, 0, 30)
+	items.app_tick(0.1, app)
+	check(items.loot_panel == null and items.open_remains == -1, "walking away closes the panel")
+	world.handler.call({"op": "remains_near", "list": []})
+	await process_frame
+	check(app.world_root.get_node_or_null("Remains3") == null, "emptied remains vanish")
+	world.handler.call({"op": "lost_items", "count": 3, "minutes": 45})
+	check(items._toast != null and items._toast.text == "You died. 3 items lie where you fell for 45 minutes.", "dying tells you where your items are")
 	world.session = 2
 	items.app_tick(0.1, app)
 	check(world.sent.back() == {"op": "join"} and items.gold == 0 and items.worn.is_empty(), "a new connection clears the bag and what is worn, and joins again")
