@@ -609,9 +609,18 @@ func equipment_column(slots: Array) -> VBoxContainer:
 		var border := Color(str(entry.get("color", "#c99342"))) if not entry.is_empty() else Color("#c99342")
 		cell.add_theme_stylebox_override("panel", control_style(Color("#17374a"), border, 8, 3 if not entry.is_empty() else 2))
 		var caption := Label.new()
-		caption.text = SLOT_NAMES.get(slot_id, slot_id) if entry.is_empty() else "%s\nLv %d" % [SLOT_NAMES.get(slot_id, slot_id), int(entry.get("level", 1))]
-		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var icon := item_icon(entry)
+		if icon != null:
+			cell.add_child(icon)
+			caption.text = "Lv %d" % int(entry.get("level", 1))
+			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			caption.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+			caption.add_theme_color_override("font_outline_color", Color.BLACK)
+			caption.add_theme_constant_override("outline_size", 4)
+		else:
+			caption.text = SLOT_NAMES.get(slot_id, slot_id) if entry.is_empty() else "%s\nLv %d" % [SLOT_NAMES.get(slot_id, slot_id), int(entry.get("level", 1))]
+			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		caption.add_theme_font_size_override("font_size", 10)
 		caption.add_theme_color_override("font_color", border if not entry.is_empty() else Color("#7f9aa8"))
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -630,6 +639,19 @@ func show_worn(slot_id: String) -> void:
 	var entry: Dictionary = worn_data.get(slot_id, {})
 	worn_note.text = "%s: nothing worn. Tap gear in the BAG to wear it." % SLOT_NAMES.get(slot_id, slot_id) if entry.is_empty() else gear_details(entry)
 	worn_remove.visible = not entry.is_empty()
+
+
+## The picture for an item view that carries an "icon" path (the items module adds it), or null.
+static func item_icon(entry: Dictionary) -> TextureRect:
+	var path := str(entry.get("icon", ""))
+	if path.is_empty() or not path.begins_with("res://") or not ResourceLoader.exists(path):
+		return null
+	var picture := TextureRect.new()
+	picture.texture = load(path)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return picture
 
 
 static func pressed_event(event: InputEvent) -> bool:
@@ -844,7 +866,15 @@ func refresh_bag() -> void:
 		if entry.is_empty():
 			continue
 		var label := Label.new()
-		if entry.get("type") == "gear":
+		var icon := item_icon(entry)
+		if icon != null:
+			cell.add_child(icon)
+			label.text = str(int(entry.get("level", 1)))
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+			label.add_theme_color_override("font_outline_color", Color.BLACK)
+			label.add_theme_constant_override("outline_size", 4)
+		elif entry.get("type") == "gear":
 			label.text = "%s\nLv %d" % [str(entry.get("slot_name", "Gear")).left(8), int(entry.get("level", 1))]
 		else:
 			label.text = "%s\n%d" % [str(entry.get("name", "?")).left(6), int(entry.get("qty", 1))]
