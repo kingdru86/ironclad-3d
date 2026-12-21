@@ -2,8 +2,11 @@ extends RefCounted
 
 const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"RustHound"}
 const LOOPING := ["Idle", "Walk", "Run", "Fall"]
+const HideBlade := preload("res://modules/actor-motion/hide_blade.gd")
 var actors := {}
 var scenes := {}
+## Actor key -> model path it should hold ("" or missing = its own built-in blade).
+var holds := {}
 
 
 func module_enable(manager) -> bool:
@@ -22,6 +25,7 @@ func module_disable(manager) -> bool:
 				original.visible = true
 	actors.clear()
 	scenes.clear()
+	holds.clear()
 	return true
 
 
@@ -49,7 +53,8 @@ func _install(anchor: Node3D, kind: String) -> void:
 	anim.play("Idle")
 	actors[anchor.get_instance_id()] = {"model":model, "anim":anim, "anchor":anchor,
 		"key":anchor.get_meta("actor_key"), "kind":kind, "yaw":yaw, "originals":originals,
-		"speed":0.0, "previous":anchor.global_position, "air":false, "lock":0.0, "down":false}
+		"speed":0.0, "previous":anchor.global_position, "air":false, "lock":0.0, "down":false, "held":"", "hold":null}
+	_apply_hold(actors[anchor.get_instance_id()])
 
 
 func app_tick(delta: float, app) -> void:
@@ -68,6 +73,13 @@ func app_tick(delta: float, app) -> void:
 
 
 func _action(topic: String, message: Dictionary) -> void:
+	if topic == "actor.hold":
+		var path := str(message.get("model", ""))
+		holds[str(message.get("key", ""))] = path if path.begins_with("res://") and path.ends_with(".glb") else ""
+		for item in actors.values():
+			if is_instance_valid(item.model):
+				_apply_hold(item)
+		return
 	if topic != "actor.action":
 		return
 	for item in actors.values():
@@ -130,3 +142,41 @@ func _drive(item: Dictionary, delta: float) -> void:
 	if clip in ["Walk", "Run"]:
 		pace = clampf(item.speed / (5.6 if clip == "Run" else 2.75), 0.52, 1.65)
 	anim.speed_scale = pace
+
+
+## Puts the model this actor should hold in its right hand (hiding the built-in blade), or gives
+## the built-in blade back. Only the player rig has the hand and blade bones.
+func _apply_hold(item: Dictionary) -> void:
+	var wanted := str(holds.get(item.key, ""))
+	if wanted == item.held:
+		return
+	if item.hold != null and is_instance_valid(item.hold):
+		item.hold.queue_free()
+	item.hold = null
+	item.held = ""
+	var skeleton: Skeleton3D = null
+	for found in item.model.find_children("*", "Skeleton3D", true, false):
+		skeleton = found
+	if skeleton == null:
+		return
+	var hand := skeleton.find_bone("RHand")
+	var blade := skeleton.find_bone("Blade")
+	if wanted.is_empty() or hand < 0 or blade < 0 or not ResourceLoader.exists(wanted):
+		return
+	var held: Node3D = load(wanted).instantiate()
+	var socket := BoneAttachment3D.new()
+	socket.name = "HeldItem"
+	socket.bone_name = "RHand"
+	# The held model's grip sits where the built-in blade's does, turned so its blade (+Y in the
+	# file, grip at the origin) runs the same way with its flat facing out.
+	var turn := Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI * 0.5)
+	held.transform = skeleton.get_bone_global_rest(hand).affine_inverse() * skeleton.get_bone_global_rest(blade) * Transform3D(turn, Vector3.ZERO)
+	socket.add_child(held)
+	var hider := HideBlade.new()
+	hider.name = "HideBuiltInBlade"
+	skeleton.add_child(socket)
+	skeleton.add_child(hider)
+	# Both go together, so removing the socket must also remove the hider.
+	socket.tree_exiting.connect(func(): if is_instance_valid(hider): hider.queue_free())
+	item.hold = socket
+	item.held = wanted

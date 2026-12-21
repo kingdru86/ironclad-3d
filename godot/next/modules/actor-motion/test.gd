@@ -60,6 +60,26 @@ func _verify() -> void:
 	player.enabled = false
 	provider.app_tick(0.1,self)
 	check(local.anim.current_animation == "Land","landing")
+	# actor.hold: the local player holds the sword; the built-in blade is hidden; "" gives it back.
+	var rig: Skeleton3D = local.model.find_children("*","Skeleton3D",true,false)[0]
+	manager.event_bus.publish("actor.hold", {"key":"local", "model":"res://modules/items/models/sword.glb"})
+	check(rig.get_node_or_null("HeldItem") != null and rig.get_node_or_null("HideBuiltInBlade") != null, "holds the sword and hides the built-in blade")
+	check(local.held.ends_with("sword.glb"), "remembers what it holds")
+	for item in provider.actors.values():
+		if item.key != "local":
+			check(item.held == "", "other actors are untouched")
+	manager.event_bus.publish("actor.hold", {"key":"local", "model":"res://modules/items/models/sword.glb"})
+	check(rig.get_children().filter(func(c): return c.name.begins_with("HeldItem")).size() == 1, "holding the same model again adds nothing")
+	await process_frame
+	await process_frame
+	var hider = rig.get_node("HideBuiltInBlade")
+	check(hider is SkeletonModifier3D and hider.active and rig.find_bone("Blade") >= 0, "a skeleton modifier shrinks the built-in blade after each animation step")
+	manager.event_bus.publish("actor.hold", {"key":"local", "model":"user://evil.glb"})
+	await process_frame
+	check(local.held == "" and rig.get_node_or_null("HeldItem") == null, "a path outside the game gives the built-in blade back")
+	await process_frame
+	check(rig.get_node_or_null("HideBuiltInBlade") == null, "and stops hiding it")
+	manager.event_bus.publish("actor.hold", {"key":"local", "model":"res://modules/items/models/sword.glb"})
 	manager.disable("actor-motion")
 	check(player.model.get_child(0).visible and provider.actors.is_empty(),"restore originals")
 	manager.enable("actor-motion")
