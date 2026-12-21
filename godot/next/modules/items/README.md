@@ -9,3 +9,7 @@ Loot on the ground: the drops near you show as beams of light in their rarity co
 name; within reach a PICK UP button (or E) asks for the nearest one you may take. Tapping gear in
 the BAG shows its rolled stats. Needs `world-network`; switched off or offline, the bag reads empty.
 Server side: `godot/server/modules/items`. Tests: `tests/items_client_test.gd`.
+
+What is worn is published as `items.worn`; the worn weapon's model is sent to the character's hand
+as `actor.hold {key: "local", model}` (melee weapons use `models/sword.glb`; bows and staves have no
+model yet, so the rig's own blade stays). Other players do not see your weapon yet.

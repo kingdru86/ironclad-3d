@@ -8,7 +8,13 @@ Player.glb, ScrapRaider.glb and RustHound.glb have 75 joints each. Local movemen
 
 The actor_visuals group contains visual anchors. actor_kind identifies player, rust_hound or scrap_raider. actor_key identifies local, p followed by the peer ID, or m followed by the monster ID. An anchor keeps its controller and physics. The module hides its placeholder meshes and attaches a child for the animated model.
 
-The actor.action event carries key, action and optional focus in world coordinates. Combat sends visual feedback after server hit confirmation. Visual events never change stats or apply damage. Disable restores the original meshes and disconnects the handler.
+The actor.action event carries key, action and optional focus in world coordinates. Combat sends visual feedback after server hit confirmation. Visual events never change stats or apply damage.
+
+The actor.hold event carries key and model (a res:// .glb path, or "" for none). A player-rig actor
+holds that model in its right hand, placed where the rig's own built-in blade sits and turned the
+same way (the model's blade along +Y with its grip at the origin), and the built-in blade is shrunk
+away by a SkeletonModifier3D (hide_blade.gd). An empty or invalid path gives the built-in blade back.
+The request is remembered, so it also applies to a model installed later. Disable restores the original meshes and disconnects the handler.
 
 ## Verification
 

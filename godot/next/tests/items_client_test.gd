@@ -122,12 +122,20 @@ func _init() -> void:
 	check(manager.event_bus.seen.back()[1]["text"].contains("first pick"), "the owner's minute is explained")
 	# Equipment: what is worn is kept and published; equip and take off go to the server.
 	world.handler.call({"op": "worn", "slots": {"head": {"name": "Azure Visor", "color": "#66b6ff"}}, "bp": 3})
-	check(items.worn.has("head") and items.worn_bp == 3 and manager.event_bus.seen.back()[0] == "items.worn", "keeps and publishes what is worn")
+	check(items.worn.has("head") and items.worn_bp == 3 and manager.event_bus.seen[-2][0] == "items.worn", "keeps and publishes what is worn")
 	manager.event_bus.publish("items.equip", {"slot": 4})
 	manager.event_bus.publish("items.unequip", {"worn": "head"})
 	check(world.sent.slice(-2) == [{"op": "equip", "slot": 4}, {"op": "unequip", "worn": "head"}], "forwards equip and take off")
 	manager.event_bus.publish("items.request", {})
 	check(manager.event_bus.seen.back()[0] == "items.worn" and manager.event_bus.seen.back()[1]["bp"] == 3, "a screen that asks gets what is worn right away")
+	# The worn weapon's model goes to the character's hand.
+	world.handler.call({"op": "worn", "slots": {"weapon": {"type": "gear", "gear_slot": "weapon", "kind": "sword"}}, "bp": 5})
+	check(manager.event_bus.seen.back() == ["actor.hold", {"key": "local", "model": "res://modules/items/models/sword.glb"}], "a worn sword is put in the hand")
+	world.handler.call({"op": "worn", "slots": {"weapon": {"type": "gear", "gear_slot": "weapon", "kind": "rail"}}, "bp": 5})
+	check(manager.event_bus.seen.back()[1]["model"] == "", "a bow has no model yet, so the built-in blade stays")
+	world.handler.call({"op": "worn", "slots": {}, "bp": 0})
+	check(manager.event_bus.seen.back()[1]["model"] == "", "taking the weapon off gives the built-in blade back")
+	world.handler.call({"op": "worn", "slots": {"head": {"name": "Azure Visor", "color": "#66b6ff"}}, "bp": 3})
 	world.handler.call({"op": "denied", "reason": "class"})
 	check(manager.event_bus.seen.back()[1]["text"] == "Your class cannot wear that", "a class lock is explained")
 	# Icons: gear views get the art for their slot, a weapon by its kind.

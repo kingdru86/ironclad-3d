@@ -13,6 +13,7 @@ extends RefCounted
 ##
 ## Events it publishes:  items.bag {gold, capacity, slots}   items.notice {text}
 ##                       items.drops {list}   items.worn {slots, bp}
+##                       actor.hold {key: "local", model} (the worn weapon's model, for actor-motion)
 ## Events it listens to: items.request {}   items.use {slot}   items.discard {slot, qty}
 ##                       items.pickup {drop}   items.equip {slot}   items.unequip {worn}
 
@@ -40,6 +41,8 @@ const BEAM_HEIGHT := 2.4
 const ICONS := "res://modules/items/icons/%s.png"
 const SLOT_ICONS := {"head": "helmet", "chassis": "chest", "hands": "gauntlets", "drive": "boots", "module": "amulet"}
 const RANGED_KINDS := ["pulse", "rail", "scatter", "bow"]
+## The model the player holds for a worn melee weapon (bows and staves have none yet).
+const SWORD_MODEL := "res://modules/items/models/sword.glb"
 
 var gold: int = 0
 var capacity: int = 0
@@ -114,6 +117,8 @@ func _world_provider():
 func _reset() -> void:
 	_session = -1
 	_show_ground([])
+	if not worn.is_empty():
+		_publish("actor.hold", {"key": "local", "model": ""})
 	worn = {}
 	worn_bp = 0
 	gold = 0
@@ -147,6 +152,7 @@ func _message(message: Dictionary) -> void:
 					_add_icon(entry)
 			worn_bp = int(message.get("bp", 0))
 			_publish("items.worn", {"slots": worn.duplicate(true), "bp": worn_bp})
+			_publish("actor.hold", {"key": "local", "model": held_model(worn)})
 		"picked":
 			_publish("items.notice", {"text": "Picked up %s" % str(message.get("name", "an item"))})
 		"used":
@@ -309,6 +315,16 @@ func _make_pickup_button() -> void:
 func pick_up_nearest() -> void:
 	if _nearest != -1 and _world != null and _world.is_online():
 		_world.send(CHANNEL, {"op": "pickup", "drop": _nearest})
+
+
+## The model the player's character holds for what is worn ("" = its own built-in blade).
+static func held_model(slots: Dictionary) -> String:
+	var weapon: Variant = slots.get("weapon")
+	if not weapon is Dictionary:
+		return ""
+	if str(weapon.get("kind", "")) == "staff" or RANGED_KINDS.has(str(weapon.get("kind", ""))):
+		return ""
+	return SWORD_MODEL if ResourceLoader.exists(SWORD_MODEL) else ""
 
 
 # --- icons ----------------------------------------------------------------------
