@@ -42,14 +42,7 @@
       "expire_seconds": 300,
       "pickup_range": 4,
       "view_range": 60,
-      "classes": [
-        "Warrior",
-        "Trojan",
-        "Archer",
-        "Mage",
-        "Paladin",
-        "Assassin"
-      ]
+      "classes": ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin", "Cleric", "Monk", "Duelist", "Dragon Warrior", "Windwalker", "Thunderstriker"]
     },
     "schema": {
       "gold_base": "float",

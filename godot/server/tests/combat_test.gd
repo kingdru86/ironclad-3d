@@ -155,7 +155,7 @@ func class_stats(class_id: String, level: int = 1) -> Dictionary:
 func test_rules() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	check(Classes.CLASSES.keys() == ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin"], "the six master-plan classes")
+	check(Classes.CLASSES.keys() == ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin", "Cleric", "Monk", "Duelist", "Dragon Warrior", "Windwalker", "Thunderstriker"], "the twelve classes")
 	check(class_stats("Nobody")["armor"] == Classes.CLASSES["Warrior"]["armor"], "unknown classes fight as Warriors")
 	check(Classes.new().combat_class("Nobody")["id"] == "Warrior", "unknown classes are reported as Warriors")
 	check(is_equal_approx(Rules.level_multiplier(1), 1.0) and is_equal_approx(Rules.level_multiplier(11), 1.04), "level multiplier")
@@ -1025,8 +1025,8 @@ func test_energy() -> void:
 	combat.module_stop({})
 	# With attributes: Willpower raises regeneration, which this part uses.
 	combat = start_module(world, realtime, config, ["classes", "attributes", "energy"])
-	join(world, combat, 2, "Paladin")
-	check(is_equal_approx(combat.fighters[2]["stats"]["regen"], 20.0 + 18.0 * 0.2), "Willpower feeds Energy regeneration")
+	join(world, combat, 2, "Cleric")
+	check(is_equal_approx(combat.fighters[2]["stats"]["regen"], 20.0 + 18.0 * 0.2), "Willpower feeds Energy regeneration (the Cleric is the Willpower class)")
 	combat.module_stop({})
 	parts = {}
 

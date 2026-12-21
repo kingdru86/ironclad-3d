@@ -1,18 +1,26 @@
 extends RefCounted
 ## Items: Equipment, a sub-module of `items` that also plugs into `combat`. Rolled gear from the bag
-## can be worn in its slot (Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Core, Amulet, Weapon),
-## one piece per slot, and what is worn adds to the player's combat stats.
+## can be worn in its slot (Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Off-hand, Amulet,
+## Weapon), one piece per slot, and what is worn adds to the player's combat stats.
 ##
-##   client: {"op":"equip","slot":3}         wears the gear in bag slot 3 (what was worn there swaps
-##                                           into the bag, so a swap never needs a free slot)
-##           {"op":"unequip","worn":"head"}  takes it off into the bag
+## Hands (see gear.gd WEAPONS and CLASS_GEAR): each class may only wield its own weapon kinds and
+## off-hand items. A two-handed weapon empties the off-hand (into the bag), except that a bow or
+## crossbow keeps a quiver. A class that dual wields may hold a second one-handed weapon in the
+## off-hand, where it counts at half its base damage.
+##
+##   client: {"op":"equip","slot":3}               wears bag slot 3 (what was worn there swaps into
+##                                                 that bag slot, so a swap never needs a free slot)
+##           {"op":"equip","slot":3,"hand":"off"}  a one-handed weapon into the off-hand (dual wield)
+##           {"op":"unequip","worn":"head"}        takes it off into the bag
 ##   server: {"op":"worn","slots":{"head": <gear view>, ...},"bp":total}  after joining and every change
-##   refusals: "slot", "not_gear", "class" (bound to another class), "empty", "full"
+##   refusals: "slot", "not_gear", "class" (not for your class, or bound to another), "hands" (no
+##   off-hand with a two-handed weapon, or a two-handed weapon in the off-hand), "empty", "full"
 ##
 ## Worn gear is kept on the saved bag (part record "items-equipment"), so a swap between bag and
 ## body is one save and can never duplicate or lose an item.
 ##
-## Stats: weapon base damage adds to damage, other base values to armour, and each affix to its
+## Stats: weapon base damage adds to damage (half for an off-hand weapon), other base values to
+## armour, bows, crossbows and glaives set the attack range, and each affix to its
 ## combat stat (percent affixes as fractions). Attack Speed, Cooldown Reduction and Movement Speed
 ## have no combat stat yet, so they show on the item but do nothing for now.
 ##
@@ -34,6 +42,9 @@ const STAT := {
 const RESIST := {"fire": "fire", "lightning": "lightning", "physicalWard": "physical"}
 ## Starting values for stats a player may not have yet, so a bonus adds to the real default.
 const DEFAULTS := {"crit_damage": 1.5, "vulnerable_multiplier": 1.2, "heal": 1.0, "energy": 100.0}
+## How much of an off-hand weapon's base damage counts.
+const OFF_HAND_SHARE := 0.5
+const QUIVER_WEAPONS := ["bow", "crossbow"]
 
 var _items: Object
 var _combat: Object
@@ -78,13 +89,14 @@ func worn_of(peer_id: int) -> Dictionary:
 	var worn := {}
 	for slot: Variant in record["worn"]:
 		var gear := Gear.clean(record["worn"][slot])
-		if not gear.is_empty() and gear["slot"] == slot:
+		if not gear.is_empty() and (gear["slot"] == slot or (slot == "offhand" and gear["slot"] == "weapon")):
 			worn[slot] = gear
 	return worn
 
 
-## Wears the gear in bag slot `index`. Returns "" when it worked, otherwise the reason.
-func equip(peer_id: int, index: Variant) -> String:
+## Wears the gear in bag slot `index` (`hand` "off" puts a one-handed weapon in the off-hand).
+## Returns "" when it worked, otherwise the reason.
+func equip(peer_id: int, index: Variant, hand: String = "main") -> String:
 	var bag: Dictionary = _items.call("bag_of", peer_id)
 	if bag.is_empty() or not (index is int or index is float) or int(index) < 0 or int(index) >= bag["slots"].size():
 		return "slot"
@@ -92,18 +104,46 @@ func equip(peer_id: int, index: Variant) -> String:
 	var gear := Gear.clean(item.get("gear"))
 	if item.get("id") != Gear.ID or gear.is_empty():
 		return "not_gear"
+	var class_id := _class_of(peer_id)
 	var needed := str(gear.get("class", ""))
-	if not needed.is_empty() and needed.to_lower() != _class_of(peer_id).to_lower():
+	if not needed.is_empty() and needed.to_lower() != class_id.to_lower():
 		return "class"
 	var worn := worn_of(peer_id)
-	var slot: String = gear["slot"]
-	if worn.has(slot):
+	var target: String = gear["slot"]
+	var kind := str(gear.get("kind", ""))
+	var main: Dictionary = worn.get("weapon", {})
+	var clear_off := false
+	if target == "weapon" and hand == "off":
+		if Gear.hands_of(gear) == 2 or (not main.is_empty() and Gear.hands_of(main) == 2):
+			return "hands"
+		if not Gear.class_allows(class_id, "dual", kind):
+			return "class"
+		target = "offhand"
+	elif target == "weapon":
+		if not Gear.class_allows(class_id, "main", kind):
+			return "class"
+		var off: Dictionary = worn.get("offhand", {})
+		clear_off = Gear.hands_of(gear) == 2 and not off.is_empty() \
+			and not (off.get("slot") == "offhand" and off.get("kind") == "quiver" and QUIVER_WEAPONS.has(kind))
+	elif target == "offhand":
+		if not Gear.class_allows(class_id, "off", kind):
+			return "class"
+		if not main.is_empty() and Gear.hands_of(main) == 2 and not (kind == "quiver" and QUIVER_WEAPONS.has(str(main.get("kind", "")))):
+			return "hands"
+	# Taking the new piece out of the bag frees its slot unless an old piece swaps into it.
+	if clear_off and int(_items.call("free_slots", peer_id)) + (0 if worn.has(target) else 1) < 1:
+		return "full"
+	if worn.has(target):
 		# The piece taken off goes into the bag slot the new one leaves, so the order stays put.
-		bag["slots"][int(index)] = {"uid": bag["uid"], "id": Gear.ID, "qty": 1, "gear": worn[slot]}
+		bag["slots"][int(index)] = {"uid": bag["uid"], "id": Gear.ID, "qty": 1, "gear": worn[target]}
 		bag["uid"] = int(bag["uid"]) + 1
 	else:
 		bag["slots"].remove_at(int(index))
-	worn[slot] = gear
+	if clear_off:
+		bag["slots"].append({"uid": bag["uid"], "id": Gear.ID, "qty": 1, "gear": worn["offhand"]})
+		bag["uid"] = int(bag["uid"]) + 1
+		worn.erase("offhand")
+	worn[target] = gear
 	_store(peer_id, worn)
 	return ""
 
@@ -148,7 +188,7 @@ func items_op(peer_id: int, message: Dictionary) -> bool:
 	var reason := ""
 	match str(message.get("op", "")):
 		"equip":
-			reason = equip(peer_id, message.get("slot"))
+			reason = equip(peer_id, message.get("slot"), "off" if message.get("hand") == "off" else "main")
 		"unequip":
 			reason = unequip(peer_id, message.get("worn"))
 		_:
@@ -188,9 +228,12 @@ func _send(peer_id: int) -> void:
 ## Adds every worn piece's base value and affixes to the player's combat stats.
 func combat_stats(stats: Dictionary, fighter: Dictionary) -> void:
 	var worn: Dictionary = _worn_by_key.get(str(fighter.get("key", "")), {})
-	for gear: Dictionary in worn.values():
+	for slot: String in worn:
+		var gear: Dictionary = worn[slot]
 		if gear["base_type"] == "damage":
-			_add_damage(stats, float(gear["base"]))
+			_add_damage(stats, float(gear["base"]) * (OFF_HAND_SHARE if slot == "offhand" else 1.0))
+			if slot == "weapon" and float(Gear.WEAPONS.get(str(gear.get("kind", "")), {}).get("range", 0.0)) > 0.0:
+				stats["range"] = float(Gear.WEAPONS[gear["kind"]]["range"])
 		else:
 			stats["armor"] = float(stats.get("armor", 0.0)) + float(gear["base"])
 		for affix: Dictionary in gear["affixes"]:

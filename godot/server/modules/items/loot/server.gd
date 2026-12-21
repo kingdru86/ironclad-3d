@@ -32,7 +32,7 @@ var owner_seconds: float = 60.0
 var expire_seconds: float = 300.0
 var pickup_range: float = 4.0
 var view_range: float = 60.0
-var classes: Array = ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin"]
+var classes: Array = Gear.CLASS_GEAR.keys()
 var rng := RandomNumberGenerator.new()
 ## Drop id -> {"id", "gear", "p" (Vector3), "owner" (peer id), "free_ms", "gone_ms"}.
 var ground: Dictionary = {}
@@ -116,7 +116,7 @@ func combat_monster_killed(mob: Dictionary) -> void:
 	if rng.randf() < clampf(float(drop_chance.get(tier, drop_chance.get("regular", 0.0))), 0.0, 1.0):
 		var where: Variant = mob.get("p")
 		if where is Vector3:
-			drop(Gear.roll(tier, _level_of(top), rng, classes), where, top)
+			drop(Gear.roll(tier, _level_of(top), rng, classes, _class_of(top)), where, top)
 
 
 ## Lays a piece of gear on the ground at `where`, first for `owner`. Returns its drop id (0 if not).
@@ -204,6 +204,13 @@ func _send_all() -> void:
 			continue
 		_last_count[peer_id] = list.size()
 		_items.call("send_to", peer_id, {"op": "drops", "list": list})
+
+
+func _class_of(peer_id: int) -> String:
+	var fighters: Variant = _combat.get("fighters") if _combat != null else null
+	if fighters is Dictionary and fighters.has(peer_id):
+		return str(fighters[peer_id].get("class", ""))
+	return ""
 
 
 func _level_of(peer_id: int) -> int:

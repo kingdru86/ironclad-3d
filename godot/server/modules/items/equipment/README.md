@@ -1,7 +1,14 @@
 # Items: Equipment (`items-equipment` 0.1.0)
 
 A sub-module of `items` that also plugs into `combat`. Rolled gear from the bag is worn in its slot
-(Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Core, Amulet, Weapon), one piece per slot.
+(Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Off-hand, Amulet, Weapon), one piece per slot.
+
+Hands: each class wields only its own weapon kinds and off-hand items (gear.gd `CLASS_GEAR`). A
+two-handed weapon empties the off-hand into the bag (refused with `full` if there is no room),
+except that a bow or crossbow keeps a quiver; an off-hand item is refused (`hands`) while a
+two-handed weapon is held. Classes that dual wield put a second one-handed weapon in the off-hand
+with `{"op":"equip","slot":n,"hand":"off"}`; it adds half its base damage. Bows, crossbows and
+glaives set the attack range.
 
 - `{"op":"equip","slot":n}` wears bag slot n; what was worn there swaps into that bag slot.
 - `{"op":"unequip","worn":"head"}` takes it off into the bag (needs a free slot).

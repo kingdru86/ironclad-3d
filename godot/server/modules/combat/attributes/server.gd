@@ -31,17 +31,25 @@ const BASE_REGEN: float = 20.0
 const BASE_OVERPOWER_CHANCE: float = 0.03
 const MAX_CRIT: float = 0.75
 const MAX_DODGE: float = 0.5
-## The original's four-attribute class profiles, mapped to the six master-plan classes (Warrior is
-## its Juggernaut, Trojan its Ravager, Archer its Railgunner, Mage its Pyrocore, Paladin its Aegis
-## and Assassin its Phantom). `points` are attribute points per stage; the percentages are the
-## original's `hpPercent`, `armorPercent`, `critBonus`, `damageBonus` and `healBonus`.
+## The original's four-attribute class profiles for the twelve classes. From the browser game:
+## Warrior = Juggernaut, Trojan = Ravager, Archer = Railgunner, Mage = Pyrocore (fire), Cleric =
+## Aegis (water healer), Assassin = Phantom, Monk = Lifeforge, Duelist = Bombardier, Dragon Warrior =
+## Drakon, Windwalker = Zephyr, Thunderstriker = Voltstriker. Paladin is this game's own holy
+## sword-and-shield fighter (Strength + Willpower). `points` are attribute points per stage; the
+## percentages are the original's `hpPercent`, `armorPercent`, `critBonus`, `damageBonus`, `healBonus`.
 const PROFILES: Dictionary = {
 	"Warrior": {"primary": "strength", "points": {"strength": 8, "willpower": 4}, "hp": 0.04, "armor": 0.14, "crit": 0.0, "damage": 0.0, "heal": 0.0},
 	"Trojan": {"primary": "strength", "points": {"strength": 8, "dexterity": 4}, "hp": -0.05, "armor": -0.08, "crit": 0.015, "damage": 0.08, "heal": 0.0},
 	"Archer": {"primary": "dexterity", "points": {"dexterity": 8, "strength": 4}, "hp": 0.0, "armor": 0.0, "crit": 0.02, "damage": 0.04, "heal": 0.0},
 	"Mage": {"primary": "intelligence", "points": {"intelligence": 8, "willpower": 4}, "hp": 0.0, "armor": 0.0, "crit": 0.0, "damage": 0.06, "heal": 0.0},
-	"Paladin": {"primary": "willpower", "points": {"willpower": 8, "intelligence": 4}, "hp": 0.05, "armor": 0.02, "crit": 0.0, "damage": 0.0, "heal": 0.18},
+	"Paladin": {"primary": "strength", "points": {"strength": 7, "willpower": 5}, "hp": 0.05, "armor": 0.06, "crit": 0.0, "damage": 0.03, "heal": 0.06},
 	"Assassin": {"primary": "dexterity", "points": {"dexterity": 9, "strength": 3}, "hp": -0.07, "armor": -0.08, "crit": 0.055, "damage": 0.07, "heal": 0.0},
+	"Monk": {"primary": "willpower", "points": {"willpower": 7, "dexterity": 5}, "hp": 0.06, "armor": 0.05, "crit": 0.01, "damage": 0.02, "heal": 0.12},
+	"Cleric": {"primary": "willpower", "points": {"willpower": 8, "intelligence": 4}, "hp": 0.05, "armor": 0.02, "crit": 0.0, "damage": 0.0, "heal": 0.18},
+	"Duelist": {"primary": "strength", "points": {"strength": 7, "dexterity": 5}, "hp": 0.0, "armor": -0.04, "crit": 0.02, "damage": 0.08, "heal": 0.0},
+	"Dragon Warrior": {"primary": "strength", "points": {"strength": 7, "willpower": 5}, "hp": 0.05, "armor": 0.04, "crit": 0.01, "damage": 0.05, "heal": 0.0},
+	"Windwalker": {"primary": "dexterity", "points": {"dexterity": 8, "willpower": 4}, "hp": 0.0, "armor": 0.0, "crit": 0.03, "damage": 0.03, "heal": 0.0},
+	"Thunderstriker": {"primary": "intelligence", "points": {"intelligence": 8, "dexterity": 4}, "hp": -0.02, "armor": 0.0, "crit": 0.025, "damage": 0.065, "heal": 0.0},
 }
 ## Classes not listed (and the parent's "Fighter") use this profile.
 const DEFAULT_CLASS: String = "Warrior"

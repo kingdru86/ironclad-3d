@@ -22,6 +22,20 @@ const CLASSES: Dictionary = {
 		"range": 2.5, "interval": 1.3, "crit": 0.05, "dodge": 0.02},
 	"Assassin": {"life": 175, "armor": 100, "resistance": 60, "damage": [16, 22], "type": "physical", "hits": 1,
 		"range": 2.5, "interval": 0.8, "crit": 0.18, "dodge": 0.12},
+	# Classes added from the browser game: Cleric = Aegis (the water healer), Monk = Lifeforge,
+	# Duelist = Bombardier, Dragon Warrior = Drakon, Windwalker = Zephyr, Thunderstriker = Voltstriker.
+	"Cleric": {"life": 170, "armor": 90, "resistance": 130, "damage": [14, 19], "type": "magic", "hits": 1,
+		"range": 16.0, "interval": 1.4, "crit": 0.05, "dodge": 0.04},
+	"Monk": {"life": 230, "armor": 170, "resistance": 100, "damage": [16, 22], "type": "physical", "hits": 1,
+		"range": 2.5, "interval": 1.1, "crit": 0.06, "dodge": 0.06},
+	"Duelist": {"life": 200, "armor": 130, "resistance": 60, "damage": [20, 28], "type": "physical", "hits": 1,
+		"range": 2.5, "interval": 1.0, "crit": 0.12, "dodge": 0.08},
+	"Dragon Warrior": {"life": 250, "armor": 200, "resistance": 80, "damage": [20, 27], "type": "physical", "hits": 1,
+		"range": 3.0, "interval": 1.15, "crit": 0.07, "dodge": 0.03},
+	"Windwalker": {"life": 200, "armor": 130, "resistance": 80, "damage": [11, 15], "type": "physical", "hits": 2,
+		"range": 2.5, "interval": 0.85, "crit": 0.09, "dodge": 0.12},
+	"Thunderstriker": {"life": 155, "armor": 65, "resistance": 130, "damage": [24, 32], "type": "lightning", "hits": 1,
+		"range": 18.0, "interval": 1.5, "crit": 0.09, "dodge": 0.04},
 }
 ## Characters whose class is not listed fight as this class.
 const DEFAULT_CLASS: String = "Warrior"

@@ -30,6 +30,7 @@ var bag_drop_mode := false
 ## The bag slot of the gear last tapped (EQUIP wears it), and the EQUIP button.
 var bag_selected := -1
 var bag_equip: Button
+var bag_equip_off: Button
 ## What is worn (slot id -> gear view) and its Battle Power, from the items client.
 var worn_data: Dictionary = {}
 var worn_bp := 0
@@ -135,7 +136,7 @@ func show_character():
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(root)
 	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 520)
+	panel.custom_minimum_size = Vector2(620, 0)
 	panel.add_theme_stylebox_override("panel", panel_style(appearance.color_for("#0d2437ee"), appearance.color_for("#d9a957")))
 	root.add_child(panel)
 	content = VBoxContainer.new()
@@ -143,12 +144,18 @@ func show_character():
 	panel.add_child(content)
 	add_title("CHOOSE YOUR SURVIVOR", 25, appearance.color_for("#ffe2a0"))
 	add_title("%s world • Class identity and equipment will be visible in-world." % selected_server, 14, appearance.color_for("#c6d5dc"))
-	for class_id in ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin"]:
+	# Twelve classes in three columns, so they fit a phone screen.
+	var grid = GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	content.add_child(grid)
+	for class_id in CLASSES:
 		var button = Button.new()
 		button.text = class_id
-		button.custom_minimum_size.y = 44
+		button.custom_minimum_size = Vector2(190, 48)
 		button.pressed.connect(func(): selected_class = class_id; show_game())
-		content.add_child(button)
+		grid.add_child(button)
 	if app.solo_mode():
 		add_button("BACK TO MENU", app.show_title)
 	else:
@@ -404,11 +411,14 @@ func toggle_social_flyout(hud: Control) -> void:
 		column.add_child(button)
 
 
+## The twelve playable classes, as the server's combat module names them.
+const CLASSES := ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin",
+	"Cleric", "Monk", "Duelist", "Dragon Warrior", "Windwalker", "Thunderstriker"]
 ## The ten equipment slots on the character sheet (the server's slot ids), left column then right.
 const EQUIPMENT_LEFT := ["head", "shoulders", "chassis", "arms", "hands"]
-const EQUIPMENT_RIGHT := ["weapon", "module", "reactor", "legs", "drive"]
+const EQUIPMENT_RIGHT := ["weapon", "offhand", "module", "legs", "drive"]
 const SLOT_NAMES := {"head": "HEAD", "chassis": "CHEST", "shoulders": "SHOULDERS", "arms": "ARMS", "hands": "HANDS",
-	"legs": "LEGS", "drive": "BOOTS", "reactor": "CORE", "module": "AMULET", "weapon": "WEAPON"}
+	"legs": "LEGS", "drive": "BOOTS", "offhand": "OFF-HAND", "module": "AMULET", "weapon": "WEAPON"}
 ## The four tabs down the left edge of the sheet: glyph, name.
 const SHEET_TABS := [["☻", "CHARACTER"], ["▣", "EQUIPMENT"], ["⚔", "WEAPON SKILLS"], ["✦", "CLASS SKILLS"]]
 const ATTRIBUTE_NAMES := ["strength", "dexterity", "intelligence", "willpower"]
@@ -833,6 +843,10 @@ func toggle_bag_panel(hud: Control) -> void:
 	bag_equip = sheet_button("EQUIP", func(): app.event_bus.publish("items.equip", {"slot": bag_selected}), Vector2(0, HudLayout.TOUCH_MIN))
 	bag_equip.visible = false
 	bottom.add_child(bag_equip)
+	# A one-handed weapon can also go in the off-hand, for classes that dual wield.
+	bag_equip_off = sheet_button("OFF-HAND", func(): app.event_bus.publish("items.equip", {"slot": bag_selected, "hand": "off"}), Vector2(0, HudLayout.TOUCH_MIN))
+	bag_equip_off.visible = false
+	bottom.add_child(bag_equip_off)
 	var drop := sheet_button("DROP 1", func(): set_bag_drop_mode(not bag_drop_mode), Vector2(0, HudLayout.TOUCH_MIN))
 	bottom.add_child(drop)
 	bottom.add_child(sheet_button("CLOSE", close_bag_panel, Vector2(0, HudLayout.TOUCH_MIN)))
@@ -900,6 +914,8 @@ func on_bag_cell_input(event: InputEvent, slot: int) -> void:
 				bag_selected = slot
 				if is_instance_valid(bag_equip):
 					bag_equip.visible = true
+				if is_instance_valid(bag_equip_off):
+					bag_equip_off.visible = entry.get("gear_slot") == "weapon" and int(entry.get("hands", 1)) == 1
 				return
 	app.event_bus.publish("items.discard" if bag_drop_mode else "items.use", {"slot": slot, "qty": 1})
 
@@ -925,8 +941,9 @@ func on_bag_event(topic: String, payload: Dictionary) -> void:
 	if topic == "items.bag":
 		bag_data = payload
 		bag_selected = -1
-		if is_instance_valid(bag_equip):
-			bag_equip.visible = false
+		for button in [bag_equip, bag_equip_off]:
+			if is_instance_valid(button):
+				button.visible = false
 		refresh_bag()
 	elif topic == "items.notice" and is_instance_valid(bag_note):
 		bag_note.text = str(payload.get("text", ""))

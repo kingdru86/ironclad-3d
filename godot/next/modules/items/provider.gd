@@ -36,6 +36,7 @@ const REASONS := {
 	"not_gear": "Only gear can be worn",
 	"class": "Your class cannot wear that",
 	"empty": "Nothing is worn there",
+	"hands": "Both hands are full: a two-handed weapon takes both",
 }
 const HudLayout := preload("res://scripts/screens/hud_layout.gd")
 ## How close you must be for the PICK UP button (the server allows a little more, for lag).
@@ -44,7 +45,9 @@ const BEAM_HEIGHT := 2.4
 ## Icon art per gear slot; a weapon picks its icon by kind. Slots with no art yet show text.
 const ICONS := "res://modules/items/icons/%s.png"
 const SLOT_ICONS := {"head": "helmet", "chassis": "chest", "hands": "gauntlets", "drive": "boots", "module": "amulet"}
-const RANGED_KINDS := ["pulse", "rail", "scatter", "bow"]
+## Weapon kinds drawn with the bow or staff icon (every other weapon uses the sword icon for now).
+const BOW_KINDS := ["bow", "crossbow"]
+const STAFF_KINDS := ["staff", "wand"]
 ## The model the player holds for a worn melee weapon (bows and staves have none yet).
 const SWORD_MODEL := "res://modules/items/models/sword.glb"
 
@@ -197,7 +200,10 @@ func _on_event(topic: String, payload: Dictionary) -> void:
 		_world.send(CHANNEL, {"op": "bag"})
 		_publish("items.worn", {"slots": worn.duplicate(true), "bp": worn_bp})
 	elif topic == "items.equip":
-		_world.send(CHANNEL, {"op": "equip", "slot": int(payload.get("slot", -1))})
+		var message := {"op": "equip", "slot": int(payload.get("slot", -1))}
+		if payload.get("hand") == "off":
+			message["hand"] = "off"
+		_world.send(CHANNEL, message)
 	elif topic == "items.unequip":
 		_world.send(CHANNEL, {"op": "unequip", "worn": str(payload.get("worn", ""))})
 	elif topic == "items.use":
@@ -351,7 +357,7 @@ static func held_model(slots: Dictionary) -> String:
 	var weapon: Variant = slots.get("weapon")
 	if not weapon is Dictionary:
 		return ""
-	if str(weapon.get("kind", "")) == "staff" or RANGED_KINDS.has(str(weapon.get("kind", ""))):
+	if STAFF_KINDS.has(str(weapon.get("kind", ""))) or BOW_KINDS.has(str(weapon.get("kind", ""))):
 		return ""
 	return SWORD_MODEL if ResourceLoader.exists(SWORD_MODEL) else ""
 
@@ -366,7 +372,7 @@ static func icon_for(entry: Dictionary) -> String:
 	var name := ""
 	if slot == "weapon":
 		var kind := str(entry.get("kind", ""))
-		name = "staff" if kind == "staff" else ("bow" if RANGED_KINDS.has(kind) else "sword")
+		name = "staff" if STAFF_KINDS.has(kind) else ("bow" if BOW_KINDS.has(kind) else "sword")
 	else:
 		name = str(SLOT_ICONS.get(slot, ""))
 	if name.is_empty():
