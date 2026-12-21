@@ -329,13 +329,7 @@ func _make_pickup_button() -> void:
 	pickup_button.custom_minimum_size = Vector2(300, HudLayout.TOUCH_MIN)
 	pickup_button.size = pickup_button.custom_minimum_size
 	pickup_button.add_theme_font_size_override("font_size", 16)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#0d0b0acc")
-	style.border_color = Color("#c99342")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	for state in ["normal", "hover", "pressed"]:
-		pickup_button.add_theme_stylebox_override(state, style)
+	_dress_button(pickup_button)
 	var key := InputEventKey.new()
 	key.keycode = KEY_E
 	var shortcut := Shortcut.new()
@@ -518,13 +512,8 @@ func _show_loot(message: Dictionary) -> void:
 	open_remains = int(message.get("id", -1))
 	loot_panel = PanelContainer.new()
 	loot_panel.name = "RemainsPanel"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#0d1a24f2")
-	style.border_color = Color("#c99342")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(12)
-	loot_panel.add_theme_stylebox_override("panel", style)
+	if _style() != null:
+		_style().panel(loot_panel, 12)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	loot_panel.add_child(column)
@@ -532,7 +521,8 @@ func _show_loot(message: Dictionary) -> void:
 	var minutes := int(ceil(float(message.get("seconds_left", 0)) / 60.0))
 	title.text = "%s  •  %d min left" % ["Your remains" if message.get("yours") == true else "%s's remains" % str(message.get("owner", "Someone")), minutes]
 	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", Color("#ffe2a0"))
+	if _style() != null:
+		_style().label(title, "title")
 	column.add_child(title)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(360, 260)
@@ -589,6 +579,7 @@ func _small_button(text: String, action: Callable) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(88, 44)
+	_dress_button(button)
 	button.pressed.connect(action)
 	return button
 
@@ -603,13 +594,7 @@ func _action_button(name: String, action: Callable) -> Button:
 	button.custom_minimum_size = Vector2(300, HudLayout.TOUCH_MIN)
 	button.size = button.custom_minimum_size
 	button.add_theme_font_size_override("font_size", 16)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#0d0b0acc")
-	style.border_color = Color("#c99342")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	for state in ["normal", "hover", "pressed"]:
-		button.add_theme_stylebox_override(state, style)
+	_dress_button(button)
 	button.pressed.connect(action)
 	_app.ui.add_child(button)
 	return button
@@ -621,6 +606,16 @@ func _place_action(button: Button) -> void:
 	button.position = Vector2((view.x - button.size.x) * 0.5, bar.position.y - 150.0)
 
 
+## The app's in-game look (core `game_style`), or null on a shell without one.
+func _style():
+	return _app.get("game_style") if _app != null else null
+
+
+func _dress_button(button: Button) -> void:
+	if _style() != null:
+		_style().button(button)
+
+
 ## A short message in the middle of the screen that fades after a few seconds.
 func toast(text: String) -> void:
 	if _app == null or _app.get("ui") == null:
@@ -629,9 +624,8 @@ func toast(text: String) -> void:
 		_toast = Label.new()
 		_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_toast.add_theme_font_size_override("font_size", 20)
-		_toast.add_theme_color_override("font_color", Color("#ffe2a0"))
-		_toast.add_theme_color_override("font_outline_color", Color.BLACK)
-		_toast.add_theme_constant_override("outline_size", 6)
+		if _style() != null:
+			_style().label(_toast, "title", 6)
 		_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_app.ui.add_child(_toast)
 	_toast.text = text

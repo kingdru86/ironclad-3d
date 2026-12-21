@@ -54,6 +54,8 @@ func _init() -> void:
 	check(absf(172.0 * scale - app.hotbar_slots[0].size.x) <= 3.0, "an opening is the size of a slot")
 	check(orbs.size() == 2 and orbs.all(func(o): return frames_on(o) == 1), "both orbs have a ring")
 	check(menu.get_theme_stylebox("normal") is StyleBoxTexture, "MENU sits on a plate")
+	check(app.game_style.box("button") is StyleBoxTexture and app.game_style.box("button_hover") is StyleBoxTexture, "in-game buttons get the iron plate through the game.style slot")
+	check(app.game_style.box("button_small") is StyleBoxFlat and app.game_style.box("panel") is StyleBoxFlat, "small buttons and panels keep the plain iron look without their own art")
 	var ring: TextureRect = orbs[0].get_children().filter(func(c): return c.name == "hud_frames")[0]
 	check(ring.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the frames let taps through")
 	theme.app_tick(0.0, app)
@@ -65,6 +67,7 @@ func _init() -> void:
 	check(app.hotbar_slots[0].get_theme_stylebox("normal") == plain_slot, "switching off restores the slot style")
 	check(menu.get_theme_stylebox("normal") == plain_menu, "switching off restores the MENU style")
 	check(frames_on(bar) == 0 and orbs.all(func(o): return frames_on(o) == 0), "switching off removes every frame")
+	check(app.game_style.box("button") is StyleBoxFlat, "switched off, buttons fall back to the plain iron look")
 	check(app.module_manager.enable("hud-frames"), "the theme switches back on")
 	app.show_game()
 	await process_frame

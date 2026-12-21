@@ -17,5 +17,6 @@
   "res://modules/touch-controls/manifest.json",
   "res://modules/chat-feed/manifest.json",
   "res://modules/items/manifest.json",
-  "res://modules/hud-frames/manifest.json"
+  "res://modules/hud-frames/manifest.json",
+  "res://modules/player-plate/manifest.json"
 ]

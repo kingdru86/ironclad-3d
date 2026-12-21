@@ -37,6 +37,8 @@ func clear_ui():
 	for child in ui.get_children():
 		ui.remove_child(child)
 		child.queue_free()
+	# Screens before the game take the in-game look once they are built (see dress_pregame).
+	app.call_deferred("dress_pregame")
 
 
 func add_version_label():

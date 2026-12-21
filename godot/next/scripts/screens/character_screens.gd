@@ -49,7 +49,6 @@ func show_create() -> void:
 		button.button_group = group
 		button.button_pressed = class_id == picked_class
 		button.custom_minimum_size = Vector2(190, 48)
-		button.add_theme_stylebox_override("pressed", control_style(Color("#28576b"), Color("#ffe19a"), 7, 3))
 		button.pressed.connect(func(): picked_class = class_id)
 		grid.add_child(button)
 	message = add_message_label()
@@ -88,8 +87,7 @@ func show_delete(character: Dictionary) -> void:
 	delete_button.text = "DELETE FOREVER"
 	delete_button.custom_minimum_size = Vector2(0, 52)
 	delete_button.disabled = true
-	delete_button.add_theme_color_override("font_color", Color("#ff6b6b"))
-	delete_button.add_theme_stylebox_override("normal", control_style(Color("#3a1418"), Color("#ff6b6b"), 7, 2))
+	delete_button.set_meta("style", "danger")
 	confirm_field.text_changed.connect(func(text): delete_button.disabled = text.strip_edges() != name)
 	delete_button.pressed.connect(func():
 		delete_button.disabled = true
@@ -146,17 +144,14 @@ func _fill_slots() -> void:
 		button.text = "%s\n%s  •  Level %d" % [str(character.get("name", "")), str(character.get("class", "")), int(payload.get("level", 1))]
 		button.custom_minimum_size = Vector2(0, 64)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		for look in [["normal", "#17374a", "#c99342"], ["hover", "#28576b", "#ffe19a"]]:
-			var style := control_style(appearance.color_for(look[1]), appearance.color_for(look[2]), 7, 2)
-			style.content_margin_left = 16
-			button.add_theme_stylebox_override(look[0], style)
 		button.pressed.connect(play.bind(character))
+		button.set_meta("style", "card")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var remove := Button.new()
 		remove.name = "Delete_" + str(character.get("name", ""))
 		remove.text = "DELETE"
 		remove.custom_minimum_size = Vector2(110, 64)
-		remove.add_theme_color_override("font_color", Color("#ff8a8a"))
+		remove.set_meta("style", "danger")
 		remove.pressed.connect(show_delete.bind(character))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -172,6 +167,7 @@ func _fill_slots() -> void:
 		add.pressed.connect(show_create)
 		content.add_child(add)
 		content.move_child(add, at)
+	app.dress_pregame()
 
 
 func _open(title: String, subtitle: String) -> void:

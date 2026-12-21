@@ -4,6 +4,11 @@ extends "res://scripts/screens/screen_base.gd"
 const HudLayout := preload("res://scripts/screens/hud_layout.gd")
 const SheetModel := preload("res://scripts/screens/sheet_model.gd")
 
+## The in-game look (gothic iron), shared by every in-game panel and button.
+var gs:
+	get:
+		return app.game_style
+
 ## The SOCIAL options beside the menu, while they are open.
 var social_flyout: PanelContainer
 ## The menu (CHARACTER, BAG, SKILLS, SOCIAL, SYSTEM) that MENU or Esc opens, and the HUD it lives on.
@@ -160,9 +165,9 @@ func show_game():
 	## Kept for the modules that write the current place into it, but not shown: the left side
 	## of the screen stays clear.
 	status.visible = false
-	status.add_theme_color_override("font_outline_color", Color("#0d2437"))
+	status.add_theme_color_override("font_outline_color", gs.SHADOW)
 	status.add_theme_constant_override("outline_size", 5)
-	status.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	status.add_theme_color_override("font_color", gs.TEXT)
 	hud.add_child(status)
 	var environment = app.world_builder.environment_provider
 	if environment != null and environment.has_method("build_map"):
@@ -184,9 +189,9 @@ func show_game():
 	clear.set_border_width_all(0)
 	clear.shadow_size = 0
 	party.add_theme_stylebox_override("panel", clear)
-	for text: Label in party.find_children("*", "Label", true, false):
-		text.add_theme_color_override("font_outline_color", Color("#0d2437"))
-		text.add_theme_constant_override("outline_size", 5)
+	var party_labels: Array = party.find_children("*", "Label", true, false)
+	for index in party_labels.size():
+		gs.label(party_labels[index], "title" if index == 0 else "text", 5)
 	app.event_bus.publish("chat.line", {"channel": "World", "text": "Welcome to Foundry City"})
 	app.event_bus.publish("chat.line", {"channel": "System", "text": "Wilderness routes are open"})
 	var view: Vector2 = hud.get_viewport_rect().size
@@ -196,9 +201,7 @@ func show_game():
 	var action = PanelContainer.new()
 	action.position = bar.position
 	action.custom_minimum_size = bar.size
-	var action_style = panel_style(Color("#0d2437f2"), appearance.color_for("#d9a957"))
-	action_style.set_content_margin_all(HudLayout.PAD)
-	action.add_theme_stylebox_override("panel", action_style)
+	gs.panel(action, HudLayout.PAD)
 	hud.add_child(action)
 	var action_row = HBoxContainer.new()
 	action_row.add_theme_constant_override("separation", int(HudLayout.GAP))
@@ -213,22 +216,20 @@ func show_game():
 		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slot.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		slot.add_theme_font_size_override("font_size", 20)
-		slot.add_theme_color_override("font_color", Color("#f6e7bf"))
-		slot.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
-		slot.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
-		slot.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
+		slot.add_theme_color_override("font_color", gs.TEXT)
+		gs.button(slot)
 		action_row.add_child(slot)
 		app.hotbar_slots.append(slot)
 	game_hud = hud
+	if not app.event_bus.published.is_connected(on_hud_event):
+		app.event_bus.published.connect(on_hud_event)
 	var menu_button := Button.new()
 	menu_button.text = "MENU"
 	menu_button.focus_mode = Control.FOCUS_NONE
 	menu_button.size = HudLayout.MENU_BUTTON
 	menu_button.position = HudLayout.menu_button_rect(view).position
 	menu_button.add_theme_font_size_override("font_size", 16)
-	menu_button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
-	menu_button.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
-	menu_button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
+	gs.button(menu_button)
 	menu_button.pressed.connect(func(): toggle_menu_panel(hud))
 	hud.add_child(menu_button)
 	var escape := EscapeKey.new()
@@ -267,9 +268,7 @@ func toggle_menu_panel(hud: Control) -> void:
 	menu_panel.position = rect.position
 	menu_panel.custom_minimum_size = rect.size
 	menu_panel.z_index = 40
-	var style = panel_style(Color("#0d2437f2"), appearance.color_for("#ffe19a"))
-	style.set_content_margin_all(HudLayout.GAP)
-	menu_panel.add_theme_stylebox_override("panel", style)
+	gs.panel(menu_panel, HudLayout.GAP)
 	hud.add_child(menu_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", int(HudLayout.GAP))
@@ -280,11 +279,30 @@ func toggle_menu_panel(hud: Control) -> void:
 		button.custom_minimum_size.y = HudLayout.TOUCH_MIN
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 15)
-		button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
-		button.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
-		button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
+		gs.button(button)
 		button.pressed.connect(func(): open_menu_option(hud, title))
 		column.add_child(button)
+
+
+## Any module may ask the HUD to open one of its panels: "hud.open" {"panel": "character", "bag",
+## "menu" or "social"}.
+func on_hud_event(topic: String, payload: Dictionary) -> void:
+	if topic != "hud.open" or screen != ScreenIds.Screen.GAME or not is_instance_valid(game_hud):
+		return
+	match str(payload.get("panel", "")):
+		"character":
+			close_menu_panel()
+			if not is_instance_valid(character_panel):
+				toggle_character_panel(game_hud)
+		"bag":
+			close_menu_panel()
+			if not is_instance_valid(bag_panel):
+				toggle_bag_panel(game_hud)
+		"menu":
+			if not is_instance_valid(menu_panel):
+				toggle_menu_panel(game_hud)
+		"social":
+			open_menu_option(game_hud, "SOCIAL")
 
 
 func open_menu_option(hud: Control, title: String) -> void:
@@ -358,9 +376,7 @@ func toggle_social_flyout(hud: Control) -> void:
 	social_flyout = PanelContainer.new()
 	social_flyout.position = rect.position
 	social_flyout.custom_minimum_size = rect.size
-	var fly_style = panel_style(Color("#0d2437f2"), appearance.color_for("#ffe19a"))
-	fly_style.set_content_margin_all(HudLayout.GAP)
-	social_flyout.add_theme_stylebox_override("panel", fly_style)
+	gs.panel(social_flyout, HudLayout.GAP)
 	hud.add_child(social_flyout)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", int(HudLayout.GAP))
@@ -371,8 +387,7 @@ func toggle_social_flyout(hud: Control) -> void:
 		button.custom_minimum_size.y = HudLayout.TOUCH_MIN
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 14)
-		button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
-		button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
+		gs.button(button)
 		var action: String = option[1]
 		button.pressed.connect(func(): run_social_option(action))
 		column.add_child(button)
@@ -404,9 +419,7 @@ func toggle_character_panel(hud: Control) -> void:
 	character_panel.position = rect.position
 	character_panel.z_index = 50
 	character_panel.custom_minimum_size = rect.size
-	var frame = panel_style(Color("#0d2437f5"), appearance.color_for("#ffe19a"))
-	frame.set_content_margin_all(10)
-	character_panel.add_theme_stylebox_override("panel", frame)
+	gs.panel(character_panel, 10)
 	hud.add_child(character_panel)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -434,7 +447,7 @@ func toggle_character_panel(hud: Control) -> void:
 	character_title = Label.new()
 	character_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	character_title.add_theme_font_size_override("font_size", 18)
-	character_title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	character_title.add_theme_color_override("font_color", gs.TITLE)
 	head.add_child(character_title)
 	head.add_child(sheet_button("✕", close_character_panel, Vector2(HudLayout.TOUCH_MIN, HudLayout.TOUCH_MIN)))
 	character_body = VBoxContainer.new()
@@ -445,7 +458,7 @@ func toggle_character_panel(hud: Control) -> void:
 	note.text = "Equipment and items arrive with crafting."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.visible = false
-	note.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	note.add_theme_color_override("font_color", gs.TEXT)
 	column.add_child(note)
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 8)
@@ -469,7 +482,7 @@ func show_character_tab(index: int) -> void:
 		child.queue_free()
 	for number in character_tab_buttons.size():
 		var tab: Button = character_tab_buttons[number]
-		tab.add_theme_stylebox_override("normal", control_style(Color("#28576b") if number == index else Color("#17374a"), appearance.color_for("#ffe19a") if number == index else Color("#c99342"), 8, 2))
+		gs.tab(tab, number == index)
 	var guild := "—"
 	var name_text := str(app.characters.active_character.get("name", "Survivor"))
 	character_title.text = "%s\n%s" % [name_text, SHEET_TABS[index][1]]
@@ -479,18 +492,18 @@ func show_character_tab(index: int) -> void:
 		1:
 			build_equipment_tab()
 		2:
-			add_sheet_line(character_body, "No weapon skills yet.", Color("#c6d5dc"))
-			add_sheet_line(character_body, "They arrive with weapons and crafting.", Color("#7f9aa8"))
+			add_sheet_line(character_body, "No weapon skills yet.", gs.TEXT)
+			add_sheet_line(character_body, "They arrive with weapons and crafting.", gs.MUTED)
 		3:
 			for number in CLASS_SKILLS.size():
 				var left := float(character_snapshot.get("cd", {}).get(CLASS_SKILLS[number], 0.0))
 				add_sheet_line(character_body, "%d   %s%s" % [number + 1, str(CLASS_SKILLS[number]).replace("_", " ").capitalize(), "   (%ds)" % int(ceilf(left)) if left > 0.0 else ""], Color.WHITE)
 			var passives: Variant = character_snapshot.get("passives", [])
 			if passives is Array and not passives.is_empty():
-				add_sheet_line(character_body, "Passive", appearance.color_for("#ffe2a0"))
+				add_sheet_line(character_body, "Passive", gs.TITLE)
 				for passive in passives:
 					add_sheet_line(character_body, str(passive).replace("_", " ").capitalize(), Color.WHITE)
-			add_sheet_line(character_body, "Tap hotbar slots 1-3 to cast.", Color("#7f9aa8"))
+			add_sheet_line(character_body, "Tap hotbar slots 1-3 to cast.", gs.MUTED)
 
 
 func add_sheet_line(parent: Control, text: String, color: Color) -> void:
@@ -507,13 +520,13 @@ func add_sheet_line(parent: Control, text: String, color: Color) -> void:
 func build_character_tab(guild: String) -> void:
 	var sheet := character_sheet
 	var points := int(sheet.get("points", 0))
-	add_sheet_line(character_body, "Guild  %s" % guild, Color("#c6d5dc"))
-	add_sheet_line(character_body, "Rebirths  %d" % int(sheet.get("rebirths", 0)), Color("#c6d5dc"))
+	add_sheet_line(character_body, "Guild  %s" % guild, gs.TEXT)
+	add_sheet_line(character_body, "Rebirths  %d" % int(sheet.get("rebirths", 0)), gs.TEXT)
 	character_stats = Label.new()
 	character_stats.add_theme_font_size_override("font_size", 16)
 	character_body.add_child(character_stats)
 	refresh_character_stats()
-	add_sheet_line(character_body, "Attribute points  %d" % points, appearance.color_for("#ffe2a0"))
+	add_sheet_line(character_body, "Attribute points  %d" % points, gs.TITLE)
 	var attributes: Dictionary = sheet.get("attributes", {})
 	for attribute in ATTRIBUTE_NAMES:
 		var line := HBoxContainer.new()
@@ -544,14 +557,14 @@ func build_equipment_tab() -> void:
 	body.add_child(equipment_column(EQUIPMENT_LEFT))
 	var figure := PanelContainer.new()
 	figure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	figure.add_theme_stylebox_override("panel", control_style(Color("#081a28"), Color("#28576b"), 8, 2))
+	figure.add_theme_stylebox_override("panel", gs.slot())
 	body.add_child(figure)
 	var shape := Label.new()
 	shape.text = "☗\nBP %d" % worn_bp
 	shape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shape.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	shape.add_theme_font_size_override("font_size", 28)
-	shape.add_theme_color_override("font_color", Color("#7f9aa8"))
+	shape.add_theme_color_override("font_color", gs.MUTED)
 	figure.add_child(shape)
 	body.add_child(equipment_column(EQUIPMENT_RIGHT))
 	# The details scroll in whatever room is left, so a long item never pushes the buttons off screen.
@@ -564,7 +577,7 @@ func build_equipment_tab() -> void:
 	worn_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	worn_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	worn_note.add_theme_font_size_override("font_size", 13)
-	worn_note.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	worn_note.add_theme_color_override("font_color", gs.TEXT)
 	worn_note.text = "Tap a slot to see what is worn there."
 	scroll.add_child(worn_note)
 	worn_remove = sheet_button("TAKE OFF", func(): app.event_bus.publish("items.unequip", {"worn": worn_selected}), Vector2(0, HudLayout.TOUCH_MIN))
@@ -581,8 +594,8 @@ func equipment_column(slots: Array) -> VBoxContainer:
 		var entry: Dictionary = worn_data.get(slot_id, {})
 		var cell := PanelContainer.new()
 		cell.custom_minimum_size = Vector2(64, 56)
-		var border := Color(str(entry.get("color", "#c99342"))) if not entry.is_empty() else Color("#c99342")
-		cell.add_theme_stylebox_override("panel", control_style(Color("#17374a"), border, 8, 3 if not entry.is_empty() else 2))
+		var border: Color = Color(str(entry.get("color", "#c99342"))) if not entry.is_empty() else gs.EDGE
+		cell.add_theme_stylebox_override("panel", gs.slot(border, not entry.is_empty()))
 		var caption := Label.new()
 		var icon := item_icon(entry)
 		if icon != null:
@@ -597,7 +610,7 @@ func equipment_column(slots: Array) -> VBoxContainer:
 			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		caption.add_theme_font_size_override("font_size", 10)
-		caption.add_theme_color_override("font_color", border if not entry.is_empty() else Color("#7f9aa8"))
+		caption.add_theme_color_override("font_color", border if not entry.is_empty() else gs.MUTED)
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(caption)
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -641,8 +654,7 @@ func sheet_button(text: String, action: Callable, minimum: Vector2) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if minimum.x == 0.0 else Control.SIZE_SHRINK_END
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 16)
-	button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
-	button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 8, 3))
+	gs.button(button, minimum.x > 0.0 and minimum.x < 90.0)
 	button.pressed.connect(action)
 	return button
 
@@ -685,9 +697,7 @@ func toggle_details_panel(hud: Control) -> void:
 	details_panel.position = rect.position
 	details_panel.z_index = 50
 	details_panel.custom_minimum_size = rect.size
-	var frame = panel_style(Color("#0d2437f5"), appearance.color_for("#ffe19a"))
-	frame.set_content_margin_all(10)
-	details_panel.add_theme_stylebox_override("panel", frame)
+	gs.panel(details_panel, 10)
 	hud.add_child(details_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
@@ -698,7 +708,7 @@ func toggle_details_panel(hud: Control) -> void:
 	title.text = "DETAILS"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	title.add_theme_color_override("font_color", gs.TITLE)
 	head.add_child(title)
 	head.add_child(sheet_button("✕", close_details_panel, Vector2(HudLayout.TOUCH_MIN, HudLayout.TOUCH_MIN)))
 	var scroll := ScrollContainer.new()
@@ -729,7 +739,7 @@ func refresh_details() -> void:
 	if rows.is_empty():
 		var wait := Label.new()
 		wait.text = "Loading…  (needs the world connection)"
-		wait.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+		wait.add_theme_color_override("font_color", gs.TEXT)
 		details_rows.add_child(wait)
 		return
 	for row in rows:
@@ -743,7 +753,7 @@ func refresh_details() -> void:
 		name_label.text = row[0]
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.add_theme_font_size_override("font_size", 15)
-		name_label.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+		name_label.add_theme_color_override("font_color", gs.TEXT)
 		var value_label := Label.new()
 		value_label.text = row[1]
 		value_label.add_theme_font_size_override("font_size", 15)
@@ -770,9 +780,7 @@ func toggle_bag_panel(hud: Control) -> void:
 	bag_panel.position = rect.position
 	bag_panel.z_index = 50
 	bag_panel.custom_minimum_size = rect.size
-	var frame = panel_style(Color("#0d2437f5"), appearance.color_for("#ffe19a"))
-	frame.set_content_margin_all(10)
-	bag_panel.add_theme_stylebox_override("panel", frame)
+	gs.panel(bag_panel, 10)
 	hud.add_child(bag_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
@@ -783,7 +791,7 @@ func toggle_bag_panel(hud: Control) -> void:
 	title.text = "BAG"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	title.add_theme_color_override("font_color", gs.TITLE)
 	head.add_child(title)
 	head.add_child(sheet_button("✕", close_bag_panel, Vector2(HudLayout.TOUCH_MIN, HudLayout.TOUCH_MIN)))
 	var grid := GridContainer.new()
@@ -794,16 +802,19 @@ func toggle_bag_panel(hud: Control) -> void:
 	bag_grid = grid
 	var gold := Label.new()
 	gold.add_theme_font_size_override("font_size", 16)
-	gold.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	gold.add_theme_color_override("font_color", gs.TITLE)
 	column.add_child(gold)
 	bag_gold = gold
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	note.add_theme_color_override("font_color", gs.TEXT)
 	column.add_child(note)
 	bag_note = note
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 8)
+	# Two buttons a row, so EQUIP, OFF-HAND, DROP and CLOSE fit the panel on their iron plates.
+	var bottom := GridContainer.new()
+	bottom.columns = 2
+	bottom.add_theme_constant_override("h_separation", 8)
+	bottom.add_theme_constant_override("v_separation", 8)
 	column.add_child(bottom)
 	bag_equip = sheet_button("EQUIP", func(): app.event_bus.publish("items.equip", {"slot": bag_selected}), Vector2(0, HudLayout.TOUCH_MIN))
 	bag_equip.visible = false
@@ -837,10 +848,10 @@ func refresh_bag() -> void:
 				entry = slot
 		var cell := PanelContainer.new()
 		cell.custom_minimum_size = Vector2(48, 48)
-		var border := Color("#28576b")
+		var border: Color = gs.EDGE
 		if not entry.is_empty():
 			border = Color(str(entry.get("color", "#ffffff")))
-		cell.add_theme_stylebox_override("panel", control_style(Color("#102b3a"), border, 6, 2))
+		cell.add_theme_stylebox_override("panel", gs.slot(border, not entry.is_empty()))
 		bag_grid.add_child(cell)
 		if entry.is_empty():
 			continue
@@ -957,7 +968,7 @@ func build_touch_controls(parent:Control):
 	var pad = PanelContainer.new()
 	pad.position = Vector2(320, 516)
 	pad.custom_minimum_size = Vector2(150, 120)
-	pad.add_theme_stylebox_override("panel", control_style(Color("#0d2437d9"), appearance.color_for("#d9a957"), 10, 2))
+	gs.panel(pad, 6)
 	parent.add_child(pad)
 	var grid = GridContainer.new()
 	grid.columns = 3
@@ -978,7 +989,7 @@ func build_touch_controls(parent:Control):
 	center.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	center.custom_minimum_size = Vector2(42, 32)
 	center.add_theme_font_size_override("font_size", 9)
-	center.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	center.add_theme_color_override("font_color", gs.TEXT)
 	grid.add_child(center)
 	add_move_button(grid, "▶", Vector2.RIGHT)
 	var blank_bottom_left = Control.new()
@@ -999,8 +1010,7 @@ func add_jump_button(parent:Control):
 	button.custom_minimum_size = rect.size if app.touch_controls_on() else Vector2(64, 56)
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 18 if app.touch_controls_on() else 11)
-	button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 12, 2))
-	button.add_theme_stylebox_override("pressed", control_style(Color("#0a2230"), appearance.color_for("#ffe19a"), 12, 3))
+	gs.button(button)
 	button.pressed.connect(func(): player.request_jump())
 	parent.add_child(button)
 
@@ -1010,8 +1020,7 @@ func add_move_button(parent:Container, caption: String, direction:Vector2):
 	button.text = caption
 	button.custom_minimum_size = Vector2(42, 32)
 	button.add_theme_font_size_override("font_size", 15)
-	button.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 6, 1))
-	button.add_theme_stylebox_override("pressed", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 6, 2))
+	gs.button(button)
 	button.button_down.connect(func(): touch_move = direction)
 	button.button_up.connect(func(): if touch_move == direction: touch_move = Vector2.ZERO)
 	parent.add_child(button)

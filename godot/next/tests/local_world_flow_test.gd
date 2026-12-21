@@ -47,7 +47,7 @@ func _init() -> void:
 	var endpoint = await call_api(HTTPClient.METHOD_GET, "/v1/world/endpoint", {}, token)
 	check(endpoint.code == 200 and int(endpoint.body.get("port", 0)) == LocalWorld.REALTIME_PORT, "the world endpoint points at the on-device realtime port")
 	check(LocalWorld.multiplayer_url(LocalWorld.URL) != LocalWorld.URL, "Multiplayer never keeps the local address")
-	check(LocalWorld.multiplayer_url("https://example.org") == "https://example.org", "Multiplayer keeps a normal server address")
+	check(LocalWorld.multiplayer_url("https://example.org") == LocalWorld.multiplayer_url(), "Multiplayer always uses the game's own server (no address to type)")
 	var solo = LocalWorld.account()
 	check(solo["username"] == LocalWorld.ACCOUNT_NAME and str(solo["password"]).length() >= 24 and LocalWorld.account()["password"] == solo["password"], "the device account is created once and reused")
 	world.stop()

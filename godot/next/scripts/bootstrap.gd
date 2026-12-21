@@ -27,6 +27,7 @@ const AuthScreensType = preload("res://scripts/screens/auth_screens.gd")
 const SocialScreensType = preload("res://scripts/screens/social_screens.gd")
 const GameScreensType = preload("res://scripts/screens/game_screens.gd")
 const CharacterScreensType = preload("res://scripts/screens/character_screens.gd")
+const GameStyleType = preload("res://scripts/screens/game_style.gd")
 
 var appearance = preload("res://scripts/appearance_service.gd").new()
 var screen := Screen.TITLE
@@ -77,12 +78,15 @@ var auth_screens = AuthScreensType.new(self)
 var social_screens = SocialScreensType.new(self)
 var game_screens = GameScreensType.new(self)
 var character_screens = CharacterScreensType.new(self)
+## The in-game UI look; a UI theme module can dress it through the "game.style" UI slot.
+var game_style = GameStyleType.new()
 const PRIVACY_CHOICES := [["public", "Public"], ["friends", "Friends only"], ["private", "Only me"]]
 
 
 func _ready():
 	event_bus = EventBusType.new()
 	module_manager = ModuleManagerType.new(event_bus)
+	game_style = GameStyleType.new(module_manager)
 	update_service = UpdateServiceType.new()
 	add_child(update_service)
 	local_world = LocalWorldType.new()
@@ -334,22 +338,64 @@ func show_title():
 	screen = Screen.TITLE
 	social.set_presence("offline")
 	clear_ui()
-	var root = CenterContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(root)
-	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(520, 320)
-	panel.add_theme_stylebox_override("panel", panel_style(appearance.color_for("#0d2437ee"), appearance.color_for("#d9a957")))
-	root.add_child(panel)
 	add_version_label()
+	# The title sits on the left over the city: the wordmark (or the theme's logo), then the menu.
+	var column := VBoxContainer.new()
+	column.name = "Title"
+	column.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	column.offset_left = clampf(ui.get_viewport().get_visible_rect().size.x * 0.08, 32.0, 140.0)
+	column.grow_vertical = Control.GROW_DIRECTION_BOTH
+	column.add_theme_constant_override("separation", 10)
+	ui.add_child(column)
+	var art := game_style.logo()
+	if art != null:
+		var picture := TextureRect.new()
+		picture.texture = art
+		picture.custom_minimum_size = Vector2(520, 200)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		column.add_child(picture)
+	else:
+		var word := Label.new()
+		word.name = "Wordmark"
+		word.text = "IRONCLAD"
+		word.add_theme_font_override("font", game_style.title_font(10))
+		word.add_theme_font_size_override("font_size", 84)
+		game_style.label(word, "title", 12)
+		word.set_meta("style", "keep")
+		column.add_child(word)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		column.add_child(line)
+		for part in ["rule", "NEW WORLD", "rule"]:
+			if part == "rule":
+				var rule := ColorRect.new()
+				rule.color = game_style.EDGE_LIT
+				rule.custom_minimum_size = Vector2(56, 2)
+				rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				line.add_child(rule)
+			else:
+				var sub := Label.new()
+				sub.text = part
+				sub.add_theme_font_override("font", game_style.title_font(8))
+				sub.add_theme_font_size_override("font_size", 24)
+				game_style.label(sub, "text", 6)
+				sub.set_meta("style", "keep")
+				line.add_child(sub)
+	var tagline := Label.new()
+	tagline.text = "The last city. The wilderness is waiting."
+	tagline.add_theme_font_size_override("font_size", 16)
+	game_style.label(tagline, "muted", 4)
+	tagline.set_meta("style", "keep")
+	column.add_child(tagline)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 26
+	column.add_child(gap)
 	content = VBoxContainer.new()
-	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	content.add_theme_constant_override("separation", 14)
-	panel.add_child(content)
-	add_title("IRONCLAD", 36, appearance.color_for("#ffe2a0"))
-	add_title("NEW WORLD", 20, appearance.color_for("#75e5d5"))
-	add_title("The last city. The wilderness is waiting.", 15, appearance.color_for("#c6d5dc"))
-	add_spacer(12)
+	content.custom_minimum_size.x = 320
+	content.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	content.add_theme_constant_override("separation", 12)
+	column.add_child(content)
 	if LocalWorldType.available():
 		add_button("SINGLE PLAYER", start_single_player)
 	else:
@@ -361,6 +407,22 @@ func show_title():
 	add_button("MULTIPLAYER", start_multiplayer)
 	add_button("SETTINGS", show_title_settings)
 	add_button("QUIT", func(): get_tree().quit())
+	for button: Button in content.get_children():
+		button.custom_minimum_size.y = 56
+		button.add_theme_font_size_override("font_size", 18)
+
+
+## Gives the screens before the game (title, sign-in, register, recovery, settings, world and
+## character choice) the in-game look, with a dark vignette over the world behind them. Runs after
+## a screen is built; the community pages and the game keep their own looks.
+func dress_pregame() -> void:
+	if not screen in [Screen.TITLE, Screen.LOGIN, Screen.GAME_SELECT, Screen.SERVER, Screen.CHARACTER]:
+		return
+	if ui.get_child_count() == 0:
+		return
+	if ui.find_child("Backdrop", false, false) == null:
+		game_style.backdrop(ui, screen == Screen.TITLE)
+	game_style.dress(ui)
 
 
 ## Single Player: start the on-device server, point the client at it and sign in there.
@@ -598,16 +660,16 @@ func attempt_register(user:LineEdit, passcode:LineEdit, confirm:LineEdit, messag
 	return auth_screens.attempt_register(user, passcode, confirm, message)
 
 
-func attempt_login(server_url:LineEdit, user:LineEdit, passcode:LineEdit, remember_username:CheckBox, remember_device:CheckBox, message:Label):
-	auth_screens.attempt_login(server_url, user, passcode, remember_username, remember_device, message)
+func attempt_login(user:LineEdit, passcode:LineEdit, remember_username:CheckBox, remember_device:CheckBox, message:Label):
+	auth_screens.attempt_login(user, passcode, remember_username, remember_device, message)
 
 
 func show_reset_password():
 	auth_screens.show_reset_password()
 
 
-func attempt_recovery(server_url:LineEdit, user:LineEdit, code:LineEdit, fresh:LineEdit, confirm:LineEdit, message:Label):
-	return auth_screens.attempt_recovery(server_url, user, code, fresh, confirm, message)
+func attempt_recovery(user:LineEdit, code:LineEdit, fresh:LineEdit, confirm:LineEdit, message:Label):
+	return auth_screens.attempt_recovery(user, code, fresh, confirm, message)
 
 
 func show_recovery_codes(codes: Array):
