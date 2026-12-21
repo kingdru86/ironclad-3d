@@ -5,8 +5,14 @@ extends RefCounted
 ## Rides on the world-network connection (channel "items"). Called every frame by the app through
 ## the generic hook app_tick(delta, app).
 ##
+## Loot on the ground: the server sends the drops near you about once a second. Each shows as a
+## beam of light in its rarity colour with its name above it; within reach a PICK UP button (or E)
+## asks the server for the nearest one you may take.
+##
 ## Events it publishes:  items.bag {gold, capacity, slots}   items.notice {text}
+##                       items.drops {list}
 ## Events it listens to: items.request {}   items.use {slot}   items.discard {slot, qty}
+##                       items.pickup {drop}
 
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
 const CHANNEL := "items"
@@ -15,7 +21,16 @@ const REASONS := {
 	"use": "That cannot be used",
 	"unavailable": "Cannot use that right now",
 	"busy": "Too fast",
+	"op": "Not available",
+	"full": "Your bag is full",
+	"far": "Move closer to pick that up",
+	"gone": "That is gone",
+	"not_yours": "Someone else gets first pick for a minute",
 }
+const HudLayout := preload("res://scripts/screens/hud_layout.gd")
+## How close you must be for the PICK UP button (the server allows a little more, for lag).
+const REACH := 3.5
+const BEAM_HEIGHT := 2.4
 
 var gold: int = 0
 var capacity: int = 0
@@ -28,6 +43,10 @@ var _events
 var _app
 var _world
 var _session := -1
+## Drop id -> {"data", "node"} for the loot shown on the ground.
+var ground: Dictionary = {}
+var pickup_button: Button
+var _nearest := -1
 
 
 func module_enable(manager) -> bool:
@@ -38,6 +57,10 @@ func module_enable(manager) -> bool:
 
 
 func module_disable(_manager) -> bool:
+	_show_ground([])
+	if is_instance_valid(pickup_button):
+		pickup_button.queue_free()
+	pickup_button = null
 	if _events != null and _events.published.is_connected(_on_event):
 		_events.published.disconnect(_on_event)
 	_events = null
@@ -65,6 +88,7 @@ func app_tick(_delta: float, app) -> void:
 		_reset()
 		_session = _world.session
 		_world.send(CHANNEL, {"op": "join"})
+	_update_pickup()
 
 
 func _world_provider():
@@ -77,6 +101,7 @@ func _world_provider():
 
 func _reset() -> void:
 	_session = -1
+	_show_ground([])
 	gold = 0
 	capacity = 0
 	slots = []
@@ -94,6 +119,12 @@ func _message(message: Dictionary) -> void:
 			capacity = int(message.get("capacity", 0))
 			slots = message.get("slots", []) if message.get("slots") is Array else []
 			_publish("items.bag", snapshot())
+		"drops":
+			var list: Array = message.get("list", []) if message.get("list") is Array else []
+			_show_ground(list)
+			_publish("items.drops", {"list": list})
+		"picked":
+			_publish("items.notice", {"text": "Picked up %s" % str(message.get("name", "an item"))})
 		"used":
 			_publish("items.notice", {"text": "Used %s" % str(message.get("name", message.get("id", "item")))})
 		"denied":
@@ -107,6 +138,8 @@ func _on_event(topic: String, payload: Dictionary) -> void:
 		_world.send(CHANNEL, {"op": "bag"})
 	elif topic == "items.use":
 		_world.send(CHANNEL, {"op": "use", "slot": int(payload.get("slot", -1))})
+	elif topic == "items.pickup":
+		_world.send(CHANNEL, {"op": "pickup", "drop": int(payload.get("drop", -1))})
 	elif topic == "items.discard":
 		_world.send(CHANNEL, {"op": "discard", "slot": int(payload.get("slot", -1)), "qty": int(payload.get("qty", 1))})
 
@@ -114,3 +147,136 @@ func _on_event(topic: String, payload: Dictionary) -> void:
 func _publish(topic: String, payload: Dictionary) -> void:
 	if _events != null:
 		_events.publish(topic, payload)
+
+
+# --- loot on the ground ---------------------------------------------------------
+
+## Matches the beams on the ground to the server's list: new drops appear, taken ones vanish.
+func _show_ground(list: Array) -> void:
+	var seen := {}
+	for entry: Variant in list:
+		if not entry is Dictionary or not entry.get("p") is Array or entry["p"].size() != 3:
+			continue
+		var id := int(entry.get("id", -1))
+		seen[id] = true
+		if not ground.has(id):
+			ground[id] = {"data": entry, "node": _make_beam(entry)}
+		else:
+			ground[id]["data"] = entry
+	for id: int in ground.keys():
+		if not seen.has(id):
+			if is_instance_valid(ground[id]["node"]):
+				ground[id]["node"].queue_free()
+			ground.erase(id)
+
+
+func _make_beam(entry: Dictionary) -> Node3D:
+	if _app == null or _app.get("world_root") == null:
+		return null
+	var color := Color(str(entry.get("color", "#ffffff")))
+	var root := Node3D.new()
+	root.name = "LootDrop%d" % int(entry.get("id", 0))
+	var p: Array = entry["p"]
+	root.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.albedo_color = Color(color, 0.45)
+	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var beam := MeshInstance3D.new()
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.06
+	tube.bottom_radius = 0.16
+	tube.height = BEAM_HEIGHT
+	beam.mesh = tube
+	beam.material_override = glow
+	beam.position.y = BEAM_HEIGHT * 0.5
+	root.add_child(beam)
+	var piece := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.35, 0.18, 0.35)
+	piece.mesh = box
+	var solid := StandardMaterial3D.new()
+	solid.albedo_color = color.darkened(0.3)
+	solid.emission_enabled = true
+	solid.emission = color
+	solid.emission_energy_multiplier = 0.6
+	piece.material_override = solid
+	piece.position.y = 0.12
+	root.add_child(piece)
+	var name := Label3D.new()
+	name.text = str(entry.get("name", "Item"))
+	name.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name.modulate = color
+	name.outline_size = 8
+	name.font_size = 40
+	name.pixel_size = 0.006
+	name.no_depth_test = true
+	name.position.y = BEAM_HEIGHT + 0.3
+	root.add_child(name)
+	_app.world_root.add_child(root)
+	return root
+
+
+## Shows PICK UP while a drop you may take is within reach, naming the nearest one.
+func _update_pickup() -> void:
+	_nearest = -1
+	var best := REACH
+	var player = _app.get("player") if _app != null else null
+	if player != null and is_instance_valid(player):
+		for id: int in ground:
+			var data: Dictionary = ground[id]["data"]
+			if data.get("yours") != true:
+				continue
+			var p: Array = data["p"]
+			var gap := Vector2(player.global_position.x - float(p[0]), player.global_position.z - float(p[2])).length()
+			if gap <= best:
+				best = gap
+				_nearest = id
+	if _nearest == -1:
+		if is_instance_valid(pickup_button):
+			pickup_button.visible = false
+		return
+	if not is_instance_valid(pickup_button):
+		_make_pickup_button()
+	if pickup_button == null:
+		return
+	var data: Dictionary = ground[_nearest]["data"]
+	pickup_button.text = "PICK UP  %s" % str(data.get("name", ""))
+	pickup_button.add_theme_color_override("font_color", Color(str(data.get("color", "#ffffff"))))
+	var view: Vector2 = pickup_button.get_viewport_rect().size
+	var bar := HudLayout.bar_rect(view)
+	pickup_button.position = Vector2((view.x - pickup_button.size.x) * 0.5, bar.position.y - 150.0)
+	pickup_button.visible = true
+
+
+func _make_pickup_button() -> void:
+	if _app == null or _app.get("ui") == null:
+		return
+	pickup_button = Button.new()
+	pickup_button.name = "PickUp"
+	pickup_button.focus_mode = Control.FOCUS_NONE
+	pickup_button.custom_minimum_size = Vector2(300, HudLayout.TOUCH_MIN)
+	pickup_button.size = pickup_button.custom_minimum_size
+	pickup_button.add_theme_font_size_override("font_size", 16)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#0d0b0acc")
+	style.border_color = Color("#c99342")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	for state in ["normal", "hover", "pressed"]:
+		pickup_button.add_theme_stylebox_override(state, style)
+	var key := InputEventKey.new()
+	key.keycode = KEY_E
+	var shortcut := Shortcut.new()
+	shortcut.events = [key]
+	pickup_button.shortcut = shortcut
+	pickup_button.shortcut_in_tooltip = false
+	pickup_button.pressed.connect(pick_up_nearest)
+	_app.ui.add_child(pickup_button)
+
+
+## Asks the server for the nearest drop in reach (PICK UP or E).
+func pick_up_nearest() -> void:
+	if _nearest != -1 and _world != null and _world.is_online():
+		_world.send(CHANNEL, {"op": "pickup", "drop": _nearest})

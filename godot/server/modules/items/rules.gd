@@ -1,7 +1,10 @@
 extends RefCounted
 ## Items: the pure rules. A bag is {"gold": int, "uid": int, "slots": [item, ...]}; an item is
 ## {"uid", "id", "qty"} plus whatever a part stores on it (rarity, enhance, sockets, ga).
-## Nothing here touches the world, so every rule can be tested on its own.
+## Nothing here touches the world, so every rule can be tested on its own. Rolled equipment is
+## an item with id "gear" and its own "gear" record (see gear.gd); it never stacks.
+
+const Gear := preload("res://modules/items/gear.gd")
 
 const MAX_GOLD: int = 2000000000
 const MAX_QTY: int = 9999
@@ -36,6 +39,12 @@ static func clean_item(entry: Variant) -> Dictionary:
 	for key: String in ["rarity", "enhance", "sockets", "ga"]:
 		if entry.has(key) and (entry[key] is String or entry[key] is int or entry[key] is float):
 			item[key] = entry[key] if entry[key] is String else int(entry[key])
+	if item["id"] == Gear.ID:
+		var gear := Gear.clean(entry.get("gear"))
+		if gear.is_empty():
+			return {}
+		item["gear"] = gear
+		item["qty"] = 1
 	return item
 
 
@@ -68,6 +77,16 @@ static func add(bag: Dictionary, defs: Dictionary, id: String, qty: int, capacit
 		bag["uid"] = int(bag["uid"]) + 1
 		left -= put
 	return qty - left
+
+
+## Puts one piece of rolled gear in its own slot. False when the bag is full or the gear is broken.
+static func add_gear(bag: Dictionary, gear: Dictionary, capacity: int) -> bool:
+	var clean := Gear.clean(gear)
+	if clean.is_empty() or bag["slots"].size() >= capacity:
+		return false
+	bag["slots"].append({"uid": bag["uid"], "id": Gear.ID, "qty": 1, "gear": clean})
+	bag["uid"] = int(bag["uid"]) + 1
+	return true
 
 
 ## Takes `qty` from slot `index`; the slot goes when it is empty. Returns how many were taken.

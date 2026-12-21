@@ -18,10 +18,12 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL: ", what)
 
 
-func wait_for_screen(app, wanted, frames := 600) -> bool:
-	while frames > 0 and app.screen != wanted:
+## Waits up to `seconds` for a screen. By time, not frames: the first press starts the on-device
+## server and creates an account, which takes a few seconds however fast frames run headless.
+func wait_for_screen(app, wanted, seconds := 20.0) -> bool:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < deadline and app.screen != wanted:
 		await process_frame
-		frames -= 1
 	return app.screen == wanted
 
 

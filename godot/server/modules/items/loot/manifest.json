@@ -1,28 +1,66 @@
 {
   "manifest_version": 2,
   "id": "items-loot",
-  "name": "Items: Loot",
-  "version": "0.1.0",
+  "name": "Items: Loot (gold and rolled gear drops)",
+  "version": "0.2.0",
   "core_api": {
     "min": 1,
     "max": 1
   },
   "requires": {
     "items": "^0.1.0",
-    "combat": "^0.2.2"
+    "combat": "^0.2.2",
+    "world-network": "^0.1.0"
   },
-  "uses": ["items.core", "combat.core"],
+  "uses": [
+    "items.core",
+    "combat.core",
+    "world.players"
+  ],
   "entrypoint": "res://modules/items/loot/server.gd",
   "config": {
     "defaults": {
       "gold_base": 3,
       "gold_per_level": 2,
-      "tier_multiplier": {"regular": 1, "elite": 2, "enhanced": 2.5, "boss": 8, "uber": 14, "world": 25}
+      "tier_multiplier": {
+        "regular": 1,
+        "elite": 2,
+        "enhanced": 2.5,
+        "boss": 8,
+        "uber": 14,
+        "world": 25
+      },
+      "drop_chance": {
+        "regular": 0.08,
+        "elite": 0.25,
+        "enhanced": 0.4,
+        "boss": 1,
+        "uber": 1,
+        "world": 1
+      },
+      "owner_seconds": 60,
+      "expire_seconds": 300,
+      "pickup_range": 4,
+      "view_range": 60,
+      "classes": [
+        "Warrior",
+        "Trojan",
+        "Archer",
+        "Mage",
+        "Paladin",
+        "Assassin"
+      ]
     },
     "schema": {
       "gold_base": "float",
       "gold_per_level": "float",
-      "tier_multiplier": "dictionary"
+      "tier_multiplier": "dictionary",
+      "drop_chance": "dictionary",
+      "owner_seconds": "float",
+      "expire_seconds": "float",
+      "pickup_range": "float",
+      "view_range": "float",
+      "classes": "array"
     }
   },
   "migration_namespace": "items-loot"

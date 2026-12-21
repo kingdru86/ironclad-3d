@@ -779,7 +779,10 @@ func refresh_bag() -> void:
 		if entry.is_empty():
 			continue
 		var label := Label.new()
-		label.text = "%s\n%d" % [str(entry.get("name", "?")).left(6), int(entry.get("qty", 1))]
+		if entry.get("type") == "gear":
+			label.text = "%s\nLv %d" % [str(entry.get("slot_name", "Gear")).left(8), int(entry.get("level", 1))]
+		else:
+			label.text = "%s\n%d" % [str(entry.get("name", "?")).left(6), int(entry.get("qty", 1))]
 		label.add_theme_font_size_override("font_size", 11)
 		label.add_theme_color_override("font_color", border)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -795,7 +798,23 @@ func on_bag_cell_input(event: InputEvent, slot: int) -> void:
 		or (event is InputEventScreenTouch and event.pressed)
 	if not pressed:
 		return
+	if not bag_drop_mode and is_instance_valid(bag_note):
+		for entry in bag_data.get("slots", []):
+			if entry is Dictionary and int(entry.get("slot", -1)) == slot and entry.get("type") == "gear":
+				bag_note.text = gear_details(entry)
+				return
 	app.event_bus.publish("items.discard" if bag_drop_mode else "items.use", {"slot": slot, "qty": 1})
+
+
+## The lines shown for a piece of gear tapped in the bag.
+static func gear_details(entry: Dictionary) -> String:
+	var lines: Array = ["%s  (%s %s)" % [entry.get("name", ""), entry.get("rarity_name", ""), entry.get("slot_name", "")],
+		"Item level %d  •  %s %d  •  BP %d" % [int(entry.get("level", 1)), entry.get("base_name", ""), int(entry.get("base", 0)), int(entry.get("bp", 0))]]
+	lines.append_array(entry.get("lines", []))
+	if not str(entry.get("class", "")).is_empty():
+		lines.append("Requires %s" % entry["class"])
+	lines.append("Sells for %d gold" % int(entry.get("sell", 0)))
+	return "\n".join(lines)
 
 
 func set_bag_drop_mode(on: bool) -> void:
