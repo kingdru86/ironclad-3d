@@ -33,13 +33,6 @@ func _ready() -> void:
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
-	_dialog = FileDialog.new()
-	_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	_dialog.access = FileDialog.ACCESS_FILESYSTEM
-	_dialog.use_native_dialog = true
-	_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg ; Images"])
-	_dialog.file_selected.connect(_on_file_selected)
-	add_child(_dialog)
 	provider.changed.connect(_refresh)
 	_refresh()
 
@@ -53,8 +46,19 @@ func _add_button(parent: Control, text: String, callback: Callable) -> void:
 	parent.add_child(button)
 
 
+## The file picker is only made when a CHOOSE button is pressed: on Android a picker with
+## filesystem access reads the device's storage as soon as it exists, which must not happen
+## just because the profile page was opened.
 func _choose(kind: String) -> void:
 	_kind = kind
+	if _dialog == null or not is_instance_valid(_dialog):
+		_dialog = FileDialog.new()
+		_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_dialog.use_native_dialog = true
+		_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg ; Images"])
+		_dialog.file_selected.connect(_on_file_selected)
+		add_child(_dialog)
 	_dialog.popup_centered_ratio(0.8)
 
 
