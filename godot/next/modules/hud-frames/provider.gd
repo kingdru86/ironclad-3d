@@ -1,19 +1,21 @@
 extends RefCounted
-## HUD Frames (client), a UI theme. Dresses the core HUD in the gothic iron art: a skull plate
-## behind the hotbar, a square frame on every slot, a chained ring on the life and mana orbs and a
-## plate on the MENU button. It only paints over the HUD the core already built; it moves nothing.
+## HUD Frames (client), a UI theme. Dresses the core HUD in the gothic iron art: a chained iron
+## frame over the hotbar whose ten openings sit on the slots, a chained ring with a skull on the
+## life and mana orbs and a skull plate on the MENU button. It only paints over the HUD the core already built; it moves nothing.
 ## Switched off (or missing art), the plain HUD comes back exactly as it was.
 
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
 const ART := "res://modules/hud-frames/art/%s.png"
-## The ring's art is 1.31 times the orb across, so its hole lines up with the orb's glass.
-const ORB_FRAME_SCALE := 1.31
-## The slot frame's opening is three quarters of the art, so it is drawn a little larger than the slot.
-const SLOT_FRAME_SCALE := 1.18
-## Where the plates stretch (in their own pixels) and how far the bar plate reaches past the bar.
-const BAR_MARGIN := Vector4(34, 32, 34, 33)
-const BAR_REACH := Vector2(22, 16)
-const BUTTON_MARGIN := Vector4(19, 18, 19, 18)
+## The ring's hole is 84% of its art, the same as the orb's glass, so it is drawn a little wider
+## than the orb to sit on the orb's rim.
+const ORB_FRAME_SCALE := 1.06
+## The hotbar art (at its source size, 2048 x 256): its openings are 190 px apart and the first
+## one is centred 169 px from the left edge and 127.5 px from the top.
+const BAR_ART_PITCH := 190.0
+const BAR_ART_FIRST := Vector2(169.0, 127.5)
+const BAR_ART_SIZE := Vector2(2048.0, 256.0)
+## Where the MENU plate stretches, in its own pixels.
+const BUTTON_MARGIN := Vector4(22, 18, 22, 19)
 const TAG := "hud_frames"
 
 var _bar: Control
@@ -21,6 +23,8 @@ var _bar: Control
 var _added: Array = []
 var _replaced: Array = []
 var _textures: Dictionary = {}
+## [signal, callable] pairs this module connected, so switching off disconnects them.
+var _hooks: Array = []
 
 
 func module_enable(_manager) -> bool:
@@ -53,22 +57,37 @@ func art(name: String) -> Texture2D:
 
 
 func _dress(app, bar: Control) -> void:
-	var plate := art("bar_plate")
-	if plate != null:
-		var style := _plate_style(plate, BAR_MARGIN)
-		style.expand_margin_left = BAR_REACH.x
-		style.expand_margin_right = BAR_REACH.x
-		style.expand_margin_top = BAR_REACH.y
-		style.expand_margin_bottom = BAR_REACH.y
-		_restyle(bar, "panel", style)
-	var slot_frame := art("slot_frame")
-	if slot_frame != null:
+	var frame := art("hotbar_frame")
+	if frame != null:
+		var old: StyleBox = bar.get_theme_stylebox("panel")
+		var empty := StyleBoxEmpty.new()
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			empty.set_content_margin(side, old.get_content_margin(side) if old != null else 8.0)
+		_restyle(bar, "panel", empty)
 		var well := StyleBoxFlat.new()
 		well.bg_color = Color("#0d0b0a")
 		for slot: Control in app.hotbar_slots:
 			for state in ["normal", "hover", "pressed"]:
 				_restyle(slot, state, well)
-			_overlay(slot, slot_frame, slot.custom_minimum_size, SLOT_FRAME_SCALE)
+		# A plain holder: the bar lays it over the slot row, and the frame inside it is free to
+		# reach past the row's edges.
+		var holder := Control.new()
+		holder.name = TAG
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.add_child(holder)
+		_added.append(holder)
+		var art_rect := TextureRect.new()
+		art_rect.texture = frame
+		art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		holder.add_child(art_rect)
+		var fit := func(): _fit_bar_frame(art_rect, app.hotbar_slots)
+		var row: Container = app.hotbar_slots[0].get_parent()
+		for hook: Signal in [bar.resized, row.sort_children]:
+			hook.connect(fit)
+			_hooks.append([hook, fit])
+		fit.call()
 	var ring := art("orb_frame")
 	if ring != null:
 		for node in app.ui.find_children("*", "Control", true, false):
@@ -85,6 +104,23 @@ func _dress(app, bar: Control) -> void:
 				var down := _plate_style(button_plate, BUTTON_MARGIN)
 				down.modulate_color = Color(0.75, 0.7, 0.65)
 				_restyle(node, "pressed", down)
+
+
+## Scales and places the hotbar art so each of its ten openings sits on a slot. The art's holder
+## covers the slot row, so slot positions are already in its frame of reference.
+static func _fit_bar_frame(art_rect: TextureRect, slots: Array) -> void:
+	if not is_instance_valid(art_rect) or slots.size() < 2 or not is_instance_valid(slots[0]):
+		return
+	var first: Control = slots[0]
+	var pitch: float = slots[1].position.x - first.position.x
+	if pitch <= 0.0:
+		var row: Control = first.get_parent()
+		pitch = first.custom_minimum_size.x + float(row.get_theme_constant("separation"))
+	var scale := pitch / BAR_ART_PITCH
+	var slot_size: Vector2 = first.size if first.size.x > 0.0 else first.custom_minimum_size
+	var centre: Vector2 = first.position + slot_size * 0.5
+	art_rect.size = BAR_ART_SIZE * scale
+	art_rect.position = centre - BAR_ART_FIRST * scale
 
 
 func _plate_style(texture: Texture2D, margin: Vector4) -> StyleBoxTexture:
@@ -128,6 +164,10 @@ func _restyle(node: Control, slot: String, style: StyleBox) -> void:
 
 ## Takes the art off again and puts back every style it replaced.
 func _undress() -> void:
+	for hook in _hooks:
+		if hook[0].is_connected(hook[1]):
+			hook[0].disconnect(hook[1])
+	_hooks.clear()
 	for frame in _added:
 		if is_instance_valid(frame):
 			frame.queue_free()
