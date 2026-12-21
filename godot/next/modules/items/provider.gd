@@ -10,9 +10,9 @@ extends RefCounted
 ## asks the server for the nearest one you may take.
 ##
 ## Events it publishes:  items.bag {gold, capacity, slots}   items.notice {text}
-##                       items.drops {list}
+##                       items.drops {list}   items.worn {slots, bp}
 ## Events it listens to: items.request {}   items.use {slot}   items.discard {slot, qty}
-##                       items.pickup {drop}
+##                       items.pickup {drop}   items.equip {slot}   items.unequip {worn}
 
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
 const CHANNEL := "items"
@@ -26,6 +26,9 @@ const REASONS := {
 	"far": "Move closer to pick that up",
 	"gone": "That is gone",
 	"not_yours": "Someone else gets first pick for a minute",
+	"not_gear": "Only gear can be worn",
+	"class": "Your class cannot wear that",
+	"empty": "Nothing is worn there",
 }
 const HudLayout := preload("res://scripts/screens/hud_layout.gd")
 ## How close you must be for the PICK UP button (the server allows a little more, for lag).
@@ -36,6 +39,9 @@ var gold: int = 0
 var capacity: int = 0
 ## [{"slot", "id", "name", "qty", "rarity", "color", "bp", ...}] in bag order.
 var slots: Array = []
+## What is worn: slot id -> gear view, and the total Battle Power of it.
+var worn: Dictionary = {}
+var worn_bp: int = 0
 ## Tests set this to a stand-in for the world-network provider.
 var world_override = null
 
@@ -102,6 +108,8 @@ func _world_provider():
 func _reset() -> void:
 	_session = -1
 	_show_ground([])
+	worn = {}
+	worn_bp = 0
 	gold = 0
 	capacity = 0
 	slots = []
@@ -123,6 +131,10 @@ func _message(message: Dictionary) -> void:
 			var list: Array = message.get("list", []) if message.get("list") is Array else []
 			_show_ground(list)
 			_publish("items.drops", {"list": list})
+		"worn":
+			worn = message.get("slots", {}) if message.get("slots") is Dictionary else {}
+			worn_bp = int(message.get("bp", 0))
+			_publish("items.worn", {"slots": worn.duplicate(true), "bp": worn_bp})
 		"picked":
 			_publish("items.notice", {"text": "Picked up %s" % str(message.get("name", "an item"))})
 		"used":
@@ -136,6 +148,11 @@ func _on_event(topic: String, payload: Dictionary) -> void:
 		return
 	if topic == "items.request":
 		_world.send(CHANNEL, {"op": "bag"})
+		_publish("items.worn", {"slots": worn.duplicate(true), "bp": worn_bp})
+	elif topic == "items.equip":
+		_world.send(CHANNEL, {"op": "equip", "slot": int(payload.get("slot", -1))})
+	elif topic == "items.unequip":
+		_world.send(CHANNEL, {"op": "unequip", "worn": str(payload.get("worn", ""))})
 	elif topic == "items.use":
 		_world.send(CHANNEL, {"op": "use", "slot": int(payload.get("slot", -1))})
 	elif topic == "items.pickup":

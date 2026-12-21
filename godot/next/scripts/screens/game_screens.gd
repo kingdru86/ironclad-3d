@@ -27,6 +27,16 @@ var bag_gold: Label
 var bag_note: Label
 var bag_data: Dictionary = {}
 var bag_drop_mode := false
+## The bag slot of the gear last tapped (EQUIP wears it), and the EQUIP button.
+var bag_selected := -1
+var bag_equip: Button
+## What is worn (slot id -> gear view) and its Battle Power, from the items client.
+var worn_data: Dictionary = {}
+var worn_bp := 0
+## The worn slot last tapped on the equipment tab, its details and TAKE OFF.
+var worn_selected := ""
+var worn_note: Label
+var worn_remove: Button
 
 
 func show_game_selection():
@@ -394,10 +404,11 @@ func toggle_social_flyout(hud: Control) -> void:
 		column.add_child(button)
 
 
-## The slots on the character sheet, left column then right column. Nothing can be worn yet;
-## equipment arrives with items and crafting.
-const EQUIPMENT_LEFT := ["HEAD", "WEAPON", "ARMOR", "GLOVES"]
-const EQUIPMENT_RIGHT := ["NECK", "OFFHAND", "RING", "BOOTS"]
+## The ten equipment slots on the character sheet (the server's slot ids), left column then right.
+const EQUIPMENT_LEFT := ["head", "shoulders", "chassis", "arms", "hands"]
+const EQUIPMENT_RIGHT := ["weapon", "module", "reactor", "legs", "drive"]
+const SLOT_NAMES := {"head": "HEAD", "chassis": "CHEST", "shoulders": "SHOULDERS", "arms": "ARMS", "hands": "HANDS",
+	"legs": "LEGS", "drive": "BOOTS", "reactor": "CORE", "module": "AMULET", "weapon": "WEAPON"}
 ## The four tabs down the left edge of the sheet: glyph, name.
 const SHEET_TABS := [["☻", "CHARACTER"], ["▣", "EQUIPMENT"], ["⚔", "WEAPON SKILLS"], ["✦", "CLASS SKILLS"]]
 const ATTRIBUTE_NAMES := ["strength", "dexterity", "intelligence", "willpower"]
@@ -469,6 +480,7 @@ func toggle_character_panel(hud: Control) -> void:
 	bottom.add_child(sheet_button("CLOSE", close_character_panel, Vector2(0, HudLayout.TOUCH_MIN)))
 	app.event_bus.published.connect(on_character_event)
 	app.event_bus.publish("combat.sheet_request", {})
+	app.event_bus.publish("items.request", {})
 	show_character_tab(0)
 
 
@@ -490,23 +502,7 @@ func show_character_tab(index: int) -> void:
 		0:
 			build_character_tab(guild)
 		1:
-			var body := HBoxContainer.new()
-			body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			body.add_theme_constant_override("separation", 8)
-			character_body.add_child(body)
-			body.add_child(equipment_column(EQUIPMENT_LEFT))
-			var figure := PanelContainer.new()
-			figure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			figure.add_theme_stylebox_override("panel", control_style(Color("#081a28"), Color("#28576b"), 8, 2))
-			body.add_child(figure)
-			var shape := Label.new()
-			shape.text = "☗"
-			shape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			shape.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			shape.add_theme_font_size_override("font_size", 72)
-			shape.add_theme_color_override("font_color", Color("#28576b"))
-			figure.add_child(shape)
-			body.add_child(equipment_column(EQUIPMENT_RIGHT))
+			build_equipment_tab()
 		2:
 			add_sheet_line(character_body, "No weapon skills yet.", Color("#c6d5dc"))
 			add_sheet_line(character_body, "They arrive with weapons and crafting.", Color("#7f9aa8"))
@@ -564,22 +560,81 @@ func build_character_tab(guild: String) -> void:
 		character_body.add_child(sheet_button("REBIRTH", func(): app.event_bus.publish("combat.rebirth", {}), Vector2(0, HudLayout.TOUCH_MIN)))
 
 
-func equipment_column(names: Array) -> VBoxContainer:
+## The equipment tab: five slots each side of the figure, the Battle Power of what is worn, and the
+## details of the slot last tapped with TAKE OFF.
+func build_equipment_tab() -> void:
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	character_body.add_child(body)
+	body.add_child(equipment_column(EQUIPMENT_LEFT))
+	var figure := PanelContainer.new()
+	figure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	figure.add_theme_stylebox_override("panel", control_style(Color("#081a28"), Color("#28576b"), 8, 2))
+	body.add_child(figure)
+	var shape := Label.new()
+	shape.text = "☗\nBP %d" % worn_bp
+	shape.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shape.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	shape.add_theme_font_size_override("font_size", 28)
+	shape.add_theme_color_override("font_color", Color("#7f9aa8"))
+	figure.add_child(shape)
+	body.add_child(equipment_column(EQUIPMENT_RIGHT))
+	# The details scroll in whatever room is left, so a long item never pushes the buttons off screen.
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size.y = 48
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	character_body.add_child(scroll)
+	worn_note = Label.new()
+	worn_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	worn_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	worn_note.add_theme_font_size_override("font_size", 13)
+	worn_note.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
+	worn_note.text = "Tap a slot to see what is worn there."
+	scroll.add_child(worn_note)
+	worn_remove = sheet_button("TAKE OFF", func(): app.event_bus.publish("items.unequip", {"worn": worn_selected}), Vector2(0, HudLayout.TOUCH_MIN))
+	worn_remove.visible = false
+	character_body.add_child(worn_remove)
+	if worn_data.has(worn_selected):
+		show_worn(worn_selected)
+
+
+func equipment_column(slots: Array) -> VBoxContainer:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	for slot_name in names:
-		var slot := PanelContainer.new()
-		slot.custom_minimum_size = Vector2(64, 64)
-		slot.add_theme_stylebox_override("panel", control_style(Color("#17374a"), Color("#c99342"), 8, 2))
+	column.add_theme_constant_override("separation", 6)
+	for slot_id: String in slots:
+		var entry: Dictionary = worn_data.get(slot_id, {})
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(64, 56)
+		var border := Color(str(entry.get("color", "#c99342"))) if not entry.is_empty() else Color("#c99342")
+		cell.add_theme_stylebox_override("panel", control_style(Color("#17374a"), border, 8, 3 if not entry.is_empty() else 2))
 		var caption := Label.new()
-		caption.text = slot_name
+		caption.text = SLOT_NAMES.get(slot_id, slot_id) if entry.is_empty() else "%s\nLv %d" % [SLOT_NAMES.get(slot_id, slot_id), int(entry.get("level", 1))]
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		caption.add_theme_font_size_override("font_size", 10)
-		caption.add_theme_color_override("font_color", Color("#7f9aa8"))
-		slot.add_child(caption)
-		column.add_child(slot)
+		caption.add_theme_color_override("font_color", border if not entry.is_empty() else Color("#7f9aa8"))
+		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(caption)
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		cell.gui_input.connect(func(event): if pressed_event(event): show_worn(slot_id))
+		column.add_child(cell)
 	return column
+
+
+## Shows what is worn in `slot_id`, with TAKE OFF when something is.
+func show_worn(slot_id: String) -> void:
+	worn_selected = slot_id
+	if not is_instance_valid(worn_note):
+		return
+	var entry: Dictionary = worn_data.get(slot_id, {})
+	worn_note.text = "%s: nothing worn. Tap gear in the BAG to wear it." % SLOT_NAMES.get(slot_id, slot_id) if entry.is_empty() else gear_details(entry)
+	worn_remove.visible = not entry.is_empty()
+
+
+static func pressed_event(event: InputEvent) -> bool:
+	return (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
+		or (event is InputEventScreenTouch and event.pressed)
 
 
 func sheet_button(text: String, action: Callable, minimum: Vector2) -> Button:
@@ -614,6 +669,13 @@ func on_character_event(topic: String, payload: Dictionary) -> void:
 		refresh_details()
 		if is_instance_valid(character_panel) and character_tab == 0:
 			show_character_tab(0)
+	elif topic == "items.worn":
+		worn_data = payload.get("slots", {})
+		worn_bp = int(payload.get("bp", 0))
+		if is_instance_valid(character_panel) and character_tab == 1:
+			show_character_tab(1)
+	elif topic == "items.notice" and is_instance_valid(worn_note):
+		worn_note.text = str(payload.get("text", ""))
 
 
 ## DETAILS opens the full stats box beside the sheet (asking the server for the numbers).
@@ -746,6 +808,9 @@ func toggle_bag_panel(hud: Control) -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 8)
 	column.add_child(bottom)
+	bag_equip = sheet_button("EQUIP", func(): app.event_bus.publish("items.equip", {"slot": bag_selected}), Vector2(0, HudLayout.TOUCH_MIN))
+	bag_equip.visible = false
+	bottom.add_child(bag_equip)
 	var drop := sheet_button("DROP 1", func(): set_bag_drop_mode(not bag_drop_mode), Vector2(0, HudLayout.TOUCH_MIN))
 	bottom.add_child(drop)
 	bottom.add_child(sheet_button("CLOSE", close_bag_panel, Vector2(0, HudLayout.TOUCH_MIN)))
@@ -802,6 +867,9 @@ func on_bag_cell_input(event: InputEvent, slot: int) -> void:
 		for entry in bag_data.get("slots", []):
 			if entry is Dictionary and int(entry.get("slot", -1)) == slot and entry.get("type") == "gear":
 				bag_note.text = gear_details(entry)
+				bag_selected = slot
+				if is_instance_valid(bag_equip):
+					bag_equip.visible = true
 				return
 	app.event_bus.publish("items.discard" if bag_drop_mode else "items.use", {"slot": slot, "qty": 1})
 
@@ -826,6 +894,9 @@ func set_bag_drop_mode(on: bool) -> void:
 func on_bag_event(topic: String, payload: Dictionary) -> void:
 	if topic == "items.bag":
 		bag_data = payload
+		bag_selected = -1
+		if is_instance_valid(bag_equip):
+			bag_equip.visible = false
 		refresh_bag()
 	elif topic == "items.notice" and is_instance_valid(bag_note):
 		bag_note.text = str(payload.get("text", ""))

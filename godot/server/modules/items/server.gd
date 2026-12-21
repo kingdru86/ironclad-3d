@@ -14,12 +14,14 @@ extends RefCounted
 ##   (no part knows that op); parts add their own, such as "full", "far", "gone", "not_yours"
 ##
 ## Other modules reach it through the "items.core" service: add_item, add_gear, add_gold,
-## take_gold, count_of, free_slots, send_to, deny, peers.
+## take_gold, count_of, free_slots, send_to, deny, peers, bag_of, part_data, key_of, commit.
 ## Parts (sub-modules) call add_part and may implement:
 ##   items_use(peer_id, item, def) -> Variant       null if not theirs, true if used, a reason if refused
 ##   items_describe(item, def) -> Dictionary        extra fields for the client's view of an item
 ##   items_op(peer_id, message) -> bool             handles an op the parent does not know (true = handled)
 ##   items_tick(delta)                              every server frame
+##   items_joined(peer_id) / items_leaving(peer_id) after a bag is loaded / before it is forgotten
+## A part may keep its own record on the saved bag (part_data), so it is saved with the bag in one write.
 ## Rolled gear (id "gear") is described by gear.gd itself, so it shows the same with or without parts.
 ## The bag is saved in this module's own documents as "bag_<character key>" after each change.
 ## With no part, items can be held and thrown away, nothing more.
@@ -28,7 +30,7 @@ const Rules := preload("res://modules/items/rules.gd")
 const Gear := preload("res://modules/items/gear.gd")
 const CHANNEL := "items"
 const SERVICE := "items.core"
-const HOOKS := ["items_use", "items_describe", "items_op", "items_tick"]
+const HOOKS := ["items_use", "items_describe", "items_op", "items_tick", "items_joined", "items_leaving"]
 const MIN_OP_MS: int = 40
 
 var capacity: int = 30
@@ -116,13 +118,20 @@ func realtime_join(peer_id: int, _user: String, message: Dictionary) -> Variant:
 			players[peer_id] = players[other_id]
 			players.erase(other_id)
 			send_bag(peer_id)
+			_joined(peer_id)
 			return true
 	var bag: Variant = _load(key)
 	if bag == null:
 		return "Your bag could not be read. Try again soon."
 	players[peer_id] = {"key": key, "bag": bag, "op_ms": 0}
 	send_bag(peer_id)
+	_joined(peer_id)
 	return true
+
+
+func _joined(peer_id: int) -> void:
+	for part: Object in _hooks["items_joined"]:
+		part.call("items_joined", peer_id)
 
 
 func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
@@ -164,6 +173,8 @@ func realtime_tick(delta: float) -> void:
 
 func realtime_leave(peer_id: int, _user: String) -> void:
 	if players.has(peer_id):
+		for part: Object in _hooks["items_leaving"]:
+			part.call("items_leaving", peer_id)
 		_save(players[peer_id])
 		players.erase(peer_id)
 
@@ -216,6 +227,36 @@ func add_gear(peer_id: int, gear: Dictionary) -> bool:
 
 ## Empty slots left in a player's bag (0 for a player with no bag).
 func free_slots(peer_id: int) -> int:
+	return _free(peer_id)
+
+
+## A player's live bag ({gold, uid, slots, parts}), or {} with no bag. Change it, then call commit.
+func bag_of(peer_id: int) -> Dictionary:
+	return players.get(peer_id, {}).get("bag", {})
+
+
+## The record part `part_id` keeps on a player's bag (made empty the first time), or {} with no bag.
+func part_data(peer_id: int, part_id: String) -> Dictionary:
+	var bag := bag_of(peer_id)
+	if bag.is_empty():
+		return {}
+	if not bag["parts"].get(part_id) is Dictionary:
+		bag["parts"][part_id] = {}
+	return bag["parts"][part_id]
+
+
+## The character key a player's bag is saved under ("" with no bag).
+func key_of(peer_id: int) -> String:
+	return str(players.get(peer_id, {}).get("key", ""))
+
+
+## Saves a player's bag and sends them the new view, after a part changed it.
+func commit(peer_id: int) -> void:
+	if players.has(peer_id):
+		_changed(peer_id)
+
+
+func _free(peer_id: int) -> int:
 	var player: Dictionary = players.get(peer_id, {})
 	return 0 if player.is_empty() else maxi(capacity - player["bag"]["slots"].size(), 0)
 
