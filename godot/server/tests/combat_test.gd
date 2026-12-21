@@ -155,7 +155,8 @@ func class_stats(class_id: String, level: int = 1) -> Dictionary:
 func test_rules() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	check(Classes.CLASSES.keys() == ["Warrior", "Trojan", "Archer", "Mage", "Paladin", "Assassin"], "the six master-plan classes")
+	check(Classes.CLASSES.keys() == ["Warrior", "Trojan", "Archer", "Sorcerer", "Paladin", "Cleric"], "the six classes")
+	check(Classes.new().combat_class("Mage")["id"] == "Sorcerer", "an old Mage reads as a Sorcerer")
 	check(class_stats("Nobody")["armor"] == Classes.CLASSES["Warrior"]["armor"], "unknown classes fight as Warriors")
 	check(Classes.new().combat_class("Nobody")["id"] == "Warrior", "unknown classes are reported as Warriors")
 	check(is_equal_approx(Rules.level_multiplier(1), 1.0) and is_equal_approx(Rules.level_multiplier(11), 1.04), "level multiplier")
@@ -272,11 +273,11 @@ func test_module() -> void:
 	# Joining needs the world first; the class picks the stat block.
 	check(combat.realtime_join(1, "ann", {"op": "join"}) is String, "cannot join combat before the world")
 	world.places[1] = Vector3(0, 0.1, 4)
-	world.classes[1] = "Mage"
+	world.classes[1] = "Sorcerer"
 	check(combat.realtime_join(1, "ann", {"op": "hello"}) is String, "the first message must be join")
 	check(combat.realtime_join(1, "ann", {"op": "join"}) == true, "joins after the world")
 	var ready: Array = realtime.ops(1, "ready")
-	check(ready.size() == 1 and ready[0]["msg"]["class"] == "Mage" and ready[0]["msg"]["range"] == 18.0, "ready carries the class block")
+	check(ready.size() == 1 and ready[0]["msg"]["class"] == "Sorcerer" and ready[0]["msg"]["range"] == 18.0, "ready carries the class block")
 
 	# A raider at its home; the mage stands in the safe zone, then steps out.
 	var raider: Dictionary = combat.mobs[0]
@@ -576,7 +577,7 @@ func test_parts() -> void:
 	var documents := FakeDocuments.new()
 	var combat := start_module(world, realtime, parts_config(), [], documents)
 	check(combat.parts.is_empty(), "no parts are plugged in")
-	join(world, combat, 1, "Mage")
+	join(world, combat, 1, "Sorcerer")
 	var ready: Dictionary = realtime.ops(1, "ready")[0]["msg"]
 	check(ready["class"] == "Fighter" and ready["life"] == 260 and ready["range"] == 2.5, "without classes every player is a Fighter")
 	check(ready["level"] == 1 and ready["xp"] == 0 and ready["next"] == 0 and ready["interval"] == 3.0, "ready keeps its shape: level 1, no XP, base interval")
@@ -596,17 +597,17 @@ func test_parts() -> void:
 	world = FakeWorld.new()
 	realtime = FakeRealtime.new()
 	combat = start_module(world, realtime, parts_config(), ["classes"])
-	join(world, combat, 1, "Mage")
+	join(world, combat, 1, "Sorcerer")
 	ready = realtime.ops(1, "ready")[0]["msg"]
-	check(ready["class"] == "Mage" and ready["range"] == 18.0 and ready["life"] == 150, "classes alone gives the class block")
-	check(ready["interval"] == 3.0, "without attack-speed the Mage swings at the base interval")
+	check(ready["class"] == "Sorcerer" and ready["range"] == 18.0 and ready["life"] == 150, "classes alone gives the class block")
+	check(ready["interval"] == 3.0, "without attack-speed the Sorcerer swings at the base interval")
 	combat.module_stop({})
 
 	# combat-attack-speed alone: the stat block's interval and the 100 ms grace.
 	world = FakeWorld.new()
 	realtime = FakeRealtime.new()
 	combat = start_module(world, realtime, parts_config(), ["attack-speed"])
-	join(world, combat, 1, "Mage")
+	join(world, combat, 1, "Sorcerer")
 	check(realtime.ops(1, "ready")[0]["msg"]["interval"] == 1.2, "attack-speed reads the fallback block's interval")
 	raider = combat.mobs[0]
 	check(combat.attack(1, raider["id"], 1000) == "", "first swing lands")
@@ -618,7 +619,7 @@ func test_parts() -> void:
 	world = FakeWorld.new()
 	realtime = FakeRealtime.new()
 	combat = start_module(world, realtime, parts_config(), ["critical"])
-	join(world, combat, 1, "Mage")
+	join(world, combat, 1, "Sorcerer")
 	combat.mobs[0]["kind"]["life"] = 1000000
 	combat.mobs[0]["hp"] = 1000000.0
 	combat.fighters[1]["stats"]["crit"] = 1.0
@@ -636,7 +637,7 @@ func test_parts() -> void:
 	var config := parts_config()
 	config["kill_xp_share"] = 10.0
 	combat = start_module(world, realtime, config, ["progression"], documents)
-	join(world, combat, 1, "Mage")
+	join(world, combat, 1, "Sorcerer")
 	check(realtime.ops(1, "ready")[0]["msg"]["next"] == 100, "progression adds the next-level cost to ready")
 	now = kill_raider(combat, 1, 1000)
 	check(realtime.ops(1, "xp").size() == 1 and combat.fighters[1]["level"] == 2, "a kill levels the Fighter up")
@@ -705,9 +706,9 @@ func test_stat_parts() -> void:
 	check(warrior == {"strength": 18.0, "intelligence": 10.0, "willpower": 14.0, "dexterity": 10.0}, "Warrior level 1 attributes")
 	check(Attributes.attributes_of("Warrior", 10)["strength"] == 18.0 and Attributes.attributes_of("Warrior", 11)["strength"] == 26.0, "the profile adds one stage every ten levels")
 	check(Attributes.attributes_of("Nobody", 1) == warrior and Attributes.attributes_of("Fighter", 1) == warrior, "unknown classes use the Warrior profile")
-	var bonus: Dictionary = Attributes.attributes_of("Mage", 1, {"strength": 10, "bogus": 5, "intelligence": "x", "willpower": INF})
+	var bonus: Dictionary = Attributes.attributes_of("Sorcerer", 1, {"strength": 10, "bogus": 5, "intelligence": "x", "willpower": INF})
 	check(bonus == {"strength": 20.0, "intelligence": 18.0, "willpower": 14.0, "dexterity": 10.0}, "bonus points add; unknown names, text and infinity are ignored")
-	check(Attributes.attributes_of("Mage", 1, {"strength": 1e12})["strength"] == Attributes.MAX_POINTS, "attributes are capped")
+	check(Attributes.attributes_of("Sorcerer", 1, {"strength": 1e12})["strength"] == Attributes.MAX_POINTS, "attributes are capped")
 
 	# Attributes plugged into the parent: the original numbers.
 	var world := FakeWorld.new()
@@ -727,16 +728,16 @@ func test_stat_parts() -> void:
 	check(is_equal_approx(combat.fighters[1]["stats"]["armor"], (220.0 + 118.0 * 4.0) * 1.14), "gear or buff points count when stats are rebuilt")
 	combat.module_stop({})
 	combat = start_module(world, realtime, parts_config(), ["classes", "attributes"])
-	join(world, combat, 2, "Mage")
+	join(world, combat, 2, "Sorcerer")
 	stats = combat.fighters[2]["stats"]
-	check(stats["life"] == 150 and is_equal_approx(stats["armor"], 100.0) and is_equal_approx(stats["damage"][0], 26.0 * 1.18 * 1.06), "Mage profile: no life or armor change, +6% damage, Intelligence primary")
+	check(stats["life"] == 150 and is_equal_approx(stats["armor"], 100.0) and is_equal_approx(stats["damage"][0], 26.0 * 1.18 * 1.06), "Sorcerer profile: no life or armor change, +6% damage, Intelligence primary")
 	combat.module_stop({})
 	combat = start_module(world, realtime, parts_config(), ["classes"])
 	join(world, combat, 1, "Warrior")
 	check(combat.fighters[1]["stats"]["armor"] == 220.0 and not combat.fighters[1]["stats"].has("resist_rating"), "without attributes stats are the class block alone")
 	combat.module_stop({})
 	combat = start_module(world, realtime, parts_config(), ["attributes"])
-	join(world, combat, 1, "Mage")
+	join(world, combat, 1, "Sorcerer")
 	check(is_equal_approx(combat.fighters[1]["stats"]["armor"], (220.0 + 72.0) * 1.14), "attributes work without classes (Fighter uses the Warrior profile)")
 	combat.module_stop({})
 
@@ -1025,8 +1026,8 @@ func test_energy() -> void:
 	combat.module_stop({})
 	# With attributes: Willpower raises regeneration, which this part uses.
 	combat = start_module(world, realtime, config, ["classes", "attributes", "energy"])
-	join(world, combat, 2, "Paladin")
-	check(is_equal_approx(combat.fighters[2]["stats"]["regen"], 20.0 + 18.0 * 0.2), "Willpower feeds Energy regeneration")
+	join(world, combat, 2, "Cleric")
+	check(is_equal_approx(combat.fighters[2]["stats"]["regen"], 20.0 + 18.0 * 0.2), "Willpower feeds Energy regeneration (the Cleric is the Willpower class)")
 	combat.module_stop({})
 	parts = {}
 
@@ -1115,14 +1116,14 @@ func test_statuses() -> void:
 	parts = {}
 
 
-## A Mage (Intelligence 18, Willpower 14, Dexterity 10) with a bare, easy to hit raider.
+## A Sorcerer (Intelligence 18, Willpower 14, Dexterity 10) with a bare, easy to hit raider.
 func skill_setup(with_parts: Array) -> Combat:
 	var world := FakeWorld.new()
 	var realtime := FakeRealtime.new()
 	var config := parts_config()
 	config["regen_per_second"] = 0.0
 	var combat := start_module(world, realtime, config, with_parts)
-	join(world, combat, 1, "Mage")
+	join(world, combat, 1, "Sorcerer")
 	var raider: Dictionary = combat.mobs[0]
 	raider["kind"]["armor"] = 0.0
 	raider["kind"]["resistance"] = 0.0

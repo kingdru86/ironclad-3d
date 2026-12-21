@@ -96,7 +96,7 @@ func login(id, data):
 	notice.rpc_id(id,"Welcome "+key)
 
 func class_for(key: String) -> String:
-	var classes=["Warrior","Trojan","Archer","Mage"]
+	var classes=["Warrior","Trojan","Archer","Sorcerer"]
 	return classes[absi(key.hash())%classes.size()]
 
 func level_for(p) -> int:

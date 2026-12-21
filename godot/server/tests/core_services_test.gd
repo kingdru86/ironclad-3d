@@ -75,9 +75,9 @@ func test_characters_and_friends() -> void:
 	service.ctx.register_limit_per_hour = 1000
 	var alice := register("alice")
 	var bob := register("bob")
-	var added := call_as(alice, "POST", "/v1/characters", {"name": "Aria", "class": "Mage", "payload": {"level": 1}})
+	var added := call_as(alice, "POST", "/v1/characters", {"name": "Aria", "class": "Sorcerer", "payload": {"level": 1}})
 	check(added.code == 200 and added.body.characters.size() == 1, "character created")
-	check(call_as(alice, "POST", "/v1/characters", {"name": "", "class": "Mage"}).code == 400, "empty name refused")
+	check(call_as(alice, "POST", "/v1/characters", {"name": "", "class": "Sorcerer"}).code == 400, "empty name refused")
 	check(call_as(alice, "POST", "/v1/characters", {"name": "x".repeat(60)}).body.characters[-1].name.length() == 24, "long names are trimmed to 24")
 	check(call_as(alice, "POST", "/v1/characters", {"name": "Big", "payload": {"blob": "z".repeat(5000)}}).code == 400, "oversized payload refused")
 	check(call_as(alice, "POST", "/v1/characters", {"name": "Odd", "payload": [1, 2]}).code == 400, "non-object payload refused")
