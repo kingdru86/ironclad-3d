@@ -1,6 +1,8 @@
 extends RefCounted
 ## Account storage: loading, normalising, saving and looking up accounts. Hides whether the data lives in a JSON file or a database repository.
 
+const JsonFile = preload("res://json_file.gd")
+
 var ctx
 ## Account name -> account record.
 var accounts: Dictionary = {}
@@ -54,18 +56,10 @@ func load_all() -> bool:
 
 
 func _load_legacy() -> bool:
-	if not FileAccess.file_exists(path.path_join("accounts.json")):
-		return true
-	var file := FileAccess.open(path.path_join("accounts.json"), FileAccess.READ)
-	if not file:
+	var loaded: Dictionary = JsonFile.read(path.path_join("accounts.json"), OS.get_environment("AUTH_RECOVER_FROM_BACKUP") == "1")
+	if not loaded.ok:
 		return false
-	var parser := JSON.new()
-	if parser.parse(file.get_as_text()) != OK:
-		return false
-	var parsed = parser.data
-	if not parsed is Dictionary:
-		return false
-	accounts = parsed
+	accounts = loaded.data
 	return normalize()
 
 
@@ -121,14 +115,7 @@ func save() -> bool:
 func persist() -> bool:
 	if repository != null:
 		return repository.save_accounts(accounts)
-	var file := FileAccess.open(path.path_join("accounts.json.tmp"), FileAccess.WRITE)
-	if not file:
-		return false
-	file.store_string(JSON.stringify(accounts))
-	file.flush()
-	var success := file.get_error() == OK
-	file.close()
-	return success and DirAccess.rename_absolute(path.path_join("accounts.json.tmp"), path.path_join("accounts.json")) == OK
+	return JsonFile.write(path.path_join("accounts.json"), accounts)
 
 
 func refresh() -> bool:

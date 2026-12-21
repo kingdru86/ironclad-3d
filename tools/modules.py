@@ -183,14 +183,23 @@ def cmd_install(args):
         for message in messages: print(f'  WARNING {label}: {message}')
     return 0
 
+def catalog_reference(base,entries,module_id):
+    """The catalog entry of the module with this id, wherever its folder is (a module may live inside a family folder)."""
+    for entry in entries:
+        manifest=base/str(entry).replace('res://modules/','',1)
+        try:
+            if json.loads(manifest.read_text()).get('id')==module_id: return entry
+        except (OSError,ValueError): continue
+    return None
+
 def cmd_remove(args):
     if args.purge_data and (not args.data_dir or not args.yes): sys.exit('--purge-data needs --data-dir and --yes; nothing was changed')
     removed=False
     for side in ([args.side] if args.side else SIDES):
         base=ROOT_OVERRIDE[0]/SIDES[side]['folder']; catalog=base/SIDES[side]['catalog']
         if not catalog.exists(): continue
-        entries=json.loads(catalog.read_text()); reference=f'res://modules/{args.id}/manifest.json'
-        if reference in entries:
+        entries=json.loads(catalog.read_text()); reference=catalog_reference(base,entries,args.id)
+        if reference:
             entries.remove(reference); catalog.write_text(json.dumps(entries,indent=2)+'\n'); removed=True
             print(f'unregistered {args.id} from the {side} catalog (module files and data kept)')
     if not removed: sys.exit(f'{args.id} is not in any catalog')

@@ -67,3 +67,5 @@ func card_of(username: String) -> Dictionary:
 	if not _ctx.store.accounts.has(username):
 		return {}
 	return _ctx.profiles.card(_ctx.store.accounts[username])
+
+

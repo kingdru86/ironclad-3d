@@ -12,6 +12,8 @@ var header:PanelContainer
 var header_art:Texture2D
 var page:VBoxContainer
 var appearance
+var margins:MarginContainer
+const BASE_MARGIN:=12
 
 func _ready():
 	name="CommunityShell"
@@ -19,8 +21,8 @@ func _ready():
 	Regular.multichannel_signed_distance_field=true; Bold.multichannel_signed_distance_field=true
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	var background=ColorRect.new(); background.color=appearance.token("background"); background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(background)
-	var margins=MarginContainer.new(); margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for edge in ["left","right","top","bottom"]: margins.add_theme_constant_override("margin_"+edge,12)
+	margins=MarginContainer.new(); margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_apply_margins()
 	add_child(margins)
 	page=VBoxContainer.new(); page.add_theme_constant_override("separation",8); margins.add_child(page)
 	# clip_children masks the header's contents to its rounded panel shape.
@@ -29,7 +31,11 @@ func _ready():
 	if ResourceLoader.exists(path):
 		# The header is sized to the artwork's shape (see `_size_header`), so it fills it exactly.
 		header_art=load(path)
-		var art=TextureRect.new(); art.name="HeaderArtwork"; art.texture=header_art; art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; art.size_flags_horizontal=Control.SIZE_EXPAND_FILL; art.size_flags_vertical=Control.SIZE_EXPAND_FILL; header.add_child(art)
+		var art=TextureRect.new(); art.name="HeaderArtwork"; art.texture=header_art; art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; art.size_flags_horizontal=Control.SIZE_EXPAND_FILL; art.size_flags_vertical=Control.SIZE_EXPAND_FILL; var rounded=ShaderMaterial.new(); rounded.shader=load("res://modules/community-dashboard/rounded_banner.gdshader"); art.material=rounded; header.add_child(art)
+	# Header artwork fades in once when the page opens, so a theme or header change is a soft
+	# transition rather than a hard swap. The tween only changes this panel's opacity.
+	header.modulate.a=0.0
+	create_tween().tween_property(header,"modulate:a",1.0,0.35)
 	var bar=PanelContainer.new(); bar.add_theme_stylebox_override("panel",style("panel",12)); page.add_child(bar)
 	var nav=HBoxContainer.new(); nav.add_theme_constant_override("separation",8); bar.add_child(nav)
 	var brand=label(str(context.get("brand","IRONCLAD")),26); brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL; nav.add_child(brand)
@@ -100,7 +106,27 @@ func _size_header():
 	header.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	header.custom_minimum_size=Vector2(width,width*art_size.y/art_size.x)
 
+## The page edge margins: the usual 12, plus whatever the phone's camera cut-out, rounded
+## corners or gesture bar take away (the display's "safe area"). Computers have no cut-out
+## and keep 12. Insets are capped at a quarter of the screen so a wrong report cannot hide the page.
+static func safe_margins(safe:Rect2i, screen:Vector2i, base:int) -> Dictionary:
+	if screen.x<=0 or screen.y<=0 or safe.size.x<=0 or safe.size.y<=0:
+		return {"left":base,"top":base,"right":base,"bottom":base}
+	var cap_x:=screen.x/4
+	var cap_y:=screen.y/4
+	return {
+		"left":base+clampi(safe.position.x,0,cap_x),
+		"top":base+clampi(safe.position.y,0,cap_y),
+		"right":base+clampi(screen.x-safe.end.x,0,cap_x),
+		"bottom":base+clampi(screen.y-safe.end.y,0,cap_y),
+	}
+
+func _apply_margins():
+	var sizes:=safe_margins(DisplayServer.get_display_safe_area(),DisplayServer.screen_get_size(),BASE_MARGIN)
+	for edge in sizes: margins.add_theme_constant_override("margin_"+edge,sizes[edge])
+
 func _resize():
+	_apply_margins()
 	var pixels=Vector2(get_window().size)
 	var visible=get_viewport_rect().size
 	var factor=visible.x/maxf(pixels.x,1)

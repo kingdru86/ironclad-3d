@@ -11,6 +11,15 @@ var request:HTTPRequest
 var pending_path := ""
 var queued_requests:Array[Dictionary]=[]
 var pending_bearer:=""
+var pending_body:Dictionary={}
+var pending_method:=HTTPClient.METHOD_POST
+## How many times the request now in flight has already been retried.
+var pending_retries:=0
+## Connection failures of reads (GET) are retried this many times, waiting a little longer
+## each time, so a brief loss of signal on a phone does not show an error.
+const MAX_READ_RETRIES:=2
+const RETRYABLE_RESULTS:=[HTTPRequest.RESULT_CANT_CONNECT,HTTPRequest.RESULT_CONNECTION_ERROR,HTTPRequest.RESULT_TIMEOUT,HTTPRequest.RESULT_CANT_RESOLVE]
+var _retry_not_before_ms:=0
 var pending_authorized:=false
 ## When false the session token is kept in memory only and is gone after the app closes.
 var remember_device:=true
@@ -157,10 +166,17 @@ func list_admin_accounts():
 func set_account_level(user_id:String, user_level:int):
 	_request("/v1/admin/account/level",{"user_id":user_id,"user_level":user_level},true)
 
-func _request(path:String, body:Dictionary, authorized:=false, method:=HTTPClient.METHOD_POST, bearer_override:Variant=null) -> void:
+## Lets an optional module send a signed-in request to its own server routes without core
+## knowing about them. The answer arrives through `completed` like every other reply.
+func call_module(path:String, body:Dictionary={}, method:=HTTPClient.METHOD_POST) -> void:
+	if session_token.is_empty():
+		return
+	_request(path, body, true, method)
+
+func _request(path:String, body:Dictionary, authorized:=false, method:=HTTPClient.METHOD_POST, bearer_override:Variant=null, retries:=0) -> void:
 	var bearer := session_token if bearer_override == null else str(bearer_override)
 	if request != null and is_instance_valid(request):
-		queued_requests.append({"path": path, "body": body, "authorized": authorized, "method": method, "bearer": bearer})
+		queued_requests.append({"path": path, "body": body, "authorized": authorized, "method": method, "bearer": bearer, "retries": retries})
 		return
 	request = HTTPRequest.new()
 	add_child(request)
@@ -172,6 +188,9 @@ func _request(path:String, body:Dictionary, authorized:=false, method:=HTTPClien
 	pending_path = path
 	pending_bearer = bearer
 	pending_authorized = authorized
+	pending_body = body
+	pending_method = method
+	pending_retries = retries
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	if authorized:
 		headers.append("Authorization: Bearer " + bearer)
@@ -218,6 +237,11 @@ func _response(result:int, status:int, _headers:PackedStringArray, body:PackedBy
 	# A reply to a request made under an older token must not touch the current session.
 	if pending_authorized and pending_bearer != session_token:
 		return
+	if should_retry(pending_method, result, pending_retries):
+		_retry_not_before_ms = Time.get_ticks_msec() + int(1000 * 1.5 * (pending_retries + 1))
+		queued_requests.push_front({"path": pending_path, "body": pending_body, "authorized": pending_authorized, "method": pending_method, "bearer": pending_bearer, "retries": pending_retries + 1})
+		get_tree().create_timer(1.5 * (pending_retries + 1)).timeout.connect(_next_request)
+		return
 	# A failed connection has no body; parsing "" would only log noise.
 	var text := body.get_string_from_utf8()
 	var parsed = JSON.parse_string(text) if not text.is_empty() else null
@@ -256,10 +280,15 @@ func _clear_session() -> void:
 	account = {}
 	_save_session()
 
+## True when a failed request should be tried again: only reads (GET, which change nothing),
+## only for connection-level failures (not server answers), and at most MAX_READ_RETRIES times.
+static func should_retry(method:int, result:int, retries:int) -> bool:
+	return method==HTTPClient.METHOD_GET and result in RETRYABLE_RESULTS and retries<MAX_READ_RETRIES
+
 func _next_request():
-	if request!=null or queued_requests.is_empty(): return
+	if request!=null or queued_requests.is_empty() or Time.get_ticks_msec()<_retry_not_before_ms: return
 	var next:Dictionary=queued_requests.pop_front()
-	_request(next.path,next.body,next.authorized,next.method,next.bearer)
+	_request(next.path,next.body,next.authorized,next.method,next.bearer,int(next.get("retries",0)))
 
 func _save_session() -> void:
 	var cfg := ConfigFile.new()

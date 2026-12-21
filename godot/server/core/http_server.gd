@@ -31,6 +31,10 @@ var clients: Array[Dictionary] = []
 var tls_options: TLSOptions
 var trust_proxy := OS.get_environment("TRUST_PROXY") == "1"
 var use_worker := true
+## Replies smaller than this many bytes are never compressed.
+const GZIP_MIN_BYTES := 1024
+## Sockets whose request said it accepts gzip, so `_reply` can compress for them.
+var _accepts_gzip := {}
 var update_distribution
 var port := 8080
 ## 0 means "no separate HTTPS port". See `listen`.
@@ -174,6 +178,11 @@ func _handle(client: Dictionary) -> bool:
 		return _reply(client.socket, 400, {"ok": false, "error": "bad request"})
 	var method := request[0]
 	var endpoint := request[1]
+	if Fields.header(lines, "accept-encoding").to_lower().contains("gzip"):
+		# Entries are removed when the reply is sent; the cap stops dropped connections from piling up.
+		if _accepts_gzip.size() > 256:
+			_accepts_gzip.clear()
+		_accepts_gzip[client.socket] = true
 	if method == "GET" and update_distribution != null and update_distribution.begin(endpoint.get_slice("?", 0), client):
 		return false
 	var declared := _read_content_length(lines, endpoint)
@@ -244,18 +253,28 @@ func _client_ip(client: Dictionary, headers: PackedStringArray) -> String:
 	return address.substr(0, 64)
 
 
+## Sends a JSON reply and closes the connection. Replies of GZIP_MIN_BYTES or more are
+## gzip-compressed when the request said it accepts gzip, which saves a lot on slow mobile
+## networks (feeds and conversations are repetitive text).
 func _reply(socket, code: int, body: Dictionary) -> bool:
-	var payload := "" if code == 204 else JSON.stringify(body)
+	var payload := PackedByteArray() if code == 204 else JSON.stringify(body).to_utf8_buffer()
+	var compressed := false
+	if _accepts_gzip.erase(socket) and payload.size() >= GZIP_MIN_BYTES:
+		payload = payload.compress(FileAccess.COMPRESSION_GZIP)
+		compressed = true
 	var head := "HTTP/1.1 %d %s\r\n" % [code, STATUS_TEXT.get(code, "Status")]
 	head += "Content-Type: application/json\r\n"
-	head += "Content-Length: %d\r\n" % payload.to_utf8_buffer().size()
+	head += "Content-Length: %d\r\n" % payload.size()
+	if compressed:
+		head += "Content-Encoding: gzip\r\n"
+	head += "Vary: Accept-Encoding\r\n"
 	# Responses carry session tokens, so they must never be cached.
 	head += "Cache-Control: no-store\r\n"
 	head += "X-Content-Type-Options: nosniff\r\n"
 	head += "Access-Control-Allow-Origin: *\r\n"
 	head += "Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
 	head += "Connection: close\r\n\r\n"
-	socket.put_data((head + payload).to_utf8_buffer())
+	socket.put_data(head.to_utf8_buffer() + payload)
 	socket.disconnect_from_host()
 	return true
 

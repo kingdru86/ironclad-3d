@@ -1,0 +1,25 @@
+{
+  "manifest_version": 2,
+  "id": "groups",
+  "name": "Groups",
+  "version": "1.0.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {},
+  "entrypoint": "res://modules/groups/server.gd",
+  "routes": {
+    "prefix": "/v1/groups/",
+    "max_request_bytes": 60000
+  },
+  "config": {
+    "defaults": {
+      "max_members": 50
+    },
+    "schema": {
+      "max_members": "int"
+    }
+  },
+  "migration_namespace": "groups"
+}

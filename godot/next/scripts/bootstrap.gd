@@ -137,6 +137,7 @@ func _remote_auth_completed(result: Dictionary):
 	if solo_step != "" and path in ["/v1/auth/login", "/v1/auth/register"]:
 		_solo_auth_completed(path, succeeded, result)
 		return
+	_forward_reply(result)
 	match path:
 		"/v1/modules":
 			# Client modules that need a server module the server lacks are switched off.
@@ -510,6 +511,20 @@ func sign_out():
 	show_title()
 
 
+## True while the window or app has lost focus or was paused by the system.
+var in_background := false
+var _background_time := 0.0
+const BACKGROUND_TICK_SECONDS := 1.0
+
+
+func _notification(what):
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		in_background = true
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		in_background = false
+		_background_time = 0.0
+
+
 func _physics_process(delta):
 	_tick_presence(delta)
 	_tick_modules(delta)
@@ -523,15 +538,44 @@ func _physics_process(delta):
 
 
 ## Generic module hook: every enabled module whose provider has app_tick(delta, app) is
-## called each physics frame with this node. Modules decide for themselves what to do
-## (for example only while screen is GAME); the app needs no module-specific code.
+## called each physics frame with this node, and app_reply(result, app) with each server reply.
+## Modules decide for themselves what to do (for example only while screen is GAME); the app
+## needs no module-specific code.
 func _tick_modules(delta: float):
+	# While the app is in the background (minimised, another app in front, phone locked) modules
+	# are ticked once a second with the time that passed, to save battery and data.
+	if in_background:
+		_background_time += delta
+		if _background_time < BACKGROUND_TICK_SECONDS:
+			return
+		delta = _background_time
+		_background_time = 0.0
 	for id in module_manager.host.ids():
 		if module_manager.get_state(id) != "enabled":
 			continue
 		var provider = module_manager.modules.get(id, {}).get("provider")
 		if provider != null and provider.has_method("app_tick"):
 			provider.app_tick(delta, self)
+
+
+## The dashboard's header buttons for optional modules: opens the module's own panel when the
+## module is enabled and has one (`open_panel() -> bool`), otherwise shows `fallback` text.
+func open_module_panel(id: String, title: String, fallback: String):
+	if module_manager.get_state(id) == "enabled":
+		var provider = module_manager.modules.get(id, {}).get("provider")
+		if provider != null and provider.has_method("open_panel") and provider.open_panel():
+			return
+	show_social_section(title, fallback)
+
+
+## Passes a server reply to every enabled module that listens for replies.
+func _forward_reply(result: Dictionary):
+	for id in module_manager.modules:
+		if module_manager.get_state(id) != "enabled":
+			continue
+		var provider = module_manager.modules[id].get("provider")
+		if provider != null and provider.has_method("app_reply"):
+			provider.app_reply(result, self)
 
 
 ## Friend presence runs only while its module is enabled and a session exists.
@@ -704,6 +748,10 @@ func social_page(title: String) -> VBoxContainer:
 
 func show_social_section(title: String, description: String):
 	social_screens.show_social_section(title, description)
+
+
+func show_module_page(title: String, slot: String, fallback: String):
+	social_screens.show_module_page(title, slot, fallback)
 
 
 func show_profile():
