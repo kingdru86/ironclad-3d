@@ -345,6 +345,8 @@ func _show_status() -> void:
 		_label.add_theme_color_override("font_outline_color", Color("#0d2437"))
 		_label.add_theme_constant_override("outline_size", 5)
 		_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		## The connection line is kept for tests and tools but not shown on screen.
+		_label.visible = false
 		_app.ui.add_child(_label)
 	_label.text = status_text
 

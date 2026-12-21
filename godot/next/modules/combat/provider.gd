@@ -433,13 +433,6 @@ func _build_ui() -> void:
 	_target_bar.add_theme_stylebox_override("fill", fill)
 	column.add_child(_target_bar)
 	_target_frame.visible = false
-	var hint := Label.new()
-	hint.text = "Tab Target  •  F Attack  •  Esc Stop"
-	hint.position = Vector2(20, 104)
-	hint.add_theme_color_override("font_color", Color("#ffe2a0"))
-	hint.add_theme_color_override("font_outline_color", Color("#0d2437"))
-	hint.add_theme_constant_override("outline_size", 5)
-	_ui.add_child(hint)
 	var attack := Button.new()
 	attack.text = "ATTACK"
 	var touch: bool = _app != null and _app.touch_controls_on()

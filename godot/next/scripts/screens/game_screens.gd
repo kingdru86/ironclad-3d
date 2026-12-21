@@ -169,17 +169,13 @@ func show_game():
 	mp_orb.position = Vector2(180, 645)
 	mp_orb.z_index = 4
 	hud.add_child(mp_orb)
-	var help = Label.new()
-	help.text = "WASD Move  •  Shift Sprint  •  Space Jump\nRight-drag Orbit  •  Wheel Zoom"
-	help.position = Vector2(20, 48)
-	help.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
-	help.add_theme_color_override("font_outline_color", Color("#0d2437"))
-	help.add_theme_constant_override("outline_size", 5)
-	hud.add_child(help)
 	build_touch_controls(hud)
 	status = Label.new()
 	status.text = "Foundry City  •  Safe settlement  •  World: Eternal"
 	status.position = Vector2(20, 20)
+	## Kept for the modules that write the current place into it, but not shown: the left side
+	## of the screen stays clear.
+	status.visible = false
 	status.add_theme_color_override("font_outline_color", Color("#0d2437"))
 	status.add_theme_constant_override("outline_size", 5)
 	status.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
@@ -197,11 +193,16 @@ func show_game():
 	party.offset_right = 0.0
 	party.offset_top = HudLayout.party_top()
 	party.offset_bottom = HudLayout.party_top() + 112.0
-	var docked: StyleBoxFlat = party.get_theme_stylebox("panel").duplicate()
-	docked.border_width_right = 0
-	docked.corner_radius_top_right = 0
-	docked.corner_radius_bottom_right = 0
-	party.add_theme_stylebox_override("panel", docked)
+	## See-through: no fill and no border, so the world shows behind it; the text keeps a dark
+	## outline so it stays readable over bright ground.
+	var clear: StyleBoxFlat = party.get_theme_stylebox("panel").duplicate()
+	clear.bg_color = Color(0, 0, 0, 0)
+	clear.set_border_width_all(0)
+	clear.shadow_size = 0
+	party.add_theme_stylebox_override("panel", clear)
+	for text: Label in party.find_children("*", "Label", true, false):
+		text.add_theme_color_override("font_outline_color", Color("#0d2437"))
+		text.add_theme_constant_override("outline_size", 5)
 	app.event_bus.publish("chat.line", {"channel": "World", "text": "Welcome to Foundry City"})
 	app.event_bus.publish("chat.line", {"channel": "System", "text": "Wilderness routes are open"})
 	var view: Vector2 = hud.get_viewport_rect().size
