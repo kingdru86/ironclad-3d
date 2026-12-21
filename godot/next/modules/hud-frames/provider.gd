@@ -3,7 +3,8 @@ extends RefCounted
 ## frame over the hotbar whose ten openings sit on the slots, a chained ring with a skull on the
 ## life and mana orbs and a skull plate on the MENU button. It only paints over the HUD the core already built; it moves nothing.
 ## Through the "game.style" UI slot it also gives every in-game button the iron plate, and any
-## panel or item cell its frame when `art/panel_frame.png` or `art/slot_frame.png` is supplied.
+## panel or item cell its frame when `art/panel_frame.png` or `art/slot_frame.png` is supplied,
+## and through "game.logo" the title screen's logo when `art/title_logo.png` is supplied.
 ## Switched off (or missing art), the plain HUD comes back exactly as it was.
 
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
@@ -38,6 +39,7 @@ var _hooks: Array = []
 func module_enable(manager) -> bool:
 	if manager != null and manager.has_method("register_ui"):
 		manager.register_ui("hud-frames", "game.style", game_style)
+		manager.register_ui("hud-frames", "game.logo", func(_context): return art("title_logo"))
 	return true
 
 

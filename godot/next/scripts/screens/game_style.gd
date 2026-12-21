@@ -7,7 +7,13 @@ extends RefCounted
 ## `build_ui("game.style", {"role": <role>})` returns a StyleBox, or null to keep the plain look
 ## below. Roles: panel, button, button_hover, button_pressed, button_disabled, button_small,
 ## button_small_hover, button_small_pressed, slot. Without a theme (or with it switched off) the
-## plain look is used, so nothing depends on the theme.
+## plain look is used, so nothing depends on the theme. A theme may also supply the title screen's
+## logo through the "game.logo" UI slot (a Texture2D); without one the title is lettered.
+##
+## The screens before the game (title, sign-in, world and character choice) are dressed the same
+## way by `dress()`, which styles a built screen by node type; a node may ask for a variant with
+## the meta "style": "danger" (red text), "card" (a selectable card), "link" (plain text that
+## lights up) or "keep" (left alone). Menu buttons stacked in a column keep one plate width.
 
 const TITLE := Color("#e6c27a")
 const TEXT := Color("#e9dcc4")
@@ -118,3 +124,139 @@ func label(node: Label, kind := "text", outline := 3) -> void:
 	node.add_theme_color_override("font_color", colors.get(kind, TEXT))
 	node.add_theme_color_override("font_outline_color", SHADOW)
 	node.add_theme_constant_override("outline_size", outline)
+
+
+## A text field: dark well with a bronze underline that lights up while typing.
+func field(node: LineEdit) -> void:
+	var well := flat(Color(Color("#0b0c0e"), 0.9), Color("#2c2d31"), 1, 2, 10)
+	well.border_width_bottom = 2
+	well.border_color = EDGE
+	var lit := well.duplicate()
+	lit.border_color = EDGE_LIT
+	node.add_theme_stylebox_override("normal", well)
+	node.add_theme_stylebox_override("focus", lit)
+	node.add_theme_stylebox_override("read_only", well)
+	node.add_theme_color_override("font_color", TEXT)
+	node.add_theme_color_override("font_placeholder_color", MUTED)
+	node.add_theme_color_override("caret_color", TITLE)
+	node.add_theme_color_override("selection_color", Color(EDGE_LIT, 0.35))
+
+
+## Lettering for big titles: the UI font, bolder and spaced out.
+func title_font(spacing := 8) -> FontVariation:
+	var font := FontVariation.new()
+	font.base_font = ThemeDB.fallback_font
+	font.spacing_glyph = spacing
+	font.variation_embolden = 0.7
+	return font
+
+
+## The theme's title logo, or null to letter the title instead.
+func logo() -> Texture2D:
+	if _manager != null:
+		var art: Variant = _manager.build_ui("game.logo", {})
+		if art is Texture2D:
+			return art
+	return null
+
+
+## Darkens the edges of the screen behind a menu (and the left side more, when `left` is set, so
+## a title there reads over the world).
+static func backdrop(parent: Node, left := false) -> void:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0, 0, 0, 0.15))
+	gradient.set_color(1, Color(0, 0, 0, 0.8))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.45)
+	texture.fill_to = Vector2(1.1, 1.1)
+	var shade := TextureRect.new()
+	shade.name = "Backdrop"
+	shade.texture = texture
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(shade)
+	parent.move_child(shade, 0)
+	if left:
+		var side := Gradient.new()
+		side.set_color(0, Color(0, 0, 0, 0.75))
+		side.set_color(1, Color(0, 0, 0, 0))
+		var side_texture := GradientTexture2D.new()
+		side_texture.gradient = side
+		side_texture.fill_to = Vector2(0.6, 0.0)
+		var band := TextureRect.new()
+		band.name = "TitleShade"
+		band.texture = side_texture
+		band.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(band)
+		parent.move_child(band, 1)
+
+
+## Styles a built screen by node type: windows, buttons, fields, check boxes and text.
+func dress(root: Node) -> void:
+	for node in root.find_children("*", "", true, false):
+		var variant := str(node.get_meta("style", ""))
+		if variant == "keep":
+			continue
+		if node is CheckBox or node is CheckButton:
+			node.add_theme_color_override("font_color", TEXT)
+			node.add_theme_color_override("font_hover_color", TITLE)
+			node.add_theme_color_override("font_pressed_color", TEXT)
+		elif node is Button:
+			if variant == "card":
+				var card := slot(EDGE, true)
+				card.set_content_margin_all(12)
+				var lit := slot(EDGE_LIT, true)
+				lit.set_content_margin_all(12)
+				node.add_theme_stylebox_override("normal", card)
+				node.add_theme_stylebox_override("hover", lit)
+				node.add_theme_stylebox_override("pressed", lit)
+				node.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+				node.add_theme_color_override("font_color", TEXT)
+				node.add_theme_color_override("font_hover_color", TITLE)
+				continue
+			if variant == "link":
+				for state in ["normal", "hover", "pressed", "focus"]:
+					node.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+				node.add_theme_color_override("font_color", ACCENT)
+				node.add_theme_color_override("font_hover_color", TITLE)
+				node.add_theme_color_override("font_pressed_color", TITLE)
+				continue
+			button(node)
+			# Stacked menu buttons: one plate size, centred, tall enough for the plate's ends.
+			if node.get_parent() is VBoxContainer and not node.toggle_mode:
+				node.custom_minimum_size = Vector2(maxf(node.custom_minimum_size.x, 320.0), maxf(node.custom_minimum_size.y, 54.0))
+				if node.size_flags_horizontal == Control.SIZE_FILL:
+					node.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			if node.toggle_mode:
+				var chosen := flat(Color("#3a2f1c"), TITLE, 3, 3, 6)
+				node.add_theme_stylebox_override("pressed", chosen)
+				node.add_theme_stylebox_override("hover_pressed", chosen)
+			if variant == "danger":
+				node.add_theme_color_override("font_color", DANGER)
+				node.add_theme_color_override("font_hover_color", DANGER)
+		elif node is LineEdit:
+			field(node)
+		elif node is PanelContainer:
+			if node.get_parent() is CenterContainer or node.get_parent() == root:
+				panel(node, 26)
+			else:
+				node.add_theme_stylebox_override("panel", slot(EDGE, true))
+		elif node is Label:
+			_dress_label(node)
+
+
+func _dress_label(node: Label) -> void:
+	var size := node.get_theme_font_size("font_size")
+	var current := node.get_theme_color("font_color")
+	if size >= 22:
+		label(node, "title", 4)
+		node.add_theme_font_override("font", title_font(3))
+	elif current.r > 0.9 and current.g > 0.7 and current.b < 0.62:
+		label(node, "accent")
+	elif size <= 13 or (current.g > current.r + 0.2 and current.b > current.r + 0.2):
+		label(node, "muted", 2)
+	else:
+		label(node, "text")

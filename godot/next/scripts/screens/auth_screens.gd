@@ -62,16 +62,18 @@ func show_login():
 	content.add_child(unlock_hint)
 	var links = HBoxContainer.new()
 	links.alignment = BoxContainer.ALIGNMENT_CENTER
-	links.add_theme_constant_override("separation", 8)
+	links.add_theme_constant_override("separation", 28)
 	content.add_child(links)
 	var register_button = Button.new()
 	register_button.text = "REGISTER"
+	register_button.set_meta("style", "link")
 	register_button.pressed.connect(func():
 		show_register(server_url.text.strip_edges().rstrip("/"), remember_device.button_pressed)
 	)
 	links.add_child(register_button)
 	var forgot_button = Button.new()
 	forgot_button.text = "FORGOT PASSWORD"
+	forgot_button.set_meta("style", "link")
 	forgot_button.pressed.connect(show_reset_password)
 	links.add_child(forgot_button)
 	add_button("BACK", app.show_title)
