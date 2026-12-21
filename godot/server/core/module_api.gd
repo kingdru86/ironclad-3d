@@ -50,13 +50,15 @@ func user_id_of(username: String) -> String:
 	return str(_ctx.store.accounts.get(username, {}).get("user_id", ""))
 
 
-## The account's characters as [{"name", "class"}] copies (no payload), or [] when the
+## The account's characters as [{"name", "class", "id"}] copies (no payload; "id" is "" for
+## characters made before ids existed), or [] when the
 ## account does not exist.
 func characters_of(username: String) -> Array:
 	var result: Array = []
 	for character in _ctx.store.accounts.get(username, {}).get("characters", []):
 		if character is Dictionary:
-			result.append({"name": str(character.get("name", "")), "class": str(character.get("class", ""))})
+			result.append({"name": str(character.get("name", "")), "class": str(character.get("class", "")),
+				"id": str(character.get("id", ""))})
 	return result
 
 

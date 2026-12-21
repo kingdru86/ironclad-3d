@@ -89,6 +89,13 @@ func test_characters_and_friends() -> void:
 	for index in 12:
 		call_as(alice, "POST", "/v1/characters", {"name": "Hero%d" % index})
 	check(call_as(alice, "GET", "/v1/characters").body.characters.size() == 5, "character count stays capped at 5")
+	var old_id: String = call_as(alice, "GET", "/v1/characters").body.characters.filter(func(c): return c.name == "Bo")[0].id
+	var removed := call_as(alice, "POST", "/v1/characters/delete", {"name": "Bo"})
+	check(removed.code == 200 and removed.body.characters.size() == 4 and not removed.body.characters.any(func(c): return c.name == "Bo"), "a character can be deleted")
+	check(call_as(alice, "POST", "/v1/characters/delete", {"name": "Nobody"}).code == 404, "deleting a character the account lacks is refused")
+	var again := call_as(alice, "POST", "/v1/characters", {"name": "Bo", "class": "Archer"})
+	var new_id: String = again.body.characters.filter(func(c): return c.name == "Bo")[0].id
+	check(again.code == 200 and new_id.length() == 16 and new_id != old_id, "the freed slot can be reused, and the new Bo gets a new id (so it starts fresh)")
 
 	var bob_id := str(service.accounts["bob"].user_id)
 	check(call_as(alice, "POST", "/v1/friends/request", {"user_id": bob_id}).code == 200, "friend request sent")

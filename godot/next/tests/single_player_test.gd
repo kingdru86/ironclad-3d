@@ -61,6 +61,17 @@ func _init() -> void:
 	if slot.size() == 1:
 		slot[0].pressed.emit()
 	check(app.screen == ScreenIds.Screen.GAME and app.selected_character == "Hero", "picking a character plays it at once")
+	# Deleting: the name must be typed, then the account has no characters and create opens.
+	app.show_character()
+	await wait_until(func(): return not app.ui.find_children("Delete_Hero", "Button", true, false).is_empty())
+	app.ui.find_children("Delete_Hero", "Button", true, false)[0].pressed.emit()
+	check(screens.delete_button.disabled, "delete waits for the name to be typed")
+	screens.confirm_field.text = "Hero"
+	screens.confirm_field.text_changed.emit("Hero")
+	check(not screens.delete_button.disabled, "typing the name enables delete")
+	screens.delete_button.pressed.emit()
+	check(await wait_until(func(): return is_instance_valid(screens.create_button) and screens.create_button.is_inside_tree()), "with its only character deleted, the account goes back to creating one")
+	check(screens.roster.is_empty(), "Hero is gone")
 	app.start_multiplayer()
 	check(app.screen == ScreenIds.Screen.LOGIN and app.remote_auth.api_url != "http://127.0.0.1:18080", "Multiplayer leaves the on-device world behind")
 	app.local_world.stop()

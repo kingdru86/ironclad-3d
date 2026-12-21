@@ -2,20 +2,24 @@ extends "res://scripts/screens/screen_base.gd"
 ## Character select and creation, the same for Single Player and Multiplayer. An account keeps up
 ## to MAX_CHARACTERS (the server enforces it). Picking a character plays it at once; with none yet
 ## the create form opens straight away, and a newly created character is played at once too.
+## Deleting asks for the character's name typed out first, since it cannot be undone.
 
 const CLASSES := ["Warrior", "Trojan", "Archer", "Sorcerer", "Paladin", "Cleric"]
 const MAX_CHARACTERS := 5
 const NAME_LIMIT := 24
 const PATH := "/v1/characters"
+const DELETE_PATH := "/v1/characters/delete"
 
 ## The account's characters as the server last listed them.
 var roster: Array = []
-## "list" or "create" while a reply from the server is due, else "".
+## "list", "create" or "delete" while a reply from the server is due, else "".
 var waiting := ""
 var picked_class := "Warrior"
 var name_field: LineEdit
 var message: Label
 var create_button: Button
+var confirm_field: LineEdit
+var delete_button: Button
 
 
 ## Lists the account's characters, then shows them (or the create form when there are none).
@@ -73,6 +77,28 @@ func create() -> void:
 	_ask("create", {"name": name, "class": picked_class, "payload": {"level": 1}}, HTTPClient.METHOD_POST)
 
 
+## Asks to delete `character`: its name must be typed to confirm.
+func show_delete(character: Dictionary) -> void:
+	var name := str(character.get("name", ""))
+	_open("DELETE %s?" % name.to_upper(), "%s  •  %s. This cannot be undone." % [name, str(character.get("class", ""))])
+	add_title("Type the character's name to confirm.", 14, appearance.color_for("#c6d5dc"))
+	confirm_field = add_field(name)
+	message = add_message_label()
+	delete_button = Button.new()
+	delete_button.text = "DELETE FOREVER"
+	delete_button.custom_minimum_size = Vector2(0, 52)
+	delete_button.disabled = true
+	delete_button.add_theme_color_override("font_color", Color("#ff6b6b"))
+	delete_button.add_theme_stylebox_override("normal", control_style(Color("#3a1418"), Color("#ff6b6b"), 7, 2))
+	confirm_field.text_changed.connect(func(text): delete_button.disabled = text.strip_edges() != name)
+	delete_button.pressed.connect(func():
+		delete_button.disabled = true
+		message.text = "Deleting %s…" % name
+		_ask("delete", {"name": name}, HTTPClient.METHOD_POST, DELETE_PATH))
+	content.add_child(delete_button)
+	add_button("CANCEL", show_select)
+
+
 ## Plays `character` now.
 func play(character: Dictionary) -> void:
 	var name := str(character.get("name", ""))
@@ -85,7 +111,7 @@ func play(character: Dictionary) -> void:
 
 
 func _on_reply(result: Dictionary) -> void:
-	if str(result.get("path", "")) != PATH or waiting.is_empty():
+	if not str(result.get("path", "")) in [PATH, DELETE_PATH] or waiting.is_empty():
 		return
 	var was := waiting
 	waiting = ""
@@ -95,12 +121,16 @@ func _on_reply(result: Dictionary) -> void:
 		message.text = str(result.get("message", "Could not reach your characters."))
 		if was == "create":
 			create_button.disabled = false
+		elif was == "delete":
+			delete_button.disabled = false
 		return
 	roster = (result.get("characters", []) as Array).filter(func(c): return c is Dictionary)
 	if was == "create" and not roster.is_empty():
 		play(roster[-1])
 	elif roster.is_empty():
 		show_create()
+	elif was == "delete":
+		show_select()
 	else:
 		_fill_slots()
 
@@ -121,8 +151,19 @@ func _fill_slots() -> void:
 			style.content_margin_left = 16
 			button.add_theme_stylebox_override(look[0], style)
 		button.pressed.connect(play.bind(character))
-		content.add_child(button)
-		content.move_child(button, at)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var remove := Button.new()
+		remove.name = "Delete_" + str(character.get("name", ""))
+		remove.text = "DELETE"
+		remove.custom_minimum_size = Vector2(110, 64)
+		remove.add_theme_color_override("font_color", Color("#ff8a8a"))
+		remove.pressed.connect(show_delete.bind(character))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.add_child(button)
+		row.add_child(remove)
+		content.add_child(row)
+		content.move_child(row, at)
 		at += 1
 	if roster.size() < MAX_CHARACTERS:
 		var add := Button.new()
@@ -151,11 +192,11 @@ func _open(title: String, subtitle: String) -> void:
 	add_title(subtitle, 14, appearance.color_for("#c6d5dc"))
 
 
-func _ask(kind: String, body: Dictionary, method: int) -> void:
+func _ask(kind: String, body: Dictionary, method: int, path := PATH) -> void:
 	if not app.remote_auth.completed.is_connected(_on_reply):
 		app.remote_auth.completed.connect(_on_reply)
 	waiting = kind
-	app.remote_auth.request_json(PATH, body, true, method)
+	app.remote_auth.request_json(path, body, true, method)
 
 
 func _add_back() -> void:

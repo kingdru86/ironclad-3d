@@ -8,7 +8,8 @@ const MAX_CLASS_LENGTH := 32
 const MAX_PAYLOAD_BYTES := 4096
 
 
-## GET /v1/characters lists; POST /v1/characters adds one.
+## GET /v1/characters lists; POST /v1/characters adds one, with a random `id` so a later character
+## of the same name never takes over a deleted one's saved data.
 func handle(method: String, username: String, body: Dictionary) -> Dictionary:
 	var account: Dictionary = accounts[username]
 	if method == "POST":
@@ -19,9 +20,23 @@ func handle(method: String, username: String, body: Dictionary) -> Dictionary:
 			"name": _clean(_string_field(body, "name"), MAX_NAME_LENGTH),
 			"class": _clean(_class_of(body), MAX_CLASS_LENGTH),
 			"payload": body.get("payload", {}),
+			"id": Crypto.new().generate_random_bytes(8).hex_encode(),
 		})
 		_save()
 	return {"code": 200, "body": {"ok": true, "characters": account.characters}}
+
+
+## POST /v1/characters/delete {"name"}: removes that character from the account. Data modules saved
+## under the character's key is kept (never silently deleted), but no new character reaches it.
+func delete(username: String, body: Dictionary) -> Dictionary:
+	var account: Dictionary = accounts[username]
+	var name := _string_field(body, "name").strip_edges()
+	for index in account.characters.size():
+		if str(account.characters[index].get("name", "")) == name and not name.is_empty():
+			account.characters.remove_at(index)
+			_save()
+			return {"code": 200, "body": {"ok": true, "characters": account.characters}}
+	return _fail(404, "That character is not on your account.")
 
 
 func _validate(account: Dictionary, body: Dictionary) -> String:
