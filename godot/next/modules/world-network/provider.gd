@@ -2,8 +2,8 @@ extends RefCounted
 ## World network, client side. While the player is in the game and signed in, it joins
 ## the server's shared world so players see each other move in real time.
 ##
-## Steps: ask the server where the world is (GET /v1/world/endpoint), pick the account's
-## character for the chosen class (creating one if the account has none for it), connect
+## Steps: ask the server where the world is (GET /v1/world/endpoint), use the character picked
+## on character select (or, if none was picked, the account's newest of the chosen class), connect
 ## over UDP (DTLS-encrypted when the server says so), sign in with the session token,
 ## then join with that character. From then on it reports the local player's position
 ## about 15 times a second, draws the other players from the server's snapshots and obeys
@@ -138,6 +138,12 @@ func _on_reply(result: Dictionary) -> void:
 			return
 		_endpoint = result
 		_created = false
+		# The character picked on character select; older flows without one pick by class.
+		var chosen: Variant = _app.get("selected_character")
+		if chosen is String and not chosen.is_empty():
+			character_name = chosen
+			_connect()
+			return
 		phase = "characters"
 		_app.remote_auth.list_characters()
 	elif path == "/v1/characters" and phase == "characters":

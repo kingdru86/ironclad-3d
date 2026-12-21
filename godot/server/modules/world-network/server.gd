@@ -132,7 +132,10 @@ func realtime_join(peer_id: int, user: String, message: Dictionary) -> Variant:
 		_realtime.disconnect_peer(int(_peer_of_user[user]), "You entered the world somewhere else.")
 	if _players.size() >= max_players:
 		return "The world is full. Try again soon."
-	var key: String = "p_" + (str(_api.user_id_of(user)) + ":" + str(character["name"])).sha256_text().substr(0, 32)
+	# Characters with an id key on it, so a new character reusing a deleted one's name starts fresh;
+	# older characters keep their name-based key and their saves.
+	var who: String = str(character["name"]) + ("#" + str(character["id"]) if not str(character.get("id", "")).is_empty() else "")
+	var key: String = "p_" + (str(_api.user_id_of(user)) + ":" + who).sha256_text().substr(0, 32)
 	var saved: Dictionary = _documents.read_document(key, {})
 	if not saved.get("ok", false):
 		return "Your saved location could not be read. Try again soon."

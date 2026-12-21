@@ -26,6 +26,7 @@ const WorldBuilderType = preload("res://scripts/screens/world_builder.gd")
 const AuthScreensType = preload("res://scripts/screens/auth_screens.gd")
 const SocialScreensType = preload("res://scripts/screens/social_screens.gd")
 const GameScreensType = preload("res://scripts/screens/game_screens.gd")
+const CharacterScreensType = preload("res://scripts/screens/character_screens.gd")
 
 var appearance = preload("res://scripts/appearance_service.gd").new()
 var screen := Screen.TITLE
@@ -36,6 +37,8 @@ var camera_rig := ThirdPersonCameraType.new()
 var world_root := Node3D.new()
 var status:Label
 var selected_class := "Warrior"
+## The character picked on character select; the world joins as this character.
+var selected_character := ""
 var selected_server := "Eternal"
 var feed_visibility := "friends"
 var friends_page_open := false  ## the friends screen is showing and should refresh with new data
@@ -73,6 +76,7 @@ var world_builder = WorldBuilderType.new(self)
 var auth_screens = AuthScreensType.new(self)
 var social_screens = SocialScreensType.new(self)
 var game_screens = GameScreensType.new(self)
+var character_screens = CharacterScreensType.new(self)
 const PRIVACY_CHOICES := [["public", "Public"], ["friends", "Friends only"], ["private", "Only me"]]
 
 
@@ -691,7 +695,7 @@ func show_server():
 
 
 func show_character():
-	game_screens.show_character()
+	character_screens.show_select()
 
 
 func show_game():

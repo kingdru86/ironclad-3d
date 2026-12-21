@@ -26,10 +26,13 @@ See the header of `godot/server/modules/world-network/server.gd` and of
 - `godot/next/tests/world_link_probe.gd` – this module's link against a running server
   (`WORLD_PROBE_URL=https://localhost:8443 WORLD_PROBE_CA=ca.pem`).
 
-## Known limits (v0.1.0)
+## Character
+The world joins as the character picked on character select (`app.selected_character`). When
+nothing was picked (older flows), it falls back to the newest character of the chosen class,
+creating one from the profile's display name.
+
+## Known limits (v0.1.2)
 - The server checks speed and world bounds, not walls or terrain.
-- Character choice is interim: the newest character of the chosen class, created from the
-  profile's display name when there is none, until a character module exists.
 - All players share one world instance; sector streaming comes with `world-streaming`.
 
 Version 0.1.1 adds remote actor keys for optional motion providers. Protocol, server authority and interpolation are unchanged.

@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Single Player inside the real app shell: one press starts the on-device world, creates or
-## reuses the device account, signs in and lands on character choice, with no sign-in screen.
+## reuses the device account, signs in and lands on character select, with no sign-in screen. A
+## new account goes straight to creating a character; creating or picking one plays it at once.
 ## Run tools/build_localworld.py first.
 
 const App := preload("res://scripts/bootstrap.gd")
@@ -27,6 +28,13 @@ func wait_for_screen(app, wanted, seconds := 20.0) -> bool:
 	return app.screen == wanted
 
 
+func wait_until(test: Callable, seconds := 20.0) -> bool:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < deadline and not test.call():
+		await process_frame
+	return test.call()
+
+
 func _init() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://local_world_account.cfg"))
 	var app = App.new()
@@ -37,9 +45,33 @@ func _init() -> void:
 	app.start_single_player()
 	check(await wait_for_screen(app, ScreenIds.Screen.CHARACTER), "first press: account is created and character choice opens")
 	check(app.solo_mode(), "the client is signed in to the on-device world")
+	var screens = app.character_screens
+	check(await wait_until(func(): return is_instance_valid(screens.create_button) and screens.create_button.is_inside_tree()), "a new account goes straight to creating a character")
+	screens.name_field.text = "Hero"
+	screens.picked_class = "Sorcerer"
+	screens.create()
+	check(await wait_for_screen(app, ScreenIds.Screen.GAME), "creating a character plays it at once")
+	check(app.selected_character == "Hero" and app.selected_class == "Sorcerer" and app.characters.active_character["name"] == "Hero", "the game runs as the new Sorcerer, Hero")
 	app.show_title()
 	app.start_single_player()
 	check(await wait_for_screen(app, ScreenIds.Screen.CHARACTER), "second press: the same account signs in again")
+	await wait_until(func(): return not app.ui.find_children("Character_Hero", "Button", true, false).is_empty())
+	var slot: Array = app.ui.find_children("Character_Hero", "Button", true, false)
+	check(slot.size() == 1 and screens.roster.size() == 1, "character select lists Hero")
+	if slot.size() == 1:
+		slot[0].pressed.emit()
+	check(app.screen == ScreenIds.Screen.GAME and app.selected_character == "Hero", "picking a character plays it at once")
+	# Deleting: the name must be typed, then the account has no characters and create opens.
+	app.show_character()
+	await wait_until(func(): return not app.ui.find_children("Delete_Hero", "Button", true, false).is_empty())
+	app.ui.find_children("Delete_Hero", "Button", true, false)[0].pressed.emit()
+	check(screens.delete_button.disabled, "delete waits for the name to be typed")
+	screens.confirm_field.text = "Hero"
+	screens.confirm_field.text_changed.emit("Hero")
+	check(not screens.delete_button.disabled, "typing the name enables delete")
+	screens.delete_button.pressed.emit()
+	check(await wait_until(func(): return is_instance_valid(screens.create_button) and screens.create_button.is_inside_tree()), "with its only character deleted, the account goes back to creating one")
+	check(screens.roster.is_empty(), "Hero is gone")
 	app.start_multiplayer()
 	check(app.screen == ScreenIds.Screen.LOGIN and app.remote_auth.api_url != "http://127.0.0.1:18080", "Multiplayer leaves the on-device world behind")
 	app.local_world.stop()

@@ -124,42 +124,9 @@ func show_server():
 		row.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 7, 2))
 		row.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 7, 2))
 		row.disabled = server.status == "MAINTENANCE" or server.status == "COMING SOON"
-		row.pressed.connect(func(): selected_server = server.id; show_character())
+		row.pressed.connect(func(): selected_server = server.id; app.show_character())
 		content.add_child(row)
 	add_button("BACK TO GAME LIST", show_game_selection)
-
-
-func show_character():
-	screen = ScreenIds.Screen.CHARACTER
-	clear_ui()
-	var root = CenterContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(root)
-	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(620, 0)
-	panel.add_theme_stylebox_override("panel", panel_style(appearance.color_for("#0d2437ee"), appearance.color_for("#d9a957")))
-	root.add_child(panel)
-	content = VBoxContainer.new()
-	content.add_theme_constant_override("separation", 12)
-	panel.add_child(content)
-	add_title("CHOOSE YOUR SURVIVOR", 25, appearance.color_for("#ffe2a0"))
-	add_title("%s world • Class identity and equipment will be visible in-world." % selected_server, 14, appearance.color_for("#c6d5dc"))
-	# Twelve classes in three columns, so they fit a phone screen.
-	var grid = GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	content.add_child(grid)
-	for class_id in CLASSES:
-		var button = Button.new()
-		button.text = class_id
-		button.custom_minimum_size = Vector2(190, 48)
-		button.pressed.connect(func(): selected_class = class_id; show_game())
-		grid.add_child(button)
-	if app.solo_mode():
-		add_button("BACK TO MENU", app.show_title)
-	else:
-		add_button("BACK TO WORLDS", show_server)
 
 
 func show_game():
@@ -412,7 +379,6 @@ func toggle_social_flyout(hud: Control) -> void:
 
 
 ## The twelve playable classes, as the server's combat module names them.
-const CLASSES := ["Warrior", "Trojan", "Archer", "Sorcerer", "Paladin", "Cleric"]
 ## The ten equipment slots on the character sheet (the server's slot ids), left column then right.
 const EQUIPMENT_LEFT := ["head", "shoulders", "chassis", "arms", "hands"]
 const EQUIPMENT_RIGHT := ["weapon", "offhand", "module", "legs", "drive"]
@@ -505,7 +471,7 @@ func show_character_tab(index: int) -> void:
 		var tab: Button = character_tab_buttons[number]
 		tab.add_theme_stylebox_override("normal", control_style(Color("#28576b") if number == index else Color("#17374a"), appearance.color_for("#ffe19a") if number == index else Color("#c99342"), 8, 2))
 	var guild := "—"
-	var name_text := "Survivor-01"
+	var name_text := str(app.characters.active_character.get("name", "Survivor"))
 	character_title.text = "%s\n%s" % [name_text, SHEET_TABS[index][1]]
 	match index:
 		0:

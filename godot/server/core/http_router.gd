@@ -75,6 +75,8 @@ func _signed_in_route(method: String, endpoint: String, query: String, username:
 		return ctx.friends.handle(method, endpoint, username, body)
 	if endpoint == "/v1/characters":
 		return ctx.characters.handle(method, username, body)
+	if endpoint == "/v1/characters/delete" and method == "POST":
+		return ctx.characters.delete(username, body)
 	return _fail(404, "Not found.")
 
 
