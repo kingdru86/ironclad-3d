@@ -11,7 +11,7 @@ changes replace resources and tokens, never the layout. The optional `profile-av
 widgets through separate UI slots; disabling it leaves a neutral initial fallback.
 
 The approved Aries reference drives spacing, dark panels, rounded chrome, compact
-composer, chronological activity cards, left navigation and right friends/library.
+composer, chronological activity cards, left navigation and right friends.
 `config.json` provides branding and game display name; `ironclad/brand_name` can
 override the community brand. The existing messenger route is preserved; this
 change does not finish its previously incomplete real-time delivery service.
@@ -89,5 +89,6 @@ original generated artwork; account portrait choices live in the separate avatar
   rebirths, guilds; off by default), milestone cards with their title and kind.
 - Right rail: friends in game and online first, with a count.
 - The games list, My Games and Collections are gone from the community: the game starts at
-  character select. (The `library` module stays installed with its data, but nothing opens it.)
+  character select. The game collections module (`library`) was removed from the game and kept
+  on the branch `archive/game-collections`.
 Tests: `tests/community_home_test.gd`.

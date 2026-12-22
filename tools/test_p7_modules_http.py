@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P7 over real HTTP: the showcase, groups, events and library modules. Visibility and block rules, ownership,
+"""P7 over real HTTP: the showcase, groups and events modules. Visibility and block rules, ownership,
 limits, malformed input, notifications to other players, restart persistence and module
 independence. Requires `sh godot/build.sh server`."""
 import json
@@ -110,7 +110,6 @@ def inbox(token):
 settings = directory / 'module-config.json'
 settings.write_text(json.dumps({
     'events': {'max_active_per_player': 3},
-    'library': {'catalog': [{'id': 'ironclad-3d', 'name': 'Ironclad 3D'}, {'id': 'second', 'name': 'Second Game'}]},
 }))
 ENV = {'BOOTSTRAP_ADMIN': 'root', 'MODULE_CONFIG': str(settings)}
 HOUR = 3600
@@ -229,47 +228,19 @@ try:
     assert request('/v1/events/list', token=bob)[1]['events'] == [], 'a block hides events'
     expect(200, '/v1/friends/unblock', {'user_id': bob_id}, ann)
 
-    # ===================== LIBRARY =====================
-    mine = request('/v1/library/mine', token=ann)[1]
-    assert mine['games'] == [] and [g['id'] for g in mine['catalog']] == ['ironclad-3d', 'second']
-    expect(200, '/v1/library/add', {'game_id': 'ironclad-3d'}, ann)
-    expect(200, '/v1/library/add', {'game_id': 'ironclad-3d'}, ann)
-    assert [g['name'] for g in request('/v1/library/mine', token=ann)[1]['games']] == ['Ironclad 3D']
-    assert request('/v1/library/add', {'game_id': 'unknown'}, ann)[0] == 404
-    expect(200, '/v1/library/add', {'game_id': 'second'}, ann)
-    expect(200, '/v1/library/favorite', {'game_id': 'second', 'favorite': True}, ann)
-    assert [g['favorite'] for g in request('/v1/library/mine', token=ann)[1]['games']] == [False, True]
-    assert request('/v1/library/favorite', {'game_id': 'second', 'favorite': 'yes'}, ann)[0] == 400
-    assert request('/v1/library/favorite', {'game_id': 'unknown', 'favorite': True}, ann)[0] == 400
-    expect(200, '/v1/library/collection/save', {'name': 'Favourites', 'games': ['second', 'second']}, ann)
-    expect(200, '/v1/library/collection/save', {'name': 'favourites', 'games': ['second', 'ironclad-3d']}, ann)
-    collections = request('/v1/library/mine', token=ann)[1]['collections']
-    assert collections == [{'name': 'Favourites', 'games': ['second', 'ironclad-3d']}], collections
-    assert request('/v1/library/collection/save', {'name': 'Bad', 'games': ['unknown']}, ann)[0] == 400
-    assert request('/v1/library/collection/save', {'name': 'Bad', 'games': ['second']}, bob)[0] == 400, 'only your own library'
-    for bad in [{'name': '', 'games': []}, {'name': 5, 'games': []}, {'name': 'x' * 33, 'games': []}, {'name': 'ok', 'games': 'second'}, {'name': 'be\x07ll', 'games': []}]:
-        assert request('/v1/library/collection/save', bad, ann)[0] == 400, bad
-    expect(200, '/v1/library/remove', {'game_id': 'second'}, ann)
-    assert request('/v1/library/mine', token=ann)[1]['collections'][0]['games'] == ['ironclad-3d']
-    assert request('/v1/library/remove', {'game_id': 'second'}, ann)[0] == 404
-    assert request('/v1/library/mine', token=bob)[1]['games'] == [], 'a library is private'
-    assert request('/v1/library/collection/delete', {'name': 'nothing'}, ann)[0] == 404
-    expect(200, '/v1/library/collection/delete', {'name': 'FAVOURITES'}, ann)
-    assert request('/v1/library/mine', token=ann)[1]['collections'] == []
-
-    # ===================== all four: auth, limits, restart, module off =====================
-    for path in ['/v1/showcase/view', '/v1/groups/list', '/v1/events/list', '/v1/library/mine']:
+    # ===================== all three: auth, limits, restart, module off =====================
+    for path in ['/v1/showcase/view', '/v1/groups/list', '/v1/events/list']:
         assert request(path)[0] == 401, path
-    for path in ['/v1/showcase/nothing', '/v1/groups/nothing', '/v1/events/nothing', '/v1/library/nothing']:
+    for path in ['/v1/showcase/nothing', '/v1/groups/nothing', '/v1/events/nothing']:
         assert request(path, {}, ann)[0] == 404, path
-    for path in ['/v1/groups/list', '/v1/events/list', '/v1/library/mine', '/v1/showcase/view']:
+    for path in ['/v1/groups/list', '/v1/events/list', '/v1/showcase/view']:
         codes = [request(path, token=cat)[0] for _ in range(70)]
         assert 429 in codes, path
-    before = (request('/v1/library/mine', token=ann)[1]['games'], request('/v1/showcase/view', token=ann)[1]['showcase'],
+    before = (request('/v1/showcase/view', token=ann)[1]['showcase'],
               [e['title'] for e in request('/v1/events/list', token=ann)[1]['events']])
     stop()
     start(ENV)
-    after = (request('/v1/library/mine', token=ann)[1]['games'], request('/v1/showcase/view', token=ann)[1]['showcase'],
+    after = (request('/v1/showcase/view', token=ann)[1]['showcase'],
              [e['title'] for e in request('/v1/events/list', token=ann)[1]['events']])
     assert before == after, (before, after)
     assert request('/v1/groups/list', token=bob)[1]['invitations'] == [] and request('/v1/groups/list', token=ann)[1]['mine'][0]['name'] == 'Raid Team'
@@ -277,12 +248,12 @@ try:
     catalog = directory / 'catalog.json'
     catalog.write_text('[]')
     start(dict(ENV, HTTP_MODULE_CATALOG=str(catalog)))
-    for path in ['/v1/showcase/view', '/v1/groups/list', '/v1/events/list', '/v1/library/mine']:
+    for path in ['/v1/showcase/view', '/v1/groups/list', '/v1/events/list']:
         assert request(path, token=ann)[0] == 404, path
     assert request('/v1/characters', token=ann)[1]['characters'][0]['name'] == 'Ironhide', 'core characters work with the modules off'
     stop()
     start(ENV)
-    assert request('/v1/library/mine', token=ann)[1]['games'] == before[0], 'data returns with the modules'
-    print('PASS: showcase, groups, events and library: visibility, blocks, ownership, caps, notifications, limits, malformed input, restart, modules off')
+    assert request('/v1/showcase/view', token=ann)[1]['showcase'] == before[0], 'data returns with the modules'
+    print('PASS: showcase, groups and events: visibility, blocks, ownership, caps, notifications, limits, malformed input, restart, modules off')
 finally:
     stop()
