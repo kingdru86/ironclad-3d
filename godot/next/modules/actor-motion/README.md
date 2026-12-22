@@ -1,4 +1,4 @@
-# Actor Motion 1.0.0
+# Actor Motion 1.1.0
 
 Optional visual module for Godot 4.7.2. Install this folder and list its manifest after core-world in modules/modules.json. Disable actor-motion at restart for the baseline figures. No server module, persistence or migrations are needed. Removing the module leaves movement, collision, targeting and damage unchanged.
 
@@ -10,11 +10,21 @@ The actor_visuals group contains visual anchors. actor_kind identifies player, r
 
 The actor.action event carries key, action and optional focus in world coordinates. Combat sends visual feedback after server hit confirmation. Visual events never change stats or apply damage.
 
-The actor.hold event carries key and model (a res:// .glb path, or "" for none). A player-rig actor
-holds that model in its right hand, placed where the rig's own built-in blade sits and turned the
-same way (the model's blade along +Y with its grip at the origin), and the built-in blade is shrunk
-away by a SkeletonModifier3D (hide_blade.gd). An empty or invalid path gives the built-in blade back.
-The request is remembered, so it also applies to a model installed later. Disable restores the original meshes and disconnects the handler.
+The actor.hold event carries key, model (a res:// .glb path, or "" for none) and an optional hand
+("right", the usual one, or "left"). The actor holds that model where the rig's grip bone sits (Blade
+under RHand, BladeL under LHand) and turned the same way (the model's blade along +Y with its grip at
+the origin). A rig without that bone holds nothing there. Holding something in the right hand shrinks
+the rig's own built-in blade away with a SkeletonModifier3D (hide_blade.gd). An empty or invalid path
+empties the hand. Requests are remembered, so they also apply to a model installed later.
+
+The actor.body event carries key and model: that actor uses this rig instead of the one for its kind
+("" gives the usual one back). The rig needs the same bone and animation names. Whenever a model is
+installed, actor.built goes out with key, kind, path and the model node, so another module can dress it.
+
+Models that keep their colours on the mesh are drawn with painted.gdshader. The default material
+ignores those colours, which made every character white.
+
+Disable restores the original meshes and disconnects the handler.
 
 ## Verification
 

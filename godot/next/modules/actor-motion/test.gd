@@ -64,10 +64,10 @@ func _verify() -> void:
 	var rig: Skeleton3D = local.model.find_children("*","Skeleton3D",true,false)[0]
 	manager.event_bus.publish("actor.hold", {"key":"local", "model":"res://modules/items/models/sword.glb"})
 	check(rig.get_node_or_null("HeldItem") != null and rig.get_node_or_null("HideBuiltInBlade") != null, "holds the sword and hides the built-in blade")
-	check(local.held.ends_with("sword.glb"), "remembers what it holds")
+	check(str(local.held.get("right", "")).ends_with("sword.glb"), "remembers what it holds")
 	for item in provider.actors.values():
 		if item.key != "local":
-			check(item.held == "", "other actors are untouched")
+			check(item.held.is_empty(), "other actors are untouched")
 	manager.event_bus.publish("actor.hold", {"key":"local", "model":"res://modules/items/models/sword.glb"})
 	check(rig.get_children().filter(func(c): return c.name.begins_with("HeldItem")).size() == 1, "holding the same model again adds nothing")
 	await process_frame
@@ -76,10 +76,28 @@ func _verify() -> void:
 	check(hider is SkeletonModifier3D and hider.active and rig.find_bone("Blade") >= 0, "a skeleton modifier shrinks the built-in blade after each animation step")
 	manager.event_bus.publish("actor.hold", {"key":"local", "model":"user://evil.glb"})
 	await process_frame
-	check(local.held == "" and rig.get_node_or_null("HeldItem") == null, "a path outside the game gives the built-in blade back")
+	check(local.held.is_empty() and rig.get_node_or_null("HeldItem") == null, "a path outside the game gives the built-in blade back")
 	await process_frame
 	check(rig.get_node_or_null("HideBuiltInBlade") == null, "and stops hiding it")
+	# actor.body: another model for one actor; what it holds carries over, and the left hand works on a rig that has the bone.
+	var built := []
+	manager.event_bus.published.connect(func(topic, message): if topic == "actor.built": built.append(message))
 	manager.event_bus.publish("actor.hold", {"key":"local", "model":"res://modules/items/models/sword.glb"})
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"left", "model":"res://modules/items/models/sword.glb"})
+	check(not local.held.has("left"), "a rig without a left grip holds nothing there")
+	manager.event_bus.publish("actor.body", {"key":"local", "model":"res://modules/appearance/bodies/male_lod1.glb"})
+	provider.app_tick(0.1,self)
+	local = provider.actors[player.model.get_instance_id()]
+	check(built.size() == 1 and built[0].key == "local" and built[0].model == local.model, "tells others about the new model")
+	check(local.held.size() == 2, "both hands hold a sword")
+	manager.event_bus.publish("actor.body", {"key":"local", "model":"user://evil.glb"})
+	provider.app_tick(0.1,self)
+	local = provider.actors[player.model.get_instance_id()]
+	check(built.size() == 2 and str(built[1].path).ends_with("actor-motion/Player.glb"), "a path outside the game gives the usual model back")
+	for item in provider.actors.values():
+		for mesh in item.model.find_children("*","MeshInstance3D",true,false):
+			if mesh.get_parent() is Skeleton3D:
+				check(mesh.material_override is ShaderMaterial, "shows its own colours")
 	manager.disable("actor-motion")
 	check(player.model.get_child(0).visible and provider.actors.is_empty(),"restore originals")
 	manager.enable("actor-motion")
