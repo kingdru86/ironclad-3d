@@ -66,6 +66,13 @@ func module_stop(_context: Dictionary) -> void:
 
 ## Loads the saved level and XP of the character `peer_id` plays into `fighter`.
 func combat_fighter_joining(peer_id: int, fighter: Dictionary) -> void:
+	_load_level(peer_id, fighter)
+	_progress(peer_id, int(fighter["level"]))
+
+
+## Sets the joining fighter's level and XP: from a fighter of the same character still in the
+## world, else from its save, else level 1.
+func _load_level(peer_id: int, fighter: Dictionary) -> void:
 	var key: String = str(_world.call("key_of", peer_id))
 	fighter["key"] = key
 	fighter["level"] = 1
@@ -156,6 +163,14 @@ func grant_xp(peer_id: int, gain: int) -> void:
 	if int(result["level"]) != before:
 		_core.call("set_level", peer_id, int(result["level"]))
 		_milestone(peer_id, before, int(result["level"]))
+		_progress(peer_id, int(result["level"]))
+
+
+## "combat.progress" {user, key, level}: a character's level when it joins and when it changes,
+## for modules that show it (identity).
+func _progress(peer_id: int, level: int) -> void:
+	if _events != null:
+		_events.publish("combat.progress", {"user": _world.user_of(peer_id), "key": _world.key_of(peer_id), "level": level})
 
 
 ## Every 10th level (and the cap) is a game milestone others may see in the activity feed:
@@ -166,7 +181,7 @@ func _milestone(peer_id: int, before: int, after: int) -> void:
 		return
 	var name: String = _world.name_of(peer_id)
 	_events.publish("activity.milestone", {"user": _world.user_of(peer_id), "kind": "progression",
-		"title": "Reached level %d" % reached, "text": "%s the %s reached level %d." % [name, _world.class_of(peer_id), reached]})
+		"milestone": "level", "value": reached, "title": "Reached level %d" % reached, "text": "%s the %s reached level %d." % [name, _world.class_of(peer_id), reached]})
 
 
 func _save_all() -> void:

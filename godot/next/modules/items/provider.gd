@@ -83,6 +83,9 @@ func module_enable(manager) -> bool:
 	if manager != null:
 		_events = manager.event_bus
 		_events.published.connect(_on_event)
+		# Other modules (the identity showcase) ask which model a set of worn gear puts in hand.
+		if manager.has_method("register_ui"):
+			manager.register_ui("items", "items.held_model", func(context): return held_model(context.get("slots", {}) if context.get("slots") is Dictionary else {}))
 	return true
 
 

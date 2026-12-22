@@ -94,6 +94,9 @@ func show_profile():
 	var showcase = module_manager.build_ui("profile.showcase", dashboard_context("PROFILE"))
 	if showcase != null:
 		content.add_child(showcase)
+	var identity = module_manager.build_ui("profile.identity", dashboard_context("PROFILE"))
+	if identity != null:
+		content.add_child(identity)
 	var avatar_picker = module_manager.build_ui("profile.avatar-picker", dashboard_context("PROFILE"))
 	if avatar_picker != null:
 		content.add_child(avatar_picker)
@@ -161,6 +164,10 @@ func render_player_profile(player_id: String):
 	var showcase = module_manager.build_ui("profile.showcase", context)
 	if showcase != null:
 		content.add_child(showcase)
+	context["identity_user"] = player_id
+	var identity = module_manager.build_ui("profile.identity", context)
+	if identity != null:
+		content.add_child(identity)
 	var shown_name = str(profile.get("display_name", "")) if str(profile.get("display_name", "")) != "" else str(profile.username)
 	add_title("PLAYER PROFILE", 26, appearance.color_for("#ffe2a0"))
 	add_title(shown_name, 23, appearance.color_for("#f2f5f3"))

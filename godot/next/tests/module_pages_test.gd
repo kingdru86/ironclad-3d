@@ -1,12 +1,11 @@
 extends SceneTree
 
-## The Groups, Events, Collections and Showcase pages draw what the server sends, send the
+## The Groups, Events and Showcase pages draw what the server sends, send the
 ## right requests when buttons are used, ignore replies for other modules, survive odd data
 ## and stop listening when removed. They run against a stand-in for the server connection.
 
 const GroupsProvider = preload("res://modules/groups/provider.gd")
 const EventsProvider = preload("res://modules/events/provider.gd")
-const LibraryProvider = preload("res://modules/library/provider.gd")
 const ShowcaseProvider = preload("res://modules/showcase/provider.gd")
 const StaffProvider = preload("res://modules/staff-console/provider.gd")
 
@@ -59,7 +58,6 @@ func press(node: Node, caption: String) -> void:
 func verify() -> void:
 	await _groups()
 	await _events()
-	await _library()
 	await _showcase()
 	await _staff()
 	print("Module pages: %d failures" % failures)
@@ -128,35 +126,6 @@ func _events() -> void:
 	press(page, "CREATE EVENT")
 	var sent: Dictionary = transport.calls[0][1]
 	check(transport.calls[0][0] == "/v1/events/create" and sent["title"] == "Party" and sent["visibility"] == "public" and absf(float(sent["starts_at"]) - Time.get_unix_time_from_system() - 7200.0) < 5.0, "create sends a start time two hours ahead: %s" % str(sent))
-	page.queue_free()
-	await process_frame
-
-
-func _library() -> void:
-	var transport := FakeTransport.new()
-	var page = LibraryProvider.new().build_page(context(transport))
-	root.add_child(page)
-	await process_frame
-	transport.completed.emit({"ok": true, "path": "/v1/library/mine",
-		"games": [{"id": "ironclad-3d", "name": "Ironclad 3D", "available": true, "favorite": true}, {"id": "old", "name": "old", "available": false, "favorite": false}],
-		"catalog": [{"id": "ironclad-3d", "name": "Ironclad 3D"}, {"id": "second", "name": "Second Game"}],
-		"collections": [{"name": "Favourites", "games": ["ironclad-3d"]}]})
-	var text := texts(page)
-	check(text.contains("Ironclad 3D") and text.contains("(unavailable)") and text.contains("Favourites: Ironclad 3D"), "library and collection are drawn:\n" + text)
-	check(text.contains("Second Game") and text.contains("[ADD]"), "games not yet owned can be added")
-	transport.calls.clear()
-	press(page, "ADD")
-	check(transport.calls[0] == ["/v1/library/add", {"game_id": "second"}], "ADD sends the game id")
-	press(page, "☆")
-	check(transport.calls.back() == ["/v1/library/favorite", {"game_id": "old", "favorite": true}], "the star toggles favourite: %s" % str(transport.calls.back()))
-	for box in page.find_children("*", "CheckBox", true, false):
-		box.button_pressed = true
-	page._collection_name.text = "All"
-	transport.calls.clear()
-	press(page, "SAVE COLLECTION WITH THE TICKED GAMES")
-	check(transport.calls[0][0] == "/v1/library/collection/save" and transport.calls[0][1]["games"] == ["ironclad-3d", "old"], "ticked games are sent: %s" % str(transport.calls))
-	transport.completed.emit({"ok": true, "path": "/v1/library/mine", "games": "x", "catalog": 3, "collections": [4]})
-	check(texts(page).contains("Your library is empty."), "odd data draws an empty library")
 	page.queue_free()
 	await process_frame
 

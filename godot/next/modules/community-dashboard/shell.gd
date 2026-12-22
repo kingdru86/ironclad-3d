@@ -60,16 +60,22 @@ func _ready():
 	left=rail(); left.name="ProfileRail"; columns.add_child(left)
 	var left_scroll=ScrollContainer.new(); left_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; left.add_child(left_scroll)
 	var menu=VBoxContainer.new(); menu.size_flags_horizontal=Control.SIZE_EXPAND_FILL; menu.add_theme_constant_override("separation",6); left_scroll.add_child(menu)
-	var avatar=PanelContainer.new(); avatar.custom_minimum_size.y=92; avatar.add_theme_stylebox_override("panel",style("card",16)); menu.add_child(avatar)
-	var portrait=context.ui_factory.call("profile.avatar",context)
-	if portrait!=null:
-		portrait.tooltip_text="Account portrait · change it in Profile"; avatar.add_child(portrait)
+	# The identity card when a module provides one ("social.identity"), else the plain account card.
+	var card=context.ui_factory.call("social.identity",context)
+	if card!=null:
+		menu.add_child(card)
 	else:
-		var symbol=label(str(context.account.get("username","S")).left(1).to_upper(),36,"highlight"); symbol.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; avatar.add_child(symbol)
-	var identity=label(str(context.account.get("username","Survivor")),19); identity.name="ProfileUsername"; menu.add_child(identity)
-	var rank=label(str(context.account.get("rank","Player")),13,"muted"); menu.add_child(rank)
-	var id_button=button(str(context.account.get("user_id","")),"PROFILE",false); id_button.add_theme_font_size_override("font_size",12); id_button.custom_minimum_size.y=26; menu.add_child(id_button)
-	var own_presence=label("● Online",13,"highlight"); own_presence.add_theme_color_override("font_color",Color("#087D55") if appearance.resolved()=="light" else Color("#16D598")); menu.add_child(own_presence); menu.add_child(HSeparator.new())
+		var avatar=PanelContainer.new(); avatar.custom_minimum_size.y=92; avatar.add_theme_stylebox_override("panel",style("card",16)); menu.add_child(avatar)
+		var portrait=context.ui_factory.call("profile.avatar",context)
+		if portrait!=null:
+			portrait.tooltip_text="Account portrait · change it in Profile"; avatar.add_child(portrait)
+		else:
+			var symbol=label(str(context.account.get("username","S")).left(1).to_upper(),36,"highlight"); symbol.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; avatar.add_child(symbol)
+		var identity=label(str(context.account.get("username","Survivor")),19); identity.name="ProfileUsername"; menu.add_child(identity)
+		var rank=label(str(context.account.get("rank","Player")),13,"muted"); menu.add_child(rank)
+		var id_button=button(str(context.account.get("user_id","")),"PROFILE",false); id_button.add_theme_font_size_override("font_size",12); id_button.custom_minimum_size.y=26; menu.add_child(id_button)
+		var own_presence=label("● Online",13,"highlight"); own_presence.add_theme_color_override("font_color",Color("#087D55") if appearance.resolved()=="light" else Color("#16D598")); menu.add_child(own_presence)
+	menu.add_child(HSeparator.new())
 	for item in [["⌂ Home","HOME"],["♙ Profile","PROFILE"],["♧ Friends","FRIENDS"],["☏ Messenger","MESSAGES"],["♧ Groups","GROUPS"],["◷ Events","EVENTS"],["⚙ Settings","SETTINGS"]]:
 		var nav_button=button(item[0].substr(item[0].find(" ")+1),item[1],str(context.get("section","HOME"))==item[1]); nav_button.icon=load("res://modules/community-dashboard/assets/"+("friends" if item[1]=="GROUPS" else item[1].to_lower())+".svg"); nav_button.add_theme_constant_override("icon_max_width",18); menu.add_child(nav_button)
 	menu.add_child(button("Log out","LOGOUT",false))

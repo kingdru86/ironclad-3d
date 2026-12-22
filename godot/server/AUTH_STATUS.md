@@ -204,10 +204,9 @@ Tests: `tools/test_notifications_http.py`, `godot/next/tests/notifications_bell_
   owner tools, caps (3 owned, 10 joined, 50 members), invitations arrive as notifications, moderators can delete.
 - `events` (`/v1/events/list|create|answer|cancel`): public or friends-only events one minute to one year ahead,
   going/maybe/no, the creator is told who is going, ended events are deleted after six hours, 5 upcoming per player.
-- `library` (`/v1/library/mine|add|remove|favorite|collection/save|collection/delete`): registered games (module config
-  `catalog`), favourites and named collections, private to the player.
+- `library` was removed from the game on 2026-12-22 and kept on the branch `archive/game-collections`.
 - `core.api.characters_of(username)` exposes name and class only.
-Client: dashboard pages Groups, Events and Collections (generic `show_module_page`, `scripts/module_page.gd` base) and a
+Client: dashboard pages Groups and Events (generic `show_module_page`, `scripts/module_page.gd` base) and a
 Showcase card on profiles (slot `profile.showcase`). Tests: `tools/test_p7_modules_http.py`, `godot/next/tests/module_pages_test.gd`.
 
 ## P8 headers and P9 staff console

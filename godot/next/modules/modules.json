@@ -25,7 +25,6 @@
   "res://modules/notifications/manifest.json",
   "res://modules/groups/manifest.json",
   "res://modules/events/manifest.json",
-  "res://modules/library/manifest.json",
   "res://modules/showcase/manifest.json",
   "res://modules/staff-console/manifest.json",
   "res://modules/performance-guard/manifest.json",
@@ -33,5 +32,6 @@
   "res://modules/realism/time/manifest.json",
   "res://modules/guild/manifest.json",
   "res://modules/guild/chat/manifest.json",
-  "res://modules/versions/manifest.json"
+  "res://modules/versions/manifest.json",
+  "res://modules/identity/manifest.json"
 ]

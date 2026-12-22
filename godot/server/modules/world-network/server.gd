@@ -27,7 +27,9 @@ extends RefCounted
 ## knows where to connect.
 ## Service "world.players" (this module): other server modules, such as combat, read where
 ## players are and send them home through `in_world`, `position_of`, `class_of`, `name_of`,
-## `key_of`, `world_of`, `peer_named`, `spawn_point` and `send_home`. Peer ids are the realtime peer ids, the same on
+## `key_of`, `world_of`, `peer_named`, `spawn_point` and `send_home`.
+## Events: "world.joined" {user, key, name, class, world} when a character enters the world and
+## "world.left" {user, key} when it leaves. Peer ids are the realtime peer ids, the same on
 ## every channel.
 
 const CHANNEL := "world"
@@ -40,6 +42,7 @@ const ENDPOINT_REQUESTS_PER_MINUTE := 30
 var _api
 var _realtime
 var _documents
+var _events
 ## Settings, read from the manifest defaults or MODULE_CONFIG in module_start.
 var spawn := Vector3(0.0, 0.1, 4.0)
 var half_extent := 1750.0
@@ -67,6 +70,7 @@ func module_start(context: Dictionary) -> Variant:
 	_api = context["services"].get_service("core.api")
 	_realtime = context["services"].get_service("core.realtime")
 	_documents = context.get("documents")
+	_events = context.get("events")
 	if _api == null or _realtime == null:
 		return "core.api and core.realtime are required"
 	if _documents == null:
@@ -153,6 +157,8 @@ func realtime_join(peer_id: int, user: String, message: Dictionary) -> Variant:
 	_players[peer_id] = state
 	_peer_of_user[user] = peer_id
 	_realtime.send(peer_id, CHANNEL, {"op": "welcome", "id": peer_id, "p": _array(position), "y": state["yaw"], "players": roster})
+	if _events != null:
+		_events.publish("world.joined", {"user": user, "key": key, "name": state["name"], "class": state["class"], "world": state["world"]})
 	return true
 
 
@@ -177,6 +183,8 @@ func realtime_leave(peer_id: int, user: String) -> void:
 		return
 	_save(state)
 	_players.erase(peer_id)
+	if _events != null:
+		_events.publish("world.left", {"user": user, "key": state["key"]})
 	if int(_peer_of_user.get(user, -1)) == peer_id:
 		_peer_of_user.erase(user)
 	for other_id in _players:
