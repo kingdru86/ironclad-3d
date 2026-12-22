@@ -165,7 +165,7 @@ func test_world() -> void:
 	var alice := register("alice")
 	var bob := register("bob")
 	call_as(alice, "POST", "/v1/characters", {"name": "Aria", "class": "Sorcerer"})
-	call_as(bob, "POST", "/v1/characters", {"name": "Bram", "class": "Warrior"})
+	call_as(bob, "POST", "/v1/characters", {"name": "Bram", "class": "Warrior", "world": "Seasonal"})
 
 	# Sign-in is required and checked.
 	var stranger := Client.new(port)
@@ -199,6 +199,10 @@ func test_world() -> void:
 	check(roster.size() == 1 and roster[0].name == "Aria" and roster[0]["class"] == "Sorcerer", "the newcomer is told who is already there")
 	check(until(func() -> bool: return a.last("world", "add").get("name") == "Bram", [a, b]), "others are told about the newcomer")
 	var a_id := int(welcome_a.id)
+	var players: Object = service.ctx.modules.host.services.get_service("world.players")
+	var b_id := int(b.last("world", "welcome").get("id", -1))
+	check(players.world_of(a_id) == "Eternal" and players.world_of(b_id) == "Seasonal", "the world knows each character's game version")
+	check(players.peer_named("bram") == b_id and players.peer_named("Nobody") == -1, "characters in the world can be found by name")
 
 	# Combat rides on the same connection and reads positions from world-network.
 	check(service.ctx.modules.host.is_enabled("combat"), "the combat module starts beside world-network")
