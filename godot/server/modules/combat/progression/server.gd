@@ -11,6 +11,9 @@ extends RefCounted
 ##   - The same character rejoining under a new peer id before the old one is dropped takes
 ##     over the live progress instead of an older save.
 ##
+## When a module provides the "game.rates" service (game versions), each player's share is
+## multiplied by its xp_rate(peer_id); without one every rate is 1.
+##
 ## Switched off, everyone fights at level 1, "ready" reports xp 0 and next 0, no "xp" or
 ## "level" messages are sent, and saved progress is left untouched until it is switched on.
 ## Players who joined while it was off load their saved progress when they next join; until
@@ -23,6 +26,7 @@ var xp_base: float = 100.0
 var xp_exponent: float = 1.5
 var kill_xp_share: float = 0.25
 var save_seconds: float = 20.0
+var _services
 var _core: Object
 var _world: Object
 var _id: String = ""
@@ -34,8 +38,9 @@ func module_start(context: Dictionary) -> Variant:
 	xp_exponent = clampf(ParentRules._number(config.get("xp_exponent"), 1.5), 0.0, 4.0)
 	kill_xp_share = clampf(ParentRules._number(config.get("kill_xp_share"), 0.25), 0.0, 100.0)
 	save_seconds = clampf(ParentRules._number(config.get("save_seconds"), 20.0), 1.0, 3600.0)
-	_core = context["services"].get_service("combat.core")
-	_world = context["services"].get_service("world.players")
+	_services = context["services"]
+	_core = _services.get_service("combat.core")
+	_world = _services.get_service("world.players")
 	if _core == null or _world == null:
 		return "the combat module and world.players are required"
 	_id = str(context["id"])
@@ -106,7 +111,14 @@ func combat_monster_killed(mob: Dictionary) -> void:
 		var full: float = Progress.kill_xp(int(fighter["level"]), int(mob["kind"]["level"]), str(mob["kind"]["tier"]),
 			kill_xp_share, xp_base, xp_exponent)
 		if full > 0.0:
-			grant_xp(peer_id, maxi(int(round(full * float(hurt_by[peer_id]) / total)), 1))
+			grant_xp(peer_id, maxi(int(round(full * float(hurt_by[peer_id]) / total * _xp_rate(peer_id))), 1))
+
+
+## The optional "game.rates" multiplier for `peer_id` (looked up each time, so it follows that
+## module being switched on or off); 1 without it.
+func _xp_rate(peer_id: int) -> float:
+	var rates: Object = _services.get_service("game.rates") if _services != null else null
+	return clampf(float(rates.call("xp_rate", peer_id)), 0.0, 10.0) if rates != null else 1.0
 
 
 ## Saves changed progress at most every `save_seconds`. A failed write stays pending.

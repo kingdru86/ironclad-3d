@@ -25,9 +25,14 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
   only sign in or register (no server address to type).
 - **Accounts:** registration, sign-in, hashed passwords, sessions, remembered username and
   device, recovery codes, staff levels and audited permissions.
-- **Characters:** up to **5 per account**, created with a name and class, picked on a
-  character select screen (picking plays at once), and deleted after typing the name to
-  confirm. New characters always start fresh, even with a reused name.
+- **Characters:** up to **5 per account**, created with a name, class and **game version**,
+  picked on a character select screen (picking plays at once), and deleted after typing the
+  name to confirm. New characters always start fresh, even with a reused name.
+- **Game versions** (chosen at creation, locked to the character):
+  **Eternal** (permanent progression), **Seasonal** (90-day seasons; the island gets new map
+  layouts each season) and **Blitz** (14-day rounds with 3x XP and 2x gear drops). When a
+  season or round ends, its characters move to Eternal with everything they earned. The HUD
+  shows the current round and time left.
 - **Shared world:** players see each other move in real time over UDP (DTLS-encrypted when
   the server enables it), and the server corrects positions and saves where you left off.
 - **Sharktooth Island:** 7 x 7 maps of 500 m around Foundry City, streamed 3 x 3 around you
@@ -67,17 +72,26 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
   treasury.
 
 ### Interface
+- **Static title and menu art**, then a gothic iron **sign-in** and **character** screens.
 - **Gothic iron HUD:** a centred hotbar with life and mana orbs at its ends, a top-left
   plate (portrait, level, Power, name, class, effects), minimap, party list, chat feed and
-  a MENU (Character, Bag, Skills, Social, System; Esc opens it too).
+  a MENU (Character, Bag, Skills, Social, System; Esc opens it too). SOCIAL opens Profile,
+  Messenger, Friends and Guild.
 - **Character sheet** (stats, attributes, equipment) and **bag** panels in the same iron
   style as the title, sign-in and character screens.
 - **Touch controls** for phones; keyboard and mouse on PC.
 
+### Guilds
+- Characters found or join a **guild** in their own game version, with leader, officer and
+  member ranks, invites (also sent as notifications), a guild notice, a live roster with who is
+  online, and **guild chat** (also shown in the HUD chat).
+
 ### Community Hub
+- In the same iron style as the game, with **RETURN TO GAME** while a character is in play.
 - Profiles with avatars, pictures and covers, privacy settings, friends and presence
-  (online, offline, in-game), a Yahoo-style **messenger**, chat rooms and an activity feed.
-- 15 themes and the 12 Zodiac art sets.
+  (online, offline, in-game), an activity feed, a Yahoo-style **messenger** and chat rooms,
+  and **notifications** (ALERTS). ALERTS and MESSENGER only appear once signed in.
+- A games list: add Ironclad: New World to My Games and PLAY NOW goes to character select.
 
 ### Under the hood
 - **Plug-and-play modules:** every feature is a versioned module with a manifest, README
@@ -95,7 +109,7 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
   and the island's settlements, farms, class guildhalls, outposts, dungeons and landmarks.
 - Spawns and loot that follow each map's danger tier, and a staff command to start a season.
 - Wilderness camps, commanders and hunters.
-- Seasonal, Blitz and Hardcore worlds (with a graveyard Hall of Fame).
+- A Hardcore version (one life, with a graveyard Hall of Fame).
 
 **Game loop**
 - NPCs, a starter quest, merchants and trainers (buy, sell and train in Foundry).
@@ -105,16 +119,17 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
 - Economy: shops, player trading and a player marketplace, and the treasury paying for guards,
   repairs and events.
 - PvP modes: duels, open zones, ranked arenas, guild wars, territory and tournaments.
-- Guilds, and Battle Pets as an optional module.
+- Guild halls, guild bank and guild wars; Battle Pets as an optional module.
 
 **Items and art**
 - Icons and 3D models for every weapon type and off-hand item (only the sword model exists
   so far), and other players seeing your held weapon.
 - Attack Speed, Cooldown Reduction and Movement Speed affixes taking effect.
-- Optional iron frames for panels and item cells, and a title logo.
+- Optional iron frames for panels and item cells, a title logo, and a smaller zodiac
+  banner for the community pages.
 
 **Community and platform**
-- Notifications, Character Showcase, groups, events, game library and collections.
+- Character Showcase, groups, events, game library and collections pages in the iron style.
 - Scalable database storage, HTTPS for public servers, real biometric unlock, and full
   Windows ↔ Android testing.
 

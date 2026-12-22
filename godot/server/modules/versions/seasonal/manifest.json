@@ -1,0 +1,32 @@
+{
+  "manifest_version": 2,
+  "id": "versions-seasonal",
+  "name": "Game versions: Seasonal",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "versions": "^0.1.0"
+  },
+  "uses": [
+    "game.versions"
+  ],
+  "entrypoint": "res://modules/versions/seasonal/server.gd",
+  "config": {
+    "defaults": {
+      "xp_rate": 1.0,
+      "drop_rate": 1.0,
+      "days": 90,
+      "label": "Season"
+    },
+    "schema": {
+      "xp_rate": "float",
+      "drop_rate": "float",
+      "days": "float",
+      "label": "string"
+    }
+  },
+  "migration_namespace": "versions-seasonal"
+}

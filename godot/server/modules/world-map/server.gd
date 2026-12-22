@@ -25,6 +25,8 @@ const TIERS := ["Safe", "Outskirts", "Wilds", "Deep wilds"]
 var season: Dictionary = {"number": 1, "seed": 0, "started": 0}
 var _realtime
 var _world
+var _id := "world-map"
+var _events
 var _documents
 var _joined: Dictionary = {}
 
@@ -37,6 +39,13 @@ func module_start(context: Dictionary) -> Variant:
 	_documents = context.get("documents")
 	if not _load():
 		return "the season could not be read"
+	_id = str(context["id"])
+	_events = context.get("events")
+	if _events != null:
+		# When the game versions module ends a Seasonal round, the generated maps get new layouts.
+		_events.subscribe(_id, "versions.round_ended", func(_topic, payload):
+			if payload.get("version") == "Seasonal":
+				new_season())
 	if not _realtime.register_channel(context["id"], CHANNEL, self):
 		return "the realtime channel \"map\" is already taken"
 	if context["services"].has_method("register") and not context["services"].register(context["id"], SERVICE, self):
@@ -47,6 +56,8 @@ func module_start(context: Dictionary) -> Variant:
 
 func module_stop(_context: Dictionary) -> void:
 	_joined.clear()
+	if _events != null:
+		_events.unsubscribe_owner(_id)
 	if _realtime != null:
 		_realtime.unregister_channel(CHANNEL)
 

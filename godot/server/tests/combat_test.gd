@@ -131,6 +131,7 @@ func _initialize() -> void:
 	test_module()
 	test_carrion()
 	test_progression()
+	test_xp_rates()
 	test_parts()
 	test_stat_parts()
 	test_life_parts()
@@ -145,6 +146,20 @@ func _initialize() -> void:
 	if failures == 0:
 		print("PASS: combat parent and parts: rules, attacks, monsters, death, respawn, regeneration, snapshots, progression, attributes, damage buckets, realm defense, vitality, shields, energy, statuses, skills, tiers, thorns, kill and kit recovery, elemental damage, snapshots, class passives, parts alone and missing")
 	quit(0 if failures == 0 else 1)
+
+
+class FakeRates:
+	func xp_rate(peer_id: int) -> float:
+		return 3.0 if peer_id == 7 else 50.0
+
+
+## The optional "game.rates" service multiplies XP; without it the rate is 1, and silly rates are capped.
+func test_xp_rates() -> void:
+	var progression := Progression.new()
+	progression._services = FakeServices.new()
+	check(progression._xp_rate(7) == 1.0, "without a game.rates service XP is not multiplied")
+	progression._services.services["game.rates"] = FakeRates.new()
+	check(progression._xp_rate(7) == 3.0 and progression._xp_rate(8) == 10.0, "game.rates multiplies XP per player, capped at 10")
 
 
 ## A class stat block from combat-classes, scaled to `level`.

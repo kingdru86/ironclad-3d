@@ -32,5 +32,6 @@
   "res://modules/realism/manifest.json",
   "res://modules/realism/time/manifest.json",
   "res://modules/guild/manifest.json",
-  "res://modules/guild/chat/manifest.json"
+  "res://modules/guild/chat/manifest.json",
+  "res://modules/versions/manifest.json"
 ]

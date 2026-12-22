@@ -12,4 +12,5 @@ player may take it, then anyone may; after `expire_seconds` (300) it is gone. Pl
 `view_range` (60 m) are sent the drops near them about once a second; `{"op":"pickup","drop":id}`
 within `pickup_range` (4 m) puts it in the bag. Refusals: `gone`, `far`, `not_yours`, `full`.
 
-Switched off: monsters drop nothing. Tests: `tests/items_test.gd`.
+When a `game.rates` service (game versions) is running, the gear-drop chance is multiplied by
+the top damage dealer's `drop_rate` (Blitz: 2x). Switched off: monsters drop nothing. Tests: `tests/items_test.gd`.

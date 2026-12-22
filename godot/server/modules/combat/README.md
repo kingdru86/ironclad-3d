@@ -48,7 +48,8 @@ player positions and sends players home. Client side: `godot/next/modules/combat
 - Progression (`combat-progression`, settings `xp_base`, `xp_exponent`, `kill_xp_share`,
   `save_seconds` on that module): kills give XP to everyone who damaged the monster, split by damage, using
   the BALANCE.md reward fraction and enemy tiers (monster `tier`) scaled by
-  `kill_xp_share`. Level cap 140; costs from level 70 grow 6% per level. Levels 1-69 use
+  `kill_xp_share`, then by the player's `xp_rate` when a `game.rates` service (game versions)
+  is running. Level cap 140; costs from level 70 grow 6% per level. Levels 1-69 use
   `xp_base * level ^ xp_exponent`, a stand-in until the pinned template table is
   imported. A level-up rescales class stats and refills life. Level and XP are saved per
   character in the parent's documents (namespace `combat`, as before the split), every

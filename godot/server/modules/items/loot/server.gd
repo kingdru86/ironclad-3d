@@ -8,7 +8,8 @@ extends RefCounted
 ## Gear may drop: a chance per monster tier (settings), then the item is rolled right there with the
 ## browser game's rules (see ../gear.gd): slot and rarity from the tier, item level from the top
 ## damage dealer's level +-7, then base value and affixes. It lies on the ground where the monster
-## died. For `owner_seconds` only that player may pick it up, then anyone may; after
+## died. A "game.rates" service (game versions), when there is one, multiplies the drop chance by
+## the top damage dealer's drop_rate. For `owner_seconds` only that player may pick it up, then anyone may; after
 ## `expire_seconds` it is gone.
 ##
 ##   client: {"op":"pickup","drop":7}                (on channel "items"; within `pickup_range` m)
@@ -37,6 +38,7 @@ var rng := RandomNumberGenerator.new()
 ## Drop id -> {"id", "gear", "p" (Vector3), "owner" (peer id), "free_ms", "gone_ms"}.
 var ground: Dictionary = {}
 
+var _services
 var _items: Object
 var _combat: Object
 var _world: Object
@@ -49,6 +51,7 @@ var _last_count: Dictionary = {}
 
 func module_start(context: Dictionary) -> Variant:
 	var services: Object = context["services"]
+	_services = services
 	_items = services.get_service("items.core")
 	_combat = services.get_service("combat.core")
 	_world = services.get_service("world.players")
@@ -113,10 +116,17 @@ func combat_monster_killed(mob: Dictionary) -> void:
 		var share := int(round(float(gold) * maxf(float(hurt_by[peer_id]), 0.0) / total))
 		if share > 0:
 			_items.call("add_gold", peer_id, share)
-	if rng.randf() < clampf(float(drop_chance.get(tier, drop_chance.get("regular", 0.0))), 0.0, 1.0):
+	if rng.randf() < clampf(float(drop_chance.get(tier, drop_chance.get("regular", 0.0))) * _drop_rate(top), 0.0, 1.0):
 		var where: Variant = mob.get("p")
 		if where is Vector3:
 			drop(Gear.roll(tier, _level_of(top), rng, classes, _class_of(top)), where, top)
+
+
+## The optional "game.rates" gear-drop multiplier for the player who did the most damage
+## (looked up each time); 1 without that service.
+func _drop_rate(peer_id: int) -> float:
+	var rates: Object = _services.get_service("game.rates") if _services != null else null
+	return clampf(float(rates.call("drop_rate", peer_id)), 0.0, 10.0) if rates != null else 1.0
 
 
 ## Lays a piece of gear on the ground at `where`, first for `owner`. Returns its drop id (0 if not).
