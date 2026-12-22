@@ -33,6 +33,8 @@ func _init() -> void:
 	await process_frame
 	check(app.ui.find_child("Backdrop", false, false) != null and app.ui.find_child("TitleShade", false, false) != null, "the title darkens the world behind it")
 	check(app.ui.find_child("Wordmark", true, false) != null or app.game_style.logo() != null, "the title is lettered when there is no logo art")
+	check(app.ui.find_child("Scene", false, false) is TextureRect, "a still picture fills the screen behind the title")
+	check(app.get_viewport().disable_3d, "the live world is not drawn behind the title")
 	var multiplayer_button := button_named(app, "MULTIPLAYER")
 	check(multiplayer_button != null and multiplayer_button.get_theme_stylebox("normal") is StyleBoxTexture, "title buttons sit on the iron plate")
 	app.start_multiplayer()
@@ -56,4 +58,5 @@ func _init() -> void:
 	await process_frame
 	await process_frame
 	check(app.ui.find_child("Backdrop", false, false) == null, "community pages are left in their own look")
+	check(not app.get_viewport().disable_3d, "leaving the screens before the game draws the world again")
 	quit(1 if failures > 0 else 0)
