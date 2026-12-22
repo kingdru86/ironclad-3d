@@ -50,8 +50,56 @@ func _initialize():
 	check(restored.state.posts.size()==provider.state.posts.size(),"posts survive restart")
 	check(restored.state.preferences.alice.automatic,"preferences survive restart")
 	check(restored.state.posts[0].comments[0].author=="bob","comment identity survives restart")
-	if failures==0: print("PASS: persistent activities, four filters, privacy, comments, reactions, PNG media and trusted milestone boundary")
+	_phase_two(provider,alice,bob,charlie)
+	if failures==0: print("PASS: persistent activities, four filters, privacy, comments, reactions, PNG media, trusted milestone boundary, Only me, shares, announcements and pins, per-kind sharing, card details")
 	quit(0 if failures==0 else 1)
 
 func check(condition:bool,message:String):
 	if not condition: failures+=1; printerr("FAIL: "+message)
+
+
+## Only me, sharing, staff announcements and pins, per-kind sharing and milestone card details.
+func _phase_two(provider,alice,bob,charlie):
+	var feed=func(viewer): return provider.handle("GET","/v1/activity/feed?filter=all",{},viewer).body.activities
+	check(provider.handle("POST","/v1/activity/posts",{"body":"Note to self","visibility":"private"},alice).code==200,"Only me posts are allowed")
+	var note=str(provider.state.posts.back().id)
+	check(feed.call(alice).any(func(p): return p.id==note) and not feed.call(bob).any(func(p): return p.id==note),"Only me posts are seen by their author alone, not even friends")
+	check(provider.handle("POST","/v1/activity/react",{"id":note},bob).code==404,"nobody else can react to an Only me post")
+	check(provider.handle("POST","/v1/activity/share",{"id":note},alice).code==400,"Only me posts cannot be shared")
+	check(provider.handle("POST","/v1/activity/posts",{"body":"Raid tonight","visibility":"public"},alice).code==200,"a public post")
+	var raid=str(provider.state.posts.back().id)
+	check(provider.handle("POST","/v1/activity/share",{"id":raid,"body":"Join us","visibility":"public"},charlie).code==200,"anyone who can see a post can share it")
+	var shared=provider.state.posts.back()
+	check(shared.kind=="share" and shared.author=="charlie" and shared.shared.author=="alice" and shared.shared.body=="Raid tonight" and shared.body=="Join us","a share copies the original's author and words")
+	check(provider.handle("POST","/v1/activity/share",{"id":str(shared.id)},bob).code==400,"shares of shares are refused")
+	provider.handle("POST","/v1/activity/edit",{"id":raid,"body":"Raid at nine"},alice)
+	var shown_share=func(): return feed.call(bob).filter(func(p): return p.id==shared.id)[0]
+	check(shown_share.call().shared.body=="Raid at nine","a share shows the original as edited")
+	check(provider.handle("POST","/v1/activity/share",{"id":"nope"},bob).code==404,"unknown posts cannot be shared")
+	check(provider.handle("POST","/v1/activity/share",{"id":raid,"visibility":"everyone"},bob).code==400,"bad share visibility is refused")
+	provider.handle("POST","/v1/activity/posts",{"body":"Gone soon","visibility":"public"},alice)
+	var gone=str(provider.state.posts.back().id)
+	provider.handle("POST","/v1/activity/share",{"id":gone},charlie)
+	var share_of_gone=str(provider.state.posts.back().id)
+	provider.handle("POST","/v1/activity/delete",{"id":gone},alice)
+	check(feed.call(charlie).filter(func(p): return p.id==share_of_gone)[0].shared=={"removed":true},"a share of a deleted post no longer shows it")
+	check(provider.handle("POST","/v1/activity/announce",{"title":"Patch","body":"x"},alice).code==403,"players cannot post announcements")
+	var staff={"viewer":"staffer","friends":[],"permissions":["content.moderate"]}
+	check(provider.handle("POST","/v1/activity/announce",{"title":"Server maintenance","body":"Friday 2am","pinned":true},staff).code==200,"staff post a pinned announcement")
+	var notice=provider.state.posts.back()
+	check(notice.official and notice.pinned and notice.visibility=="public","announcements are official, pinned and public")
+	check(feed.call(charlie)[0].id==notice.id,"pinned announcements come first in everyone's feed")
+	for i in 2: provider.handle("POST","/v1/activity/announce",{"title":"News %d" % i,"body":"","pinned":true},staff)
+	check(provider.handle("POST","/v1/activity/announce",{"title":"Too many","body":"","pinned":true},staff).code==409,"at most three pinned announcements")
+	check(provider.handle("POST","/v1/activity/pin",{"id":str(notice.id),"pinned":false},staff).code==200 and not notice.pinned,"staff unpin")
+	check(provider.handle("POST","/v1/activity/pin",{"id":str(notice.id),"pinned":true},bob).code==403,"players cannot pin")
+	check(provider.handle("POST","/v1/activity/pin",{"id":raid,"pinned":true},staff).code==400,"only announcements can be pinned")
+	check(provider.handle("POST","/v1/activity/announce",{"title":"","body":"x"},staff).code==400 and provider.handle("POST","/v1/activity/announce",{"title":"Bad\u202e","body":""},staff).code==400,"announcements need a clean title")
+	# Per-kind sharing: alice shares milestones but not PvP.
+	check(provider.handle("POST","/v1/activity/preferences",{"visibility":"public","automatic":true,"kinds":{"pvp":false}},alice).code==200,"sharing can be switched per kind")
+	check(not provider.record_activity("alice","pvp","Won a duel"),"a kind switched off is not shared")
+	check(provider.record_activity("alice","rare_item","Found a Mythic blade","Found Astral Sword","friends",{"item":{"name":"Astral Sword","rarity":"mythic","color":"#da7cff","kind":"sword","extra":"x"},"guild":"Iron Wolves","opponent":"bad\u0007"}),"other kinds still are")
+	var found=provider.state.posts.back()
+	check(found.item=={"name":"Astral Sword","rarity":"mythic","color":"#da7cff","kind":"sword"} and found.guild=="Iron Wolves" and not found.has("opponent") and found.visibility=="public","clean card details are kept (item, guild), bad ones dropped, the owner's visibility applies")
+	check(provider.handle("POST","/v1/activity/preferences",{"visibility":"public","automatic":true,"kinds":{"dance":true}},alice).code==400 and provider.handle("POST","/v1/activity/preferences",{"visibility":"public","automatic":true,"kinds":{"pvp":"no"}},alice).code==400,"unknown kinds and bad values are refused")
+	check(provider.handle("POST","/v1/activity/preferences",{"visibility":"private","automatic":true},alice).body.preferences.kinds.pvp==false,"saving without kinds keeps the per-kind choices")

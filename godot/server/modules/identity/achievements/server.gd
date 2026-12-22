@@ -19,6 +19,8 @@ const ACHIEVEMENTS := [
 	["rebirth_3", "Thrice Reborn", "rebirth", 3, "the Thrice Reborn"],
 	["guild_founded", "Guild Founder", "guild_founded", 1, "Founder"],
 	["guild_joined", "Guild Member", "guild_joined", 1, ""],
+	["legendary_find", "Legendary Find", "rare_item", 3, ""],
+	["mythic_find", "Mythic Find", "rare_item", 4, "the Fortunate"],
 ]
 const SAVES_PER_MINUTE := 20
 

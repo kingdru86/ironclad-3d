@@ -104,8 +104,10 @@ professions and PvP modes can be added or switched off without touching the core
 - Profiles with avatars, pictures and covers, privacy settings, friends and presence
   (online, offline, in-game), a **messenger** with a buddy list and chat rooms, and
   **notifications** (ALERTS, with the unread count).
-- An **activity feed** for posts, comments and reactions, plus the game milestones players
-  choose to share: every 10th level, rebirths, founding or joining a guild.
+- An **activity feed** for posts, comments, reactions and shares, plus the game milestones
+  players choose to share, kind by kind: levels, rebirths, guilds and rare finds (with the
+  item's artwork in its rarity colour). Each kind has its own card; portraits and names open
+  profiles; posts can be Friends, Public or Only me; staff can pin official announcements.
 
 ### Under the hood
 - **Plug-and-play modules:** every feature is a versioned module with a manifest, README

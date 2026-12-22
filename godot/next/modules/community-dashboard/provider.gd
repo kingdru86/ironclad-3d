@@ -23,6 +23,8 @@ func build_preferences(context:Dictionary):
 	var box=VBoxContainer.new()
 	var title=Label.new(); title.text="Activity sharing"; box.add_child(title)
 	var automatic=CheckBox.new(); automatic.text="Automatically share game milestones"; automatic.button_pressed=model.automatic_sharing; box.add_child(automatic)
-	var visibility=OptionButton.new(); visibility.add_item("Friends only"); visibility.add_item("Public"); visibility.selected=1 if model.sharing=="public" else 0; box.add_child(visibility)
-	var save=Button.new(); save.text="SAVE SHARING PREFERENCES"; save.pressed.connect(func(): model.preferences("public" if visibility.selected==1 else "friends",automatic.button_pressed)); box.add_child(save)
+	var visibility=OptionButton.new(); visibility.name="SharingVisibility"
+	for choice in ["Friends only","Public","Only me"]: visibility.add_item(choice)
+	visibility.selected=maxi(Activity.VISIBILITIES.find(model.sharing),0); box.add_child(visibility)
+	var save=Button.new(); save.text="SAVE SHARING PREFERENCES"; save.pressed.connect(func(): model.preferences(Activity.VISIBILITIES[visibility.selected],automatic.button_pressed)); box.add_child(save)
 	return box
