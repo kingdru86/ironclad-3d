@@ -1,7 +1,7 @@
 # Items: Equipment (`items-equipment` 0.1.0)
 
 A sub-module of `items` that also plugs into `combat`. Rolled gear from the bag is worn in its slot
-(Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Off-hand, Amulet, Weapon), one piece per slot.
+(Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Off-hand, Amulet, Weapon, Cape), one piece per slot.
 
 Hands: any class may wield any kind except the class-only ones (gear.gd `CLASS_ONLY`: bows,
 crossbows and quivers are the Archer's, refused with `class`). A

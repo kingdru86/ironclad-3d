@@ -1,0 +1,30 @@
+{
+  "manifest_version": 2,
+  "id": "appearance",
+  "name": "Appearance",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "world-network": "^0.3.0"
+  },
+  "uses": [
+    "core.realtime",
+    "world.players"
+  ],
+  "provides": [
+    "appearance.core"
+  ],
+  "entrypoint": "res://modules/appearance/server.gd",
+  "config": {
+    "defaults": {
+      "change_later": true
+    },
+    "schema": {
+      "change_later": "bool"
+    }
+  },
+  "migration_namespace": "appearance"
+}

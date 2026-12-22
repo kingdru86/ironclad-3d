@@ -55,6 +55,7 @@ run(['godot','--headless','--path','godot/server','--script','tests/items_test.g
 run(['godot','--headless','--path','godot/server','--script','tests/economy_test.gd'])
 run(['godot','--headless','--path','godot/server','--script','tests/guild_test.gd'])
 run(['godot','--headless','--path','godot/server','--script','tests/versions_test.gd'])
+run(['godot','--headless','--path','godot/server','--script','tests/appearance_test.gd'])
 run(['godot','--headless','--path','godot/server','--script','tests/world_map_test.gd'])
 run(['godot','--headless','--path','godot/next','--script','modules/actor-motion/test.gd'])
 run(['godot','--headless','--path','godot/build/server','--script',str(ROOT/'godot/tests/unit.gd')])
