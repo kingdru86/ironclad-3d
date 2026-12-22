@@ -70,7 +70,7 @@ func _ready():
 	var rank=label(str(context.account.get("rank","Player")),13,"muted"); menu.add_child(rank)
 	var id_button=button(str(context.account.get("user_id","")),"PROFILE",false); id_button.add_theme_font_size_override("font_size",12); id_button.custom_minimum_size.y=26; menu.add_child(id_button)
 	var own_presence=label("● Online",13,"highlight"); own_presence.add_theme_color_override("font_color",Color("#087D55") if appearance.resolved()=="light" else Color("#16D598")); menu.add_child(own_presence); menu.add_child(HSeparator.new())
-	for item in [["⌂ Home","HOME"],["♙ Profile","PROFILE"],["♧ Friends","FRIENDS"],["☏ Messenger","MESSAGES"],["♧ Groups","GROUPS"],["◷ Events","EVENTS"],["▷ My Games","GAMES"],["◇ Collections","COLLECTIONS"],["⚙ Settings","SETTINGS"]]:
+	for item in [["⌂ Home","HOME"],["♙ Profile","PROFILE"],["♧ Friends","FRIENDS"],["☏ Messenger","MESSAGES"],["♧ Groups","GROUPS"],["◷ Events","EVENTS"],["⚙ Settings","SETTINGS"]]:
 		var nav_button=button(item[0].substr(item[0].find(" ")+1),item[1],str(context.get("section","HOME"))==item[1]); nav_button.icon=load("res://modules/community-dashboard/assets/"+("friends" if item[1]=="GROUPS" else item[1].to_lower())+".svg"); nav_button.add_theme_constant_override("icon_max_width",18); menu.add_child(nav_button)
 	menu.add_child(button("Log out","LOGOUT",false))
 	var middle=PanelContainer.new(); middle.name="ActivityPanel"; middle.size_flags_horizontal=Control.SIZE_EXPAND_FILL; middle.add_theme_stylebox_override("panel",window("panel",14)); columns.add_child(middle)
@@ -99,22 +99,6 @@ func _ready():
 		var presence_label=label("● "+("In game" if state.state=="in_game" else str(state.state).capitalize()),11,"muted" if state.state=="offline" else "highlight"); presence_label.tooltip_text=context.social.presence_text(friend); who.add_child(presence_label)
 		if state.state=="online": presence_label.add_theme_color_override("font_color",Color("#5fbf6a") if iron!=null else (Color("#087D55") if appearance.resolved()=="light" else Color("#16D598")))
 		elif state.state=="in_game": presence_label.add_theme_color_override("font_color",iron.ACCENT if iron!=null else (Color("#146FAD") if appearance.resolved()=="light" else Color("#55B5E9")))
-	social_box.add_child(HSeparator.new()); social_box.add_child(label("MY GAMES",15,"highlight"))
-	# The game you are in is always on your shelf; other games added from the games list follow.
-	var tile=PanelContainer.new(); tile.name="GameTile"; tile.custom_minimum_size.y=90; tile.clip_contents=true; tile.add_theme_stylebox_override("panel",style("card",12)); social_box.add_child(tile)
-	var cover_art=iron.scene_art("title") if iron!=null else null
-	if cover_art!=null:
-		var cover=TextureRect.new(); cover.name="GameCover"; cover.texture=cover_art; cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; tile.add_child(cover)
-	social_box.add_child(label("Ironclad: "+str(context.get("game_label","New World")),15))
-	var resume_game=context.get("return_to_game")
-	var play=button("RETURN TO GAME" if resume_game is Callable else "▷ PLAY","GAMES",true); play.name="PlayGame"
-	if resume_game is Callable:
-		for connection in play.pressed.get_connections(): play.pressed.disconnect(connection.callable)
-		play.pressed.connect(resume_game)
-	if iron!=null: iron.button(play)
-	else: var play_style=style("button",10); play_style.bg_color=appearance.accent(); play.add_theme_stylebox_override("normal",play_style); play.add_theme_color_override("font_color",token("on_accent"))
-	social_box.add_child(play)
-	social_box.add_child(button("Browse games","GAMES",false))
 	var footer=label("Community" if iron!=null else "Community • "+appearance.definition().label,11,"muted"); page.add_child(footer)
 	get_viewport().size_changed.connect(_resize)
 	_resize()

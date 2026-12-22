@@ -11,6 +11,8 @@ var gs:
 
 ## The SOCIAL options beside the menu, while they are open.
 var social_flyout: PanelContainer
+## The SYSTEM pop-up box (SETTINGS, ALERTS).
+var system_flyout: PanelContainer
 ## The menu (CHARACTER, BAG, SKILLS, SOCIAL, SYSTEM) that MENU or Esc opens, and the HUD it lives on.
 var menu_panel: PanelContainer
 var game_hud: Control
@@ -43,69 +45,6 @@ var worn_bp := 0
 var worn_selected := ""
 var worn_note: Label
 var worn_remove: Button
-
-
-func show_game_selection():
-	screen = ScreenIds.Screen.GAME_SELECT
-	social.set_presence("online")
-	content = app.social_page("GAMES")
-	content.add_theme_constant_override("separation", 12)
-	add_title("SELECT GAME", 28, gs.TITLE)
-	add_title("Choose an Ironclad experience connected to your account.", 14, gs.MUTED)
-	var card := PanelContainer.new()
-	card.name = "GameCard_ironclad-new-world"
-	content.add_child(card)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	card.add_child(box)
-	add_title_to(box, "IRONCLAD NEW WORLD", 20)
-	add_title_to(box, "Persistent third-person survival MMORPG. Each character is made for Eternal, Seasonal or Blitz.", 14)
-	var actions := HBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.add_theme_constant_override("separation", 12)
-	box.add_child(actions)
-	var on_shelf: bool = social.has_game("ironclad-new-world")
-	var shelf := Button.new()
-	shelf.text = "REMOVE FROM MY GAMES" if on_shelf else "ADD TO MY GAMES"
-	shelf.custom_minimum_size = Vector2(240, 50)
-	shelf.pressed.connect(toggle_game_shelf)
-	actions.add_child(shelf)
-	var play_game := Button.new()
-	play_game.name = "PlayNow"
-	play_game.text = "PLAY NOW"
-	play_game.custom_minimum_size = Vector2(200, 50)
-	play_game.disabled = not on_shelf
-	play_game.tooltip_text = "" if on_shelf else "Add it to My Games first."
-	play_game.pressed.connect(app.show_character)
-	actions.add_child(play_game)
-	var future := Button.new()
-	future.text = "FUTURE IRONCLAD EXPERIENCES\nAdditional games can register here as independent modules\nCOMING SOON"
-	future.custom_minimum_size = Vector2(0, 90)
-	future.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	future.disabled = true
-	future.add_theme_font_size_override("font_size", 14)
-	content.add_child(future)
-	add_button("BACK TO COMMUNITY", app.show_home)
-
-
-## A centred label in `parent`; size 20 and up reads as a heading.
-func add_title_to(parent: Control, text: String, font_size: int) -> Label:
-	var line := Label.new()
-	line.text = text
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	line.add_theme_font_size_override("font_size", font_size)
-	line.add_theme_color_override("font_color", gs.TITLE if font_size >= 20 else gs.TEXT)
-	parent.add_child(line)
-	return line
-
-
-func toggle_game_shelf():
-	if social.has_game("ironclad-new-world"):
-		social.remove_game("ironclad-new-world")
-	else:
-		social.add_game("ironclad-new-world")
-	show_game_selection()
 
 
 func show_game():
@@ -227,7 +166,7 @@ func show_game():
 	hud.resized.connect(recentre)
 
 
-## The rows of the menu, top to bottom. SKILLS and SYSTEM have no screen yet.
+## The rows of the menu, top to bottom. SKILLS has no screen yet.
 const MENU_OPTIONS := ["CHARACTER", "BAG", "SKILLS", "SOCIAL", "SYSTEM"]
 
 
@@ -307,12 +246,12 @@ func open_menu_option(hud: Control, title: String) -> void:
 			toggle_bag_panel(hud)
 		"SOCIAL":
 			toggle_social_flyout(hud)
+		"SYSTEM":
+			toggle_system_flyout(hud)
 
 
 func close_menu_panel() -> void:
-	if is_instance_valid(social_flyout):
-		social_flyout.queue_free()
-	social_flyout = null
+	close_menu_flyouts()
 	if is_instance_valid(menu_panel):
 		menu_panel.queue_free()
 	menu_panel = null
@@ -320,7 +259,7 @@ func close_menu_panel() -> void:
 
 ## True while any menu or panel is open.
 func any_panel_open() -> bool:
-	for node in [menu_panel, social_flyout, character_panel, details_panel, bag_panel]:
+	for node in [menu_panel, social_flyout, system_flyout, character_panel, details_panel, bag_panel]:
 		if is_instance_valid(node):
 			return true
 	return false
@@ -355,31 +294,68 @@ class EscapeKey extends Node:
 ## their own after these through "hud.social.<module id>" UI slots, which return
 ## {"title": String, "open": Callable} (guilds add GUILD this way).
 const SOCIAL_OPTIONS := [["PROFILE", "profile"], ["MESSENGER", "messenger"], ["FRIENDS", "friends"]]
+## The core options in the SYSTEM pop-up; modules add theirs through "hud.system.<id>" slots
+## (notifications adds ALERTS this way).
+const SYSTEM_OPTIONS := [["SETTINGS", "settings"]]
 
 
-## SOCIAL opens a box of options right above it; pressing SOCIAL again (or an option) closes
-## it. MESSENGER shows or hides the floating buddy list, which has its own close buttons.
-## PROFILE and FRIENDS are the full community pages, and GUILD is still in development.
+## SOCIAL opens a box of options beside it; pressing SOCIAL again (or an option) closes it.
+## MESSENGER shows or hides the floating buddy list, which has its own close buttons; PROFILE
+## and FRIENDS are the full community pages; modules add more (GUILD).
 func toggle_social_flyout(hud: Control) -> void:
-	if is_instance_valid(social_flyout):
-		social_flyout.queue_free()
-		social_flyout = null
+	var was_open := is_instance_valid(social_flyout)
+	close_menu_flyouts()
+	if was_open:
 		return
-	var view: Vector2 = hud.get_viewport_rect().size
-	var options: Array = SOCIAL_OPTIONS.duplicate()
-	for slot: String in app.module_manager.ui_slots("hud.social."):
+	var options: Array = []
+	for option: Array in SOCIAL_OPTIONS:
+		var title: String = option[0]
+		if option[1] == "messenger" and app.messenger_desktop != null and int(app.messenger_desktop.get("unread_total")) > 0:
+			title = "MESSENGER (%d)" % int(app.messenger_desktop.get("unread_total"))
+		options.append([title, option[1]])
+	social_flyout = _flyout(hud, 3, options + _module_options("hud.social."), run_social_option)
+
+
+## SYSTEM opens a box of options beside it: SETTINGS, then what modules add (ALERTS).
+func toggle_system_flyout(hud: Control) -> void:
+	var was_open := is_instance_valid(system_flyout)
+	close_menu_flyouts()
+	if was_open:
+		return
+	system_flyout = _flyout(hud, 4, SYSTEM_OPTIONS + _module_options("hud.system."), run_system_option)
+
+
+## Closes the SOCIAL and SYSTEM boxes (the menu stays open).
+func close_menu_flyouts() -> void:
+	for flyout in [social_flyout, system_flyout]:
+		if is_instance_valid(flyout):
+			flyout.queue_free()
+	social_flyout = null
+	system_flyout = null
+
+
+## Entries that modules add through UI slots under `prefix`: [title, open Callable].
+func _module_options(prefix: String) -> Array:
+	var options: Array = []
+	for slot: String in app.module_manager.ui_slots(prefix):
 		var entry: Variant = app.module_manager.build_ui(slot, {"app": app})
 		if entry is Dictionary and entry.get("open") is Callable and not str(entry.get("title", "")).is_empty():
 			options.append([str(entry["title"]).left(16), entry["open"]])
-	var rect := HudLayout.flyout_rect(view, 3, options.size())
-	social_flyout = PanelContainer.new()
-	social_flyout.position = rect.position
-	social_flyout.custom_minimum_size = rect.size
-	gs.window(social_flyout, HudLayout.GAP)
-	hud.add_child(social_flyout)
+	return options
+
+
+## A framed box of buttons beside menu row `row`; each runs `run` with its action.
+func _flyout(hud: Control, row: int, options: Array, run: Callable) -> PanelContainer:
+	var view: Vector2 = hud.get_viewport_rect().size
+	var rect := HudLayout.flyout_rect(view, row, options.size())
+	var box := PanelContainer.new()
+	box.position = rect.position
+	box.custom_minimum_size = rect.size
+	gs.window(box, HudLayout.GAP)
+	hud.add_child(box)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", int(HudLayout.GAP))
-	social_flyout.add_child(column)
+	box.add_child(column)
 	for option: Array in options:
 		var button := Button.new()
 		button.text = option[0]
@@ -388,8 +364,18 @@ func toggle_social_flyout(hud: Control) -> void:
 		button.add_theme_font_size_override("font_size", 14)
 		gs.button(button)
 		var action: Variant = option[1]
-		button.pressed.connect(func(): run_social_option(action))
+		button.pressed.connect(func(): run.call(action))
 		column.add_child(button)
+	return box
+
+
+## Runs a SYSTEM option: "settings" (the Settings page), or a module entry's `open` Callable.
+func run_system_option(action: Variant) -> void:
+	close_menu_panel()
+	if action is Callable:
+		action.call()
+	elif str(action) == "settings":
+		app.social_screens.show_settings()
 
 
 ## The twelve playable classes, as the server's combat module names them.
@@ -410,9 +396,7 @@ func toggle_character_panel(hud: Control) -> void:
 	if is_instance_valid(character_panel):
 		close_character_panel()
 		return
-	if is_instance_valid(social_flyout):
-		social_flyout.queue_free()
-		social_flyout = null
+	close_menu_flyouts()
 	var rect := HudLayout.character_rect(hud.get_viewport_rect().size)
 	character_panel = PanelContainer.new()
 	character_panel.position = rect.position
@@ -771,9 +755,7 @@ func toggle_bag_panel(hud: Control) -> void:
 	if is_instance_valid(bag_panel):
 		close_bag_panel()
 		return
-	if is_instance_valid(social_flyout):
-		social_flyout.queue_free()
-		social_flyout = null
+	close_menu_flyouts()
 	var rect := HudLayout.inventory_rect(hud.get_viewport_rect().size)
 	bag_panel = PanelContainer.new()
 	bag_panel.position = rect.position

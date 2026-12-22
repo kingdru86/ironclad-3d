@@ -1,20 +1,20 @@
 extends CanvasLayer
-## The bell button and the notification list it opens. Everything shown comes from the server's
+## The notification list (ALERTS), opened from MENU > SYSTEM > ALERTS in the game or the bell in
+## the community's top bar; there is no floating button. Everything shown comes from the server's
 ## reply; clicking an entry marks it read and takes the player to the place it is about.
 ## Sizes are given in screen pixels and multiplied by `_zoom`, because the app scales its
 ## canvas (a phone shows about 1280 app units across 540 pixels).
 
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
-## The screens the bell shows on: signed-in pages and the game. Title, sign-in and the
-## character screens stay clear.
-const SHOWN_ON := [ScreenIds.Screen.HOME, ScreenIds.Screen.GAME_SELECT, ScreenIds.Screen.GAME]
+## The screens the list may be open on: the community and the game. Title, sign-in and the
+## character screens close it.
+const SHOWN_ON := [ScreenIds.Screen.HOME, ScreenIds.Screen.GAME]
 const MAX_SHOWN := 50
 const MAX_ROW_CHARS := 80
 ## What each settings checkbox switches on or off: the kinds of notification it covers.
 const SETTING_KINDS := {"Friends": ["friend_request", "friend_accept"], "Messages": ["message"], "Comments": ["comment"], "Reactions": ["reaction"]}
 
 var app
-var bell: Button
 var panel: PanelContainer
 var list_box: VBoxContainer
 var _items: Array = []
@@ -25,32 +25,23 @@ var scroll: ScrollContainer
 var _checks: Dictionary = {}
 
 
-## Builds the bell (bottom right, above the messenger launcher) and the hidden panel.
+## Builds the hidden list panel (bottom right).
 func setup(owner_app) -> void:
 	app = owner_app
 	layer = 85
 	_zoom = _screen_zoom()
-	bell = Button.new()
-	bell.add_theme_font_size_override("font_size", _px(12))
-	bell.focus_mode = Control.FOCUS_NONE
-	_dress_button(bell, false)
-	bell.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	bell.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	bell.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bell.offset_right = -_px(10)
-	bell.offset_bottom = -_px(56)
-	bell.pressed.connect(_toggle_panel)
-	add_child(bell)
-	_update_bell()
 	_build_panel()
 
 
-## Shows the bell (and its list) only on the screens in SHOWN_ON.
+## Closes the list on screens outside SHOWN_ON.
 func show_for(screen: int) -> void:
-	var on: bool = screen in SHOWN_ON
-	bell.visible = on
-	if not on:
+	if not screen in SHOWN_ON:
 		panel.visible = false
+
+
+## "ALERTS", or "ALERTS (n)" with n unread: the title of the menu entry that opens the list.
+func title() -> String:
+	return "ALERTS (%d)" % _unread if _unread > 0 else "ALERTS"
 
 
 ## Asks the server for the current list.
@@ -68,16 +59,11 @@ func on_reply(result: Dictionary) -> void:
 		_items = result["notifications"] if typeof(result.get("notifications")) == TYPE_ARRAY else []
 		_muted = result["muted"] if typeof(result.get("muted")) == TYPE_ARRAY else []
 		_unread = int(result.get("unread", 0))
-		_update_bell()
 		if panel.visible:
 			_rebuild_list()
 	else:
 		refresh()
 
-
-## Shows the unread count on the bell.
-func _update_bell() -> void:
-	bell.text = "ALERTS (%d)" % _unread if _unread > 0 else "ALERTS"
 
 
 ## Opens the list (the dashboard's Notifications button calls this).

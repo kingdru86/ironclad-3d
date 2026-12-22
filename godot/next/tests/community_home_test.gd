@@ -37,7 +37,7 @@ func verify() -> void:
 	var rows: Array = shell.find_children("Friend_*", "HBoxContainer", true, false).map(func(r): return str(r.name))
 	check(rows == ["Friend_zed", "Friend_bob", "Friend_amy"], "friends in game and online come first: %s" % str(rows))
 	check(shell.find_child("FriendsTitle", true, false).text == "FRIENDS  2 / 3 online", "the friends heading counts who is online")
-	check(shell.find_child("GameTile", true, false) != null and shell.find_child("PlayGame", true, false).text == "▷ PLAY", "My Games always shows the game, with PLAY before playing")
+	check(shell.find_child("GameTile", true, false) == null and shell.find_children("*", "Button", true, false).all(func(b): return not b.text in ["My Games", "Collections", "Browse games"]), "no games list, My Games or Collections")
 	check(shell.find_child("ShareMilestones", true, false) != null, "Home offers sharing game milestones")
 	# Closing before playing goes to character select.
 	shell.find_child("CloseCommunity", true, false).pressed.emit()
@@ -49,7 +49,7 @@ func verify() -> void:
 	app.show_home()
 	await process_frame
 	shell = app.ui.find_child("CommunityShell", false, false)
-	check(shell.find_child("PlayGame", true, false).text == "RETURN TO GAME", "My Games offers RETURN TO GAME while playing")
+	check(shell.find_child("ReturnToGame", true, false) != null, "RETURN TO GAME shows while playing")
 	shell.find_child("CloseCommunity", true, false).pressed.emit()
 	await process_frame
 	check(app.screen == app.Screen.GAME, "closing while playing returns to the game")

@@ -420,7 +420,7 @@ func show_title():
 ## is built; the community pages and the game keep their own looks.
 func dress_pregame() -> void:
 	var pregame: bool = screen in [Screen.TITLE, Screen.LOGIN, Screen.CHARACTER]
-	var community: bool = screen in [Screen.HOME, Screen.GAME_SELECT]
+	var community: bool = screen == Screen.HOME
 	get_viewport().disable_3d = pregame or community
 	if ui.get_child_count() == 0:
 		return
@@ -802,14 +802,6 @@ func show_settings():
 	social_screens.show_settings()
 
 # --- game_screens
-
-
-func show_game_selection():
-	game_screens.show_game_selection()
-
-
-func toggle_game_shelf():
-	game_screens.toggle_game_shelf()
 
 
 func show_character():

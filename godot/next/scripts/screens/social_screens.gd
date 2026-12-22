@@ -15,10 +15,9 @@ func dashboard_context(section: String = "HOME") -> Dictionary:
 		"game_label":config.get("game_label", "New World"),
 		"content_ready":func(_center): pass, "open_profile":show_player_profile,
 		"navigation":{"HOME":show_home, "PROFILE":show_profile, "FRIENDS":show_friends, "MESSAGES":show_messages,
-			"GAMES":app.show_game_selection, "SETTINGS":show_settings, "LOGOUT":app.sign_out,
+			"SETTINGS":show_settings, "LOGOUT":app.sign_out,
 			"GROUPS":func(): show_module_page("GROUPS", "page.groups", "Groups are not available on this server."),
 			"EVENTS":func(): show_module_page("EVENTS", "page.events", "Community events are not available on this server."),
-			"COLLECTIONS":func(): show_module_page("COLLECTIONS", "page.library", "Your game collection is not available on this server."),
 			"SEARCH":show_friends, "NOTIFICATIONS":func(): app.open_module_panel("notifications", "NOTIFICATIONS", "No new notifications.")}}
 
 
@@ -31,14 +30,12 @@ func show_home():
 		center.add_child(activity)
 	else:
 		add_title("Welcome", 24, appearance.color_for("#f2f5f3"))
-		add_button("GAMES", app.show_game_selection)
 
 
 func social_page(title: String) -> VBoxContainer:
 	# A community page is its own screen: leaving the game for one (SOCIAL > PROFILE) hides the
 	# HUD and pauses the world until RETURN TO GAME.
-	if screen not in [ScreenIds.Screen.HOME, ScreenIds.Screen.GAME_SELECT]:
-		screen = ScreenIds.Screen.HOME
+	screen = ScreenIds.Screen.HOME
 	clear_ui()
 	var shell = module_manager.build_ui("social.shell", dashboard_context(title))
 	if shell != null:
@@ -54,7 +51,6 @@ func social_page(title: String) -> VBoxContainer:
 	root.add_child(content)
 	add_title(title, 26, appearance.color_for("#f2f5f3"))
 	add_button("HOME", show_home)
-	add_button("GAMES", app.show_game_selection)
 	add_button("LOG OUT", app.sign_out)
 	return content
 
