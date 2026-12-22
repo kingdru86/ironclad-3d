@@ -8,6 +8,8 @@ extends RefCounted
 ##     until it is accepted, declined or INVITE_DAYS pass.
 ##   - Officers remove members; the leader removes anyone, promotes members to officer, demotes
 ##     officers, hands the guild to another member, writes the notice and disbands the guild.
+##   - Founding and joining publish "activity.milestone" {user, kind "guild", milestone, title, text};
+##     every change of a character's guild or rank publishes "guild.membership" {key, guild, name, rank}.
 ##   - Members may leave; the leader leaves by handing the guild on (or disbanding it), except when
 ##     they are the last member, which disbands it.
 ## Everything is decided here; the client only asks.
@@ -167,6 +169,10 @@ func realtime_join(peer_id: int, user: String, message: Dictionary) -> Variant:
 		"user": user, "world": _world.world_of(peer_id), "op_ms": 0}
 	_refresh_member(players[peer_id])
 	_drop_old_invites()
+	if _events != null:
+		var joined_guild := guild_of(players[peer_id]["key"])
+		_events.publish("guild.membership", {"key": players[peer_id]["key"], "guild": str(joined_guild.get("id", "")),
+			"name": str(joined_guild.get("name", "")), "rank": _rank(joined_guild, players[peer_id]["key"]) if not joined_guild.is_empty() else ""})
 	send_to(peer_id, view(peer_id))
 	_tell_guild(guild_of(players[peer_id]["key"]))
 	return true
@@ -267,7 +273,10 @@ func _create(player: Dictionary, name: Variant) -> String:
 	data["guilds"][id] = {"id": id, "name": clean, "world": player["world"], "notice": "",
 		"created": int(Time.get_unix_time_from_system()), "members": {}}
 	_add_member(data["guilds"][id], player, "leader")
-	return _commit(before, data["guilds"][id])
+	var reason := _commit(before, data["guilds"][id])
+	if reason.is_empty():
+		_milestone(player, "guild_founded", "Founded %s" % clean, "%s founded the guild %s." % [player["name"], clean])
+	return reason
 
 
 func _invite(player: Dictionary, name: Variant) -> String:
@@ -321,7 +330,10 @@ func _accept(player: Dictionary, guild_id: Variant) -> String:
 	data["invites"][player["key"]] = data["invites"].get(player["key"], []).filter(
 		func(other: Dictionary) -> bool: return other["guild"] != guild["id"])
 	_add_member(guild, player, "member")
-	return _commit(before, guild)
+	var reason := _commit(before, guild)
+	if reason.is_empty():
+		_milestone(player, "guild_joined", "Joined %s" % guild["name"], "%s joined the guild %s." % [player["name"], guild["name"]])
+	return reason
 
 
 func _decline(player: Dictionary, guild_id: Variant) -> String:
@@ -424,6 +436,13 @@ func _notice(player: Dictionary, text: Variant) -> String:
 
 # --- helpers ------------------------------------------------------------------
 
+## A game milestone for the activity feed ("activity.milestone", kind "guild"); the feed decides
+## whether to show it.
+func _milestone(player: Dictionary, milestone: String, title: String, text: String) -> void:
+	if _events != null:
+		_events.publish("activity.milestone", {"user": player["user"], "kind": "guild", "milestone": milestone, "value": 1, "title": title, "text": text,
+			"guild": str(guild_of(player["key"]).get("name", ""))})
+
 func _add_member(guild: Dictionary, player: Dictionary, rank: String) -> void:
 	guild["members"][player["key"]] = {"name": player["name"], "class": player["class"], "rank": rank,
 		"joined": int(Time.get_unix_time_from_system())}
@@ -474,13 +493,38 @@ func _drop_old_invites() -> void:
 			data["invites"].erase(key)
 
 
-## Saves; on failure puts `before` back and refuses. On success sends the new view to the guild.
+## Saves; on failure puts `before` back and refuses. On success sends the new view to the guild
+## and announces every character whose guild or rank changed.
 func _commit(before: Dictionary, guild: Dictionary) -> String:
 	if not _save():
 		data = before
 		return "unavailable"
 	_tell_guild(guild)
+	_announce_changes(before)
 	return ""
+
+
+## "guild.membership" {key, guild, name, rank} for each character whose guild or rank differs from
+## `before` (guild "" when it has none now), for modules that show it (identity).
+func _announce_changes(before: Dictionary) -> void:
+	if _events == null:
+		return
+	var was := _memberships(before)
+	var now := _memberships(data)
+	for key: String in was.keys() + now.keys():
+		if was.get(key) != now.get(key):
+			var entry: Array = now.get(key, ["", "", ""])
+			_events.publish("guild.membership", {"key": key, "guild": entry[0], "name": entry[1], "rank": entry[2]})
+			was[key] = now.get(key)
+
+
+## Character key -> [guild id, guild name, rank] for every member in `state`.
+static func _memberships(state: Dictionary) -> Dictionary:
+	var found := {}
+	for guild: Dictionary in state["guilds"].values():
+		for key: String in guild["members"]:
+			found[key] = [guild["id"], guild["name"], guild["members"][key]["rank"]]
+	return found
 
 
 func _tell_guild(guild: Dictionary) -> void:

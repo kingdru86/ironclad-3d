@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "combat-rebirth",
   "name": "Combat: Rebirth",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "core_api": {
     "min": 1,
     "max": 1

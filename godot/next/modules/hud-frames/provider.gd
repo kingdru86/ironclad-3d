@@ -63,7 +63,7 @@ func game_style(context: Dictionary) -> Variant:
 		plate.content_margin_left = 18
 		plate.content_margin_right = 18
 		return plate
-	if role == "panel" and art("panel_frame") != null:
+	if role in ["panel", "window"] and art("panel_frame") != null:
 		var frame := _plate_style(art("panel_frame"), PANEL_MARGIN)
 		frame.set_content_margin_all(20)
 		return frame

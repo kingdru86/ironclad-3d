@@ -1,4 +1,4 @@
-# Community Dashboard 1.1.0
+# Community Dashboard 1.4.0
 
 Client module: `community-dashboard`, requiring `core-social` and `zodiac-themes`.
 It registers `social.shell`, `social.activity`, and `social.preferences` through
@@ -11,7 +11,7 @@ changes replace resources and tokens, never the layout. The optional `profile-av
 widgets through separate UI slots; disabling it leaves a neutral initial fallback.
 
 The approved Aries reference drives spacing, dark panels, rounded chrome, compact
-composer, chronological activity cards, left navigation and right friends/library.
+composer, chronological activity cards, left navigation and right friends.
 `config.json` provides branding and game display name; `ironclad/brand_name` can
 override the community brand. The existing messenger route is preserved; this
 change does not finish its previously incomplete real-time delivery service.
@@ -78,3 +78,45 @@ captured with `godot/next/tests/dashboard_capture.gd`, not a browser mockup.
 Fonts: bundled DejaVu Sans/DejaVu Sans Bold, license in `fonts/LICENSE.txt`.
 SVG interface icons are original vector drawings. The generic hooded portrait is
 original generated artwork; account portrait choices live in the separate avatar pack.
+
+## 1.2.0
+
+- Every panel uses the game's window frame (`game_style.window_style`) in the iron look.
+- The top bar has **✕**: it returns to the game, or to character select before playing
+  (`context.close`). Multiplayer sign-in now goes to character select; the community opens
+  from SOCIAL in game.
+- Home: an **ACTIVITY** feed in the iron look, a "Share my game milestones" toggle (levels,
+  rebirths, guilds; off by default), milestone cards with their title and kind.
+- Right rail: friends in game and online first, with a count.
+- The games list, My Games and Collections are gone from the community: the game starts at
+  character select. The game collections module (`library`) was removed from the game and kept
+  on the branch `archive/game-collections`.
+Tests: `tests/community_home_test.gd`.
+
+## 1.3.0
+
+- Each kind of card has its own coloured edge and label (LEVEL, RARE FIND, GUILD, PVP, BOSS,
+  BATTLE PET, TERRITORY, EVENT, SHARED, OFFICIAL); pinned announcements say PINNED.
+- The author's portrait and name open their profile; a guild name opens the author's profile
+  (guild pages come with search).
+- Rare finds show the item's artwork (the `items.icon` slot) in a rarity-coloured frame;
+  PvP cards show the opponent and result; shares show the original inside.
+- SHARE on any card you can see (not on shares or Only me posts). Screenshots enlarge on tap.
+- Posts can be Friends, Public or Only me. Under "Share my game milestones", each kind can be
+  switched on or off.
+- Staff (`content.moderate`) get an announcement line (title, Pin, ANNOUNCE) and PIN/UNPIN.
+Tests: `tests/activity_feed_test.gd`.
+
+## 1.4.0
+
+The right rail (`friends_rail.gd`):
+- **Find player** by name or User ID (opens their profile).
+- **REQUESTS**: incoming friend requests with ✓ accept and ✕ refuse.
+- Friends in game first (with character and world when shown), then online, away, busy and
+  offline. Each has a **⋯** menu: View profile, Message, and actions other modules offer through
+  `friend.action.*` slots (`{username}` → `[[label, Callable]]`), such as Invite to party / Join party.
+- Then the panels modules add through `hub.rail.*` slots, in this order: party, events, server,
+  featured, then any others by name. This module adds **HIGHLIGHTS** (`hub.rail.highlights`).
+  Panels are built with the core helper `scripts/screens/rail_section.gd` (one server route per panel).
+Context gains `ui_slots`, `message_friend` and `respond_request`.
+Tests: `tests/hub_rail_test.gd`.

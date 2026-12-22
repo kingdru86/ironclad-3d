@@ -25,7 +25,6 @@
   "res://modules/notifications/manifest.json",
   "res://modules/groups/manifest.json",
   "res://modules/events/manifest.json",
-  "res://modules/library/manifest.json",
   "res://modules/showcase/manifest.json",
   "res://modules/staff-console/manifest.json",
   "res://modules/performance-guard/manifest.json",
@@ -38,5 +37,8 @@
   "res://modules/appearance/skin/manifest.json",
   "res://modules/appearance/hair/manifest.json",
   "res://modules/appearance/gear/manifest.json",
-  "res://modules/appearance/cape/manifest.json"
+  "res://modules/appearance/cape/manifest.json",
+  "res://modules/identity/manifest.json",
+  "res://modules/party/manifest.json",
+  "res://modules/server-status/manifest.json"
 ]

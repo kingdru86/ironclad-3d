@@ -1,6 +1,7 @@
 extends Control
 var Regular=preload("fonts/DejaVuSans.ttf")
 var Bold=preload("fonts/DejaVuSans-Bold.ttf")
+const FriendsRail=preload("friends_rail.gd")
 
 var context:Dictionary
 var center:=VBoxContainer.new()
@@ -32,7 +33,7 @@ func _ready():
 	# Top bar: the game logo (or wordmark), RETURN TO GAME while a character is in play, and the
 	# search, messenger, notifications and settings shortcuts. The zodiac banner art is not shown
 	# for now; the themes module keeps it for later.
-	var bar=PanelContainer.new(); bar.name="TopBar"; bar.add_theme_stylebox_override("panel",style("panel",12)); page.add_child(bar)
+	var bar=PanelContainer.new(); bar.name="TopBar"; bar.add_theme_stylebox_override("panel",window("panel",12)); page.add_child(bar)
 	var nav=HBoxContainer.new(); nav.add_theme_constant_override("separation",8); bar.add_child(nav)
 	var logo_art=iron.logo() if iron!=null else null
 	if logo_art!=null:
@@ -50,56 +51,42 @@ func _ready():
 		var b=button("",item[2],false); b.icon=load("res://modules/community-dashboard/assets/"+item[2].to_lower()+".svg"); b.tooltip_text=item[1]; b.custom_minimum_size=Vector2(40,40); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if iron!=null: iron.button(b,true); b.add_theme_color_override("icon_normal_color",iron.TEXT); b.add_theme_color_override("icon_hover_color",iron.TITLE)
 		nav.add_child(b)
+	var close_page=context.get("close")
+	if close_page is Callable:
+		var shut=Button.new(); shut.name="CloseCommunity"; shut.text="✕"; shut.tooltip_text="Close the community"; shut.custom_minimum_size=Vector2(40,40); shut.focus_mode=Control.FOCUS_NONE; shut.add_theme_font_size_override("font_size",18); shut.pressed.connect(close_page)
+		if iron!=null: iron.button(shut,true); shut.add_theme_color_override("font_color",iron.TITLE)
+		nav.add_child(shut)
 	var column_scroll=ScrollContainer.new(); column_scroll.name="ColumnViewport"; column_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; column_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; page.add_child(column_scroll)
 	columns=HBoxContainer.new(); columns.name="ThreeColumns"; columns.custom_minimum_size.x=540; columns.add_theme_constant_override("separation",8); columns.size_flags_horizontal=Control.SIZE_EXPAND_FILL; columns.size_flags_vertical=Control.SIZE_EXPAND_FILL; column_scroll.add_child(columns)
 	left=rail(); left.name="ProfileRail"; columns.add_child(left)
 	var left_scroll=ScrollContainer.new(); left_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; left.add_child(left_scroll)
 	var menu=VBoxContainer.new(); menu.size_flags_horizontal=Control.SIZE_EXPAND_FILL; menu.add_theme_constant_override("separation",6); left_scroll.add_child(menu)
-	var avatar=PanelContainer.new(); avatar.custom_minimum_size.y=92; avatar.add_theme_stylebox_override("panel",style("card",16)); menu.add_child(avatar)
-	var portrait=context.ui_factory.call("profile.avatar",context)
-	if portrait!=null:
-		portrait.tooltip_text="Account portrait · change it in Profile"; avatar.add_child(portrait)
+	# The identity card when a module provides one ("social.identity"), else the plain account card.
+	var card=context.ui_factory.call("social.identity",context)
+	if card!=null:
+		menu.add_child(card)
 	else:
-		var symbol=label(str(context.account.get("username","S")).left(1).to_upper(),36,"highlight"); symbol.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; avatar.add_child(symbol)
-	var identity=label(str(context.account.get("username","Survivor")),19); identity.name="ProfileUsername"; menu.add_child(identity)
-	var rank=label(str(context.account.get("rank","Player")),13,"muted"); menu.add_child(rank)
-	var id_button=button(str(context.account.get("user_id","")),"PROFILE",false); id_button.add_theme_font_size_override("font_size",12); id_button.custom_minimum_size.y=26; menu.add_child(id_button)
-	var own_presence=label("● Online",13,"highlight"); own_presence.add_theme_color_override("font_color",Color("#087D55") if appearance.resolved()=="light" else Color("#16D598")); menu.add_child(own_presence); menu.add_child(HSeparator.new())
-	for item in [["⌂ Home","HOME"],["♙ Profile","PROFILE"],["♧ Friends","FRIENDS"],["☏ Messenger","MESSAGES"],["♧ Groups","GROUPS"],["◷ Events","EVENTS"],["▷ My Games","GAMES"],["◇ Collections","COLLECTIONS"],["⚙ Settings","SETTINGS"]]:
+		var avatar=PanelContainer.new(); avatar.custom_minimum_size.y=92; avatar.add_theme_stylebox_override("panel",style("card",16)); menu.add_child(avatar)
+		var portrait=context.ui_factory.call("profile.avatar",context)
+		if portrait!=null:
+			portrait.tooltip_text="Account portrait · change it in Profile"; avatar.add_child(portrait)
+		else:
+			var symbol=label(str(context.account.get("username","S")).left(1).to_upper(),36,"highlight"); symbol.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; avatar.add_child(symbol)
+		var identity=label(str(context.account.get("username","Survivor")),19); identity.name="ProfileUsername"; menu.add_child(identity)
+		var rank=label(str(context.account.get("rank","Player")),13,"muted"); menu.add_child(rank)
+		var id_button=button(str(context.account.get("user_id","")),"PROFILE",false); id_button.add_theme_font_size_override("font_size",12); id_button.custom_minimum_size.y=26; menu.add_child(id_button)
+		var own_presence=label("● Online",13,"highlight"); own_presence.add_theme_color_override("font_color",Color("#087D55") if appearance.resolved()=="light" else Color("#16D598")); menu.add_child(own_presence)
+	menu.add_child(HSeparator.new())
+	for item in [["⌂ Home","HOME"],["♙ Profile","PROFILE"],["♧ Friends","FRIENDS"],["☏ Messenger","MESSAGES"],["♧ Groups","GROUPS"],["◷ Events","EVENTS"],["⚙ Settings","SETTINGS"]]:
 		var nav_button=button(item[0].substr(item[0].find(" ")+1),item[1],str(context.get("section","HOME"))==item[1]); nav_button.icon=load("res://modules/community-dashboard/assets/"+("friends" if item[1]=="GROUPS" else item[1].to_lower())+".svg"); nav_button.add_theme_constant_override("icon_max_width",18); menu.add_child(nav_button)
 	menu.add_child(button("Log out","LOGOUT",false))
-	var middle=PanelContainer.new(); middle.name="ActivityPanel"; middle.size_flags_horizontal=Control.SIZE_EXPAND_FILL; middle.add_theme_stylebox_override("panel",style("panel",14)); columns.add_child(middle)
+	var middle=PanelContainer.new(); middle.name="ActivityPanel"; middle.size_flags_horizontal=Control.SIZE_EXPAND_FILL; middle.add_theme_stylebox_override("panel",window("panel",14)); columns.add_child(middle)
 	var scroll=ScrollContainer.new(); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; middle.add_child(scroll)
 	center.name="PageContent"; center.size_flags_horizontal=Control.SIZE_EXPAND_FILL; center.add_theme_constant_override("separation",10); scroll.add_child(center)
 	right=rail(); right.name="FriendsRail"; columns.add_child(right)
 	var right_scroll=ScrollContainer.new(); right_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(right_scroll)
-	var social_box=VBoxContainer.new(); social_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL; social_box.add_theme_constant_override("separation",12); right_scroll.add_child(social_box)
-	social_box.add_child(label("FRIENDS",15))
-	if context.social.friends.is_empty(): social_box.add_child(label("Add friends to\nstart connecting.",12,"muted"))
-	for friend in context.social.friends:
-		var profile=context.social.get_profile(str(friend)); var state=context.social.get_presence(str(friend))
-		var friend_row=HBoxContainer.new(); friend_row.add_theme_constant_override("separation",4); social_box.add_child(friend_row)
-		var avatar_context=context.duplicate(); avatar_context.avatar_username=str(friend)
-		var friend_avatar=context.ui_factory.call("profile.avatar",avatar_context)
-		if friend_avatar!=null: friend_avatar.custom_minimum_size=Vector2(32,38); friend_row.add_child(friend_avatar)
-		var user=button(str(friend),"FRIEND",false); user.size_flags_horizontal=Control.SIZE_EXPAND_FILL; user.pressed.connect(func(): context.open_profile.call(str(friend))); friend_row.add_child(user)
-		var presence_label=label("● "+("In-game" if state.state=="in_game" else str(state.state).capitalize()),12,"muted" if state.state=="offline" else "highlight"); presence_label.tooltip_text=context.social.presence_text(str(friend)); social_box.add_child(presence_label)
-		if state.state=="online": presence_label.add_theme_color_override("font_color",Color("#087D55") if appearance.resolved()=="light" else Color("#16D598"))
-		elif state.state=="in_game": presence_label.add_theme_color_override("font_color",Color("#146FAD") if appearance.resolved()=="light" else Color("#55B5E9"))
-	social_box.add_child(HSeparator.new()); social_box.add_child(label("MY GAMES",15))
-	if context.social.my_games.is_empty(): social_box.add_child(label("No games added.",12,"muted"))
-	else:
-		for game in context.social.my_games:
-			var tile=PanelContainer.new(); tile.custom_minimum_size.y=90; tile.add_theme_stylebox_override("panel",style("card",12)); social_box.add_child(tile)
-			var cover_art=iron.scene_art("title") if iron!=null else null
-			if cover_art!=null:
-				var cover=TextureRect.new(); cover.name="GameCover"; cover.texture=cover_art; cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; cover.clip_contents=true; tile.add_child(cover)
-			social_box.add_child(label(str(context.get("game_label","New World")),16))
-			var play=button("▷ PLAY","GAMES",true)
-			if iron!=null: iron.button(play)
-			else: var play_style=style("button",10); play_style.bg_color=appearance.accent(); play.add_theme_stylebox_override("normal",play_style); play.add_theme_color_override("font_color",token("on_accent"))
-			social_box.add_child(play)
-	social_box.add_child(button("Browse games","GAMES",false))
+	# Find a player, friend requests, friends with their menus, then the modules' panels.
+	var friends_column=FriendsRail.new(); friends_column.context=context; friends_column.shell=self; right_scroll.add_child(friends_column)
 	var footer=label("Community" if iron!=null else "Community • "+appearance.definition().label,11,"muted"); page.add_child(footer)
 	get_viewport().size_changed.connect(_resize)
 	_resize()
@@ -146,12 +133,16 @@ func _resize():
 	theme.set_stylebox("hover","PopupMenu",style("button",6)); theme.set_color("font_hover_color","PopupMenu",token("text"))
 	self.theme=theme
 
+## A window box: the game's framed window border in the iron look, else the theme panel.
+func window(role:String,radius:int) -> StyleBox:
+	return iron.window_style(14) if iron!=null else style(role,radius)
+
 ## A gap that pushes what follows to the right end of a row.
 func _spacer() -> Control:
 	var gap=Control.new(); gap.size_flags_horizontal=Control.SIZE_EXPAND_FILL; return gap
 
 func rail() -> PanelContainer:
-	var p=PanelContainer.new(); p.add_theme_stylebox_override("panel",style("panel",14)); return p
+	var p=PanelContainer.new(); p.add_theme_stylebox_override("panel",window("panel",14)); return p
 
 ## A colour by theme token name. In the iron look the tokens map onto the game palette.
 func token(name:String) -> Color:

@@ -132,6 +132,7 @@ func _initialize() -> void:
 	test_carrion()
 	test_progression()
 	test_xp_rates()
+	test_level_milestones()
 	test_parts()
 	test_stat_parts()
 	test_life_parts()
@@ -151,6 +152,31 @@ func _initialize() -> void:
 class FakeRates:
 	func xp_rate(peer_id: int) -> float:
 		return 3.0 if peer_id == 7 else 50.0
+
+
+class MilestoneWorld:
+	func user_of(_peer_id: int) -> String:
+		return "ann"
+
+	func name_of(_peer_id: int) -> String:
+		return "Ann"
+
+	func class_of(_peer_id: int) -> String:
+		return "Warrior"
+
+
+## Every 10th level and the cap are published for the activity feed; other levels are not.
+func test_level_milestones() -> void:
+	var progression := Progression.new()
+	progression._world = MilestoneWorld.new()
+	progression._events = preload("res://modkit/events.gd").new()
+	var seen: Array = []
+	progression._events.subscribe("test", "activity.milestone", func(_topic, payload): seen.append(payload["title"]))
+	progression._milestone(1, 8, 9)
+	progression._milestone(1, 9, 10)
+	progression._milestone(1, 18, 23)
+	progression._milestone(1, 135, 140)
+	check(seen == ["Reached level 10", "Reached level 20", "Reached level 140"], "level milestones every 10 and at the cap: %s" % str(seen))
 
 
 ## The optional "game.rates" service multiplies XP; without it the rate is 1, and silly rates are capped.

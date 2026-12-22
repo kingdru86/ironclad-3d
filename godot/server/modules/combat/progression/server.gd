@@ -14,6 +14,8 @@ extends RefCounted
 ## When a module provides the "game.rates" service (game versions), each player's share is
 ## multiplied by its xp_rate(peer_id); without one every rate is 1.
 ##
+## Every 10th level and the cap publish "activity.milestone" for the activity feed.
+##
 ## Switched off, everyone fights at level 1, "ready" reports xp 0 and next 0, no "xp" or
 ## "level" messages are sent, and saved progress is left untouched until it is switched on.
 ## Players who joined while it was off load their saved progress when they next join; until
@@ -26,6 +28,9 @@ var xp_base: float = 100.0
 var xp_exponent: float = 1.5
 var kill_xp_share: float = 0.25
 var save_seconds: float = 20.0
+## Levels that count as milestones for the activity feed: every MILESTONE_EVERY, and the cap.
+const MILESTONE_EVERY := 10
+var _events
 var _services
 var _core: Object
 var _world: Object
@@ -39,6 +44,7 @@ func module_start(context: Dictionary) -> Variant:
 	kill_xp_share = clampf(ParentRules._number(config.get("kill_xp_share"), 0.25), 0.0, 100.0)
 	save_seconds = clampf(ParentRules._number(config.get("save_seconds"), 20.0), 1.0, 3600.0)
 	_services = context["services"]
+	_events = context.get("events")
 	_core = _services.get_service("combat.core")
 	_world = _services.get_service("world.players")
 	if _core == null or _world == null:
@@ -60,6 +66,13 @@ func module_stop(_context: Dictionary) -> void:
 
 ## Loads the saved level and XP of the character `peer_id` plays into `fighter`.
 func combat_fighter_joining(peer_id: int, fighter: Dictionary) -> void:
+	_load_level(peer_id, fighter)
+	_progress(peer_id, int(fighter["level"]))
+
+
+## Sets the joining fighter's level and XP: from a fighter of the same character still in the
+## world, else from its save, else level 1.
+func _load_level(peer_id: int, fighter: Dictionary) -> void:
 	var key: String = str(_world.call("key_of", peer_id))
 	fighter["key"] = key
 	fighter["level"] = 1
@@ -149,6 +162,26 @@ func grant_xp(peer_id: int, gain: int) -> void:
 		"next": Progress.xp_to_next(result["level"], xp_base, xp_exponent)})
 	if int(result["level"]) != before:
 		_core.call("set_level", peer_id, int(result["level"]))
+		_milestone(peer_id, before, int(result["level"]))
+		_progress(peer_id, int(result["level"]))
+
+
+## "combat.progress" {user, key, level}: a character's level when it joins and when it changes,
+## for modules that show it (identity).
+func _progress(peer_id: int, level: int) -> void:
+	if _events != null:
+		_events.publish("combat.progress", {"user": _world.user_of(peer_id), "key": _world.key_of(peer_id), "level": level})
+
+
+## Every 10th level (and the cap) is a game milestone others may see in the activity feed:
+## "activity.milestone" {user, kind "progression", title, text}. The feed decides whether to show it.
+func _milestone(peer_id: int, before: int, after: int) -> void:
+	var reached := after if after == Progress.MAX_LEVEL else int(after / MILESTONE_EVERY) * MILESTONE_EVERY
+	if _events == null or reached <= before or reached < MILESTONE_EVERY:
+		return
+	var name: String = _world.name_of(peer_id)
+	_events.publish("activity.milestone", {"user": _world.user_of(peer_id), "kind": "progression",
+		"milestone": "level", "value": reached, "title": "Reached level %d" % reached, "text": "%s the %s reached level %d." % [name, _world.class_of(peer_id), reached]})
 
 
 func _save_all() -> void:

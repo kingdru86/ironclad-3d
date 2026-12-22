@@ -12,6 +12,7 @@ const COVER_JPEG_QUALITY := 0.85
 
 const Editor := preload("editor.gd")
 const View := preload("view.gd")
+const Banner := preload("banner.gd")
 
 var transport
 var viewer := ""
@@ -24,7 +25,8 @@ var requested: Dictionary = {}
 
 func module_enable(manager) -> bool:
 	return manager.register_ui("profile-media", "profile.media-editor", build_editor) \
-		and manager.register_ui("profile-media", "profile.media-view", build_view)
+		and manager.register_ui("profile-media", "profile.media-view", build_view) \
+		and manager.register_ui("profile-media", "profile.banner", build_banner)
 
 
 func module_disable(_manager) -> bool:
@@ -56,6 +58,15 @@ func build_view(context: Dictionary):
 	view.provider = self
 	view.username = str(context.get("media_username", viewer))
 	return view
+
+
+## The "profile.banner" slot: a player's cover as a banner (context "media_username").
+func build_banner(context: Dictionary):
+	configure(context)
+	var banner := Banner.new()
+	banner.provider = self
+	banner.username = str(context.get("media_username", viewer))
+	return banner
 
 
 func texture(username: String, kind: String) -> Texture2D:

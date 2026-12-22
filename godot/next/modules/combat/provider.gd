@@ -548,9 +548,7 @@ func _dress(button: Button) -> void:
 func _panel_style() -> StyleBox:
 	var look = _app.get("game_style") if _app != null else null
 	if look != null:
-		var themed: StyleBox = look.box("panel").duplicate()
-		themed.set_content_margin_all(8)
-		return themed
+		return look.window_style(12)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#0d2437e8")
 	style.border_color = Color("#d9a957")

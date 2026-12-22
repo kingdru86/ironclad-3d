@@ -1,6 +1,7 @@
 extends CanvasLayer
-## The pop-out messenger: a small launcher, the buddy list and one window per
-## conversation or chat room. It floats above every screen, including the 3D world.
+## The pop-out messenger: the buddy list and one window per conversation or chat room,
+## opened from SOCIAL > MESSENGER in the game. It floats above every screen, including the 3D
+## world. There is no floating launcher button; unread_total feeds the MESSENGER entry.
 ##
 ## It talks to the server only through the app's remote service, and only while the
 ## messenger module is on and a player is signed in. When that stops being true every
@@ -20,14 +21,11 @@ const MAX_QUEUE := 6
 ## returning to many unread chats is not buried in windows.
 const MAX_AUTO_POPUPS := 3
 
-const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
-## The screens that show the launcher button.
-const LAUNCHER_ON := [ScreenIds.Screen.HOME, ScreenIds.Screen.GAME_SELECT]
-
 var app
 var style
 var rooms: Array = []
-var launcher: Button
+## Unread messages across all conversations, from the last list poll.
+var unread_total := 0
 var buddy
 var chats := {}  ## friend name -> chat window
 var room_windows := {}  ## room id -> room window
@@ -40,35 +38,11 @@ var _opened := 0
 var _pending_friend_requests: Array = []
 
 
-## Creates the launcher button and starts listening to server replies. Called once by the app.
+## Sets the look and starts listening to server replies. Called once by the app.
 func setup(owner_app) -> void:
 	app = owner_app
 	layer = 90
 	style = MessengerStyle.new(app.appearance, _screen_zoom(), app.get("game_style"))
-	launcher = Button.new()
-	launcher.text = "✉  MESSENGER"
-	launcher.add_theme_font_size_override("font_size", style.px(12))
-	launcher.focus_mode = Control.FOCUS_NONE
-	var game_style = app.get("game_style")
-	if game_style != null:
-		game_style.button(launcher)
-	else:
-		launcher.add_theme_color_override("font_color", app.appearance.token("on_accent"))
-		var box := StyleBoxFlat.new()
-		box.bg_color = app.appearance.accent()
-		box.set_corner_radius_all(style.px(16))
-		box.set_content_margin_all(style.px(7))
-		launcher.add_theme_stylebox_override("normal", box)
-		launcher.add_theme_stylebox_override("hover", box)
-		launcher.add_theme_stylebox_override("pressed", box)
-	launcher.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	launcher.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	launcher.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	launcher.offset_right = -style.px(10)
-	launcher.offset_bottom = -style.px(10)
-	launcher.pressed.connect(toggle_buddy_list)
-	launcher.visible = false
-	add_child(launcher)
 	app.remote_auth.completed.connect(_on_reply)
 
 
@@ -77,7 +51,7 @@ func active() -> bool:
 	return app.messenger_active()
 
 
-## The launcher button: creates the buddy list the first time, then shows or hides it.
+## SOCIAL > MESSENGER: creates the buddy list the first time, then shows or hides it.
 func toggle_buddy_list() -> void:
 	if buddy == null or not is_instance_valid(buddy):
 		buddy = BuddyWindow.new()
@@ -189,7 +163,7 @@ func buddy_notice(text: String) -> void:
 
 
 ## Converts a size given in screen pixels into app units and limits it to the visible area
-## (leaving room for the launcher and the edges).
+## (leaving room at the edges).
 func _fit(wanted_pixels: Vector2i) -> Vector2i:
 	var area := Vector2i(app.get_viewport().get_visible_rect().size)
 	var wanted := Vector2i(style.px(wanted_pixels.x), style.px(wanted_pixels.y))
@@ -208,13 +182,12 @@ func _next_position() -> Vector2i:
 	return Vector2i(style.px(30 + (_opened % 6) * 18), style.px(90 + (_opened % 6) * 18))
 
 
-## Every frame: shows or hides the launcher (twice a second), and sends the polls that are due.
+## Every frame: closes everything when signed out (checked twice a second), and sends the polls
+## that are due.
 func _process(delta: float) -> void:
 	_visible_check += delta
 	if _visible_check >= 0.5:
 		_visible_check = 0.0
-		## Only on the signed-in community pages; in the world SOCIAL > MESSENGER opens it.
-		launcher.visible = active() and app.screen in LAUNCHER_ON
 		if not active():
 			_close_everything()
 			return
@@ -286,7 +259,7 @@ func _on_thread(result: Dictionary) -> void:
 
 ## Handles the conversation list: opens a chat window for friends with new unread messages
 ## (when the buddy list is open and "Pop up new messages" is on, at most MAX_AUTO_POPUPS at a
-## time), redraws the buddy list and shows the total unread count on the launcher.
+## time), redraws the buddy list and keeps the total unread count for the MESSENGER entry.
 func _on_conversations(result: Dictionary) -> void:
 	var popped := 0
 	for row in _array(result.get("conversations")):
@@ -299,8 +272,7 @@ func _on_conversations(result: Dictionary) -> void:
 		_known_unread[peer] = unread
 	if buddy != null and is_instance_valid(buddy):
 		buddy.refresh()
-	var total := int(result.get("unread", 0))
-	launcher.text = "✉  MESSENGER" + ("  (%d)" % total if total > 0 else "")
+	unread_total = maxi(int(result.get("unread", 0)), 0)
 
 
 ## Shows a room reply in the room's window, or an explanation when the server refused

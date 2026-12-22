@@ -1,8 +1,9 @@
 extends RefCounted
 ## Client side of notifications. While a player is signed in it asks the server for their
-## notifications every POLL_SECONDS and keeps a bell button on screen that shows how many
-## are unread. Clicking the bell opens the list (see notification_bell.gd).
-## Without this module, or without the server module, there is no bell and nothing else changes.
+## notifications every POLL_SECONDS. The list (notification_bell.gd) opens from MENU > SYSTEM >
+## ALERTS in the game (the core's "hud.system.alerts" slot, titled with the unread count) and
+## from the bell in the community's top bar. Without this module there is no ALERTS entry and
+## nothing else changes.
 
 const NotificationBell = preload("res://modules/notifications/notification_bell.gd")
 const POLL_SECONDS := 30.0
@@ -11,9 +12,14 @@ var _bell
 var _elapsed := POLL_SECONDS
 
 
-## Starts the module. The bell appears at the next tick once a player is signed in.
-func module_enable(_manager) -> bool:
+## Starts the module and adds SYSTEM > ALERTS. The list is made at the next tick once a player
+## is signed in.
+func module_enable(manager) -> bool:
 	_elapsed = POLL_SECONDS
+	if manager != null:
+		manager.register_ui("notifications", "hud.system.alerts", func(_context):
+			var title: String = _bell.title() if _bell != null and is_instance_valid(_bell) else "ALERTS"
+			return {"title": title, "open": open_panel})
 	return true
 
 
@@ -23,9 +29,8 @@ func module_disable(_manager) -> bool:
 	return true
 
 
-## Called every frame by the app. Keeps a bell while signed in (shown only on signed-in pages
-## and in the game), removes it when signed out,
-## and refreshes the list when it is due.
+## Called every frame by the app. Keeps the list while signed in (closing it off the community
+## and game screens), removes it when signed out, and refreshes it when it is due.
 func app_tick(delta: float, app) -> void:
 	if app.remote_auth == null or app.remote_auth.session_token.is_empty():
 		_remove_bell()
@@ -35,7 +40,7 @@ func app_tick(delta: float, app) -> void:
 		_bell = NotificationBell.new()
 		app.add_child(_bell)
 		_bell.setup(app)
-	# An app without screens (tests, tools) keeps the bell shown.
+	# An app without screens (tests, tools) never closes it.
 	var screen: Variant = app.get("screen")
 	if screen != null:
 		_bell.show_for(int(screen))

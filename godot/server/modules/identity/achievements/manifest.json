@@ -1,0 +1,23 @@
+{
+  "manifest_version": 2,
+  "id": "identity-achievements",
+  "name": "Player identity: achievements and titles",
+  "version": "0.3.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "identity": "^0.1.0"
+  },
+  "uses": [
+    "identity.core",
+    "core.api"
+  ],
+  "entrypoint": "res://modules/identity/achievements/server.gd",
+  "config": {
+    "defaults": {},
+    "schema": {}
+  },
+  "migration_namespace": "identity-achievements"
+}

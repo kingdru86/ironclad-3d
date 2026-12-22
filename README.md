@@ -28,7 +28,7 @@ professions and PvP modes can be added or switched off without touching the core
 ### Play and accounts
 - **Title screen → Single Player or Multiplayer.** Single Player starts a private world on
   the device with no sign-in. Multiplayer connects to the game's server by itself; players
-  only sign in or register (no server address to type).
+  only sign in or register (no server address to type), then go straight to their characters.
 - **Accounts:** registration, sign-in, hashed passwords, sessions, remembered username and
   device, recovery codes, staff levels and audited permissions.
 - **Characters:** up to **5 per account**, created with a name, class and **game version**,
@@ -89,7 +89,7 @@ professions and PvP modes can be added or switched off without touching the core
 - **Gothic iron HUD:** a centred hotbar with life and mana orbs at its ends, a top-left
   plate (portrait, level, Power, name, class, effects), minimap, party list, chat feed and
   a MENU (Character, Bag, Skills, Social, System; Esc opens it too). SOCIAL opens Profile,
-  Messenger, Friends and Guild.
+  Messenger, Friends and Guild; SYSTEM opens Settings and Alerts. No floating buttons.
 - **Character sheet** (stats, attributes, equipment) and **bag** panels in the same iron
   style as the title, sign-in and character screens.
 - **Place and danger** of the map you are on (for example *Foundry City — Safe*) under the
@@ -103,11 +103,22 @@ professions and PvP modes can be added or switched off without touching the core
   online, and **guild chat** (also shown in the HUD chat).
 
 ### Community Hub
-- In the same iron style as the game, with **RETURN TO GAME** while a character is in play.
+- Opened from SOCIAL in game, in the same framed iron style, with **RETURN TO GAME** and ✕.
+- **Player identity** on the left: banner, framed portrait, name and User ID, worn title and
+  earned badges, presence, guild with crest and rank, the last played character, and a
+  **Character Showcase** with a turning 3D preview and the equipped gear. Players choose who may
+  see their character, guild, equipment and what they are playing.
 - Profiles with avatars, pictures and covers, privacy settings, friends and presence
-  (online, offline, in-game), an activity feed, a **messenger** with a buddy list and chat rooms,
-  and **notifications** (ALERTS). ALERTS and MESSENGER only appear once signed in.
-- A games list: add Ironclad: New World to My Games and PLAY NOW goes to character select.
+  (online, away, busy, invisible, and in game with the character and world), a **messenger** with a buddy list and chat rooms, and
+  **notifications** (ALERTS, with the unread count).
+- An **activity feed** for posts, comments, reactions and shares, plus the game milestones
+  players choose to share, kind by kind: levels, rebirths, guilds and rare finds (with the
+  item's artwork in its rarity colour). Each kind has its own card; portraits and names open
+  profiles; posts can be Friends, Public or Only me; staff can pin official announcements.
+- **Parties** of up to four friends: invite or join from a friend's menu, and see the party in
+  the game's HUD.
+- A community rail with player search, friend requests, upcoming events, server status and
+  maintenance notices, friends' new badges and the week's highlights.
 
 ### Under the hood
 - **Plug-and-play modules:** every feature is a versioned module with a manifest, README
@@ -145,7 +156,7 @@ professions and PvP modes can be added or switched off without touching the core
   banner for the community pages.
 
 **Community and platform**
-- Character Showcase, groups, events, game library and collections pages in the iron style.
+- Character Showcase, groups and events pages in the iron style.
 - Scalable database storage, HTTPS for public servers, real biometric unlock, and full
   Windows ↔ Android testing.
 

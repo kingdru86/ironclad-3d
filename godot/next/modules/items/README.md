@@ -13,3 +13,6 @@ Server side: `godot/server/modules/items`. Tests: `tests/items_client_test.gd`.
 What is worn is published as `items.worn`; the worn weapon's model is sent to the character's hand
 as `actor.hold {key: "local", model}` (melee weapons use `models/sword.glb`; bows and staves have no
 model yet, so the rig's own blade stays). Other players do not see your weapon yet.
+
+UI slots: `items.held_model` (the model a character holds) and, from 0.3.0, `items.icon`
+({slot, kind} → the item's icon texture), used by feed cards for rare finds.

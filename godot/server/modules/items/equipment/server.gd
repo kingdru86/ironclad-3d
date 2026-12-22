@@ -225,7 +225,15 @@ func view_of(peer_id: int) -> Dictionary:
 
 
 func _send(peer_id: int) -> void:
-	_items.call("send_to", peer_id, view_of(peer_id))
+	var view := view_of(peer_id)
+	_items.call("send_to", peer_id, view)
+	if _events != null:
+		# What the character wears, for modules that show it (identity): {key, worn: [{slot, name, rarity, color, kind}]}.
+		var shown: Array = []
+		for slot: String in view["slots"]:
+			var gear: Dictionary = view["slots"][slot]
+			shown.append({"slot": slot, "name": gear["name"], "rarity": gear["rarity"], "color": gear["color"], "kind": gear["kind"]})
+		_events.publish("items.worn", {"key": str(_items.call("key_of", peer_id)), "worn": shown})
 
 
 # --- hooks for combat -----------------------------------------------------------

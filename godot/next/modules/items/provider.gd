@@ -83,6 +83,13 @@ func module_enable(manager) -> bool:
 	if manager != null:
 		_events = manager.event_bus
 		_events.published.connect(_on_event)
+		# Other modules (the identity showcase) ask which model a set of worn gear puts in hand.
+		if manager.has_method("register_ui"):
+			manager.register_ui("items", "items.held_model", func(context): return held_model(context.get("slots", {}) if context.get("slots") is Dictionary else {}))
+			# The feed shows item artwork: {"slot", "kind"} -> the item's icon texture, or null.
+			manager.register_ui("items", "items.icon", func(context):
+				var path := icon_for({"type": "gear", "gear_slot": str(context.get("slot", "")), "kind": str(context.get("kind", ""))})
+				return load(path) if not path.is_empty() else null)
 	return true
 
 
@@ -513,7 +520,7 @@ func _show_loot(message: Dictionary) -> void:
 	loot_panel = PanelContainer.new()
 	loot_panel.name = "RemainsPanel"
 	if _style() != null:
-		_style().panel(loot_panel, 12)
+		_style().window(loot_panel, 14)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	loot_panel.add_child(column)

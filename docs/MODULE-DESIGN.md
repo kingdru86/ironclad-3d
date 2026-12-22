@@ -69,7 +69,7 @@ One module per commit, behaviour unchanged, its tests kept green, most valuable 
 | 5 | activity-center | activity feed | posts, comments and reactions, feed filters |
 | 6 | chatrooms | rooms and members | moderation, history |
 | 7 | staff-console | permission gate | accounts, reports, modules, audit |
-| 8 | groups, events, library, showcase | core records | visibility rules, display modes |
+| 8 | groups, events, showcase | core records | visibility rules, display modes |
 | 9 | profile-media, profile-avatars, presence | core records | uploads, portraits, status |
 
 Combat is first because the owner will add stats, elements, critical strikes, attack speed and mana next, but its code
@@ -123,7 +123,7 @@ only when it can change, switch off or be replaced independently.
 | Family parent | Folds in (lines, server / client) | Notes |
 |---|---|---|
 | `profile` | profile-avatars (37 / 83), profile-media (246 / 265), presence (85 / 52) | one profile family; uploads stay a sub-module because of size and limits |
-| `community` | groups (356 / 134), events (257 / 117), library (233 / 127), showcase (193 / 132) | four near-identical shapes (owner, visibility, caps) share one base |
+| `community` | groups (356 / 134), events (257 / 117), showcase (193 / 132) (library moved to `archive/game-collections`) | near-identical shapes (owner, visibility, caps) share one base |
 | `realism` | realistic-time, realistic-spawns, later weather, water, plants | already a parent; these stay sub-modules because each has its own clock-reading job |
 
 Rules for a merge: keep every route path, stored document namespace and migration id exactly as today, so no data

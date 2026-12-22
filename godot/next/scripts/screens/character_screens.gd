@@ -271,4 +271,4 @@ func _add_back() -> void:
 	if app.solo_mode():
 		add_button("BACK TO MENU", app.show_title)
 	else:
-		add_button("BACK TO GAMES", app.show_game_selection)
+		add_button("SIGN OUT", app.sign_out)
