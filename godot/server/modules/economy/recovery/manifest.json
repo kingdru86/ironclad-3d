@@ -1,0 +1,35 @@
+{
+  "manifest_version": 2,
+  "id": "economy-recovery",
+  "name": "Economy: Recovery shelf (lost death-bag items)",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "economy": "^0.1.0",
+    "items": "^0.4.0"
+  },
+  "uses": ["economy.core", "items.core"],
+  "entrypoint": "res://modules/economy/recovery/server.gd",
+  "config": {
+    "defaults": {
+      "buyback_hours": 24,
+      "sale_days": 7,
+      "buyback_rate": 1.0,
+      "sale_rate": 1.5,
+      "scrap_rate": 0.25,
+      "max_listings": 500
+    },
+    "schema": {
+      "buyback_hours": "float",
+      "sale_days": "float",
+      "buyback_rate": "float",
+      "sale_rate": "float",
+      "scrap_rate": "float",
+      "max_listings": "int"
+    }
+  },
+  "migration_namespace": "economy-recovery"
+}

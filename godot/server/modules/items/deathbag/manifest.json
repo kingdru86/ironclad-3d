@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "items-deathbag",
   "name": "Items: Death Bag (full loot on death)",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "core_api": {
     "min": 1,
     "max": 1

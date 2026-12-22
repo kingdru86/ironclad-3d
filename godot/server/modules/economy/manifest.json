@@ -1,0 +1,25 @@
+{
+  "manifest_version": 2,
+  "id": "economy",
+  "name": "Economy (city treasury)",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "world-network": "^0.1.0"
+  },
+  "uses": ["core.realtime", "world.players"],
+  "provides": ["economy.core"],
+  "entrypoint": "res://modules/economy/server.gd",
+  "config": {
+    "defaults": {
+      "ledger_rows": 40
+    },
+    "schema": {
+      "ledger_rows": "int"
+    }
+  },
+  "migration_namespace": "economy"
+}

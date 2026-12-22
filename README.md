@@ -56,6 +56,10 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
   equipped weapon shown in the character's hand.
 - **Ground loot** with a short owner window, and a **death bag**: when you die, your bag
   and worn gear stay where you fell for 45 minutes; you keep your gold.
+- **City recovery shelf and treasury** (MENU > CITY): what is left in a death bag after 45
+  minutes goes to the city. For 24 hours only its owner can buy it back, then anyone can buy
+  it for 7 days, and what nobody buys is sold to traders. All of that gold funds the city
+  treasury.
 
 ### Interface
 - **Gothic iron HUD:** a centred hotbar with life and mana orbs at its ends, a top-left
@@ -93,8 +97,8 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
 - More class and weapon skills, appearance customization, mounts, and achievements and
   titles.
 - Professions (mining, woodcutting, fishing, farming, smithing, crafting, alchemy, cooking).
-- Economy: shops, player trading and a marketplace, a treasury, and a recovery shelf for
-  death-bag items that expire.
+- Economy: shops, player trading and a player marketplace, and the treasury paying for guards,
+  repairs and events.
 - PvP modes: duels, open zones, ranked arenas, guild wars, territory and tournaments.
 - Guilds, and Battle Pets as an optional module.
 

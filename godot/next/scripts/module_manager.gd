@@ -277,6 +277,14 @@ func build_ui(slot: String, context: Dictionary):
 	return item.factory.call(context)
 
 
+## The UI slots whose names start with `prefix` that enabled modules supply, in name order. Lets
+## any number of modules fill one kind of slot (for example "hud.menu.<module id>").
+func ui_slots(prefix: String) -> Array:
+	var names: Array = ui_factories.keys().filter(func(slot: String) -> bool: return slot.begins_with(prefix) and has_ui(slot))
+	names.sort()
+	return names
+
+
 ## Removes the UI slots a module registered. Called when it stops.
 func drop_ui(owner: String) -> void:
 	for slot in ui_factories.keys():

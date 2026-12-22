@@ -252,6 +252,11 @@ func key_of(peer_id: int) -> String:
 	return str(_players[peer_id]["key"]) if _players.has(peer_id) else ""
 
 
+## The account a player in the world signed in with, or "".
+func user_of(peer_id: int) -> String:
+	return str(_players[peer_id]["user"]) if _players.has(peer_id) else ""
+
+
 func name_of(peer_id: int) -> String:
 	return str(_players[peer_id]["name"]) if _players.has(peer_id) else ""
 

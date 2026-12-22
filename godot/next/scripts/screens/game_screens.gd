@@ -282,6 +282,24 @@ func toggle_menu_panel(hud: Control) -> void:
 		gs.button(button)
 		button.pressed.connect(func(): open_menu_option(hud, title))
 		column.add_child(button)
+	# Modules may add their own entries through "hud.menu.<module id>" UI slots, which return
+	# {"title": String, "open": Callable}; the menu closes and `open` runs when one is pressed.
+	for slot: String in app.module_manager.ui_slots("hud.menu."):
+		var entry: Variant = app.module_manager.build_ui(slot, {"app": app})
+		if not entry is Dictionary or not entry.get("open") is Callable or str(entry.get("title", "")).is_empty():
+			continue
+		var extra := Button.new()
+		extra.name = "Menu_" + slot.trim_prefix("hud.menu.")
+		extra.text = str(entry["title"]).left(16)
+		extra.custom_minimum_size.y = HudLayout.TOUCH_MIN
+		extra.focus_mode = Control.FOCUS_NONE
+		extra.add_theme_font_size_override("font_size", 15)
+		gs.button(extra)
+		var open: Callable = entry["open"]
+		extra.pressed.connect(func():
+			close_menu_panel()
+			open.call())
+		column.add_child(extra)
 
 
 ## Any module may ask the HUD to open one of its panels: "hud.open" {"panel": "character", "bag",
