@@ -237,6 +237,25 @@ try:
     assert request('/v1/identity/title', {'title': 'level_140'}, ann)[0] == 400, 'titles cannot be claimed'
     assert 'privacy' not in request('/v1/identity/view?user_id=' + mine['owner']['user_id'], token=bob)[1], 'others never see the settings'
     assert request('/v1/identity/view')[0] == 401
+    assert request('/v1/identity/featured', token=ann)[1]['featured'] == []
+
+    # ===================== PARTY, SERVER STATUS, PRESENCE (real server) =====================
+    friend_up(ann, bob, bob_id, ann_id)
+    assert request('/v1/party/invite', {'username': 'cat'}, ann)[0] == 400, 'only friends are invited'
+    expect(200, '/v1/party/invite', {'username': 'bob'}, ann)
+    invite = request('/v1/party/state', token=bob)[1]['invites'][0]
+    expect(200, '/v1/party/answer', {'party': invite['party'], 'accept': True}, bob)
+    assert [m['username'] for m in request('/v1/party/state', token=ann)[1]['party']['members']] == ['ann', 'bob']
+    assert request('/v1/party/kick', {'username': 'ann'}, bob)[0] == 403
+    expect(200, '/v1/party/leave', {}, bob)
+    assert request('/v1/party/state', token=ann)[1]['party'] is None, 'a party of one ends'
+    status = request('/v1/status/summary', token=ann)[1]
+    assert status['ok'] and status['status'] == 'online' and status['population']['total'] == 0 and status['maintenance'] is None, status
+    assert request('/v1/status/maintenance', {'message': 'Patch'}, ann)[0] == 403, 'only server staff post notices'
+    expect(200, '/v1/presence/heartbeat', {'state': 'busy'}, bob)
+    assert request('/v1/presence/friends', token=ann)[1]['friends'] == [{'username': 'bob', 'state': 'busy'}]
+    for path in ['/v1/party/state', '/v1/status/summary']:
+        assert request(path)[0] == 401, path
 
     # ===================== all three: auth, limits, restart, module off =====================
     for path in ['/v1/showcase/view', '/v1/groups/list', '/v1/events/list']:

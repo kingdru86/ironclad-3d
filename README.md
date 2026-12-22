@@ -102,12 +102,16 @@ professions and PvP modes can be added or switched off without touching the core
   **Character Showcase** with a turning 3D preview and the equipped gear. Players choose who may
   see their character, guild, equipment and what they are playing.
 - Profiles with avatars, pictures and covers, privacy settings, friends and presence
-  (online, offline, in-game), a **messenger** with a buddy list and chat rooms, and
+  (online, away, busy, invisible, and in game with the character and world), a **messenger** with a buddy list and chat rooms, and
   **notifications** (ALERTS, with the unread count).
 - An **activity feed** for posts, comments, reactions and shares, plus the game milestones
   players choose to share, kind by kind: levels, rebirths, guilds and rare finds (with the
   item's artwork in its rarity colour). Each kind has its own card; portraits and names open
   profiles; posts can be Friends, Public or Only me; staff can pin official announcements.
+- **Parties** of up to four friends: invite or join from a friend's menu, and see the party in
+  the game's HUD.
+- A community rail with player search, friend requests, upcoming events, server status and
+  maintenance notices, friends' new badges and the week's highlights.
 
 ### Under the hood
 - **Plug-and-play modules:** every feature is a versioned module with a manifest, README

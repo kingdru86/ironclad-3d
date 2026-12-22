@@ -168,6 +168,13 @@ func _view(viewer: String, query: String, context: Dictionary) -> Dictionary:
 	return {"code": 200, "body": shown}
 
 
+## For other modules (presence): may a viewer see what `owner` is playing? `friend` says whether
+## the viewer is their friend.
+func playing_visible(owner: String, friend: bool) -> bool:
+	var setting: String = str(load_identity(owner)["privacy"].get("playing", "public"))
+	return setting == "public" or (setting == "friends" and friend)
+
+
 func _set_privacy(viewer: String, body: Dictionary, context: Dictionary) -> Dictionary:
 	if not context["rate"].call("identity-save:" + viewer, SAVES_PER_MINUTE, 60):
 		return _fail(429, "You are saving too fast.")

@@ -105,6 +105,13 @@ func show_game():
 	var party_labels: Array = party.find_children("*", "Label", true, false)
 	for index in party_labels.size():
 		gs.label(party_labels[index], "title" if index == 0 else "text", 5)
+	# The party module draws the real list when it is on.
+	var party_list = app.module_manager.build_ui("hud.party", {"style": gs, "transport": app.remote_auth, "account": app.auth.account})
+	if party_list is Control and party_labels.size() > 1:
+		var body: Label = party_labels[1]
+		body.get_parent().add_child(party_list)
+		body.get_parent().remove_child(body)
+		body.queue_free()
 	app.event_bus.publish("chat.line", {"channel": "World", "text": "Welcome to Foundry City"})
 	app.event_bus.publish("chat.line", {"channel": "System", "text": "Wilderness routes are open"})
 	var view: Vector2 = hud.get_viewport_rect().size

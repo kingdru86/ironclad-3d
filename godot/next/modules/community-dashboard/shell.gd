@@ -1,6 +1,7 @@
 extends Control
 var Regular=preload("fonts/DejaVuSans.ttf")
 var Bold=preload("fonts/DejaVuSans-Bold.ttf")
+const FriendsRail=preload("friends_rail.gd")
 
 var context:Dictionary
 var center:=VBoxContainer.new()
@@ -84,27 +85,8 @@ func _ready():
 	center.name="PageContent"; center.size_flags_horizontal=Control.SIZE_EXPAND_FILL; center.add_theme_constant_override("separation",10); scroll.add_child(center)
 	right=rail(); right.name="FriendsRail"; columns.add_child(right)
 	var right_scroll=ScrollContainer.new(); right_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(right_scroll)
-	var social_box=VBoxContainer.new(); social_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL; social_box.add_theme_constant_override("separation",12); right_scroll.add_child(social_box)
-	# Friends, online and in-game first, then offline, each alphabetical.
-	var friends:Array=context.social.friends.map(func(f): return str(f))
-	var order:={"in_game":0,"online":1,"away":2}
-	friends.sort_custom(func(a,b):
-		var rank_a:int=order.get(str(context.social.get_presence(a).state),3); var rank_b:int=order.get(str(context.social.get_presence(b).state),3)
-		return rank_a<rank_b if rank_a!=rank_b else a.naturalnocasecmp_to(b)<0)
-	var online_count:=friends.filter(func(f): return str(context.social.get_presence(f).state)!="offline").size()
-	var friends_title=label("FRIENDS  %d / %d online" % [online_count,friends.size()] if not friends.is_empty() else "FRIENDS",15,"highlight"); friends_title.name="FriendsTitle"; social_box.add_child(friends_title)
-	if friends.is_empty(): social_box.add_child(label("Add friends to\nstart connecting.",12,"muted"))
-	for friend in friends:
-		var state=context.social.get_presence(friend)
-		var friend_row=HBoxContainer.new(); friend_row.name="Friend_"+friend; friend_row.add_theme_constant_override("separation",6); social_box.add_child(friend_row)
-		var avatar_context=context.duplicate(); avatar_context.avatar_username=friend
-		var friend_avatar=context.ui_factory.call("profile.avatar",avatar_context)
-		if friend_avatar!=null: friend_avatar.custom_minimum_size=Vector2(32,38); friend_row.add_child(friend_avatar)
-		var who=VBoxContainer.new(); who.size_flags_horizontal=Control.SIZE_EXPAND_FILL; who.add_theme_constant_override("separation",0); friend_row.add_child(who)
-		var user=button(friend,"FRIEND",false); user.alignment=HORIZONTAL_ALIGNMENT_LEFT; user.pressed.connect(func(): context.open_profile.call(friend)); who.add_child(user)
-		var presence_label=label("● "+("In game" if state.state=="in_game" else str(state.state).capitalize()),11,"muted" if state.state=="offline" else "highlight"); presence_label.tooltip_text=context.social.presence_text(friend); who.add_child(presence_label)
-		if state.state=="online": presence_label.add_theme_color_override("font_color",Color("#5fbf6a") if iron!=null else (Color("#087D55") if appearance.resolved()=="light" else Color("#16D598")))
-		elif state.state=="in_game": presence_label.add_theme_color_override("font_color",iron.ACCENT if iron!=null else (Color("#146FAD") if appearance.resolved()=="light" else Color("#55B5E9")))
+	# Find a player, friend requests, friends with their menus, then the modules' panels.
+	var friends_column=FriendsRail.new(); friends_column.context=context; friends_column.shell=self; right_scroll.add_child(friends_column)
 	var footer=label("Community" if iron!=null else "Community • "+appearance.definition().label,11,"muted"); page.add_child(footer)
 	get_viewport().size_changed.connect(_resize)
 	_resize()

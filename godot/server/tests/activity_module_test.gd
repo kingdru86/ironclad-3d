@@ -95,6 +95,12 @@ func _phase_two(provider,alice,bob,charlie):
 	check(provider.handle("POST","/v1/activity/pin",{"id":str(notice.id),"pinned":true},bob).code==403,"players cannot pin")
 	check(provider.handle("POST","/v1/activity/pin",{"id":raid,"pinned":true},staff).code==400,"only announcements can be pinned")
 	check(provider.handle("POST","/v1/activity/announce",{"title":"","body":"x"},staff).code==400 and provider.handle("POST","/v1/activity/announce",{"title":"Bad\u202e","body":""},staff).code==400,"announcements need a clean title")
+	# Highlights: the week's most-liked posts the viewer may see.
+	provider.handle("POST","/v1/activity/react",{"id":raid},bob)
+	provider.handle("POST","/v1/activity/react",{"id":raid},charlie)
+	provider.handle("POST","/v1/activity/react",{"id":note},alice)
+	var lights=provider.handle("GET","/v1/activity/highlights",{},bob).body.highlights
+	check(lights.size()>=1 and lights[0].id==raid and lights[0].likes==2 and not lights.any(func(p): return p.id==note),"highlights: most liked first, never posts the viewer may not see")
 	# Per-kind sharing: alice shares milestones but not PvP.
 	check(provider.handle("POST","/v1/activity/preferences",{"visibility":"public","automatic":true,"kinds":{"pvp":false}},alice).code==200,"sharing can be switched per kind")
 	check(not provider.record_activity("alice","pvp","Won a duel"),"a kind switched off is not shared")

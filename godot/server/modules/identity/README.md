@@ -1,4 +1,4 @@
-# Player identity (`identity` 0.1.0)
+# Player identity (`identity` 0.2.0)
 
 A parent module: what the community's left panel and profile pages show about a player beyond
 their account. Built **only from events the game's own modules publish**, never from what players
@@ -23,3 +23,6 @@ Documents: `i<user id>` per player and `owners` (character key → username).
 | [`identity-achievements`](achievements/) | badges from game milestones and the title a player wears |
 
 Tests: `tests/identity_test.gd` (stand-ins), identity section of `tools/test_p7_modules_http.py` (real server).
+
+0.2.0: `playing_visible(owner, friend)` on `identity.core`, so presence shows what a friend is
+playing only when their "Playing now" privacy allows it.

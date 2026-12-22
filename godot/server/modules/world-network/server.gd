@@ -284,6 +284,15 @@ func name_of(peer_id: int) -> String:
 	return str(_players[peer_id]["name"]) if _players.has(peer_id) else ""
 
 
+## How many characters are in the world, in all and per game version, and the most allowed.
+func population() -> Dictionary:
+	var worlds := {}
+	for state: Dictionary in _players.values():
+		var world := str(state.get("world", "Eternal"))
+		worlds[world] = int(worlds.get(world, 0)) + 1
+	return {"total": _players.size(), "worlds": worlds, "max": max_players}
+
+
 ## Where characters appear when they have no saved place.
 func spawn_point() -> Vector3:
 	return spawn

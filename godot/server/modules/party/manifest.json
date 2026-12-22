@@ -1,0 +1,33 @@
+{
+  "manifest_version": 2,
+  "id": "party",
+  "name": "Parties",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {},
+  "uses": [
+    "core.api"
+  ],
+  "provides": [
+    "party.core"
+  ],
+  "entrypoint": "res://modules/party/server.gd",
+  "routes": {
+    "prefix": "/v1/party/",
+    "max_request_bytes": 60000
+  },
+  "config": {
+    "defaults": {
+      "max_members": 4,
+      "invite_seconds": 300
+    },
+    "schema": {
+      "max_members": "int",
+      "invite_seconds": "int"
+    }
+  },
+  "migration_namespace": "party"
+}

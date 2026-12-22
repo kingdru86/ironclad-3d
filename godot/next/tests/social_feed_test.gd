@@ -37,7 +37,7 @@ func _initialize():
 	assert(social.set_presence("online").ok)
 	assert(social.presence_text("You")=="Online")
 	assert(social.set_presence("in_game","Ironclad New World").ok)
-	assert(social.presence_text("You")=="In-game • Ironclad New World")
+	assert(social.presence_text("You")=="In game • Ironclad New World")
 	assert(not social.set_presence("in_game","Other Game").ok)
 	assert(social.set_presence("offline").ok)
 	assert(social.presence_text("You")=="Offline")

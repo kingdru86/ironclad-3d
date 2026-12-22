@@ -157,6 +157,13 @@ func test_achievements_and_titles() -> void:
 	rig.events.publish("activity.milestone", {"user": "bob", "milestone": "level", "value": "140"})
 	rig.events.publish("activity.milestone", {"user": "bob", "milestone": "pvp", "value": 99})
 	check(view(rig, "bob")["body"]["badges"] == [], "unknown players, bad values and unknown milestones award nothing")
+	# FEATURED: friends' recent badges, newest first; blocked or hidden friends are left out.
+	var featured: Dictionary = rig.identity.handle("GET", "/v1/identity/featured", {}, context("bob", ["ann"]))
+	check(featured["code"] == 200 and featured["body"]["featured"].size() >= 2 and featured["body"]["featured"].all(func(r): return r["username"] == "ann"), "friends' recent badges are featured")
+	check(rig.identity.handle("GET", "/v1/identity/featured", {}, context("bob"))["body"]["featured"] == [], "only friends are featured")
+	rig.api.blocked.append(["ann", "bob"])
+	check(rig.identity.handle("GET", "/v1/identity/featured", {}, context("bob", ["ann"]))["body"]["featured"] == [], "blocked friends are not featured")
+	rig.api.blocked.clear()
 
 
 func test_restart_damage_and_parts() -> void:

@@ -1,4 +1,4 @@
-# Activity Center server provider 1.2.0
+# Activity Center server provider 1.3.0
 
 Install through `modules/catalog.json`; core authenticates before invoking the
 versioned `handle(method, route, body, context)` contract. The initialization
@@ -58,3 +58,8 @@ control characters and payloads without a user are ignored.
   `result`. Loot publishes a rare find for Legendary and better drops.
 - Filters: Games leaves out posts, shares and announcements; Posts covers posts and shares.
   Limits: 20 shares and 10 announcements an hour.
+
+## 1.3.0
+
+GET `/v1/activity/highlights`: the week's most-liked posts the viewer may see (at least one
+reaction, shares left out), most liked first, at most 3, each with a 140-character preview.
