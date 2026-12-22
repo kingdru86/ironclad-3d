@@ -513,7 +513,7 @@ func _show_loot(message: Dictionary) -> void:
 	loot_panel = PanelContainer.new()
 	loot_panel.name = "RemainsPanel"
 	if _style() != null:
-		_style().panel(loot_panel, 12)
+		_style().window(loot_panel, 14)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	loot_panel.add_child(column)

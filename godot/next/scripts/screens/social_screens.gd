@@ -8,6 +8,8 @@ func dashboard_context(section: String = "HOME") -> Dictionary:
 		"ui_factory":module_manager.build_ui,
 		"style":app.game_style,
 		"return_to_game":app.show_game if not str(app.selected_character).is_empty() else null,
+		# Closing the community goes back to the game, or to character select before playing.
+		"close":app.show_game if not str(app.selected_character).is_empty() else app.show_character,
 		"compact":app.get_window().size.x<760,
 		"section":section, "brand":str(ProjectSettings.get_setting("ironclad/brand_name", config.get("brand", "IRONCLAD"))),
 		"game_label":config.get("game_label", "New World"),

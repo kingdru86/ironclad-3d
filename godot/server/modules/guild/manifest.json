@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "guild",
   "name": "Guilds",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "core_api": {
     "min": 1,
     "max": 1

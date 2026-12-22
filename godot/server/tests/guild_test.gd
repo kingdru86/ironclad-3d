@@ -113,6 +113,8 @@ func test_found_and_invite() -> void:
 	check(denied(rig, 1) == "name", "too-short names are refused")
 	ask(rig, 1, {"op": "create", "name": "Iron\u202eClad"})
 	check(denied(rig, 1) == "name", "names with direction overrides are refused")
+	var milestones: Array = []
+	rig.events.subscribe("test", "activity.milestone", func(_topic, payload): milestones.append(payload))
 	ask(rig, 1, {"op": "create", "name": "  Iron   Wolves "})
 	check(view(rig, 1)["guild"]["name"] == "Iron Wolves" and view(rig, 1)["rank"] == "leader", "founding makes you leader, spaces tidied")
 	ask(rig, 2, {"op": "create", "name": "iron wolves"})
@@ -131,6 +133,8 @@ func test_found_and_invite() -> void:
 	ask(rig, 2, {"op": "accept", "guild": view(rig, 2)["invites"][0]["guild"]})
 	check(names_in(rig, 1) == ["Aria:leader", "Bram:member"], "Bram joins as a member and Aria sees it: %s" % str(names_in(rig, 1)))
 	check(view(rig, 2)["invites"].is_empty(), "the used invite is gone")
+	check(milestones.map(func(m): return [m["user"], m["kind"], m["title"]]) == [["user1", "guild", "Founded Iron Wolves"], ["user2", "guild", "Joined Iron Wolves"]],
+		"founding and joining are published as milestones: %s" % str(milestones))
 	check(view(rig, 1)["guild"]["members"].all(func(m): return m["online"]), "online members are marked")
 	rig.guild.realtime_leave(2, "user2")
 	check(not view(rig, 1)["guild"]["members"][1]["online"], "a member leaving the world shows as offline")

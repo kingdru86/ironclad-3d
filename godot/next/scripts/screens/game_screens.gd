@@ -242,7 +242,7 @@ func toggle_menu_panel(hud: Control) -> void:
 	menu_panel.position = rect.position
 	menu_panel.custom_minimum_size = rect.size
 	menu_panel.z_index = 40
-	gs.panel(menu_panel, HudLayout.GAP)
+	gs.window(menu_panel, HudLayout.GAP)
 	hud.add_child(menu_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", int(HudLayout.GAP))
@@ -375,7 +375,7 @@ func toggle_social_flyout(hud: Control) -> void:
 	social_flyout = PanelContainer.new()
 	social_flyout.position = rect.position
 	social_flyout.custom_minimum_size = rect.size
-	gs.panel(social_flyout, HudLayout.GAP)
+	gs.window(social_flyout, HudLayout.GAP)
 	hud.add_child(social_flyout)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", int(HudLayout.GAP))
@@ -418,7 +418,7 @@ func toggle_character_panel(hud: Control) -> void:
 	character_panel.position = rect.position
 	character_panel.z_index = 50
 	character_panel.custom_minimum_size = rect.size
-	gs.panel(character_panel, 10)
+	gs.window(character_panel, 14)
 	hud.add_child(character_panel)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -696,7 +696,7 @@ func toggle_details_panel(hud: Control) -> void:
 	details_panel.position = rect.position
 	details_panel.z_index = 50
 	details_panel.custom_minimum_size = rect.size
-	gs.panel(details_panel, 10)
+	gs.window(details_panel, 14)
 	hud.add_child(details_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
@@ -779,7 +779,7 @@ func toggle_bag_panel(hud: Control) -> void:
 	bag_panel.position = rect.position
 	bag_panel.z_index = 50
 	bag_panel.custom_minimum_size = rect.size
-	gs.panel(bag_panel, 10)
+	gs.window(bag_panel, 14)
 	hud.add_child(bag_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)

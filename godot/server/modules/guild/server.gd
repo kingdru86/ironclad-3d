@@ -8,6 +8,7 @@ extends RefCounted
 ##     until it is accepted, declined or INVITE_DAYS pass.
 ##   - Officers remove members; the leader removes anyone, promotes members to officer, demotes
 ##     officers, hands the guild to another member, writes the notice and disbands the guild.
+##   - Founding and joining publish "activity.milestone" {user, kind "guild", title, text}.
 ##   - Members may leave; the leader leaves by handing the guild on (or disbanding it), except when
 ##     they are the last member, which disbands it.
 ## Everything is decided here; the client only asks.
@@ -267,7 +268,10 @@ func _create(player: Dictionary, name: Variant) -> String:
 	data["guilds"][id] = {"id": id, "name": clean, "world": player["world"], "notice": "",
 		"created": int(Time.get_unix_time_from_system()), "members": {}}
 	_add_member(data["guilds"][id], player, "leader")
-	return _commit(before, data["guilds"][id])
+	var reason := _commit(before, data["guilds"][id])
+	if reason.is_empty():
+		_milestone(player, "Founded %s" % clean, "%s founded the guild %s." % [player["name"], clean])
+	return reason
 
 
 func _invite(player: Dictionary, name: Variant) -> String:
@@ -321,7 +325,10 @@ func _accept(player: Dictionary, guild_id: Variant) -> String:
 	data["invites"][player["key"]] = data["invites"].get(player["key"], []).filter(
 		func(other: Dictionary) -> bool: return other["guild"] != guild["id"])
 	_add_member(guild, player, "member")
-	return _commit(before, guild)
+	var reason := _commit(before, guild)
+	if reason.is_empty():
+		_milestone(player, "Joined %s" % guild["name"], "%s joined the guild %s." % [player["name"], guild["name"]])
+	return reason
 
 
 func _decline(player: Dictionary, guild_id: Variant) -> String:
@@ -423,6 +430,12 @@ func _notice(player: Dictionary, text: Variant) -> String:
 
 
 # --- helpers ------------------------------------------------------------------
+
+## A game milestone for the activity feed ("activity.milestone", kind "guild"); the feed decides
+## whether to show it.
+func _milestone(player: Dictionary, title: String, text: String) -> void:
+	if _events != null:
+		_events.publish("activity.milestone", {"user": player["user"], "kind": "guild", "title": title, "text": text})
 
 func _add_member(guild: Dictionary, player: Dictionary, rank: String) -> void:
 	guild["members"][player["key"]] = {"name": player["name"], "class": player["class"], "rank": rank,

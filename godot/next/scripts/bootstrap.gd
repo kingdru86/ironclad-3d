@@ -173,7 +173,8 @@ func _remote_auth_completed(result: Dictionary):
 			auth.account = remote_auth.account
 			auth.session_token = remote_auth.session_token
 			pending_auth_message = null
-			show_home()
+			# Signing in goes straight to the characters; the community opens from SOCIAL in game.
+			show_character()
 			remote_auth.load_profile()
 			remote_auth.list_friends()
 			remote_auth.list_characters()

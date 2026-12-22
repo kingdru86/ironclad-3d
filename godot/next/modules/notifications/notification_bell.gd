@@ -99,7 +99,7 @@ func _build_panel() -> void:
 	panel = PanelContainer.new()
 	var game_style = _game_style()
 	if game_style != null:
-		game_style.panel(panel, _px(10))
+		game_style.window(panel, _px(14))
 	else:
 		var frame := StyleBoxFlat.new()
 		frame.bg_color = app.appearance.token("panel")

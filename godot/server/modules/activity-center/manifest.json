@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "activity-center",
   "name": "Activity Center",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "core_api": {
     "min": 1,
     "max": 1

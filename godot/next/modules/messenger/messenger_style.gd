@@ -35,12 +35,10 @@ func px(value: float) -> int:
 
 
 ## The window frame: themed panel colour with an accent border.
-func frame_style() -> StyleBoxFlat:
+func frame_style() -> StyleBox:
 	if iron != null:
-		var framed := _iron_box(Color(iron.IRON, 0.96), iron.EDGE)
-		framed.set_content_margin_all(0)
-		framed.shadow_color = Color(0, 0, 0, 0.6)
-		framed.shadow_size = px(8)
+		var framed: StyleBox = iron.window_style()
+		framed.set_content_margin_all(px(6))
 		return framed
 	var box := StyleBoxFlat.new()
 	box.bg_color = appearance.token("panel")
