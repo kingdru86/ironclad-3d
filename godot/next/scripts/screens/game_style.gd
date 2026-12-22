@@ -130,6 +130,11 @@ func label(node: Label, kind := "text", outline := 3) -> void:
 
 ## A text field: dark well with a bronze underline that lights up while typing.
 func field(node: LineEdit) -> void:
+	field_box(node)
+
+
+## Dresses any text box (LineEdit or TextEdit) as a dark well with a lit edge when focused.
+func field_box(node: Control) -> void:
 	var well := flat(Color(Color("#0b0c0e"), 0.9), Color("#2c2d31"), 1, 2, 10)
 	well.border_width_bottom = 2
 	well.border_color = EDGE
@@ -251,7 +256,17 @@ func dress(root: Node) -> void:
 			node.add_theme_color_override("font_color", TEXT)
 			node.add_theme_color_override("font_hover_color", TITLE)
 			node.add_theme_color_override("font_pressed_color", TEXT)
+		elif node is OptionButton:
+			button(node, true)
+			node.add_theme_color_override("font_color", TEXT)
 		elif node is Button:
+			# Tall or multi-line buttons are cards (portraits, game tiles), and icon-only or
+			# one-glyph buttons stay plain-edged: the plate art only suits a line of text.
+			if variant == "" and (node.custom_minimum_size.y >= 80.0 or node.text.contains("\n")):
+				variant = "card"
+			if variant == "" and node.text.strip_edges().length() <= 2:
+				button(node, true)
+				continue
 			if variant == "card":
 				var card := slot(EDGE, true)
 				card.set_content_margin_all(12)
@@ -277,6 +292,9 @@ func dress(root: Node) -> void:
 				node.custom_minimum_size = Vector2(maxf(node.custom_minimum_size.x, 320.0), maxf(node.custom_minimum_size.y, 54.0))
 				if node.size_flags_horizontal == Control.SIZE_FILL:
 					node.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			# Plates in a row get enough room for the ornate ends.
+			elif node.get_parent() is HBoxContainer:
+				node.custom_minimum_size = Vector2(maxf(node.custom_minimum_size.x, 150.0), maxf(node.custom_minimum_size.y, 46.0))
 			if node.toggle_mode:
 				var chosen := flat(Color("#3a2f1c"), TITLE, 3, 3, 6)
 				node.add_theme_stylebox_override("pressed", chosen)
@@ -286,6 +304,8 @@ func dress(root: Node) -> void:
 				node.add_theme_color_override("font_hover_color", DANGER)
 		elif node is LineEdit:
 			field(node)
+		elif node is TextEdit:
+			field_box(node)
 		elif node is PanelContainer:
 			if node.get_parent() is CenterContainer or node.get_parent() == root:
 				panel(node, 26)

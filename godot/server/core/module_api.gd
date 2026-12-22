@@ -58,7 +58,7 @@ func characters_of(username: String) -> Array:
 	for character in _ctx.store.accounts.get(username, {}).get("characters", []):
 		if character is Dictionary:
 			result.append({"name": str(character.get("name", "")), "class": str(character.get("class", "")),
-				"id": str(character.get("id", ""))})
+				"id": str(character.get("id", "")), "world": str(character.get("world", "Eternal"))})
 	return result
 
 

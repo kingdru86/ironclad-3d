@@ -7,9 +7,9 @@ var center:=VBoxContainer.new()
 var columns:HBoxContainer
 var left:PanelContainer
 var right:PanelContainer
-var header:PanelContainer
-## The theme's header artwork; null when the theme has none.
-var header_art:Texture2D
+## The app's game style (scripts/screens/game_style.gd) when the app gives one: the dashboard
+## then uses the in-game iron look. Without it the zodiac theme colours are used.
+var iron
 var page:VBoxContainer
 var appearance
 var margins:MarginContainer
@@ -20,27 +20,36 @@ func _ready():
 	appearance=context.appearance
 	Regular.multichannel_signed_distance_field=true; Bold.multichannel_signed_distance_field=true
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	var background=ColorRect.new(); background.color=appearance.token("background"); background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(background)
+	iron=context.get("style")
+	if iron!=null:
+		iron.backdrop(self,false,iron.scene_art("menu"))
+	else:
+		var background=ColorRect.new(); background.color=token("background"); background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(background)
 	margins=MarginContainer.new(); margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_apply_margins()
 	add_child(margins)
 	page=VBoxContainer.new(); page.add_theme_constant_override("separation",8); margins.add_child(page)
-	# clip_children masks the header's contents to its rounded panel shape.
-	header=PanelContainer.new(); header.name="ThemeHeader"; header.clip_contents=true; header.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW; var header_style=style("panel",18); header_style.set_content_margin_all(0); header.add_theme_stylebox_override("panel",header_style); page.add_child(header)
-	var path=appearance.header_path()
-	if ResourceLoader.exists(path):
-		# The header is sized to the artwork's shape (see `_size_header`), so it fills it exactly.
-		header_art=load(path)
-		var art=TextureRect.new(); art.name="HeaderArtwork"; art.texture=header_art; art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; art.size_flags_horizontal=Control.SIZE_EXPAND_FILL; art.size_flags_vertical=Control.SIZE_EXPAND_FILL; var rounded=ShaderMaterial.new(); rounded.shader=load("res://modules/community-dashboard/rounded_banner.gdshader"); art.material=rounded; header.add_child(art)
-	# Header artwork fades in once when the page opens, so a theme or header change is a soft
-	# transition rather than a hard swap. The tween only changes this panel's opacity.
-	header.modulate.a=0.0
-	create_tween().tween_property(header,"modulate:a",1.0,0.35)
-	var bar=PanelContainer.new(); bar.add_theme_stylebox_override("panel",style("panel",12)); page.add_child(bar)
+	# Top bar: the game logo (or wordmark), RETURN TO GAME while a character is in play, and the
+	# search, messenger, notifications and settings shortcuts. The zodiac banner art is not shown
+	# for now; the themes module keeps it for later.
+	var bar=PanelContainer.new(); bar.name="TopBar"; bar.add_theme_stylebox_override("panel",style("panel",12)); page.add_child(bar)
 	var nav=HBoxContainer.new(); nav.add_theme_constant_override("separation",8); bar.add_child(nav)
-	var brand=label(str(context.get("brand","IRONCLAD")),26); brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL; nav.add_child(brand)
+	var logo_art=iron.logo() if iron!=null else null
+	if logo_art!=null:
+		var logo=TextureRect.new(); logo.name="Logo"; logo.texture=logo_art; logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT; logo.custom_minimum_size=Vector2(170,40); nav.add_child(logo)
+		nav.add_child(_spacer())
+	else:
+		var brand=label(str(context.get("brand","IRONCLAD")),26); brand.name="Brand"; brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL; nav.add_child(brand)
+		if iron!=null: brand.add_theme_font_override("font",iron.title_font(6)); iron.label(brand,"title",4)
+	var back_to_game=context.get("return_to_game")
+	if back_to_game is Callable:
+		var resume=Button.new(); resume.name="ReturnToGame"; resume.text="RETURN TO GAME"; resume.custom_minimum_size=Vector2(190,40); resume.focus_mode=Control.FOCUS_NONE; resume.pressed.connect(back_to_game)
+		if iron!=null: iron.button(resume)
+		nav.add_child(resume)
 	for item in [["⌕","Search","SEARCH"],["☏","Messenger","MESSAGES"],["♧","Notifications","NOTIFICATIONS"],["⚙","Settings","SETTINGS"]]:
-		var b=button("",item[2],false); b.icon=load("res://modules/community-dashboard/assets/"+item[2].to_lower()+".svg"); b.tooltip_text=item[1]; b.custom_minimum_size=Vector2(38,40); nav.add_child(b)
+		var b=button("",item[2],false); b.icon=load("res://modules/community-dashboard/assets/"+item[2].to_lower()+".svg"); b.tooltip_text=item[1]; b.custom_minimum_size=Vector2(40,40); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		if iron!=null: iron.button(b,true); b.add_theme_color_override("icon_normal_color",iron.TEXT); b.add_theme_color_override("icon_hover_color",iron.TITLE)
+		nav.add_child(b)
 	var column_scroll=ScrollContainer.new(); column_scroll.name="ColumnViewport"; column_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; column_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; page.add_child(column_scroll)
 	columns=HBoxContainer.new(); columns.name="ThreeColumns"; columns.custom_minimum_size.x=540; columns.add_theme_constant_override("separation",8); columns.size_flags_horizontal=Control.SIZE_EXPAND_FILL; columns.size_flags_vertical=Control.SIZE_EXPAND_FILL; column_scroll.add_child(columns)
 	left=rail(); left.name="ProfileRail"; columns.add_child(left)
@@ -82,29 +91,19 @@ func _ready():
 	else:
 		for game in context.social.my_games:
 			var tile=PanelContainer.new(); tile.custom_minimum_size.y=90; tile.add_theme_stylebox_override("panel",style("card",12)); social_box.add_child(tile)
-			var cover=TextureRect.new(); var atlas=AtlasTexture.new(); var source=load(appearance.header_path()); atlas.atlas=source; atlas.region=Rect2(source.get_width()*0.6,0,source.get_width()*0.4,source.get_height()); cover.texture=atlas; cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tile.add_child(cover)
+			var cover_art=iron.scene_art("title") if iron!=null else null
+			if cover_art!=null:
+				var cover=TextureRect.new(); cover.name="GameCover"; cover.texture=cover_art; cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; cover.clip_contents=true; tile.add_child(cover)
 			social_box.add_child(label(str(context.get("game_label","New World")),16))
-			var play=button("▷ PLAY","GAMES",true); var play_style=style("button",10); play_style.bg_color=appearance.accent(); play.add_theme_stylebox_override("normal",play_style); play.add_theme_color_override("font_color",appearance.token("on_accent")); social_box.add_child(play)
+			var play=button("▷ PLAY","GAMES",true)
+			if iron!=null: iron.button(play)
+			else: var play_style=style("button",10); play_style.bg_color=appearance.accent(); play.add_theme_stylebox_override("normal",play_style); play.add_theme_color_override("font_color",token("on_accent"))
+			social_box.add_child(play)
 	social_box.add_child(button("Browse games","GAMES",false))
-	var footer=label("Community • "+appearance.definition().label+"   /   "+appearance.header_definition().label,11,"muted"); page.add_child(footer)
+	var footer=label("Community" if iron!=null else "Community • "+appearance.definition().label,11,"muted"); page.add_child(footer)
 	get_viewport().size_changed.connect(_resize)
 	_resize()
 	context.content_ready.call(center)
-
-## Scale of the header artwork relative to its own pixel size (0.5 = half size, so the
-## 2172 x 724 zodiac banners show at 1086 x 362).
-const HEADER_SCALE := 0.5
-## Header size used when the theme has no artwork, in the banners' 3:1 shape.
-const HEADER_FALLBACK_SIZE := Vector2(2172,724)
-
-## Sizes the header banner: the whole artwork at HEADER_SCALE of its pixel size, centred,
-## never cropped or stretched. On windows narrower than that, it shrinks evenly to the page
-## width.
-func _size_header():
-	var art_size=Vector2(header_art.get_size()) if header_art!=null else HEADER_FALLBACK_SIZE
-	var width=minf(art_size.x*HEADER_SCALE,maxf(size.x-24,1.0))
-	header.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-	header.custom_minimum_size=Vector2(width,width*art_size.y/art_size.x)
 
 ## The page edge margins: the usual 12, plus whatever the phone's camera cut-out, rounded
 ## corners or gesture bar take away (the display's "safe area"). Computers have no cut-out
@@ -134,35 +133,60 @@ func _resize():
 	var small=size.x<760
 	left.custom_minimum_size.x=clampf(size.x*0.22,108,222)
 	right.custom_minimum_size.x=clampf(size.x*0.22,112,224)
-	_size_header()
 	# Identical three-column structure at every size; only token sizes change.
 	var theme=Theme.new(); theme.default_font=Regular; theme.default_font_size=14 if small else 16
-	theme.set_color("font_color","Label",appearance.token("text"))
-	theme.set_color("font_color","Button",appearance.token("text"))
-	theme.set_color("font_color","LineEdit",appearance.token("text"))
+	theme.set_color("font_color","Label",token("text"))
+	theme.set_color("font_color","Button",token("text"))
+	theme.set_color("font_color","LineEdit",token("text"))
 	theme.set_stylebox("normal","LineEdit",style("card",8))
 	for type in ["Button","OptionButton","CheckBox","LineEdit","TextEdit"]:
-		theme.set_color("font_color",type,appearance.token("text")); theme.set_color("font_hover_color",type,appearance.token("text")); theme.set_color("font_pressed_color",type,appearance.token("text")); theme.set_color("font_disabled_color",type,appearance.token("muted")); theme.set_color("font_placeholder_color",type,appearance.token("muted")); theme.set_color("caret_color",type,appearance.token("text"))
-		theme.set_stylebox("normal",type,style("card",8)); theme.set_stylebox("hover",type,style("button",8)); theme.set_stylebox("pressed",type,style("selected_navigation",8)); var focus=style("card",8); focus.bg_color=Color.TRANSPARENT; focus.border_color=appearance.token("highlight"); theme.set_stylebox("focus",type,focus)
-	theme.set_stylebox("panel","PopupMenu",style("card",8)); theme.set_color("font_color","PopupMenu",appearance.token("text"))
-	theme.set_stylebox("hover","PopupMenu",style("button",6)); theme.set_color("font_hover_color","PopupMenu",appearance.token("text"))
+		theme.set_color("font_color",type,token("text")); theme.set_color("font_hover_color",type,token("text")); theme.set_color("font_pressed_color",type,token("text")); theme.set_color("font_disabled_color",type,token("muted")); theme.set_color("font_placeholder_color",type,token("muted")); theme.set_color("caret_color",type,token("text"))
+		theme.set_stylebox("normal",type,style("card",8)); theme.set_stylebox("hover",type,style("button",8)); theme.set_stylebox("pressed",type,style("selected_navigation",8)); var focus=style("card",8); focus.bg_color=Color.TRANSPARENT; focus.border_color=token("highlight"); theme.set_stylebox("focus",type,focus)
+	theme.set_stylebox("panel","PopupMenu",style("card",8)); theme.set_color("font_color","PopupMenu",token("text"))
+	theme.set_stylebox("hover","PopupMenu",style("button",6)); theme.set_color("font_hover_color","PopupMenu",token("text"))
 	self.theme=theme
+
+## A gap that pushes what follows to the right end of a row.
+func _spacer() -> Control:
+	var gap=Control.new(); gap.size_flags_horizontal=Control.SIZE_EXPAND_FILL; return gap
 
 func rail() -> PanelContainer:
 	var p=PanelContainer.new(); p.add_theme_stylebox_override("panel",style("panel",14)); return p
 
-func style(token:String,radius:int) -> StyleBoxFlat:
-	var s=StyleBoxFlat.new(); s.bg_color=appearance.token(token); s.border_color=appearance.token("border"); s.set_border_width_all(1); s.set_corner_radius_all(radius); s.set_content_margin_all(10); return s
+## A colour by theme token name. In the iron look the tokens map onto the game palette.
+func token(name:String) -> Color:
+	if iron!=null:
+		match name:
+			"text": return iron.TEXT
+			"muted": return iron.MUTED
+			"highlight": return iron.TITLE
+			"border": return iron.EDGE
+			"panel": return Color(iron.IRON,0.92)
+			"card": return Color("#0b0c0e")
+			"button": return iron.IRON_LIT
+			"selected_navigation": return Color("#3a2f1c")
+			"background": return iron.SHADOW
+			"on_accent": return iron.SHADOW
+	return appearance.token(name)
+
+func style(role:String,radius:int) -> StyleBoxFlat:
+	var s=StyleBoxFlat.new(); s.bg_color=token(role); s.border_color=token("border"); s.set_border_width_all(1); s.set_corner_radius_all(radius); s.set_content_margin_all(10)
+	if iron!=null:
+		# Square iron plates: 2 px edges, lit gold on hover and on the open page.
+		s.set_corner_radius_all(3); s.set_border_width_all(2)
+		if role in ["button","selected_navigation"]: s.border_color=iron.EDGE_LIT
+		elif role=="card": s.border_color=Color("#4a453e")
+	return s
 
 func label(text:String,font_size:int,color:String="text") -> Label:
-	var l=Label.new(); l.text=text; l.add_theme_font_size_override("font_size",font_size); l.add_theme_font_override("font",Bold if font_size>=19 else Regular); l.add_theme_color_override("font_color",appearance.token(color)); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; return l
+	var l=Label.new(); l.text=text; l.add_theme_font_size_override("font_size",font_size); l.add_theme_font_override("font",Bold if font_size>=19 else Regular); l.add_theme_color_override("font_color",token(color)); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; return l
 
 func button(text:String,route:String,selected:bool) -> Button:
 	var b=Button.new(); b.text=text; b.alignment=HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size.y=40; b.clip_text=true
 	b.add_theme_font_size_override("font_size",13)
-	b.add_theme_color_override("icon_normal_color",appearance.token("text")); b.add_theme_color_override("icon_hover_color",appearance.token("highlight"))
+	b.add_theme_color_override("icon_normal_color",token("text")); b.add_theme_color_override("icon_hover_color",token("highlight"))
 	b.set_meta("route",route)
-	b.add_theme_stylebox_override("normal",style("selected_navigation" if selected else "panel",9)); b.add_theme_stylebox_override("hover",style("button",9)); b.add_theme_color_override("font_color",appearance.token("text"))
+	b.add_theme_stylebox_override("normal",style("selected_navigation" if selected else "panel",9)); b.add_theme_stylebox_override("hover",style("button",9)); b.add_theme_color_override("font_color",token("text"))
 	if not selected:
 		var transparent=style("panel",9); transparent.bg_color=Color.TRANSPARENT; transparent.set_border_width_all(0); transparent.set_content_margin_all(5); b.add_theme_stylebox_override("normal",transparent)
 	if context.navigation.has(route): b.pressed.connect(context.navigation[route])

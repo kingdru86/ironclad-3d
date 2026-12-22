@@ -1,17 +1,32 @@
 extends RefCounted
-## Colors, frames and small widgets for the messenger windows, all taken from the
-## player's chosen theme so the messenger always matches the rest of the game.
+## Colors, frames and small widgets for the messenger windows. With the app's game style
+## (`iron`) they use the in-game iron look, so the messenger matches the HUD; without it they
+## follow the player's chosen theme.
 
 var appearance
+## The app's game style (scripts/screens/game_style.gd), or null for the theme look.
+var iron
 ## How many app units one screen pixel covers. The app is laid out in a large virtual
 ## space that is shrunk to fit phones, so messenger sizes are given in screen pixels
 ## and multiplied by this to look the same size everywhere.
 var zoom := 1.0
 
 
-func _init(appearance_service, screen_zoom := 1.0) -> void:
+func _init(appearance_service, screen_zoom := 1.0, game_style = null) -> void:
 	appearance = appearance_service
 	zoom = clampf(screen_zoom, 1.0, 4.0)
+	iron = game_style
+
+
+## A flat box in the iron look.
+func _iron_box(fill: Color, edge: Color, radius := 3) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(maxi(1, px(1.5)))
+	box.set_corner_radius_all(px(radius))
+	box.set_content_margin_all(px(5))
+	return box
 
 
 ## A size in screen pixels converted to app units.
@@ -21,6 +36,12 @@ func px(value: float) -> int:
 
 ## The window frame: themed panel colour with an accent border.
 func frame_style() -> StyleBoxFlat:
+	if iron != null:
+		var framed := _iron_box(Color(iron.IRON, 0.96), iron.EDGE)
+		framed.set_content_margin_all(0)
+		framed.shadow_color = Color(0, 0, 0, 0.6)
+		framed.shadow_size = px(8)
+		return framed
 	var box := StyleBoxFlat.new()
 	box.bg_color = appearance.token("panel")
 	box.border_color = appearance.accent()
@@ -32,7 +53,10 @@ func frame_style() -> StyleBoxFlat:
 ## The title bar: a darker accent with rounded top corners only.
 func title_style() -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
-	box.bg_color = appearance.accent().darkened(0.35)
+	box.bg_color = iron.IRON_LIT if iron != null else appearance.accent().darkened(0.35)
+	if iron != null:
+		box.border_color = iron.EDGE_LIT
+		box.border_width_bottom = maxi(1, px(1.5))
 	box.set_corner_radius_all(px(6))
 	box.corner_radius_bottom_left = 0
 	box.corner_radius_bottom_right = 0
@@ -45,6 +69,8 @@ func title_style() -> StyleBoxFlat:
 
 ## A bordered themed box for lists, logs and buttons. `radius` is in screen pixels.
 func card_style(radius := 5) -> StyleBoxFlat:
+	if iron != null:
+		return _iron_box(Color("#0b0c0e"), Color("#4a453e"), mini(radius, 3))
 	var box := StyleBoxFlat.new()
 	box.bg_color = appearance.token("card")
 	box.border_color = appearance.token("border")
@@ -56,6 +82,8 @@ func card_style(radius := 5) -> StyleBoxFlat:
 
 ## A tab: raised (card colour, accent border) when selected, flat otherwise.
 func tab_style(selected: bool) -> StyleBoxFlat:
+	if iron != null:
+		return _iron_box(Color("#3a2f1c") if selected else iron.IRON_LIT, iron.EDGE_LIT if selected else iron.EDGE)
 	var box := StyleBoxFlat.new()
 	box.bg_color = appearance.token("card") if selected else appearance.token("panel")
 	box.border_color = appearance.accent() if selected else appearance.token("border")
@@ -68,17 +96,27 @@ func tab_style(selected: bool) -> StyleBoxFlat:
 
 ## The theme's normal text colour.
 func text_color() -> Color:
-	return appearance.token("text")
+	return iron.TEXT if iron != null else appearance.token("text")
 
 
 ## The theme's quiet text colour, for headings and hints.
 func muted_color() -> Color:
-	return appearance.token("muted")
+	return iron.MUTED if iron != null else appearance.token("muted")
 
 
 ## The theme's highlight colour, for your own name and unread items.
 func highlight_color() -> Color:
-	return appearance.token("highlight")
+	return iron.TITLE if iron != null else appearance.token("highlight")
+
+
+## The accent colour: iron amber, or the theme's accent.
+func accent_color() -> Color:
+	return iron.ACCENT if iron != null else appearance.accent()
+
+
+## Text drawn on the accent colour.
+func on_accent_color() -> Color:
+	return iron.SHADOW if iron != null else appearance.token("on_accent")
 
 
 ## Fixed colours (not themed): green online, amber away, accent for unread, grey for offline and anything else.
@@ -86,7 +124,7 @@ func status_color(state: String) -> Color:
 	match state:
 		"online": return Color("#4fd18b")
 		"away": return Color("#f0b84a")
-		"unread": return appearance.accent()
+		"unread": return iron.ACCENT if iron != null else appearance.accent()
 	return Color("#7d8a93")
 
 
@@ -109,8 +147,11 @@ func button(text: String, action: Callable) -> Button:
 	var item := Button.new()
 	item.text = text
 	item.add_theme_font_size_override("font_size", px(12))
-	item.add_theme_color_override("font_color", text_color())
-	item.add_theme_stylebox_override("normal", card_style())
+	if iron != null:
+		iron.button(item, true)
+	else:
+		item.add_theme_color_override("font_color", text_color())
+		item.add_theme_stylebox_override("normal", card_style())
 	item.pressed.connect(action)
 	return item
 
@@ -128,10 +169,10 @@ func label(text: String, size := 12, muted := false) -> Label:
 func style_list(list: ItemList) -> void:
 	list.add_theme_stylebox_override("panel", card_style())
 	list.add_theme_color_override("font_color", text_color())
-	list.add_theme_color_override("font_selected_color", appearance.token("on_accent"))
+	list.add_theme_color_override("font_selected_color", iron.TITLE if iron != null else appearance.token("on_accent"))
 	list.add_theme_color_override("guide_color", Color.TRANSPARENT)
 	var selected := StyleBoxFlat.new()
-	selected.bg_color = appearance.accent()
+	selected.bg_color = Color("#3a2f1c") if iron != null else appearance.accent()
 	selected.set_corner_radius_all(px(3))
 	list.add_theme_stylebox_override("selected", selected)
 	list.add_theme_stylebox_override("selected_focus", selected)

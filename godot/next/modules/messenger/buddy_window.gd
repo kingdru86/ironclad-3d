@@ -130,12 +130,12 @@ func _profile_header() -> PanelContainer:
 	card.add_child(row)
 	var badge := PanelContainer.new()
 	var circle := StyleBoxFlat.new()
-	circle.bg_color = style.appearance.accent()
+	circle.bg_color = style.accent_color()
 	circle.set_corner_radius_all(style.px(22))
 	badge.add_theme_stylebox_override("panel", circle)
 	badge.custom_minimum_size = Vector2(style.px(44), style.px(44))
 	var initial: Label = style.label(_my_name().left(1).to_upper(), 20)
-	initial.add_theme_color_override("font_color", style.appearance.token("on_accent"))
+	initial.add_theme_color_override("font_color", style.on_accent_color())
 	initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	initial.size_flags_horizontal = Control.SIZE_EXPAND_FILL

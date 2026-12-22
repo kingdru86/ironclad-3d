@@ -99,6 +99,16 @@ func verify() -> void:
 	provider.module_enable(null)
 	provider.app_tick(0.1, app)
 	check(provider._bell != null, "the provider shows the bell while signed in")
+	# Signed-in pages and the game show it; title, sign-in and character screens do not.
+	for screen in [0, 1, 5]:
+		provider._bell.show_for(screen)
+		check(not provider._bell.bell.visible, "no bell on pre-game screen %d" % screen)
+	provider._bell.panel.visible = true
+	provider._bell.show_for(1)
+	check(not provider._bell.panel.visible, "hiding the bell closes its list")
+	for screen in [2, 3, 6]:
+		provider._bell.show_for(screen)
+		check(provider._bell.bell.visible, "bell shown on screen %d" % screen)
 	app.remote_auth.session_token = ""
 	provider.app_tick(0.1, app)
 	check(provider._bell == null, "the bell goes away when signed out")

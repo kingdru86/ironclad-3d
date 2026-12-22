@@ -33,7 +33,6 @@ func verify() -> void:
 		"messages": app.show_messages,
 		"settings": app.show_settings,
 		"game selection": app.show_game_selection,
-		"server": app.show_server,
 		"character": app.show_character,
 		"game": app.show_game,
 	}

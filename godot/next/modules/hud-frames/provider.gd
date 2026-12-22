@@ -206,7 +206,8 @@ func _restyle(node: Control, slot: String, style: StyleBox) -> void:
 ## Takes the art off again and puts back every style it replaced.
 func _undress() -> void:
 	for hook in _hooks:
-		if hook[0].is_connected(hook[1]):
+		# The HUD may already be gone (leaving the game), taking its signals with it.
+		if is_instance_valid(hook[0].get_object()) and hook[0].is_connected(hook[1]):
 			hook[0].disconnect(hook[1])
 	_hooks.clear()
 	for frame in _added:

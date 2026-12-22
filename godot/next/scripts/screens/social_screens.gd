@@ -6,6 +6,8 @@ func dashboard_context(section: String = "HOME") -> Dictionary:
 	var config = module_manager.get_config("community-dashboard")
 	return {"appearance":appearance, "social":social, "account":auth.account, "transport":remote_auth,
 		"ui_factory":module_manager.build_ui,
+		"style":app.game_style,
+		"return_to_game":app.show_game if not str(app.selected_character).is_empty() else null,
 		"compact":app.get_window().size.x<760,
 		"section":section, "brand":str(ProjectSettings.get_setting("ironclad/brand_name", config.get("brand", "IRONCLAD"))),
 		"game_label":config.get("game_label", "New World"),
@@ -31,6 +33,10 @@ func show_home():
 
 
 func social_page(title: String) -> VBoxContainer:
+	# A community page is its own screen: leaving the game for one (SOCIAL > PROFILE) hides the
+	# HUD and pauses the world until RETURN TO GAME.
+	if screen not in [ScreenIds.Screen.HOME, ScreenIds.Screen.GAME_SELECT]:
+		screen = ScreenIds.Screen.HOME
 	clear_ui()
 	var shell = module_manager.build_ui("social.shell", dashboard_context(title))
 	if shell != null:
@@ -489,42 +495,12 @@ func show_settings():
 	content = center
 	content.add_theme_constant_override("separation", 14)
 	add_title("SETTINGS", 28, appearance.accent())
-	add_title("Appearance", 18, appearance.accent())
-	var picker = OptionButton.new()
-	for entry in appearance.THEMES:
-		picker.add_item(entry[1])
-		if entry[0] == appearance.selected:
-			picker.select(picker.item_count-1)
-	content.add_child(picker)
-	var feedback = Label.new()
-	content.add_child(feedback)
-	picker.item_selected.connect(func(index):
-		var result = appearance.select_theme(appearance.THEMES[index][0])
-		if result == OK:
-			show_settings()
-		else:
-			feedback.text = "Unable to save appearance."
-	)
 	add_button("ACCOUNT & SECURITY", app.show_security)
 	# Staff only: the console appears for accounts holding a staff permission and when the module is on.
 	var held = auth.account.get("permissions", [])
 	var is_staff: bool = typeof(held) == TYPE_ARRAY and (held.has("accounts.read") or held.has("audit.read") or held.has("content.moderate"))
 	if is_staff and module_manager.has_ui("page.staff"):
 		add_button("STAFF CONSOLE", func(): show_module_page("STAFF CONSOLE", "page.staff", "The staff console is not available."))
-	add_title("Client updates", 18, appearance.accent())
-	add_title("Header artwork", 18, appearance.color_for("#f2f5f3"))
-	var header_picker = OptionButton.new()
-	header_picker.add_item("Follow interface theme")
-	header_picker.set_item_metadata(0, "theme")
-	for entry in appearance.THEMES:
-		if entry[0] in ["system", "dark", "light"]:
-			continue
-		header_picker.add_item(entry[1])
-		header_picker.set_item_metadata(header_picker.item_count-1, entry[0])
-		if appearance.selected_header == entry[0]:
-			header_picker.select(header_picker.item_count-1)
-	header_picker.item_selected.connect(func(index): appearance.select_header(str(header_picker.get_item_metadata(index))); show_settings())
-	content.add_child(header_picker)
 	# Graphics section, supplied by the performance-guard module when it is on.
 	var graphics = module_manager.build_ui("settings.graphics", dashboard_context("SETTINGS"))
 	if graphics != null:
@@ -532,6 +508,7 @@ func show_settings():
 	var activity_preferences = module_manager.build_ui("social.preferences", dashboard_context("SETTINGS"))
 	if activity_preferences != null:
 		content.add_child(activity_preferences)
+	add_title("Client updates", 18, appearance.accent())
 	content.add_child(update_service.make_status_view(appearance.color_for("#c6d5dc")))
 	var check_updates = Button.new()
 	check_updates.text = "CHECK FOR CONTENT UPDATES"
