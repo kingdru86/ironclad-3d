@@ -1,0 +1,38 @@
+# Appearance 0.1.0 (client)
+
+Draws every player as the look the server gives. A look belongs to the character, never to its class.
+
+| Module | Does | Switched off |
+|---|---|---|
+| `appearance` (parent) | the bodies, MENU > LOOK, the picker on the creation screen | everyone is the usual figure |
+| `appearance-skin` | skin tones | the painted skin |
+| `appearance-hair` | hair colours | the painted hair |
+| `appearance-gear` | worn armour, and what each hand holds | the bare body, empty hands |
+| `appearance-cape` | the worn cape and its swing | no cape |
+
+Each part needs only the parent and never another part. The parent's calls for parts are listed at the
+top of `provider.gd`; it draws through actor-motion's events and never touches its code.
+
+## Adding art
+
+Drop a file in and it is used; no code changes.
+
+- `gear/models/<style>_<piece>.glb`: styles `plate01`, `leather01`, `cloth01` (an item's model number 0, 1
+  or 2); pieces `head`, `shoulders`, `chest`, `arms`, `hands`, `legs`, `boots`. A piece that cannot fit
+  both bodies is two files ending in `_male` and `_female`. A missing style borrows `plate01`.
+- `cape/models/cape01.glb` to `cape03.glb`.
+- Bodies and gear: one skinned mesh with one surface, at most four bones to a corner, the shared 76 bone
+  names, flat colours in the vertex colours. Capes add `Cape_L_1` to `Cape_R_3`.
+- The skin colour `#B9784C`, hair `#1E2B58` and trim `#FEC639` are swapped by the game: skin and hair for
+  the player's choice, trim for the item's rarity.
+- Never name a file after a class.
+
+## How it is drawn
+
+`wardrobe.gd` leaves out the body regions the gear covers, adds the gear and recolours it, as one mesh: one
+draw call per character plus one for a cape. Equal looks share a mesh, up to 48 are kept, and at most one
+player is dressed per frame. Beyond 18 m the lighter body is used.
+
+## Tests
+
+From `godot/next`: `--script tests/appearance_client_test.gd` (needs `tools/build_localworld.py` first).

@@ -49,6 +49,13 @@ professions and PvP modes can be added or switched off without touching the core
 - **In-app updates:** the client finds, downloads (with progress) and applies new content
   packs from GitHub releases.
 
+### Appearance
+- Pick a **body** (male or female), **skin tone** and **hair color** when creating a character,
+  separate from class, and change them later in MENU > LOOK.
+- **What you wear is what everyone sees:** each armor piece shows on the body, trim takes the
+  color of the item's rarity, capes swing as you move, and each hand shows its own weapon.
+  Pieces with no model yet show the plain body.
+
 ### Classes and combat
 - **Six classes:** Warrior, Trojan, Archer, Sorcerer (fire and elemental), Paladin and
   Cleric (water healer), each with its own stats, attribute profile and passive.
@@ -68,7 +75,7 @@ professions and PvP modes can be added or switched off without touching the core
   quivers, which are Archer-only**. Trojans dual wield.
 - **Off-hand slot:** shield, orb, tome or quiver. A two-handed weapon frees the off-hand,
   except that a bow or crossbow keeps its quiver.
-- **Ten equipment slots** whose gear adds to your combat stats, with icons and the
+- **Eleven equipment slots** (capes have their own) whose gear adds to your combat stats, with icons and the
   equipped weapon shown in the character's hand.
 - **Ground loot** with a short owner window, and a **death bag**: when you die, your bag
   and worn gear stay where you fell for 45 minutes; you keep your gold.

@@ -393,11 +393,11 @@ func toggle_social_flyout(hud: Control) -> void:
 
 
 ## The twelve playable classes, as the server's combat module names them.
-## The ten equipment slots on the character sheet (the server's slot ids), left column then right.
+## The eleven equipment slots on the character sheet (the server's slot ids), left column then right.
 const EQUIPMENT_LEFT := ["head", "shoulders", "chassis", "arms", "hands"]
-const EQUIPMENT_RIGHT := ["weapon", "offhand", "module", "legs", "drive"]
+const EQUIPMENT_RIGHT := ["weapon", "offhand", "module", "legs", "drive", "cape"]
 const SLOT_NAMES := {"head": "HEAD", "chassis": "CHEST", "shoulders": "SHOULDERS", "arms": "ARMS", "hands": "HANDS",
-	"legs": "LEGS", "drive": "BOOTS", "offhand": "OFF-HAND", "module": "AMULET", "weapon": "WEAPON"}
+	"legs": "LEGS", "drive": "BOOTS", "offhand": "OFF-HAND", "module": "AMULET", "weapon": "WEAPON", "cape": "CAPE"}
 ## The four tabs down the left edge of the sheet: glyph, name.
 const SHEET_TABS := [["☻", "CHARACTER"], ["▣", "EQUIPMENT"], ["⚔", "WEAPON SKILLS"], ["✦", "CLASS SKILLS"]]
 const ATTRIBUTE_NAMES := ["strength", "dexterity", "intelligence", "willpower"]
@@ -547,7 +547,7 @@ func build_character_tab(guild: String) -> void:
 		character_body.add_child(sheet_button("REBIRTH", func(): app.event_bus.publish("combat.rebirth", {}), Vector2(0, HudLayout.TOUCH_MIN)))
 
 
-## The equipment tab: five slots each side of the figure, the Battle Power of what is worn, and the
+## The equipment tab: the slots each side of the figure, the Battle Power of what is worn, and the
 ## details of the slot last tapped with TAKE OFF.
 func build_equipment_tab() -> void:
 	var body := HBoxContainer.new()

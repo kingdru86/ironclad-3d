@@ -33,5 +33,10 @@
   "res://modules/realism/time/manifest.json",
   "res://modules/guild/manifest.json",
   "res://modules/guild/chat/manifest.json",
-  "res://modules/versions/manifest.json"
+  "res://modules/versions/manifest.json",
+  "res://modules/appearance/manifest.json",
+  "res://modules/appearance/skin/manifest.json",
+  "res://modules/appearance/hair/manifest.json",
+  "res://modules/appearance/gear/manifest.json",
+  "res://modules/appearance/cape/manifest.json"
 ]
