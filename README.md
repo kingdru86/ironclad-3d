@@ -1,19 +1,27 @@
 # Ironclad: New World
 
-A third-person, stylized 3D **survival PvPvE MMORPG** built in Godot 4, with a social
-hub around it. Players start in **Foundry City**, a safe walled settlement on
-Sharktooth Island, pick one of six classes and fight their way into the wilderness for
-loot, levels and gear. Character PvP is the main competitive focus. Everything else
-(pets, professions, guilds, events) is meant to plug in as optional modules.
+A third-person, stylized 3D **survival PvPvE MMORPG** built in Godot 4. Players start in
+**Foundry City**, a safe walled settlement on **Sharktooth Island**, pick one of six classes
+and push out into a wilderness that gets more dangerous the farther they go, for loot,
+levels and Diablo-style gear. Monsters and other players can attack at the same time, and
+character PvP is the main competitive focus.
+
+Every character is made for one **game version**: **Eternal** (permanent), **Seasonal**
+(90-day seasons with a new island layout each time) or **Blitz** (fast 14-day rounds). When a
+season or round ends, its characters carry everything into Eternal. Around the game sit
+**guilds**, friends, a Yahoo-style messenger, profiles and notifications, all in the same
+gothic iron style as the HUD.
 
 It plays on **Windows and Android**, solo (an offline world that runs on the device) or
-online against a dedicated, server-authoritative Godot server. It is adapted from the
-browser game [Ironclad Robot Arena](https://github.com/kingdru86/ironclad-robot-arena),
-whose item, class and combat rules it carries over into a medieval-fantasy setting.
+online against a dedicated, server-authoritative Godot server. Every feature is a
+plug-and-play module, so systems such as Battle Pets, professions and PvP modes can be
+added or switched off without touching the core. It is adapted from the browser game
+[Ironclad Robot Arena](https://github.com/kingdru86/ironclad-robot-arena), whose item,
+class and combat rules it carries over into a medieval-fantasy setting.
 
-> **Status:** early development. The first playable slice (Foundry City, combat, loot,
-> gear and characters) works end to end; most of the wider world is still ahead. See
-> [What's next](#whats-next).
+> **Status:** early development. Foundry City, combat, loot and gear, characters, guilds,
+> game versions and the island map work end to end; the wider world (camps, dungeons,
+> professions, trading) is still ahead. See [What's next](#whats-next).
 
 ---
 
