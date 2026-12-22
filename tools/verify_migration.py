@@ -53,6 +53,7 @@ run(['godot','--headless','--path','godot/server','--script','tests/world_networ
 run(['godot','--headless','--path','godot/server','--script','tests/combat_test.gd'])
 run(['godot','--headless','--path','godot/server','--script','tests/items_test.gd'])
 run(['godot','--headless','--path','godot/server','--script','tests/economy_test.gd'])
+run(['godot','--headless','--path','godot/server','--script','tests/world_map_test.gd'])
 run(['godot','--headless','--path','godot/next','--script','modules/actor-motion/test.gd'])
 run(['godot','--headless','--path','godot/build/server','--script',str(ROOT/'godot/tests/unit.gd')])
 run(['python','godot/tests/image_retention_test.py'])

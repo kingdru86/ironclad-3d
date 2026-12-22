@@ -1,4 +1,4 @@
-# Foundry West 1.18.0
+# Foundry West 1.19.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.

@@ -30,6 +30,11 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
   confirm. New characters always start fresh, even with a reused name.
 - **Shared world:** players see each other move in real time over UDP (DTLS-encrypted when
   the server enables it), and the server corrects positions and saves where you left off.
+- **Sharktooth Island:** 7 x 7 maps of 500 m around Foundry City, streamed 3 x 3 around you
+  as you walk. The outer maps are generated from the season's seed (the same for everyone, new
+  each season) and follow each region: farmland, forests, desert dunes, snowy and volcanic
+  mountains, and the sea at the coast. Danger rises from Foundry outwards: Safe, Outskirts,
+  Wilds, Deep wilds.
 - **In-app updates:** the client finds, downloads (with progress) and applies new content
   packs from GitHub releases.
 
@@ -86,9 +91,9 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
 ## What's next
 
 **World**
-- The rest of Sharktooth Island: 49 sectors of 500 m with 3×3 streaming, settlements,
-  farms, class guildhalls, outposts, dungeons and hostile territory.
-- A 3×3 map grid and procedurally generated maps.
+- Hand-built maps for the 8 around Foundry City (they use a fixed generated layout for now),
+  and the island's settlements, farms, class guildhalls, outposts, dungeons and landmarks.
+- Spawns and loot that follow each map's danger tier, and a staff command to start a season.
 - Wilderness camps, commanders and hunters.
 - Seasonal, Blitz and Hardcore worlds (with a graveyard Hall of Fame).
 
