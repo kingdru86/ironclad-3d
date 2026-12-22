@@ -1,4 +1,4 @@
-# Warrior equipment bases for Godot 4.7.2
+# Character Base Models for Godot 4.7.2
 
 Use one standalone GLB at a time. These alternatives do not switch automatically.
 
