@@ -107,7 +107,7 @@ func pin(id:String,pinned:bool):
 	if transport!=null and staff: transport.request_json("/v1/activity/pin",{"id":id,"pinned":pinned})
 
 func _response(result:Dictionary):
-	if not str(result.get("path","")).begins_with("/v1/activity/"): return
+	if not str(result.get("path","")).begins_with("/v1/activity/") or str(result.path).begins_with("/v1/activity/highlights"): return
 	if not result.get("ok",false): message=str(result.get("message","Activity service unavailable.")); changed.emit(); return
 	var message_changed:bool=message!="" or not online
 	online=true; message=""

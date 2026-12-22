@@ -1,4 +1,4 @@
-# Community Dashboard 1.3.0
+# Community Dashboard 1.4.0
 
 Client module: `community-dashboard`, requiring `core-social` and `zodiac-themes`.
 It registers `social.shell`, `social.activity`, and `social.preferences` through
@@ -106,3 +106,17 @@ Tests: `tests/community_home_test.gd`.
   switched on or off.
 - Staff (`content.moderate`) get an announcement line (title, Pin, ANNOUNCE) and PIN/UNPIN.
 Tests: `tests/activity_feed_test.gd`.
+
+## 1.4.0
+
+The right rail (`friends_rail.gd`):
+- **Find player** by name or User ID (opens their profile).
+- **REQUESTS**: incoming friend requests with ✓ accept and ✕ refuse.
+- Friends in game first (with character and world when shown), then online, away, busy and
+  offline. Each has a **⋯** menu: View profile, Message, and actions other modules offer through
+  `friend.action.*` slots (`{username}` → `[[label, Callable]]`), such as Invite to party / Join party.
+- Then the panels modules add through `hub.rail.*` slots, in this order: party, events, server,
+  featured, then any others by name. This module adds **HIGHLIGHTS** (`hub.rail.highlights`).
+  Panels are built with the core helper `scripts/screens/rail_section.gd` (one server route per panel).
+Context gains `ui_slots`, `message_friend` and `respond_request`.
+Tests: `tests/hub_rail_test.gd`.

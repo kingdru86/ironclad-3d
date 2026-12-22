@@ -56,6 +56,8 @@ run(['godot','--headless','--path','godot/server','--script','tests/economy_test
 run(['godot','--headless','--path','godot/server','--script','tests/guild_test.gd'])
 run(['godot','--headless','--path','godot/server','--script','tests/versions_test.gd'])
 run(['godot','--headless','--path','godot/server','--script','tests/world_map_test.gd'])
+for name in ['identity_test','presence_test','party_test','hub_status_test']:
+    run(['godot','--headless','--path','godot/server','--script','tests/%s.gd' % name])
 run(['godot','--headless','--path','godot/next','--script','modules/actor-motion/test.gd'])
 run(['godot','--headless','--path','godot/build/server','--script',str(ROOT/'godot/tests/unit.gd')])
 run(['python','godot/tests/image_retention_test.py'])

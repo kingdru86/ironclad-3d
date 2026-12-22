@@ -154,6 +154,8 @@ try:
     assert request('/v1/presence/friends', token=ann)[1]['friends'] == [{'username': 'cat', 'state': 'online'}]
     expect(200, '/v1/presence/heartbeat', {'state': 'away'}, cat)
     assert request('/v1/presence/friends', token=ann)[1]['friends'][0]['state'] == 'away'
+    expect(200, '/v1/presence/heartbeat', {'state': 'busy'}, cat)
+    assert request('/v1/presence/friends', token=ann)[1]['friends'][0]['state'] == 'busy'
     expect(200, '/v1/presence/heartbeat', {'state': 'invisible'}, cat)
     assert request('/v1/presence/friends', token=ann)[1]['friends'] == []
     expect(200, '/v1/presence/heartbeat', {'state': 'online'}, cat)
@@ -166,7 +168,7 @@ try:
     assert friends(ann)['friends'] == [], 'unblocking does not restore the friendship'
     expect(200, '/v1/friends/request', {'user_id': cat_id}, ann)
     expect(200, '/v1/friends/respond', {'user_id': ann_id, 'accept': True}, cat)
-    for bad in ({'state': 'busy'}, {'state': 5}, {'state': None}, {'state': ['online']}, {'state': {}}):
+    for bad in ({'state': 'sleeping'}, {'state': 5}, {'state': None}, {'state': ['online']}, {'state': {}}):
         expect(400, '/v1/presence/heartbeat', bad, bob)
     assert request('/v1/presence/friends', token='nonsense')[0] == 401
 

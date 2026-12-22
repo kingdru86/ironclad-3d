@@ -66,7 +66,7 @@ func _init() -> void:
 	var shown := texts(card)
 	check(card.find_child("IdentityName", true, false).text == "ann" and card.find_child("IdentityTitle", true, false).text == "the Veteran", "name and worn title")
 	check(card.find_children("Badge_*", "", true, false).size() == 3, "one framed badge per earned badge")
-	check("● In game" in shown and "Playing Ironclad: New World as Aria" in shown, "presence and what you are playing")
+	check((card.find_child("PresencePicker", true, false) != null or "● In game" in shown) and "Playing Ironclad: New World as Aria" in shown, "your status (the picker when presence runs) and what you are playing")
 	check("Iron Wolves\nOfficer" in shown and card.find_child("IdentityGuild", true, false).get_child(0).get_script() != null, "guild, rank and its crest")
 	check("Level 52 Archer  •  Rebirth 1  •  Seasonal" in shown, "character, level, rebirths and version: %s" % shown)
 	# The showcase window and its preview.

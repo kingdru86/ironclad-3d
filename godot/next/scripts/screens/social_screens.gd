@@ -5,7 +5,7 @@ extends "res://scripts/screens/screen_base.gd"
 func dashboard_context(section: String = "HOME") -> Dictionary:
 	var config = module_manager.get_config("community-dashboard")
 	return {"appearance":appearance, "social":social, "account":auth.account, "transport":remote_auth,
-		"ui_factory":module_manager.build_ui,
+		"ui_factory":module_manager.build_ui, "ui_slots":module_manager.ui_slots,
 		"style":app.game_style,
 		"return_to_game":app.show_game if not str(app.selected_character).is_empty() else null,
 		# Closing the community goes back to the game, or to character select before playing.
@@ -14,6 +14,7 @@ func dashboard_context(section: String = "HOME") -> Dictionary:
 		"section":section, "brand":str(ProjectSettings.get_setting("ironclad/brand_name", config.get("brand", "IRONCLAD"))),
 		"game_label":config.get("game_label", "New World"),
 		"content_ready":func(_center): pass, "open_profile":show_player_profile,
+		"message_friend":show_messages_to, "respond_request":respond_friend_request,
 		"navigation":{"HOME":show_home, "PROFILE":show_profile, "FRIENDS":show_friends, "MESSAGES":show_messages,
 			"SETTINGS":show_settings, "LOGOUT":app.sign_out,
 			"GROUPS":func(): show_module_page("GROUPS", "page.groups", "Groups are not available on this server."),
@@ -318,6 +319,19 @@ func show_friends():
 		app.friends_page_open = false
 		show_home()
 	)
+
+
+## Accepts or refuses an incoming friend request (here and, when signed in, on the server),
+## then redraws Home.
+func respond_friend_request(request: Dictionary, accept: bool) -> void:
+	if accept:
+		social.accept_friend_request(str(request.get("id", "")))
+	else:
+		social.decline_friend_request(str(request.get("id", "")))
+	if remote_auth.session_token != "":
+		remote_auth.respond_friend_request(str(request.get("from", "")), accept)
+	if screen == ScreenIds.Screen.HOME:
+		show_home()
 
 
 ## A button that runs a friend action for the signed-in server account, and does

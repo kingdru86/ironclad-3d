@@ -31,6 +31,8 @@ const SHARED_KINDS := ["progression", "achievement", "guild", "rare_item", "pvp"
 ## Extra details a milestone may carry for its card: the guild, the item found, a PvP opponent and result.
 const DETAIL_FIELDS := ["guild", "opponent", "result"]
 const MAX_PINNED := 3
+const HIGHLIGHT_DAYS := 7
+const HIGHLIGHT_LIMIT := 3
 const MAX_POST_CHARS := 4000
 const MAX_COMMENT_CHARS := 1000
 const MAX_COMMENTS_PER_POST := 300
@@ -117,6 +119,7 @@ func handle(method: String, route: String, body: Dictionary, context: Dictionary
 			"/v1/activity/feed": return _feed(route, viewer, context)
 			"/v1/activity/image": return _image(route, viewer, context)
 			"/v1/activity/reports": return _reports(context)
+			"/v1/activity/highlights": return _highlights(viewer, context)
 		return result(404, {"error": "Activity route not found."})
 	if method != "POST":
 		return result(404, {"error": "Activity route not found."})
@@ -193,6 +196,19 @@ func _feed(route: String, viewer: String, context: Dictionary) -> Dictionary:
 	for item in matching.slice(0, FEED_LIMIT):
 		shown.append(_public_item(item, context))
 	return result(200, {"activities": shown, "preferences": _preferences_of(viewer)})
+
+
+## The week's most-liked posts the viewer may see (at least one reaction), most liked first.
+func _highlights(viewer: String, context: Dictionary) -> Dictionary:
+	if not _allow("feed", viewer, context):
+		return result(429, {"error": "You are refreshing too fast."})
+	var since := Time.get_unix_time_from_system() - HIGHLIGHT_DAYS * 86400
+	var picked: Array = state.posts.filter(func(item): return float(item.created_at) >= since and item.reactions.size() > 0 and item.kind != "share" and _can_view(item, context))
+	picked.sort_custom(func(a, b): return a.reactions.size() > b.reactions.size() if a.reactions.size() != b.reactions.size() else float(a.created_at) > float(b.created_at))
+	var shown: Array = []
+	for item in picked.slice(0, HIGHLIGHT_LIMIT):
+		shown.append({"id": item.id, "author": item.author, "kind": item.kind, "title": item.get("title", ""), "body": str(item.body).left(140), "likes": item.reactions.size()})
+	return result(200, {"highlights": shown})
 
 
 ## A post as a viewer sees it: no image bytes, and no comments from blocked players.

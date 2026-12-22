@@ -90,9 +90,14 @@ func _fill() -> void:
 				row.add_child(_badge(badge))
 		_body.add_child(row)
 	var playing: Variant = view.get("playing")
-	var presence := _label("● In game" if playing is Dictionary else "● Online", 13, "good")
-	presence.name = "IdentityPresence"
-	_body.add_child(presence)
+	# The player picks their own status when the presence module offers a picker.
+	var picker: Variant = context.get("ui_factory").call("social.presence_picker", context) if context.get("ui_factory") is Callable else null
+	if picker is Control:
+		_body.add_child(picker)
+	else:
+		var presence := _label("● In game" if playing is Dictionary else "● Online", 13, "good")
+		presence.name = "IdentityPresence"
+		_body.add_child(presence)
 	if playing is Dictionary:
 		var now := _label("Playing %s as %s" % [str(playing.get("game", "")), str(playing.get("character", ""))], 12, "muted")
 		now.name = "IdentityPlaying"

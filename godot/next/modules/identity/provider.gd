@@ -7,6 +7,7 @@ extends RefCounted
 ## UI slots:
 ##   "social.identity"   the left panel card ({"account", "transport", "style", ...} context)
 ##   "profile.identity"  the profile section; context "identity_user" is another player's username
+##   "hub.rail.featured" FEATURED on the community Home: badges friends earned lately
 ## Signal `changed` fires when a view or a save arrives.
 
 signal changed
@@ -14,6 +15,7 @@ signal changed
 const Card := preload("res://modules/identity/identity_card.gd")
 const Section := preload("res://modules/identity/identity_section.gd")
 const Showcase := preload("res://modules/identity/showcase_window.gd")
+const RailSection := preload("res://scripts/screens/rail_section.gd")
 const PRIVACY_PARTS := [["character", "Character"], ["guild", "Guild"], ["playing", "Playing now"], ["gear", "Equipment"]]
 const VISIBILITIES := ["public", "friends", "private"]
 
@@ -33,7 +35,8 @@ func module_enable(manager) -> bool:
 	_manager = manager
 	event_bus = manager.event_bus
 	return manager.register_ui("identity", "social.identity", build_card) \
-		and manager.register_ui("identity", "profile.identity", build_section)
+		and manager.register_ui("identity", "profile.identity", build_section) \
+		and manager.register_ui("identity", "hub.rail.featured", build_featured)
 
 
 func module_disable(_manager) -> bool:
@@ -71,6 +74,23 @@ func build_section(context: Dictionary):
 	section.context = context
 	section.username = str(context.get("identity_user", viewer))
 	refresh(section.username)
+	return section
+
+
+## FEATURED: friends' recent badges (with the title they unlock); a name opens that profile.
+func build_featured(context: Dictionary) -> Control:
+	var section := RailSection.make("FEATURED", "/v1/identity/featured", context, func(reply: Dictionary, box) -> void:
+		var rows: Array = reply.get("featured", []) if reply.get("featured") is Array else []
+		if rows.is_empty():
+			box.row_label("Your friends' new badges show here.", 12, "muted")
+		for row: Variant in rows:
+			if row is Dictionary:
+				var who := str(row.get("username", ""))
+				var title := str(row.get("title", ""))
+				var line: Button = box.row_button("★ %s — %s%s" % [who, str(row.get("name", "")), ("  (" + title + ")") if not title.is_empty() else ""],
+					func(): if context.get("open_profile") is Callable: context.open_profile.call(who))
+				line.name = "Featured_" + who)
+	section.name = "FeaturedAchievements"
 	return section
 
 

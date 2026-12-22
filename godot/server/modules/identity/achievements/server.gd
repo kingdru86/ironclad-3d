@@ -7,7 +7,8 @@ extends RefCounted
 ## the title it unlocks ("" for a badge without a title). One player's record is a document
 ## "a<user id digits>": {"earned": {id: unix time}, "title": id or ""}.
 ##
-## Route (through identity): POST /v1/identity/title {title: achievement id, or "" for none}.
+## Routes (through identity): POST /v1/identity/title {title: achievement id, or "" for none};
+## GET /v1/identity/featured: friends' badges earned in the last FEATURED_DAYS days, newest first.
 ## View (merged into identity's): {"title": "the Initiate", "badges": [{id, name, earned}]}.
 
 const ACHIEVEMENTS := [
@@ -23,6 +24,8 @@ const ACHIEVEMENTS := [
 	["mythic_find", "Mythic Find", "rare_item", 4, "the Fortunate"],
 ]
 const SAVES_PER_MINUTE := 20
+const FEATURED_DAYS := 14
+const FEATURED_LIMIT := 8
 
 var _identity
 var _api
@@ -78,6 +81,8 @@ func identity_view(owner: String, _viewer: String) -> Dictionary:
 
 
 func identity_route(method: String, path: String, body: Dictionary, context: Dictionary) -> Variant:
+	if method == "GET" and path == "/v1/identity/featured":
+		return _featured(context)
 	if method != "POST" or path != "/v1/identity/title":
 		return null
 	var viewer: String = context["viewer"]
@@ -91,6 +96,27 @@ func identity_route(method: String, path: String, body: Dictionary, context: Dic
 	if not _documents.write_document(_key(viewer), record):
 		return {"code": 503, "body": {"ok": false, "error": "Your title could not be saved."}}
 	return {"code": 200, "body": {"ok": true, "title": title_of(wanted)}}
+
+
+## Friends' recent badges for the community's FEATURED panel (only friends whose profile the
+## viewer may see, and not blocked either way).
+func _featured(context: Dictionary) -> Dictionary:
+	var viewer: String = context["viewer"]
+	if not context["rate"].call("identity-featured:" + viewer, SAVES_PER_MINUTE, 60):
+		return {"code": 429, "body": {"ok": false, "error": "You are refreshing too fast."}}
+	var since := Time.get_unix_time_from_system() - FEATURED_DAYS * 86400
+	var rows: Array = []
+	for friend: Variant in context.get("friends", []):
+		var user := str(friend)
+		if _api.is_blocked(viewer, user) or not _api.can_view_profile(user, viewer):
+			continue
+		var record := load_record(user)
+		for row: Array in ACHIEVEMENTS:
+			var earned: Variant = record["earned"].get(row[0])
+			if (earned is int or earned is float) and float(earned) >= since:
+				rows.append({"username": user, "id": row[0], "name": row[1], "title": row[4], "earned": int(earned)})
+	rows.sort_custom(func(a, b): return a["earned"] > b["earned"])
+	return {"code": 200, "body": {"ok": true, "featured": rows.slice(0, FEATURED_LIMIT)}}
 
 
 ## The title an achievement unlocks, or "".

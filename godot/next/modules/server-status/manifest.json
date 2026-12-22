@@ -1,0 +1,1 @@
+{"id":"server-status","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":["core-auth"],"capabilities":["server_status"],"client_entrypoint":"res://modules/server-status/provider.gd","server_entrypoint":"","migration_namespace":"server_status","remote":{"server-status":"^0.1.0"}}

@@ -46,7 +46,7 @@ func get_profile(player_id:String) -> Dictionary:
 
 func presence_text(player_id:String) -> String:
 	var value=get_presence(player_id)
-	if value.state=="in_game": return "In-game • "+str(value.game)
+	if value.state=="in_game": return "In game" if str(value.game).is_empty() else "In game • "+str(value.game)
 	return str(value.state).capitalize()
 
 func add_game(game_id:String) -> Dictionary:
