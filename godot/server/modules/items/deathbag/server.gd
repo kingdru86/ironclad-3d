@@ -2,7 +2,10 @@ extends RefCounted
 ## Items: Death Bag, a sub-module of `items` that also plugs into `combat`. Albion-style full loot:
 ## when a player dies, everything in their bag and everything they wear drops into their remains
 ## where they fell. Anyone may open the remains and take what they want, the owner included, for
-## `expire_minutes` (45); after that the remains and what is left in them are gone. Gold is kept.
+## `expire_minutes` (45). Gold is kept. When the time runs out, whatever is still in the remains
+## is announced on the module event bus as "items.remains_expired" {"user", "owner", "owner_key",
+## "items"} (the economy's recovery shelf picks it up), then the remains are gone. Remains whose
+## time ran out while the server was down are announced when it starts again.
 ##
 ##   client: {"op":"open_remains","remains":7}             within `reach` metres
 ##           {"op":"take_remains","remains":7,"index":2}   index -1 takes everything that fits
@@ -39,6 +42,9 @@ var _since_send := 0.0
 var _last_count: Dictionary = {}
 ## Unix seconds when each remains disappears, kept alongside gone_ms so saved remains survive restarts.
 var _gone_unix: Dictionary = {}
+var _events
+## Remains found expired while loading, announced once the module has started.
+var _expired_on_load: Array = []
 
 
 func module_start(context: Dictionary) -> Variant:
@@ -52,12 +58,18 @@ func module_start(context: Dictionary) -> Variant:
 		return "the combat module is not running"
 	_id = str(context["id"])
 	_documents = context.get("documents")
+	_events = context.get("events")
 	var config: Dictionary = context.get("config", {})
 	expire_minutes = clampf(float(config.get("expire_minutes", expire_minutes)), 1.0, 1440.0)
 	reach = clampf(float(config.get("reach", reach)), 0.5, 50.0)
 	view_range = clampf(float(config.get("view_range", view_range)), 5.0, 500.0)
 	drop_worn = bool(config.get("drop_worn", drop_worn))
 	_load()
+	for entry: Dictionary in _expired_on_load:
+		_announce_expired(entry)
+	if not _expired_on_load.is_empty():
+		_save()
+	_expired_on_load.clear()
 	_combat.call("add_part", _id, self)
 	_items.call("add_part", _id, self)
 	return true
@@ -94,18 +106,20 @@ func combat_player_killed(peer_id: int, where: Variant) -> void:
 		_items.call("commit", peer_id)
 		return
 	var owner := str(_world.call("name_of", peer_id)) if _world != null and _world.has_method("name_of") else "Someone"
-	place(dropped, where, owner, str(_items.call("key_of", peer_id)))
+	var user := str(_world.call("user_of", peer_id)) if _world != null and _world.has_method("user_of") else ""
+	place(dropped, where, owner, str(_items.call("key_of", peer_id)), user)
 	_items.call("commit", peer_id)
 	_items.call("send_to", peer_id, {"op": "lost_items", "count": dropped.size(), "minutes": int(expire_minutes)})
 
 
-## Lays `items` on the ground at `where` as someone's remains. Returns the remains id (0 if not).
-func place(items: Array, where: Vector3, owner: String, owner_key: String) -> int:
+## Lays `items` on the ground at `where` as someone's remains. `user` is the owner's account, for
+## the expiry announcement. Returns the remains id (0 if not).
+func place(items: Array, where: Vector3, owner: String, owner_key: String, user: String = "") -> int:
 	if items.is_empty() or remains.size() >= MAX_REMAINS:
 		return 0
 	var id := _next_id
 	_next_id += 1
-	remains[id] = {"id": id, "p": where, "owner": owner.substr(0, 32), "owner_key": owner_key,
+	remains[id] = {"id": id, "p": where, "owner": owner.substr(0, 32), "owner_key": owner_key, "user": user.substr(0, 64),
 		"items": items.slice(0, MAX_ITEMS), "gone_ms": Time.get_ticks_msec() + int(expire_minutes * 60000.0)}
 	_gone_unix[id] = Time.get_unix_time_from_system() + expire_minutes * 60.0
 	_save()
@@ -210,12 +224,21 @@ func items_tick(delta: float) -> void:
 	var expired := false
 	for id: int in remains.keys():
 		if now >= int(remains[id]["gone_ms"]):
+			_announce_expired(remains[id])
 			remains.erase(id)
 			_gone_unix.erase(id)
 			expired = true
 	if expired:
 		_save()
 	_send_all()
+
+
+## Tells other modules what was still in remains whose time ran out (nothing when it was empty).
+func _announce_expired(entry: Dictionary) -> void:
+	if _events == null or entry.get("items", []).is_empty():
+		return
+	_events.publish("items.remains_expired", {"user": str(entry.get("user", "")), "owner": str(entry.get("owner", "")),
+		"owner_key": str(entry.get("owner_key", "")), "items": entry["items"].duplicate(true)})
 
 
 func view_for(peer_id: int) -> Array:
@@ -251,7 +274,7 @@ func _save() -> void:
 	var saved: Array = []
 	for entry: Dictionary in remains.values():
 		var p: Vector3 = entry["p"]
-		saved.append({"id": entry["id"], "p": [p.x, p.y, p.z], "owner": entry["owner"], "owner_key": entry["owner_key"],
+		saved.append({"id": entry["id"], "p": [p.x, p.y, p.z], "owner": entry["owner"], "owner_key": entry["owner_key"], "user": entry.get("user", ""),
 			"items": entry["items"], "gone_unix": _gone_unix.get(entry["id"], 0.0)})
 	_documents.write_document(SAVE_KEY, {"next": _next_id, "remains": saved})
 
@@ -275,15 +298,18 @@ func _load() -> void:
 		if not raw is Dictionary or not raw.get("p") is Array or raw["p"].size() != 3:
 			continue
 		var left := float(raw.get("gone_unix", 0.0)) - now_unix
-		if left <= 0.0:
-			continue
 		var clean := Rules.clean_bag({"slots": raw.get("items", [])}, MAX_ITEMS)
 		if clean["slots"].is_empty():
+			continue
+		if left <= 0.0:
+			_expired_on_load.append({"user": str(raw.get("user", "")).substr(0, 64), "owner": str(raw.get("owner", "Someone")).substr(0, 32),
+				"owner_key": str(raw.get("owner_key", "")), "items": clean["slots"]})
 			continue
 		var id := int(raw.get("id", _next_id))
 		var p: Array = raw["p"]
 		remains[id] = {"id": id, "p": Vector3(float(p[0]), float(p[1]), float(p[2])), "owner": str(raw.get("owner", "Someone")).substr(0, 32),
-			"owner_key": str(raw.get("owner_key", "")), "items": clean["slots"], "gone_ms": Time.get_ticks_msec() + int(left * 1000.0)}
+			"owner_key": str(raw.get("owner_key", "")), "user": str(raw.get("user", "")).substr(0, 64), "items": clean["slots"],
+			"gone_ms": Time.get_ticks_msec() + int(left * 1000.0)}
 		_gone_unix[id] = float(raw["gone_unix"])
 		_next_id = maxi(_next_id, id + 1)
 

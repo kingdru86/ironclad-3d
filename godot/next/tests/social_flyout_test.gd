@@ -32,7 +32,8 @@ func _init() -> void:
 	await process_frame
 	check(is_instance_valid(game.menu_panel), "MENU opens the menu")
 	var rows: Array = game.menu_panel.find_children("*", "Button", true, false).map(func(b): return b.text)
-	check(rows == ["CHARACTER", "BAG", "SKILLS", "SOCIAL", "SYSTEM"], "the menu lists Character, Bag, Skills, Social, System: %s" % str(rows))
+	check(rows.slice(0, 5) == ["CHARACTER", "BAG", "SKILLS", "SOCIAL", "SYSTEM"], "the menu lists Character, Bag, Skills, Social, System first: %s" % str(rows))
+	check(rows.size() - 5 == game.app.module_manager.ui_slots("hud.menu.").size(), "then one entry per module that adds one: %s" % str(rows))
 	menu.pressed.emit()
 	await process_frame
 	check(game.menu_panel == null, "MENU again closes it")
