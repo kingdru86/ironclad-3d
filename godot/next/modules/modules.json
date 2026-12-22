@@ -21,6 +21,7 @@
   "res://modules/player-plate/manifest.json",
   "res://modules/economy/manifest.json",
   "res://modules/economy/recovery/manifest.json",
+  "res://modules/world-map/manifest.json",
   "res://modules/notifications/manifest.json",
   "res://modules/groups/manifest.json",
   "res://modules/events/manifest.json",

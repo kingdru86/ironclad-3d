@@ -14,6 +14,11 @@ var footprints := []
 var plans := []
 var wildlife: Node3D
 
+## The island maps (column, row) this module builds itself: Foundry City and the mill farmland
+## west of it. World-map modules leave them alone.
+func built_maps() -> Array:
+	return [Vector2i(3, 3), Vector2i(2, 3)]
+
 func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	plans.clear()
 	var g := Geometry.new(parent)
