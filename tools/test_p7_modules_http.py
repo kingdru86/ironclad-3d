@@ -228,6 +228,16 @@ try:
     assert request('/v1/events/list', token=bob)[1]['events'] == [], 'a block hides events'
     expect(200, '/v1/friends/unblock', {'user_id': bob_id}, ann)
 
+    # ===================== IDENTITY (routes on the real server) =====================
+    mine = request('/v1/identity/view', token=ann)[1]
+    assert mine['ok'] and mine['owner']['username'] and mine['badges'] == [] and mine['title'] == '' and 'character' not in mine, mine
+    expect(200, '/v1/identity/privacy', {'guild': 'friends', 'gear': 'private'}, ann)
+    assert request('/v1/identity/view', token=ann)[1]['privacy'] == {'guild': 'friends', 'gear': 'private'}
+    assert request('/v1/identity/privacy', {'guild': 'everyone'}, ann)[0] == 400
+    assert request('/v1/identity/title', {'title': 'level_140'}, ann)[0] == 400, 'titles cannot be claimed'
+    assert 'privacy' not in request('/v1/identity/view?user_id=' + mine['owner']['user_id'], token=bob)[1], 'others never see the settings'
+    assert request('/v1/identity/view')[0] == 401
+
     # ===================== all three: auth, limits, restart, module off =====================
     for path in ['/v1/showcase/view', '/v1/groups/list', '/v1/events/list']:
         assert request(path)[0] == 401, path

@@ -91,6 +91,9 @@ def check(modules,side):
             for other,owner in prefixes.items():
                 if other.startswith(prefix) or prefix.startswith(other): add(label,f'route prefix overlaps {owner}')
             prefixes[prefix]=label
+            limit=manifest.get('routes',{}).get('max_request_bytes',60000)
+            # The server refuses to start a module outside this range (modkit manifest rules).
+            if not isinstance(limit,int) or not 60000<=limit<=1000000: add(label,'routes.max_request_bytes must be 60000..1000000')
         for key in ('requires','optional','remote'):
             declared=manifest.get(key,manifest.get('dependencies') if key=='requires' else {})
             for item,constraint in ({i:'*' for i in declared} if isinstance(declared,list) else (declared or {})).items():

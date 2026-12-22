@@ -58,7 +58,19 @@ func module_stop(_context: Dictionary) -> void:
 
 
 ## Loads the character's saved rebirths and points before its stats are built.
-func combat_fighter_joining(_peer_id: int, fighter: Dictionary) -> void:
+func combat_fighter_joining(peer_id: int, fighter: Dictionary) -> void:
+	_load(fighter)
+	_progress(peer_id, fighter)
+
+
+## "combat.progress" {user, key, rebirths}: a character's rebirths when it joins and after a
+## rebirth, for modules that show it (identity).
+func _progress(peer_id: int, fighter: Dictionary) -> void:
+	if _events != null and _world != null:
+		_events.publish("combat.progress", {"user": _world.user_of(peer_id), "key": _world.key_of(peer_id), "rebirths": int(fighter.get("rebirths", 0))})
+
+
+func _load(fighter: Dictionary) -> void:
 	fighter["rebirths"] = 0
 	fighter["stat_points"] = 0
 	fighter["bonus_attributes"] = {}
@@ -120,10 +132,11 @@ func _rebirth(peer_id: int, fighter: Dictionary) -> String:
 	_core.call("set_level", peer_id, restart_level)
 	_save(fighter)
 	_core.call("send", peer_id, _core.call("sheet_for", fighter))
+	_progress(peer_id, fighter)
 	if _events != null and _world != null:
 		# A game milestone for the activity feed, which decides whether to show it.
 		_events.publish("activity.milestone", {"user": _world.user_of(peer_id), "kind": "achievement",
-			"title": "Rebirth %d" % int(fighter["rebirths"]), "text": "%s was reborn for the %s time." % [
+			"milestone": "rebirth", "value": int(fighter["rebirths"]), "title": "Rebirth %d" % int(fighter["rebirths"]), "text": "%s was reborn for the %s time." % [
 			_world.name_of(peer_id), _ordinal(int(fighter["rebirths"]))]})
 	return ""
 

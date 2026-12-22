@@ -47,6 +47,7 @@ const OFF_HAND_SHARE := 0.5
 const QUIVER_WEAPONS := ["bow", "crossbow"]
 
 var _items: Object
+var _events
 var _combat: Object
 var _id: String = ""
 ## Character key -> {slot: gear}, for players whose bags are open (combat looks fighters up by key).
@@ -59,6 +60,7 @@ func module_start(context: Dictionary) -> Variant:
 	if _items == null:
 		return "the items module is not running"
 	_combat = services.get_service("combat.core")
+	_events = context.get("events")
 	_id = str(context["id"])
 	_items.call("add_part", _id, self)
 	if _combat != null:
@@ -220,7 +222,15 @@ func view_of(peer_id: int) -> Dictionary:
 
 
 func _send(peer_id: int) -> void:
-	_items.call("send_to", peer_id, view_of(peer_id))
+	var view := view_of(peer_id)
+	_items.call("send_to", peer_id, view)
+	if _events != null:
+		# What the character wears, for modules that show it (identity): {key, worn: [{slot, name, rarity, color, kind}]}.
+		var shown: Array = []
+		for slot: String in view["slots"]:
+			var gear: Dictionary = view["slots"][slot]
+			shown.append({"slot": slot, "name": gear["name"], "rarity": gear["rarity"], "color": gear["color"], "kind": gear["kind"]})
+		_events.publish("items.worn", {"key": str(_items.call("key_of", peer_id)), "worn": shown})
 
 
 # --- hooks for combat -----------------------------------------------------------

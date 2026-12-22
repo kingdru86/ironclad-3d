@@ -97,6 +97,10 @@ professions and PvP modes can be added or switched off without touching the core
 
 ### Community Hub
 - Opened from SOCIAL in game, in the same framed iron style, with **RETURN TO GAME** and ✕.
+- **Player identity** on the left: banner, framed portrait, name and User ID, worn title and
+  earned badges, presence, guild with crest and rank, the last played character, and a
+  **Character Showcase** with a turning 3D preview and the equipped gear. Players choose who may
+  see their character, guild, equipment and what they are playing.
 - Profiles with avatars, pictures and covers, privacy settings, friends and presence
   (online, offline, in-game), a **messenger** with a buddy list and chat rooms, and
   **notifications** (ALERTS, with the unread count).

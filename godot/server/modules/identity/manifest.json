@@ -1,0 +1,27 @@
+{
+  "manifest_version": 2,
+  "id": "identity",
+  "name": "Player identity",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {},
+  "uses": [
+    "core.api"
+  ],
+  "provides": [
+    "identity.core"
+  ],
+  "entrypoint": "res://modules/identity/server.gd",
+  "routes": {
+    "prefix": "/v1/identity/",
+    "max_request_bytes": 60000
+  },
+  "config": {
+    "defaults": {},
+    "schema": {}
+  },
+  "migration_namespace": "identity"
+}
