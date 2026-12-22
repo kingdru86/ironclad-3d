@@ -34,11 +34,15 @@ var expire_seconds: float = 300.0
 var pickup_range: float = 4.0
 var view_range: float = 60.0
 var classes: Array = Gear.CLASS_GEAR.keys()
+## Rarity index from which a pickup counts as a rare find (3 = Legendary).
+const RARE_FIND_RARITY := 3
+
 var rng := RandomNumberGenerator.new()
 ## Drop id -> {"id", "gear", "p" (Vector3), "owner" (peer id), "free_ms", "gone_ms"}.
 var ground: Dictionary = {}
 
 var _services
+var _events
 var _items: Object
 var _combat: Object
 var _world: Object
@@ -55,6 +59,7 @@ func module_start(context: Dictionary) -> Variant:
 	_items = services.get_service("items.core")
 	_combat = services.get_service("combat.core")
 	_world = services.get_service("world.players")
+	_events = context.get("events")
 	if _items == null:
 		return "the items module is not running"
 	if _combat == null:
@@ -172,7 +177,21 @@ func pickup(peer_id: int, id: Variant) -> String:
 	ground.erase(int(id))
 	_items.call("send_to", peer_id, {"op": "picked", "name": entry["gear"]["name"]})
 	_send_all()
+	_rare_find(peer_id, entry["gear"])
 	return ""
+
+
+## Picking up Legendary or better gear is a game milestone for the activity feed (kind
+## "rare_item", with the item's name, rarity, colour and kind for its card); the feed decides
+## whether to show it.
+func _rare_find(peer_id: int, gear: Dictionary) -> void:
+	if _events == null or _world == null or int(gear.get("rarity", 0)) < RARE_FIND_RARITY:
+		return
+	var shown := Gear.describe(gear)
+	_events.publish("activity.milestone", {"user": _world.call("user_of", peer_id), "kind": "rare_item", "milestone": "rare_item",
+		"value": int(gear.get("rarity", 0)), "title": "Found %s" % shown["name"],
+		"text": "%s found a %s %s." % [_world.call("name_of", peer_id), shown["rarity_name"], shown["name"]],
+		"item": {"name": shown["name"], "rarity": shown["rarity"], "color": shown["color"], "kind": str(shown["kind"]), "slot": str(shown["gear_slot"])}})
 
 
 ## Hook for items: expires old drops and keeps every player's view of the ground fresh.

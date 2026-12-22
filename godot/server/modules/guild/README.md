@@ -19,4 +19,6 @@ All guilds are one document (`guilds`), so removing the module leaves core data 
 |---|---|
 | [`guild-chat`](chat/) | guild chat: a member's line goes to every member online (nothing stored) |
 
+Guild milestones (0.5.0) carry the guild's name (`guild`) so feed cards can show it.
+
 Tests: `tests/guild_test.gd`.

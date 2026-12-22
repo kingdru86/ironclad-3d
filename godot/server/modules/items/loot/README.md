@@ -14,3 +14,7 @@ within `pickup_range` (4 m) puts it in the bag. Refusals: `gone`, `far`, `not_yo
 
 When a `game.rates` service (game versions) is running, the gear-drop chance is multiplied by
 the top damage dealer's `drop_rate` (Blitz: 2x). Switched off: monsters drop nothing. Tests: `tests/items_test.gd`.
+
+Rare finds (0.4.0): a Legendary or Mythic drop picked up publishes an `activity.milestone`
+(`milestone: rare_item`, `value`: rarity rank, `item` {name, rarity, color, kind, slot}), so it
+can reach the finder's feed and earn identity badges.

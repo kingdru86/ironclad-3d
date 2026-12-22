@@ -23,8 +23,14 @@ extends RefCounted
 ##   - Screenshots are PNG files checked for size and content. Only the newest
 ##     MAX_IMAGES_KEPT screenshots are kept; older posts stay but lose their picture.
 
-const KINDS := ["post", "announcement", "achievement", "pvp", "rare_item", "pet", "guild", "progression"]
-const VISIBILITIES := ["friends", "public"]
+const KINDS := ["post", "share", "announcement", "achievement", "pvp", "rare_item", "pet", "guild", "progression", "boss", "territory", "event"]
+## Who sees a post: everyone, the author's friends, or only the author.
+const VISIBILITIES := ["friends", "public", "private"]
+## Kinds a player can switch automatic sharing on or off for, one by one.
+const SHARED_KINDS := ["progression", "achievement", "guild", "rare_item", "pvp", "boss", "pet", "territory", "event"]
+## Extra details a milestone may carry for its card: the guild, the item found, a PvP opponent and result.
+const DETAIL_FIELDS := ["guild", "opponent", "result"]
+const MAX_PINNED := 3
 const MAX_POST_CHARS := 4000
 const MAX_COMMENT_CHARS := 1000
 const MAX_COMMENTS_PER_POST := 300
@@ -43,6 +49,8 @@ const LIMITS := {
 	"react": [120, 3600],
 	"report": [10, 3600],
 	"delete": [60, 3600],
+	"share": [20, 3600],
+	"announce": [10, 3600],
 	"feed": [120, 60],
 	"image": [120, 60],
 }
@@ -76,7 +84,7 @@ func _on_milestone(_topic: String, payload: Dictionary) -> void:
 	var user := str(payload.get("user", ""))
 	if not ready or user.is_empty() or kind in ["post", "announcement"] or _has_forbidden_chars(payload.get("text", "")) or _has_forbidden_chars(payload.get("title", "")):
 		return
-	record_activity(user, kind, str(payload.get("text", "")), str(payload.get("title", "")))
+	record_activity(user, kind, str(payload.get("text", "")), str(payload.get("title", "")), "friends", payload)
 
 
 ## Opens the feed document. False (and every route answers 503) when it cannot be read.
@@ -146,6 +154,9 @@ func _change(path: String, body: Dictionary, viewer: String, context: Dictionary
 		"/v1/activity/comment": return _comment(body, viewer, context)
 		"/v1/activity/comment/delete": return _delete_comment(body, viewer, context)
 		"/v1/activity/report": return _report(body, viewer, context)
+		"/v1/activity/share": return _share(body, viewer, context)
+		"/v1/activity/announce": return _announce(body, viewer, context)
+		"/v1/activity/pin": return _pin(body, context)
 		"/v1/activity/reports/resolve": return _resolve_report(body, context)
 	return result(404, {"error": "Activity route not found."})
 
@@ -167,12 +178,16 @@ func _feed(route: String, viewer: String, context: Dictionary) -> Dictionary:
 			continue
 		if filter == "friends" and item.author not in context.friends:
 			continue
-		if filter == "games" and item.kind in ["post", "announcement"]:
+		if filter == "games" and item.kind in ["post", "share", "announcement"]:
 			continue
-		if filter == "posts" and item.kind != "post":
+		if filter == "posts" and item.kind not in ["post", "share"]:
 			continue
 		matching.append(item)
-	matching.sort_custom(func(a, b): return float(a.created_at) > float(b.created_at))
+	# Pinned announcements first, then newest first.
+	matching.sort_custom(func(a, b):
+		if bool(a.get("pinned", false)) != bool(b.get("pinned", false)):
+			return bool(a.get("pinned", false))
+		return float(a.created_at) > float(b.created_at))
 	# Only the posts that are returned are copied, not every post the viewer could see.
 	var shown: Array = []
 	for item in matching.slice(0, FEED_LIMIT):
@@ -189,6 +204,15 @@ func _public_item(item: Dictionary, context: Dictionary) -> Dictionary:
 		if not _is_blocked_with(str(comment.author), context):
 			comments.append(comment)
 	shown["comments"] = comments
+	# A share shows the original as it is now: edits come through, and once the original is
+	# deleted or hidden from this viewer the share keeps only its own words.
+	if shown.get("shared") is Dictionary:
+		var original := _find(str(shown.shared.get("id", "")))
+		if original.is_empty() or not _can_view(original, context):
+			shown["shared"] = {"removed": true}
+		else:
+			shown["shared"] = {"id": original.id, "author": original.author, "kind": original.kind,
+				"title": original.get("title", ""), "body": str(original.get("body", "")).left(MAX_COMMENT_CHARS)}
 	return shown
 
 
@@ -215,11 +239,21 @@ func _reports(context: Dictionary) -> Dictionary:
 # --- writing ----------------------------------------------------------------
 
 ## Stores the viewer's sharing choice: who sees automatic milestones and whether they are posted.
+## `kinds` ({kind: bool}, optional) switches automatic sharing per kind of milestone; kinds not
+## named keep their setting (on by default once automatic sharing is on).
 func _set_preferences(body: Dictionary, viewer: String) -> Dictionary:
 	var visibility: String = str(body.get("visibility", "friends"))
 	if visibility not in VISIBILITIES or not body.get("automatic", false) is bool:
 		return result(400, {"error": "Invalid sharing preferences."})
-	state.preferences[viewer] = {"visibility": visibility, "automatic": body.get("automatic", false)}
+	var kinds: Dictionary = _preferences_of(viewer).get("kinds", {}).duplicate()
+	if body.has("kinds"):
+		if not body.kinds is Dictionary:
+			return result(400, {"error": "Invalid sharing preferences."})
+		for kind in body.kinds:
+			if str(kind) not in SHARED_KINDS or not body.kinds[kind] is bool:
+				return result(400, {"error": "Invalid sharing preferences."})
+			kinds[str(kind)] = body.kinds[kind]
+	state.preferences[viewer] = {"visibility": visibility, "automatic": body.get("automatic", false), "kinds": kinds}
 	return {}
 
 
@@ -233,7 +267,7 @@ func _create_post(body: Dictionary, viewer: String, context: Dictionary) -> Dict
 	var image: String = _text(body.get("image", ""))
 	var visibility: String = _text(body.get("visibility", "friends"))
 	if text.length() > MAX_POST_CHARS or (text.is_empty() and image.is_empty()) or visibility not in VISIBILITIES:
-		return result(400, {"error": "Write a post up to 4,000 characters and choose Friends or Public."})
+		return result(400, {"error": "Write a post up to 4,000 characters and choose Public, Friends or Only me."})
 	if body.has("kind") and str(body.kind) != "post":
 		return result(403, {"error": "Game accomplishments must come from a trusted server module."})
 	if not image.is_empty() and not _valid_png(image):
@@ -414,26 +448,109 @@ func _resolve_report(body: Dictionary, context: Dictionary) -> Dictionary:
 ## Trusted server providers record game milestones here. No public route reaches it.
 ## Returns false when the kind or visibility is unknown, the player has not turned on
 ## automatic sharing (announcements ignore that), or saving failed.
-func record_activity(author: String, kind: String, text: String, title: String = "", visibility: String = "friends") -> bool:
-	if kind not in KINDS or kind == "post" or visibility not in VISIBILITIES:
+func record_activity(author: String, kind: String, text: String, title: String = "", visibility: String = "friends", details: Dictionary = {}) -> bool:
+	if kind not in KINDS or kind in ["post", "share"] or visibility not in VISIBILITIES:
 		return false
 	text = text.left(MAX_POST_CHARS)
 	title = title.left(MAX_REASON_CHARS)
 	var prefs: Dictionary = state.preferences.get(author, {"automatic": false})
-	if kind != "announcement" and not bool(prefs.get("automatic", false)):
+	if kind != "announcement" and (not bool(prefs.get("automatic", false)) or not bool(prefs.get("kinds", {}).get(kind, true))):
 		return false
 	if kind != "announcement":
 		visibility = str(prefs.get("visibility", "friends"))
 	var before: Dictionary = state.duplicate(true)
-	state.posts.append({
+	var post := {
 		"id": _new_id(), "author": author, "kind": kind, "body": text, "title": title,
 		"visibility": visibility, "created_at": Time.get_unix_time_from_system(),
 		"comments": [], "reactions": [], "has_image": false,
-	})
+	}
+	post.merge(_clean_details(details))
+	state.posts.append(post)
 	if not _save():
 		state = before
 		return false
 	return true
+
+
+## Shares a post the viewer may see to their own feed: a "share" post holding a copy of the
+## original's author, kind, title and words (not its picture), with an optional comment. Private
+## posts and shares of shares cannot be shared.
+func _share(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
+	if not _allow("share", viewer, context):
+		return result(429, {"error": "You are sharing too fast. Try again later."})
+	var original := _find(_text(body.get("id", "")))
+	if original.is_empty() or not _can_view(original, context):
+		return result(404, {"error": "Post not found."})
+	if original.visibility == "private" or original.kind == "share":
+		return result(400, {"error": "That post cannot be shared."})
+	var visibility: String = _text(body.get("visibility", "friends"))
+	if _has_forbidden_chars(body.get("body", "")) or _text(body.get("body", "")).length() > MAX_COMMENT_CHARS or visibility not in VISIBILITIES:
+		return result(400, {"error": "Add up to 1,000 characters and choose who sees the share."})
+	state.posts.append({
+		"id": _new_id(), "author": viewer, "kind": "share", "body": _text(body.get("body", "")), "title": "",
+		"visibility": visibility, "created_at": Time.get_unix_time_from_system(), "comments": [], "reactions": [], "has_image": false,
+		"shared": {"id": original.id, "author": original.author, "kind": original.kind, "title": original.get("title", ""),
+			"body": str(original.get("body", "")).left(MAX_COMMENT_CHARS)},
+	})
+	_pending_events.append({"topic": "activity.shared", "payload": {"owner": original.author, "by": viewer, "post": original.id}})
+	return {}
+
+
+## An official announcement from staff ("content.moderate"), public, optionally pinned to the top.
+func _announce(body: Dictionary, viewer: String, context: Dictionary) -> Dictionary:
+	if not _is_moderator(context):
+		return result(403, {"error": "Only staff can post announcements."})
+	if not _allow("announce", viewer, context):
+		return result(429, {"error": "Too many announcements. Try again later."})
+	var title: String = _text(body.get("title", ""))
+	var text: String = _text(body.get("body", ""))
+	if title.is_empty() or title.length() > MAX_REASON_CHARS or text.length() > MAX_POST_CHARS or _has_forbidden_chars(title) or _has_forbidden_chars(text) or not body.get("pinned", false) is bool:
+		return result(400, {"error": "Give the announcement a title (up to 200 characters) and up to 4,000 characters of text."})
+	if body.get("pinned", false) and _pinned_count() >= MAX_PINNED:
+		return result(409, {"error": "At most %d announcements can be pinned. Unpin one first." % MAX_PINNED})
+	state.posts.append({
+		"id": _new_id(), "author": viewer, "kind": "announcement", "body": text, "title": title, "official": true,
+		"pinned": body.get("pinned", false), "visibility": "public", "created_at": Time.get_unix_time_from_system(),
+		"comments": [], "reactions": [], "has_image": false,
+	})
+	return {}
+
+
+## Staff pin or unpin an announcement.
+func _pin(body: Dictionary, context: Dictionary) -> Dictionary:
+	if not _is_moderator(context):
+		return result(403, {"error": "Only staff can pin announcements."})
+	var item := _find(_text(body.get("id", "")))
+	if item.is_empty() or item.kind != "announcement" or not body.get("pinned") is bool:
+		return result(400, {"error": "Choose an announcement and pinned true or false."})
+	if body.pinned and not item.get("pinned", false) and _pinned_count() >= MAX_PINNED:
+		return result(409, {"error": "At most %d announcements can be pinned. Unpin one first." % MAX_PINNED})
+	item["pinned"] = body.pinned
+	return {}
+
+
+func _pinned_count() -> int:
+	return state.posts.filter(func(post): return post.get("pinned", false)).size()
+
+
+## The card details a milestone may carry, kept only when they are clean text (or, for "item",
+## a clean {name, rarity, color, kind}).
+func _clean_details(details: Dictionary) -> Dictionary:
+	var kept := {}
+	for field in DETAIL_FIELDS:
+		var value = details.get(field)
+		if value is String and not value.strip_edges().is_empty() and value.length() <= 64 and not _has_forbidden_chars(value):
+			kept[field] = value.strip_edges()
+	var item = details.get("item")
+	if item is Dictionary:
+		var clean := {}
+		for field in ["name", "rarity", "color", "kind", "slot"]:
+			var value = item.get(field)
+			if value is String and value.length() <= 64 and not _has_forbidden_chars(value):
+				clean[field] = value
+		if clean.has("name"):
+			kept["item"] = clean
+	return kept
 
 
 # --- helpers ----------------------------------------------------------------
@@ -442,6 +559,8 @@ func record_activity(author: String, kind: String, text: String, title: String =
 func _can_view(item: Dictionary, context: Dictionary) -> bool:
 	if item.author != context.viewer and _is_blocked_with(str(item.author), context):
 		return false
+	if item.visibility == "private":
+		return item.author == context.viewer
 	return item.visibility == "public" or item.author == context.viewer or item.author in context.friends
 
 

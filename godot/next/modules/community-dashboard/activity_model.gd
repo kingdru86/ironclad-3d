@@ -8,6 +8,10 @@ var transport
 var viewer:=""
 var sharing:="friends"
 var automatic_sharing:=false
+## Kind -> false for milestone kinds the player chose not to share automatically.
+var shared_kinds:={}
+## True for staff ("content.moderate"): they may post and pin official announcements.
+var staff:=false
 var online:=false
 var post_revision:=0
 var editing_id:=""  ## the post being edited, or ""
@@ -21,6 +25,7 @@ func configure(context:Dictionary):
 	if viewer!=str(context.account.get("username","")):
 		entries.clear(); images.clear(); message=""; online=false
 	viewer=str(context.account.get("username",""))
+	staff="content.moderate" in context.account.get("permissions",[])
 	if transport!=context.get("transport"):
 		disconnect_transport(); transport=context.get("transport")
 		if transport!=null: transport.completed.connect(_response)
@@ -83,8 +88,23 @@ func stop_replying():
 func load_image(id:String):
 	if transport!=null: transport.request_json("/v1/activity/image?id="+id,{},true,HTTPClient.METHOD_GET)
 
-func preferences(visibility:String,automatic:bool):
-	if transport!=null: transport.request_json("/v1/activity/preferences",{"visibility":visibility,"automatic":automatic})
+func preferences(visibility:String,automatic:bool,kinds:Dictionary={}):
+	if transport==null: return
+	var data:={"visibility":visibility,"automatic":automatic}
+	if not kinds.is_empty(): data["kinds"]=kinds
+	transport.request_json("/v1/activity/preferences",data)
+
+## Shares a post to your own feed, seen by the people your current choice allows.
+func share(id:String,body:String=""):
+	if transport!=null: transport.request_json("/v1/activity/share",{"id":id,"body":body,"visibility":sharing})
+	message="Shared to your feed."; changed.emit()
+
+## Staff: an official announcement, optionally pinned to the top of every feed.
+func announce(title:String,body:String,pinned:bool):
+	if transport!=null and staff: transport.request_json("/v1/activity/announce",{"title":title,"body":body,"pinned":pinned})
+
+func pin(id:String,pinned:bool):
+	if transport!=null and staff: transport.request_json("/v1/activity/pin",{"id":id,"pinned":pinned})
 
 func _response(result:Dictionary):
 	if not str(result.get("path","")).begins_with("/v1/activity/"): return
@@ -92,13 +112,15 @@ func _response(result:Dictionary):
 	var message_changed:bool=message!="" or not online
 	online=true; message=""
 	if str(result.path)=="/v1/activity/edit" or str(result.path)=="/v1/activity/delete": editing_id=""; edit_draft=""
-	if str(result.path)=="/v1/activity/posts": post_revision+=1
+	if str(result.path) in ["/v1/activity/posts","/v1/activity/announce"]: post_revision+=1
 	if result.has("preferences"):
 		sharing=str(result.preferences.get("visibility","friends")); automatic_sharing=bool(result.preferences.get("automatic",false))
-	if result.has("activities"):
+		shared_kinds=result.preferences.get("kinds",{}) if result.preferences.get("kinds") is Dictionary else {}
+	if result.get("activities") is Array:
 		# The feed is polled; when nothing changed, do not redraw it under the player's fingers.
-		var unchanged:bool=entries==result.activities
-		entries=result.activities
+		var fresh:Array=result.activities.filter(func(item): return item is Dictionary)
+		var unchanged:bool=entries==fresh
+		entries=fresh
 		if unchanged and not message_changed: return
 	if result.has("image"):
 		var image=Image.new()

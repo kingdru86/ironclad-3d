@@ -1,4 +1,4 @@
-# Community Dashboard 1.2.0
+# Community Dashboard 1.3.0
 
 Client module: `community-dashboard`, requiring `core-social` and `zodiac-themes`.
 It registers `social.shell`, `social.activity`, and `social.preferences` through
@@ -92,3 +92,17 @@ original generated artwork; account portrait choices live in the separate avatar
   character select. The game collections module (`library`) was removed from the game and kept
   on the branch `archive/game-collections`.
 Tests: `tests/community_home_test.gd`.
+
+## 1.3.0
+
+- Each kind of card has its own coloured edge and label (LEVEL, RARE FIND, GUILD, PVP, BOSS,
+  BATTLE PET, TERRITORY, EVENT, SHARED, OFFICIAL); pinned announcements say PINNED.
+- The author's portrait and name open their profile; a guild name opens the author's profile
+  (guild pages come with search).
+- Rare finds show the item's artwork (the `items.icon` slot) in a rarity-coloured frame;
+  PvP cards show the opponent and result; shares show the original inside.
+- SHARE on any card you can see (not on shares or Only me posts). Screenshots enlarge on tap.
+- Posts can be Friends, Public or Only me. Under "Share my game milestones", each kind can be
+  switched on or off.
+- Staff (`content.moderate`) get an announcement line (title, Pin, ANNOUNCE) and PIN/UNPIN.
+Tests: `tests/activity_feed_test.gd`.

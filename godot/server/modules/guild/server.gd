@@ -440,7 +440,8 @@ func _notice(player: Dictionary, text: Variant) -> String:
 ## whether to show it.
 func _milestone(player: Dictionary, milestone: String, title: String, text: String) -> void:
 	if _events != null:
-		_events.publish("activity.milestone", {"user": player["user"], "kind": "guild", "milestone": milestone, "value": 1, "title": title, "text": text})
+		_events.publish("activity.milestone", {"user": player["user"], "kind": "guild", "milestone": milestone, "value": 1, "title": title, "text": text,
+			"guild": str(guild_of(player["key"]).get("name", ""))})
 
 func _add_member(guild: Dictionary, player: Dictionary, rank: String) -> void:
 	guild["members"][player["key"]] = {"name": player["name"], "class": player["class"], "rank": rank,
