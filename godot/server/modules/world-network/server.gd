@@ -27,7 +27,7 @@ extends RefCounted
 ## knows where to connect.
 ## Service "world.players" (this module): other server modules, such as combat, read where
 ## players are and send them home through `in_world`, `position_of`, `class_of`, `name_of`,
-## `key_of`, `spawn_point` and `send_home`. Peer ids are the realtime peer ids, the same on
+## `key_of`, `world_of`, `peer_named`, `spawn_point` and `send_home`. Peer ids are the realtime peer ids, the same on
 ## every channel.
 
 const CHANNEL := "world"
@@ -53,7 +53,7 @@ var snapshot_seconds := 0.1
 var save_seconds := 30.0
 var max_players := 200
 
-## peer id -> {"user", "name", "class", "key", "p": Vector3, "yaw", "moved_ms", "corrected_ms",
+## peer id -> {"user", "name", "class", "key", "world", "p": Vector3, "yaw", "moved_ms", "corrected_ms",
 ##             "respawned_ms", "dirty", "saved_ms"}
 var _players: Dictionary = {}
 ## account -> peer id, so an account is in the world once.
@@ -143,6 +143,7 @@ func realtime_join(peer_id: int, user: String, message: Dictionary) -> Variant:
 	var position: Vector3 = place if place != null and _inside(place) else spawn
 	var now := Time.get_ticks_msec()
 	var state := {"user": user, "name": character["name"], "class": character["class"], "key": key, "p": position,
+		"world": str(character.get("world", "Eternal")),
 		"yaw": _number(saved["data"].get("y", 0.0), 0.0), "moved_ms": now, "corrected_ms": 0, "respawned_ms": -100000,
 		"dirty": false, "saved_ms": now}
 	var roster: Array = []
@@ -255,6 +256,20 @@ func key_of(peer_id: int) -> String:
 ## The account a player in the world signed in with, or "".
 func user_of(peer_id: int) -> String:
 	return str(_players[peer_id]["user"]) if _players.has(peer_id) else ""
+
+
+## The game version (Eternal, Seasonal or Blitz) of the character `peer_id` plays, or "".
+func world_of(peer_id: int) -> String:
+	return str(_players[peer_id].get("world", "Eternal")) if _players.has(peer_id) else ""
+
+
+## The peer playing the character called `name` (any letter case), or -1 when nobody is.
+func peer_named(name: String) -> int:
+	var wanted := name.strip_edges().to_lower()
+	for peer_id: int in _players:
+		if str(_players[peer_id]["name"]).to_lower() == wanted:
+			return peer_id
+	return -1
 
 
 func name_of(peer_id: int) -> String:

@@ -1,0 +1,1 @@
+{"id":"guild-chat","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":["guild"],"capabilities":["guild_chat"],"client_entrypoint":"res://modules/guild/chat/provider.gd","server_entrypoint":"","migration_namespace":"guild-chat","remote":{"guild-chat":"^0.1.0"}}

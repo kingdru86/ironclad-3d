@@ -52,7 +52,9 @@ func _init() -> void:
 	var fly = app.game_screens.social_flyout
 	check(fly != null and is_instance_valid(fly), "SOCIAL opens the pop-up")
 	var names: Array = fly.find_children("*", "Button", true, false).map(func(b): return b.text)
-	check(names == ["PROFILE", "MESSENGER", "FRIENDS", "GUILD"], "the box lists Profile, Messenger, Friends and Guild: %s" % str(names))
+	check(names.slice(0, 3) == ["PROFILE", "MESSENGER", "FRIENDS"], "the box lists Profile, Messenger and Friends first: %s" % str(names))
+	check(names.size() - 3 == game.app.module_manager.ui_slots("hud.social.").size(), "then one entry per module that adds one: %s" % str(names))
+	check(("GUILD" in names) == game.app.module_manager.has_ui("hud.social.guild"), "GUILD comes from the guild module")
 	social.call()
 	await process_frame
 	check(app.game_screens.social_flyout == null or not is_instance_valid(app.game_screens.social_flyout), "SOCIAL again closes it")

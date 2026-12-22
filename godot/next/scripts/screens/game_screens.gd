@@ -351,8 +351,10 @@ class EscapeKey extends Node:
 			on_escape.call()
 
 
-## The options in the SOCIAL pop-up, top to bottom: label and action name.
-const SOCIAL_OPTIONS := [["PROFILE", "profile"], ["MESSENGER", "messenger"], ["FRIENDS", "friends"], ["GUILD", "guild"]]
+## The core options in the SOCIAL pop-up, top to bottom: label and action name. Modules add
+## their own after these through "hud.social.<module id>" UI slots, which return
+## {"title": String, "open": Callable} (guilds add GUILD this way).
+const SOCIAL_OPTIONS := [["PROFILE", "profile"], ["MESSENGER", "messenger"], ["FRIENDS", "friends"]]
 
 
 ## SOCIAL opens a box of options right above it; pressing SOCIAL again (or an option) closes
@@ -364,7 +366,12 @@ func toggle_social_flyout(hud: Control) -> void:
 		social_flyout = null
 		return
 	var view: Vector2 = hud.get_viewport_rect().size
-	var rect := HudLayout.flyout_rect(view, 3, SOCIAL_OPTIONS.size())
+	var options: Array = SOCIAL_OPTIONS.duplicate()
+	for slot: String in app.module_manager.ui_slots("hud.social."):
+		var entry: Variant = app.module_manager.build_ui(slot, {"app": app})
+		if entry is Dictionary and entry.get("open") is Callable and not str(entry.get("title", "")).is_empty():
+			options.append([str(entry["title"]).left(16), entry["open"]])
+	var rect := HudLayout.flyout_rect(view, 3, options.size())
 	social_flyout = PanelContainer.new()
 	social_flyout.position = rect.position
 	social_flyout.custom_minimum_size = rect.size
@@ -373,14 +380,14 @@ func toggle_social_flyout(hud: Control) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", int(HudLayout.GAP))
 	social_flyout.add_child(column)
-	for option in SOCIAL_OPTIONS:
+	for option: Array in options:
 		var button := Button.new()
 		button.text = option[0]
 		button.custom_minimum_size.y = HudLayout.TOUCH_MIN
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 14)
 		gs.button(button)
-		var action: String = option[1]
+		var action: Variant = option[1]
 		button.pressed.connect(func(): run_social_option(action))
 		column.add_child(button)
 
@@ -935,10 +942,14 @@ func refresh_character_stats() -> void:
 	character_stats.text = "Level %d\nLife  %d / %d\nEnergy  %d / %d" % [int(me.get("lvl", 1)), int(me.get("hp", 0)), int(me.get("max", 0)), int(me.get("en", 0)), int(me.get("enmax", 0))]
 
 
-func run_social_option(action: String) -> void:
+## Runs a SOCIAL pop-up option: a core action name, or a module entry's `open` Callable.
+func run_social_option(action: Variant) -> void:
 	close_menu_panel()
+	if action is Callable:
+		action.call()
+		return
 	var messenger = app.messenger_desktop
-	match action:
+	match str(action):
 		"messenger":
 			if messenger != null and messenger.active():
 				messenger.toggle_buddy_list()
@@ -948,8 +959,6 @@ func run_social_option(action: String) -> void:
 			app.show_profile()
 		"friends":
 			app.show_friends()
-		_:
-			app.event_bus.publish("chat.line", {"channel": "System", "text": "Guilds are in development"})
 
 
 func build_touch_controls(parent:Control):
