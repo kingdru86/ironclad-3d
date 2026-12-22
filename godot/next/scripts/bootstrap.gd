@@ -418,9 +418,19 @@ func show_title():
 ## them (3D rendering is paused until the game or the community pages open). Runs after a screen
 ## is built; the community pages and the game keep their own looks.
 func dress_pregame() -> void:
-	var pregame: bool = screen in [Screen.TITLE, Screen.LOGIN, Screen.GAME_SELECT, Screen.SERVER, Screen.CHARACTER]
-	get_viewport().disable_3d = pregame
-	if not pregame or ui.get_child_count() == 0:
+	var pregame: bool = screen in [Screen.TITLE, Screen.LOGIN, Screen.CHARACTER]
+	var community: bool = screen in [Screen.HOME, Screen.GAME_SELECT]
+	get_viewport().disable_3d = pregame or community
+	if ui.get_child_count() == 0:
+		return
+	if community:
+		# The dashboard dresses its own frame; only the page it holds needs the iron look.
+		var shell := ui.find_child("CommunityShell", false, false)
+		if shell != null:
+			game_style.dress(shell.center)
+			return
+		pregame = true
+	if not pregame:
 		return
 	if ui.find_child("Backdrop", false, false) == null:
 		game_style.backdrop(ui, screen == Screen.TITLE, game_style.scene_art("title" if screen == Screen.TITLE else "menu"))
@@ -799,10 +809,6 @@ func show_game_selection():
 
 func toggle_game_shelf():
 	game_screens.toggle_game_shelf()
-
-
-func show_server():
-	game_screens.show_server()
 
 
 func show_character():

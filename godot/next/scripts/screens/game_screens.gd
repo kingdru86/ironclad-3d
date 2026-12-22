@@ -48,47 +48,56 @@ var worn_remove: Button
 func show_game_selection():
 	screen = ScreenIds.Screen.GAME_SELECT
 	social.set_presence("online")
-	var center = app.social_page("GAMES")
-	content = center
-	content.add_theme_constant_override("separation", 10)
-	add_title("SELECT GAME", 28, appearance.color_for("#ffe2a0"))
-	add_title("Choose an Ironclad experience connected to your account.", 14, appearance.color_for("#c6d5dc"))
-	var ironclad_card = PanelContainer.new()
-	ironclad_card.custom_minimum_size = Vector2(0, 130)
-	ironclad_card.add_theme_stylebox_override("panel", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 8, 2))
-	content.add_child(ironclad_card)
-	var ironclad_box = VBoxContainer.new()
-	ironclad_box.add_theme_constant_override("separation", 6)
-	ironclad_card.add_child(ironclad_box)
-	var ironclad_title = Label.new()
-	ironclad_title.text = "IRONCLAD NEW WORLD"
-	ironclad_title.add_theme_font_size_override("font_size", 18)
-	ironclad_title.add_theme_color_override("font_color", appearance.color_for("#ffe19a"))
-	ironclad_box.add_child(ironclad_title)
-	var ironclad_desc = Label.new()
-	ironclad_desc.text = "Persistent third-person survival MMORPG"
-	ironclad_desc.add_theme_color_override("font_color", appearance.color_for("#c6d5dc"))
-	ironclad_box.add_child(ironclad_desc)
-	var ironclad_actions = HBoxContainer.new()
-	ironclad_box.add_child(ironclad_actions)
-	var add_game = Button.new()
-	add_game.text = "REMOVE FROM SHELF" if social.has_game("ironclad-new-world") else "ADD TO MY GAMES"
-	add_game.pressed.connect(toggle_game_shelf)
-	ironclad_actions.add_child(add_game)
-	var play_game = Button.new()
+	content = app.social_page("GAMES")
+	content.add_theme_constant_override("separation", 12)
+	add_title("SELECT GAME", 28, gs.TITLE)
+	add_title("Choose an Ironclad experience connected to your account.", 14, gs.MUTED)
+	var card := PanelContainer.new()
+	card.name = "GameCard_ironclad-new-world"
+	content.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+	add_title_to(box, "IRONCLAD NEW WORLD", 20)
+	add_title_to(box, "Persistent third-person survival MMORPG. Each character is made for Eternal, Seasonal or Blitz.", 14)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 12)
+	box.add_child(actions)
+	var on_shelf: bool = social.has_game("ironclad-new-world")
+	var shelf := Button.new()
+	shelf.text = "REMOVE FROM MY GAMES" if on_shelf else "ADD TO MY GAMES"
+	shelf.custom_minimum_size = Vector2(240, 50)
+	shelf.pressed.connect(toggle_game_shelf)
+	actions.add_child(shelf)
+	var play_game := Button.new()
+	play_game.name = "PlayNow"
 	play_game.text = "PLAY NOW"
-	play_game.disabled = not social.has_game("ironclad-new-world")
-	play_game.pressed.connect(show_server)
-	ironclad_actions.add_child(play_game)
-	var future = Button.new()
+	play_game.custom_minimum_size = Vector2(200, 50)
+	play_game.disabled = not on_shelf
+	play_game.tooltip_text = "" if on_shelf else "Add it to My Games first."
+	play_game.pressed.connect(app.show_character)
+	actions.add_child(play_game)
+	var future := Button.new()
 	future.text = "FUTURE IRONCLAD EXPERIENCES\nAdditional games can register here as independent modules\nCOMING SOON"
 	future.custom_minimum_size = Vector2(0, 90)
 	future.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	future.disabled = true
 	future.add_theme_font_size_override("font_size", 14)
-	future.add_theme_stylebox_override("normal", control_style(appearance.color_for("#17232d"), appearance.color_for("#455763"), 8, 1))
 	content.add_child(future)
 	add_button("BACK TO COMMUNITY", app.show_home)
+
+
+## A centred label in `parent`; size 20 and up reads as a heading.
+func add_title_to(parent: Control, text: String, font_size: int) -> Label:
+	var line := Label.new()
+	line.text = text
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.add_theme_font_size_override("font_size", font_size)
+	line.add_theme_color_override("font_color", gs.TITLE if font_size >= 20 else gs.TEXT)
+	parent.add_child(line)
+	return line
 
 
 func toggle_game_shelf():
@@ -97,41 +106,6 @@ func toggle_game_shelf():
 	else:
 		social.add_game("ironclad-new-world")
 	show_game_selection()
-
-
-func show_server():
-	screen = ScreenIds.Screen.SERVER
-	clear_ui()
-	var root = CenterContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(root)
-	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(620, 480)
-	panel.add_theme_stylebox_override("panel", panel_style(appearance.color_for("#0d2437ee"), appearance.color_for("#d9a957")))
-	root.add_child(panel)
-	content = VBoxContainer.new()
-	content.add_theme_constant_override("separation", 10)
-	panel.add_child(content)
-	add_title("SELECT WORLD", 27, appearance.color_for("#ffe2a0"))
-	add_title("Choose a ruleset before selecting your survivor.", 14, appearance.color_for("#c6d5dc"))
-	var servers := [
-		{"id": "Eternal", "desc": "Permanent progression • Foundry City hub", "status": "ONLINE  •  12 players"},
-		{"id": "Seasonal", "desc": "Fresh seasonal economy and progression", "status": "ONLINE  •  4 players"},
-		{"id": "Blitz", "desc": "Accelerated PvP ruleset", "status": "MAINTENANCE"},
-		{"id": "Hardcore", "desc": "One life • Graveyard records", "status": "COMING SOON"},
-	]
-	for server in servers:
-		var row = Button.new()
-		row.text = "%s\n%s\n%s" % [server.id, server.desc, server.status]
-		row.custom_minimum_size = Vector2(0, 70)
-		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.add_theme_font_size_override("font_size", 14)
-		row.add_theme_stylebox_override("normal", control_style(Color("#17374a"), Color("#c99342"), 7, 2))
-		row.add_theme_stylebox_override("hover", control_style(appearance.color_for("#28576b"), appearance.color_for("#ffe19a"), 7, 2))
-		row.disabled = server.status == "MAINTENANCE" or server.status == "COMING SOON"
-		row.pressed.connect(func(): selected_server = server.id; app.show_character())
-		content.add_child(row)
-	add_button("BACK TO GAME LIST", show_game_selection)
 
 
 func show_game():

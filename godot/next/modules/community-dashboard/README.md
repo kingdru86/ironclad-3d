@@ -1,10 +1,13 @@
-# Community Dashboard 1.0.0
+# Community Dashboard 1.1.0
 
 Client module: `community-dashboard`, requiring `core-social` and `zodiac-themes`.
 It registers `social.shell`, `social.activity`, and `social.preferences` through
 the core module manager's UI factory contract. All community routes render the
-same header/navigation/three-column shell. Theme changes replace resources and
-tokens, never the layout. The optional `profile-avatars` module contributes portrait
+same top bar/navigation/three-column shell. When the app passes its game style
+(`context.style`) the shell uses the in-game iron look: the menu backdrop art, iron
+panels and plates, the game logo, and RETURN TO GAME while a character is in play
+(`context.return_to_game`). Without it the zodiac theme colours are used. Theme
+changes replace resources and tokens, never the layout. The optional `profile-avatars` module contributes portrait
 widgets through separate UI slots; disabling it leaves a neutral initial fallback.
 
 The approved Aries reference drives spacing, dark panels, rounded chrome, compact
@@ -15,8 +18,9 @@ change does not finish its previously incomplete real-time delivery service.
 
 Below a 540px logical three-column width, the column viewport pans horizontally
 instead of overlapping controls or hiding a column. At 591px portrait and desktop
-sizes all three columns fit. Individual rails/content scroll vertically. Header
-images retain their 3:1 aspect ratio, full nameplate and left-aligned figure.
+sizes all three columns fit. Individual rails/content scroll vertically. The zodiac
+header banners are not shown in 1.1.0 (they took half the screen); the zodiac-themes
+module keeps the artwork for a later, smaller use.
 
 Activity data comes only from authenticated server requests. No fabricated friends,
 achievements or announcements are seeded into production. The capture script uses

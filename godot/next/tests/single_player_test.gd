@@ -49,15 +49,19 @@ func _init() -> void:
 	check(await wait_until(func(): return is_instance_valid(screens.create_button) and screens.create_button.is_inside_tree()), "a new account goes straight to creating a character")
 	screens.name_field.text = "Hero"
 	screens.picked_class = "Sorcerer"
+	check(app.ui.find_children("World_*", "Button", true, false).size() == 3, "creation offers Eternal, Seasonal and Blitz")
+	screens.picked_world = "Blitz"
 	screens.create()
 	check(await wait_for_screen(app, ScreenIds.Screen.GAME), "creating a character plays it at once")
 	check(app.selected_character == "Hero" and app.selected_class == "Sorcerer" and app.characters.active_character["name"] == "Hero", "the game runs as the new Sorcerer, Hero")
+	check(app.selected_server == "Blitz" and app.characters.active_character["world"] == "Blitz", "Hero plays the version it was made for")
 	app.show_title()
 	app.start_single_player()
 	check(await wait_for_screen(app, ScreenIds.Screen.CHARACTER), "second press: the same account signs in again")
 	await wait_until(func(): return not app.ui.find_children("Character_Hero", "Button", true, false).is_empty())
 	var slot: Array = app.ui.find_children("Character_Hero", "Button", true, false)
 	check(slot.size() == 1 and screens.roster.size() == 1, "character select lists Hero")
+	check(slot.size() == 1 and slot[0].text.ends_with("Blitz"), "Hero's card shows its version")
 	if slot.size() == 1:
 		slot[0].pressed.emit()
 	check(app.screen == ScreenIds.Screen.GAME and app.selected_character == "Hero", "picking a character plays it at once")

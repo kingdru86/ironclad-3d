@@ -23,7 +23,8 @@ func module_disable(_manager) -> bool:
 	return true
 
 
-## Called every frame by the app. Shows the bell while signed in, removes it when signed out,
+## Called every frame by the app. Keeps a bell while signed in (shown only on signed-in pages
+## and in the game), removes it when signed out,
 ## and refreshes the list when it is due.
 func app_tick(delta: float, app) -> void:
 	if app.remote_auth == null or app.remote_auth.session_token.is_empty():
@@ -34,6 +35,10 @@ func app_tick(delta: float, app) -> void:
 		_bell = NotificationBell.new()
 		app.add_child(_bell)
 		_bell.setup(app)
+	# An app without screens (tests, tools) keeps the bell shown.
+	var screen: Variant = app.get("screen")
+	if screen != null:
+		_bell.show_for(int(screen))
 	_elapsed += delta
 	if _elapsed >= POLL_SECONDS:
 		_elapsed = 0.0

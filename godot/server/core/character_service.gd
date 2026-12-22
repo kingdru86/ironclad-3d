@@ -6,6 +6,10 @@ const MAX_CHARACTERS := 5
 const MAX_NAME_LENGTH := 24
 const MAX_CLASS_LENGTH := 32
 const MAX_PAYLOAD_BYTES := 4096
+## The game versions a character can be made for. It is chosen at creation and never changes;
+## characters made before versions existed count as Eternal.
+const WORLDS := ["Eternal", "Seasonal", "Blitz"]
+const DEFAULT_WORLD := "Eternal"
 
 
 ## GET /v1/characters lists; POST /v1/characters adds one, with a random `id` so a later character
@@ -19,6 +23,7 @@ func handle(method: String, username: String, body: Dictionary) -> Dictionary:
 		account.characters.append({
 			"name": _clean(_string_field(body, "name"), MAX_NAME_LENGTH),
 			"class": _clean(_class_of(body), MAX_CLASS_LENGTH),
+			"world": _world_of(body),
 			"payload": body.get("payload", {}),
 			"id": Crypto.new().generate_random_bytes(8).hex_encode(),
 		})
@@ -50,6 +55,8 @@ func _validate(account: Dictionary, body: Dictionary) -> String:
 			return "You already have a character called %s." % name
 	if _clean(_class_of(body), MAX_CLASS_LENGTH).is_empty():
 		return "Choose a class."
+	if _world_of(body).is_empty():
+		return "Choose Eternal, Seasonal or Blitz."
 	var payload: Variant = body.get("payload", {})
 	if not payload is Dictionary or JSON.stringify(payload).length() > MAX_PAYLOAD_BYTES:
 		return "Character data must be an object under %d bytes." % MAX_PAYLOAD_BYTES
@@ -59,6 +66,14 @@ func _validate(account: Dictionary, body: Dictionary) -> String:
 ## The requested class: "Warrior" when absent, "" (invalid) when not text.
 func _class_of(body: Dictionary) -> String:
 	return _string_field(body, "class") if body.has("class") else "Warrior"
+
+
+## The requested game version: DEFAULT_WORLD when absent, "" (invalid) when not one of WORLDS.
+func _world_of(body: Dictionary) -> String:
+	if not body.has("world"):
+		return DEFAULT_WORLD
+	var world := _string_field(body, "world").strip_edges()
+	return world if world in WORLDS else ""
 
 
 ## Printable text only, trimmed and capped.

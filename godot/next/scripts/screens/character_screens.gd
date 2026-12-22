@@ -3,10 +3,18 @@ extends "res://scripts/screens/screen_base.gd"
 ## to MAX_CHARACTERS (the server enforces it). Picking a character plays it at once; with none yet
 ## the create form opens straight away, and a newly created character is played at once too.
 ## Deleting asks for the character's name typed out first, since it cannot be undone.
+## Each character is made for one game version (Eternal, Seasonal or Blitz) and keeps it for life.
 
 const CLASSES := ["Warrior", "Trojan", "Archer", "Sorcerer", "Paladin", "Cleric"]
 const MAX_CHARACTERS := 5
 const NAME_LIMIT := 24
+## The game versions a character can be made for: name, one-line description. The server keeps
+## the same list and refuses anything else.
+const WORLDS := [["Eternal", "Permanent progression that never resets."],
+	["Seasonal", "A fresh start and economy each season."],
+	["Blitz", "Short, fast rounds with PvP rules."]]
+## Shown for versions whose own rules are not live yet.
+const PREVIEW_NOTE := "Its own rules are still being built; until then it plays the shared world."
 const PATH := "/v1/characters"
 const DELETE_PATH := "/v1/characters/delete"
 
@@ -15,6 +23,8 @@ var roster: Array = []
 ## "list", "create" or "delete" while a reply from the server is due, else "".
 var waiting := ""
 var picked_class := "Warrior"
+var picked_world := "Eternal"
+var world_note: Label
 var name_field: LineEdit
 var message: Label
 var create_button: Button
@@ -24,7 +34,7 @@ var delete_button: Button
 
 ## Lists the account's characters, then shows them (or the create form when there are none).
 func show_select() -> void:
-	_open("CHOOSE YOUR CHARACTER", "%s world" % selected_server)
+	_open("CHOOSE YOUR CHARACTER", "Single Player" if app.solo_mode() else "Multiplayer")
 	message = add_message_label()
 	message.text = "Loading your characters…"
 	_ask("list", {}, HTTPClient.METHOD_GET)
@@ -51,6 +61,24 @@ func show_create() -> void:
 		button.custom_minimum_size = Vector2(190, 48)
 		button.pressed.connect(func(): picked_class = class_id)
 		grid.add_child(button)
+	add_title("GAME VERSION", 16, appearance.color_for("#ffe2a0"))
+	var versions := HBoxContainer.new()
+	versions.add_theme_constant_override("separation", 10)
+	versions.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_child(versions)
+	var version_group := ButtonGroup.new()
+	for world: Array in WORLDS:
+		var version := Button.new()
+		version.name = "World_" + world[0]
+		version.text = world[0]
+		version.toggle_mode = true
+		version.button_group = version_group
+		version.button_pressed = world[0] == picked_world
+		version.custom_minimum_size = Vector2(190, 48)
+		version.pressed.connect(func(): picked_world = world[0]; _show_world_note())
+		versions.add_child(version)
+	world_note = add_message_label()
+	_show_world_note()
 	message = add_message_label()
 	create_button = Button.new()
 	create_button.text = "CREATE AND PLAY"
@@ -73,7 +101,18 @@ func create() -> void:
 		return
 	create_button.disabled = true
 	message.text = "Creating %s…" % name
-	_ask("create", {"name": name, "class": picked_class, "payload": {"level": 1}}, HTTPClient.METHOD_POST)
+	_ask("create", {"name": name, "class": picked_class, "world": picked_world, "payload": {"level": 1}}, HTTPClient.METHOD_POST)
+
+
+## What the picked version is, that it is locked to the character, and whether it is live yet.
+func _show_world_note() -> void:
+	var description := ""
+	for world: Array in WORLDS:
+		if world[0] == picked_world:
+			description = world[1]
+	world_note.text = "%s  This character stays %s for life." % [description, picked_world]
+	if picked_world != "Eternal":
+		world_note.text += "\n" + PREVIEW_NOTE
 
 
 ## Asks to delete `character`: its name must be typed to confirm.
@@ -103,6 +142,7 @@ func play(character: Dictionary) -> void:
 	var payload: Dictionary = character.get("payload", {}) if character.get("payload") is Dictionary else {}
 	app.selected_character = name
 	selected_class = str(character.get("class", "Warrior"))
+	selected_server = world_of(character)
 	app.characters.select_character({"name": name, "class": selected_class,
 		"level": int(payload.get("level", 1)), "world": selected_server})
 	app.show_game()
@@ -141,7 +181,8 @@ func _fill_slots() -> void:
 		var payload: Dictionary = character.get("payload", {}) if character.get("payload") is Dictionary else {}
 		var button := Button.new()
 		button.name = "Character_" + str(character.get("name", ""))
-		button.text = "%s\n%s  •  Level %d" % [str(character.get("name", "")), str(character.get("class", "")), int(payload.get("level", 1))]
+		button.text = "%s\n%s  •  Level %d  •  %s" % [str(character.get("name", "")), str(character.get("class", "")),
+			int(payload.get("level", 1)), world_of(character)]
 		button.custom_minimum_size = Vector2(0, 64)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.pressed.connect(play.bind(character))
@@ -168,6 +209,12 @@ func _fill_slots() -> void:
 		content.add_child(add)
 		content.move_child(add, at)
 	app.dress_pregame()
+
+
+## The game version `character` was made for; characters from before versions are Eternal.
+static func world_of(character: Dictionary) -> String:
+	var world := str(character.get("world", ""))
+	return world if not world.is_empty() else "Eternal"
 
 
 func _open(title: String, subtitle: String) -> void:
@@ -199,4 +246,4 @@ func _add_back() -> void:
 	if app.solo_mode():
 		add_button("BACK TO MENU", app.show_title)
 	else:
-		add_button("BACK TO WORLDS", app.show_server)
+		add_button("BACK TO GAMES", app.show_game_selection)

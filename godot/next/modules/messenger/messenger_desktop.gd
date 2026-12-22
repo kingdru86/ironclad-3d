@@ -21,6 +21,8 @@ const MAX_QUEUE := 6
 const MAX_AUTO_POPUPS := 3
 
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
+## The screens that show the launcher button.
+const LAUNCHER_ON := [ScreenIds.Screen.HOME, ScreenIds.Screen.GAME_SELECT]
 
 var app
 var style
@@ -42,18 +44,23 @@ var _pending_friend_requests: Array = []
 func setup(owner_app) -> void:
 	app = owner_app
 	layer = 90
-	style = MessengerStyle.new(app.appearance, _screen_zoom())
+	style = MessengerStyle.new(app.appearance, _screen_zoom(), app.get("game_style"))
 	launcher = Button.new()
 	launcher.text = "✉  MESSENGER"
 	launcher.add_theme_font_size_override("font_size", style.px(12))
-	launcher.add_theme_color_override("font_color", app.appearance.token("on_accent"))
-	var box := StyleBoxFlat.new()
-	box.bg_color = app.appearance.accent()
-	box.set_corner_radius_all(style.px(16))
-	box.set_content_margin_all(style.px(7))
-	launcher.add_theme_stylebox_override("normal", box)
-	launcher.add_theme_stylebox_override("hover", box)
-	launcher.add_theme_stylebox_override("pressed", box)
+	launcher.focus_mode = Control.FOCUS_NONE
+	var game_style = app.get("game_style")
+	if game_style != null:
+		game_style.button(launcher)
+	else:
+		launcher.add_theme_color_override("font_color", app.appearance.token("on_accent"))
+		var box := StyleBoxFlat.new()
+		box.bg_color = app.appearance.accent()
+		box.set_corner_radius_all(style.px(16))
+		box.set_content_margin_all(style.px(7))
+		launcher.add_theme_stylebox_override("normal", box)
+		launcher.add_theme_stylebox_override("hover", box)
+		launcher.add_theme_stylebox_override("pressed", box)
 	launcher.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	launcher.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	launcher.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -206,8 +213,8 @@ func _process(delta: float) -> void:
 	_visible_check += delta
 	if _visible_check >= 0.5:
 		_visible_check = 0.0
-		## In the world the SOCIAL button on the action bar opens the messenger instead.
-		launcher.visible = active() and app.screen != ScreenIds.Screen.GAME
+		## Only on the signed-in community pages; in the world SOCIAL > MESSENGER opens it.
+		launcher.visible = active() and app.screen in LAUNCHER_ON
 		if not active():
 			_close_everything()
 			return

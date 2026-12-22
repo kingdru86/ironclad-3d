@@ -4,6 +4,10 @@ extends CanvasLayer
 ## Sizes are given in screen pixels and multiplied by `_zoom`, because the app scales its
 ## canvas (a phone shows about 1280 app units across 540 pixels).
 
+const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
+## The screens the bell shows on: signed-in pages and the game. Title, sign-in and the
+## character screens stay clear.
+const SHOWN_ON := [ScreenIds.Screen.HOME, ScreenIds.Screen.GAME_SELECT, ScreenIds.Screen.GAME]
 const MAX_SHOWN := 50
 const MAX_ROW_CHARS := 80
 ## What each settings checkbox switches on or off: the kinds of notification it covers.
@@ -28,13 +32,8 @@ func setup(owner_app) -> void:
 	_zoom = _screen_zoom()
 	bell = Button.new()
 	bell.add_theme_font_size_override("font_size", _px(12))
-	bell.add_theme_color_override("font_color", app.appearance.token("on_accent"))
-	var box := StyleBoxFlat.new()
-	box.bg_color = app.appearance.accent()
-	box.set_corner_radius_all(_px(16))
-	box.set_content_margin_all(_px(7))
-	for state in ["normal", "hover", "pressed"]:
-		bell.add_theme_stylebox_override(state, box)
+	bell.focus_mode = Control.FOCUS_NONE
+	_dress_button(bell, false)
 	bell.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	bell.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	bell.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -44,6 +43,14 @@ func setup(owner_app) -> void:
 	add_child(bell)
 	_update_bell()
 	_build_panel()
+
+
+## Shows the bell (and its list) only on the screens in SHOWN_ON.
+func show_for(screen: int) -> void:
+	var on: bool = screen in SHOWN_ON
+	bell.visible = on
+	if not on:
+		panel.visible = false
 
 
 ## Asks the server for the current list.
@@ -90,13 +97,17 @@ func _toggle_panel() -> void:
 ## The empty panel: heading, two buttons, the scrolling list and the settings row.
 func _build_panel() -> void:
 	panel = PanelContainer.new()
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = app.appearance.token("panel")
-	frame.border_color = app.appearance.accent()
-	frame.set_border_width_all(1)
-	frame.set_corner_radius_all(_px(6))
-	frame.set_content_margin_all(_px(8))
-	panel.add_theme_stylebox_override("panel", frame)
+	var game_style = _game_style()
+	if game_style != null:
+		game_style.panel(panel, _px(10))
+	else:
+		var frame := StyleBoxFlat.new()
+		frame.bg_color = app.appearance.token("panel")
+		frame.border_color = app.appearance.accent()
+		frame.set_border_width_all(1)
+		frame.set_corner_radius_all(_px(6))
+		frame.set_content_margin_all(_px(8))
+		panel.add_theme_stylebox_override("panel", frame)
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -108,7 +119,7 @@ func _build_panel() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", _px(6))
 	panel.add_child(column)
-	column.add_child(_label("NOTIFICATIONS", 13, "highlight"))
+	column.add_child(_label("NOTIFICATIONS", 14, "title"))
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
 	actions.add_child(_button("MARK ALL READ", func(): app.remote_auth.call_module("/v1/notifications/read", {"all": true})))
@@ -127,6 +138,7 @@ func _build_panel() -> void:
 		check.toggle_mode = true
 		check.text = title
 		check.add_theme_font_size_override("font_size", _px(10))
+		_dress_button(check, true)
 		check.toggled.connect(func(on: bool): _show_switch(check, title, on); _save_settings())
 		settings.add_child(check)
 		_checks[title] = check
@@ -165,7 +177,7 @@ func _row(item: Dictionary) -> Button:
 	row.clip_text = true
 	row.text = ("● " if unread else "   ") + str(item.get("text", "")).left(MAX_ROW_CHARS)
 	row.add_theme_font_size_override("font_size", _px(12))
-	row.add_theme_color_override("font_color", app.appearance.token("highlight") if unread else app.appearance.token("muted"))
+	row.add_theme_color_override("font_color", _colour("title" if unread else "muted"))
 	row.pressed.connect(func(): _open(item))
 	return row
 
@@ -213,7 +225,7 @@ func _label(text: String, size: int, colour: String) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", _px(size))
-	label.add_theme_color_override("font_color", app.appearance.token(colour))
+	label.add_theme_color_override("font_color", _colour(colour))
 	return label
 
 
@@ -222,8 +234,38 @@ func _button(text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.add_theme_font_size_override("font_size", _px(11))
+	_dress_button(button, true)
 	button.pressed.connect(action)
 	return button
+
+
+## The game's iron look (the app's game style) when the app has one, else null.
+func _game_style():
+	return app.get("game_style")
+
+
+## Dresses a button in the game's look; without it, the theme's accent pill.
+func _dress_button(button: Button, small: bool) -> void:
+	var game_style = _game_style()
+	if game_style != null:
+		game_style.button(button, small)
+		return
+	button.add_theme_color_override("font_color", app.appearance.token("on_accent"))
+	var box := StyleBoxFlat.new()
+	box.bg_color = app.appearance.accent()
+	box.set_corner_radius_all(_px(16))
+	box.set_content_margin_all(_px(7))
+	for state in ["normal", "hover", "pressed"]:
+		button.add_theme_stylebox_override(state, box)
+
+
+## A text colour: "title", "text" or "muted" in the game's look, else the theme token
+## ("highlight" for title).
+func _colour(kind: String) -> Color:
+	var game_style = _game_style()
+	if game_style != null:
+		return {"title": game_style.TITLE, "muted": game_style.MUTED}.get(kind, game_style.TEXT)
+	return app.appearance.token("highlight" if kind == "title" else kind)
 
 
 ## Converts screen pixels to app units.

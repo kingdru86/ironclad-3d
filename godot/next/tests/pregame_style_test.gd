@@ -57,6 +57,17 @@ func _init() -> void:
 	app.add_title("Community", 24, Color.WHITE)
 	await process_frame
 	await process_frame
-	check(app.ui.find_child("Backdrop", false, false) == null, "community pages are left in their own look")
-	check(not app.get_viewport().disable_3d, "leaving the screens before the game draws the world again")
+	check(app.get_viewport().disable_3d, "community pages cover the world, so it is not drawn behind them")
+	app.show_home()
+	await process_frame
+	await process_frame
+	var shell: Node = app.ui.find_child("CommunityShell", false, false)
+	check(shell != null and shell.find_child("ThemeHeader", true, false) == null, "the dashboard has no zodiac banner")
+	check(shell != null and shell.find_child("TopBar", true, false) != null, "the dashboard has the iron top bar")
+	check(app.ui.find_child("Backdrop", false, false) == null, "the dashboard draws its own backdrop, not a second one")
+	app.screen = app.Screen.GAME
+	app.clear_ui()
+	await process_frame
+	await process_frame
+	check(not app.get_viewport().disable_3d, "entering the game draws the world again")
 	quit(1 if failures > 0 else 0)
