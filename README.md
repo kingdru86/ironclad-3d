@@ -1,19 +1,25 @@
 # Ironclad: New World
 
-A third-person, stylized 3D **survival PvPvE MMORPG** built in Godot 4, with a social
-hub around it. Players start in **Foundry City**, a safe walled settlement on
-Sharktooth Island, pick one of six classes and fight their way into the wilderness for
-loot, levels and gear. Character PvP is the main competitive focus. Everything else
-(pets, professions, guilds, events) is meant to plug in as optional modules.
+A third-person, stylized 3D **survival PvPvE MMORPG** built in Godot 4. Players start in
+**Foundry City**, a safe walled settlement on **Sharktooth Island**, pick one of six classes
+and push out into a wilderness that gets more dangerous the farther they go, for loot,
+levels and randomly rolled gear. Monsters and other players can attack at the same time, and
+character PvP is the main competitive focus.
+
+Every character is made for one **game version**: **Eternal** (permanent), **Seasonal**
+(90-day seasons with a new island layout each time) or **Blitz** (fast 14-day rounds). When a
+season or round ends, its characters carry everything into Eternal. Around the game sit
+**guilds**, friends, a messenger with chat rooms, profiles and notifications, all in the same
+gothic iron style as the HUD.
 
 It plays on **Windows and Android**, solo (an offline world that runs on the device) or
-online against a dedicated, server-authoritative Godot server. It is adapted from the
-browser game [Ironclad Robot Arena](https://github.com/kingdru86/ironclad-robot-arena),
-whose item, class and combat rules it carries over into a medieval-fantasy setting.
+online against a dedicated, server-authoritative Godot server, in a medieval-fantasy
+setting. Every feature is a plug-and-play module, so systems such as Battle Pets,
+professions and PvP modes can be added or switched off without touching the core.
 
-> **Status:** early development. The first playable slice (Foundry City, combat, loot,
-> gear and characters) works end to end; most of the wider world is still ahead. See
-> [What's next](#whats-next).
+> **Status:** early development. Foundry City, combat, loot and gear, characters, guilds,
+> game versions and the island map work end to end; the wider world (camps, dungeons,
+> professions, trading) is still ahead. See [What's next](#whats-next).
 
 ---
 
@@ -54,7 +60,7 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
   elites and bosses.
 
 ### Items and gear
-- **Bag and gold**, potions, and **Diablo-style drops**: rarities from Common to Mythic,
+- **Bag and gold**, potions, and **randomly rolled drops**: rarities from Common to Mythic,
   rolled affixes, item levels and Battle Power, with drops leaning toward the killer's class.
 - **14 weapon types.** One-handed weapons (sword, axe, mace, dagger, rapier, claws, wand)
   deal 1× damage; two-handed weapons (greatsword, greataxe, warhammer, glaive, longbow,
@@ -79,6 +85,9 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
   Messenger, Friends and Guild.
 - **Character sheet** (stats, attributes, equipment) and **bag** panels in the same iron
   style as the title, sign-in and character screens.
+- **Place and danger** of the map you are on (for example *Foundry City — Safe*) under the
+  top-right corner, and for Seasonal and Blitz characters the round and time left
+  (for example *ROUND 1 • 13d left • XP x3 • DROPS x2*).
 - **Touch controls** for phones; keyboard and mouse on PC.
 
 ### Guilds
@@ -89,7 +98,7 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
 ### Community Hub
 - In the same iron style as the game, with **RETURN TO GAME** while a character is in play.
 - Profiles with avatars, pictures and covers, privacy settings, friends and presence
-  (online, offline, in-game), an activity feed, a Yahoo-style **messenger** and chat rooms,
+  (online, offline, in-game), an activity feed, a **messenger** with a buddy list and chat rooms,
   and **notifications** (ALERTS). ALERTS and MESSENGER only appear once signed in.
 - A games list: add Ironclad: New World to My Games and PLAY NOW goes to character select.
 
@@ -119,7 +128,7 @@ whose item, class and combat rules it carries over into a medieval-fantasy setti
 - Economy: shops, player trading and a player marketplace, and the treasury paying for guards,
   repairs and events.
 - PvP modes: duels, open zones, ranked arenas, guild wars, territory and tournaments.
-- Guild halls, guild bank and guild wars; Battle Pets as an optional module.
+- Guild halls and a guild bank; Battle Pets as an optional module.
 
 **Items and art**
 - Icons and 3D models for every weapon type and off-hand item (only the sword model exists
