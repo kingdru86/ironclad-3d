@@ -156,7 +156,7 @@ func open_panel() -> bool:
 	panel.custom_minimum_size = size
 	panel.size = size
 	panel.z_index = 45
-	look.panel(panel, 16)
+	look.window(panel, 18)
 	hud.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)

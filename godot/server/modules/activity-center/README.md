@@ -1,4 +1,4 @@
-# Activity Center server provider 1.0.0
+# Activity Center server provider 1.1.0
 
 Install through `modules/catalog.json`; core authenticates before invoking the
 versioned `handle(method, route, body, context)` contract. The initialization
@@ -34,3 +34,12 @@ POST `/v1/activity/edit` (author only), `/v1/activity/delete` (author or moderat
 120 reactions, 10 reports and 60 deletions per hour. Blocked players neither see nor reply
 to each other. Comments saved before replies existed receive ids when the feed loads.
 Tests: `tools/test_posts_http.py`.
+
+## 1.1.0
+
+Starts through `module_start` (the core's document store) and listens for
+`activity.milestone` {user, kind, title, text}, which game modules publish: every 10th
+level and the cap (`combat-progression`), rebirths (`combat-rebirth`), founding and joining a
+guild (`guild`). Each is recorded with `record_activity`, so only players who turned on
+automatic sharing get one, at their chosen visibility. Posts, announcements, text with
+control characters and payloads without a user are ignored.

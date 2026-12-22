@@ -14,16 +14,8 @@ func _verify():
 	await process_frame
 	var app=get_root().get_node("SocialLayoutApp")
 	assert(app.screen==app.Screen.HOME)
-	var games=find_button(app,"GAMES")
-	assert(games!=null)
-	games.emit_signal("pressed")
-	await process_frame
-	assert(app.screen==app.Screen.GAME_SELECT)
-	var add_game=find_button(app,"ADD TO MY GAMES")
-	assert(add_game!=null)
-	add_game.emit_signal("pressed")
-	await process_frame
-	assert(app.social.has_game("ironclad-new-world"))
+	assert(find_button(app,"GAMES")==null)
+	assert(find_button(app,"Browse games")==null)
 	print("Social three-column layout contract OK")
 	quit()
 

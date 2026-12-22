@@ -17,6 +17,7 @@ extends RefCounted
 ## the meta "style": "danger" (red text), "card" (a selectable card), "link" (plain text that
 ## lights up) or "keep" (left alone). Menu buttons stacked in a column keep one plate width.
 
+const IronFrame := preload("res://scripts/screens/iron_frame.gd")
 const TITLE := Color("#e6c27a")
 const TEXT := Color("#e9dcc4")
 const MUTED := Color("#9d9384")
@@ -45,8 +46,10 @@ func box(role: String) -> StyleBox:
 	return plain(role)
 
 
-static func plain(role: String) -> StyleBoxFlat:
+static func plain(role: String) -> StyleBox:
 	match role:
+		"window":
+			return IronFrame.new()
 		"panel":
 			return flat(Color(IRON, 0.94), EDGE, 2, 3, 18, true)
 		"button", "button_small":
@@ -75,12 +78,28 @@ static func flat(fill: Color, edge: Color, width: int, radius: int, margin: int,
 	return style
 
 
-## Dresses a PanelContainer (or Panel) as an in-game window. `margin` < 0 keeps the role's own.
+## Dresses a PanelContainer (or Panel) as a plain iron bar (hotbar, pads). `margin` < 0 keeps
+## the role's own.
 func panel(node: Control, margin := -1) -> void:
 	var style := box("panel").duplicate() as StyleBox
 	if margin >= 0:
 		style.set_content_margin_all(margin)
 	node.add_theme_stylebox_override("panel", style)
+
+
+## Dresses a PanelContainer as a window: the framed border every window shares (iron edge, gold
+## trim, corner brackets), or the "panel_frame" art when hud-frames has it. `margin` < 0 keeps
+## the frame's own.
+func window(node: Control, margin := -1) -> void:
+	node.add_theme_stylebox_override("panel", window_style(margin))
+
+
+## The window frame as a StyleBox, for code that sets styles itself.
+func window_style(margin := -1) -> StyleBox:
+	var style := box("window").duplicate() as StyleBox
+	if margin >= 0:
+		style.set_content_margin_all(maxi(margin, 12))
+	return style
 
 
 ## Dresses a Button. `small` is for square icon buttons (close, tabs, +), which stay plain-edged
@@ -308,7 +327,7 @@ func dress(root: Node) -> void:
 			field_box(node)
 		elif node is PanelContainer:
 			if node.get_parent() is CenterContainer or node.get_parent() == root:
-				panel(node, 26)
+				window(node, 26)
 			else:
 				node.add_theme_stylebox_override("panel", slot(EDGE, true))
 		elif node is Label:

@@ -16,7 +16,10 @@ extends RefCounted
 ##   - After a saved change it publishes "activity.reacted" and "activity.commented"
 ##     ({owner, by, post}) for other modules; nothing here depends on who listens.
 ##   - Game milestones (kinds other than "post") can only come from `record_activity`,
-##     which trusted server providers call; no route accepts them.
+##     which trusted server providers call; no route accepts them. Game modules publish
+##     "activity.milestone" {user, kind, title, text} (levels, rebirths, guilds) and this module
+##     records it for that player when they share milestones automatically (Home's
+##     "Share my game milestones").
 ##   - Screenshots are PNG files checked for size and content. Only the newest
 ##     MAX_IMAGES_KEPT screenshots are kept; older posts stay but lose their picture.
 
@@ -54,6 +57,26 @@ var _pending_events: Array = []
 ## return (U+000D); DEL; C1 control characters (U+0080 to U+009F); and the invisible
 ## text-direction overrides U+202A to U+202E and U+2066 to U+2069.
 var _forbidden_chars := RegEx.new()
+
+
+## Lifecycle start: opens the feed in the core's document store and listens for game milestones.
+func module_start(context: Dictionary) -> Variant:
+	if not initialize(str(context.get("data_dir", "")), context.get("documents")):
+		return "the activity feed could not be read"
+	var events = context.get("events")
+	if events != null:
+		events.subscribe(str(context["id"]), "activity.milestone", _on_milestone)
+	return true
+
+
+## Records a game milestone a module published, for a player who shares them automatically.
+## Bad payloads are ignored; record_activity applies the player's sharing choice.
+func _on_milestone(_topic: String, payload: Dictionary) -> void:
+	var kind := str(payload.get("kind", ""))
+	var user := str(payload.get("user", ""))
+	if not ready or user.is_empty() or kind in ["post", "announcement"] or _has_forbidden_chars(payload.get("text", "")) or _has_forbidden_chars(payload.get("title", "")):
+		return
+	record_activity(user, kind, str(payload.get("text", "")), str(payload.get("title", "")))
 
 
 ## Opens the feed document. False (and every route answers 503) when it cannot be read.

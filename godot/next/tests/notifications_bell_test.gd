@@ -54,7 +54,7 @@ func verify() -> void:
 	var bell = Bell.new()
 	app.add_child(bell)
 	bell.setup(app)
-	check(bell.bell.text == "ALERTS", "no count while nothing is unread")
+	check(bell.title() == "ALERTS", "no count while nothing is unread")
 
 	bell.on_reply({"ok": true, "path": "/v1/notifications/list", "unread": 2, "muted": ["reaction"], "notifications": [
 		{"id": 3, "kind": "message", "text": "bob sent you 2 messages.", "target": "chat:bob", "read": false},
@@ -62,7 +62,7 @@ func verify() -> void:
 		{"id": 1, "kind": "comment", "text": "dee commented on your post.", "target": "post:abc", "read": true},
 		"not an entry",
 	]})
-	check(bell.bell.text == "ALERTS (2)", "the bell shows the unread count: %s" % bell.bell.text)
+	check(bell.title() == "ALERTS (2)", "the ALERTS entry shows the unread count: %s" % bell.title())
 	bell._toggle_panel()
 	check(bell.panel.visible, "clicking the bell opens the list")
 	check(app.remote_auth.calls.back()[0] == "/v1/notifications/list", "opening asks for fresh data")
@@ -99,16 +99,15 @@ func verify() -> void:
 	provider.module_enable(null)
 	provider.app_tick(0.1, app)
 	check(provider._bell != null, "the provider shows the bell while signed in")
-	# Signed-in pages and the game show it; title, sign-in and character screens do not.
-	for screen in [0, 1, 5]:
+	# The list stays open on the community and in the game; other screens close it.
+	for screen in [2, 6]:
+		provider._bell.panel.visible = true
 		provider._bell.show_for(screen)
-		check(not provider._bell.bell.visible, "no bell on pre-game screen %d" % screen)
-	provider._bell.panel.visible = true
-	provider._bell.show_for(1)
-	check(not provider._bell.panel.visible, "hiding the bell closes its list")
-	for screen in [2, 3, 6]:
+		check(provider._bell.panel.visible, "the list stays open on screen %d" % screen)
+	for screen in [0, 1, 3, 5]:
+		provider._bell.panel.visible = true
 		provider._bell.show_for(screen)
-		check(provider._bell.bell.visible, "bell shown on screen %d" % screen)
+		check(not provider._bell.panel.visible, "screen %d closes the list" % screen)
 	app.remote_auth.session_token = ""
 	provider.app_tick(0.1, app)
 	check(provider._bell == null, "the bell goes away when signed out")

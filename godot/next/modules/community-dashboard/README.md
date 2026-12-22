@@ -1,4 +1,4 @@
-# Community Dashboard 1.1.0
+# Community Dashboard 1.2.0
 
 Client module: `community-dashboard`, requiring `core-social` and `zodiac-themes`.
 It registers `social.shell`, `social.activity`, and `social.preferences` through
@@ -78,3 +78,16 @@ captured with `godot/next/tests/dashboard_capture.gd`, not a browser mockup.
 Fonts: bundled DejaVu Sans/DejaVu Sans Bold, license in `fonts/LICENSE.txt`.
 SVG interface icons are original vector drawings. The generic hooded portrait is
 original generated artwork; account portrait choices live in the separate avatar pack.
+
+## 1.2.0
+
+- Every panel uses the game's window frame (`game_style.window_style`) in the iron look.
+- The top bar has **✕**: it returns to the game, or to character select before playing
+  (`context.close`). Multiplayer sign-in now goes to character select; the community opens
+  from SOCIAL in game.
+- Home: an **ACTIVITY** feed in the iron look, a "Share my game milestones" toggle (levels,
+  rebirths, guilds; off by default), milestone cards with their title and kind.
+- Right rail: friends in game and online first, with a count.
+- The games list, My Games and Collections are gone from the community: the game starts at
+  character select. (The `library` module stays installed with its data, but nothing opens it.)
+Tests: `tests/community_home_test.gd`.
