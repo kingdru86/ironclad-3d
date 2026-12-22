@@ -51,6 +51,7 @@ var _hooks: Dictionary = {}
 var _realtime
 var _world
 var _documents
+var _id := "guild"
 var _events
 
 
@@ -68,6 +69,10 @@ func module_start(context: Dictionary) -> Variant:
 	_events = context.get("events")
 	if not _load():
 		return "the guilds could not be read"
+	_id = str(context["id"])
+	if _events != null:
+		# Characters of a version whose round ended now play Eternal, and so do their guilds.
+		_events.subscribe(_id, "versions.round_ended", func(_topic, payload): move_guilds(str(payload.get("version", "")), "Eternal"))
 	if not _realtime.register_channel(context["id"], CHANNEL, self):
 		return "the realtime channel \"guild\" is already taken"
 	if context["services"].has_method("register") and not context["services"].register(context["id"], SERVICE, self):
@@ -78,6 +83,8 @@ func module_start(context: Dictionary) -> Variant:
 
 func module_stop(_context: Dictionary) -> void:
 	players.clear()
+	if _events != null:
+		_events.unsubscribe_owner(_id)
 	if _realtime != null:
 		_realtime.unregister_channel(CHANNEL)
 
@@ -133,6 +140,20 @@ func send_to(peer_id: int, message: Dictionary) -> void:
 
 func deny(peer_id: int, reason: String) -> void:
 	send_to(peer_id, {"op": "denied", "reason": reason})
+
+
+## Moves every guild of version `from_world` to `to_world` (when a round ends). Returns how many.
+func move_guilds(from_world: String, to_world: String) -> int:
+	var moving: Array = data["guilds"].values().filter(func(guild: Dictionary) -> bool: return guild["world"] == from_world)
+	if moving.is_empty() or from_world == to_world:
+		return 0
+	var before := data.duplicate(true)
+	for guild: Dictionary in moving:
+		guild["world"] = to_world
+	if not _save():
+		data = before
+		return 0
+	return moving.size()
 
 
 # --- the channel --------------------------------------------------------------

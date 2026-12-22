@@ -89,6 +89,13 @@ class FakeServices:
 		return true
 
 
+class FakeRates:
+	var rate := 1.0
+
+	func drop_rate(_peer_id: int) -> float:
+		return rate
+
+
 class FakeVitality:
 	var alive := true
 	var drunk := 0
@@ -363,6 +370,27 @@ func test_loot() -> void:
 	check(rig.items.gold_of(1) == nobody, "a monster nobody hurt pays nothing")
 	loot.module_stop({})
 	check(not rig.combat.parts.has("items-loot"), "stopping unplugs it")
+	# The optional "game.rates" service scales the gear-drop chance for the top damage dealer.
+	var sure := Loot.new()
+	check(sure.module_start({"id": "items-loot", "services": rig.services, "config": {"drop_chance": {"regular": 0.5}}}) == true, "a second loot starts")
+	var rates := FakeRates.new()
+	rig.services.services["game.rates"] = rates
+	var dropped := func() -> int:
+		var count := 0
+		for i in 40:
+			var before_drops: int = sure.ground.size()
+			sure.combat_monster_killed({"hurt_by": {1: 10.0}, "kind": {"level": 5, "tier": "regular"}, "p": Vector3(i, 0, 0)})
+			count += sure.ground.size() - before_drops
+			sure.ground.clear()
+		return count
+	rates.rate = 0.0
+	check(dropped.call() == 0, "a drop rate of 0 stops gear drops")
+	rates.rate = 2.0
+	check(dropped.call() == 40, "a drop rate of 2 turns a 50% chance into a sure drop")
+	rig.services.services.erase("game.rates")
+	var normal: int = dropped.call()
+	check(normal > 5 and normal < 35, "without the service the normal chance applies: %d of 40" % normal)
+	sure.module_stop({})
 	var no_combat := start(true, false)
 	check(Loot.new().module_start({"id": "items-loot", "services": no_combat.services, "config": {}}) is String, "loot refuses to start without combat")
 

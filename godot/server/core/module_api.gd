@@ -62,6 +62,32 @@ func characters_of(username: String) -> Array:
 	return result
 
 
+## Moves every character made for game version `from_world` to `to_world` (both one of the
+## character service's WORLDS, and different). Names, ids and saved progress stay as they are.
+## Returns the moved characters as [{"user", "name"}] ([] when none were of that version), or null
+## when the versions are not valid or the accounts could not be saved (then nothing changed).
+func move_characters(from_world: String, to_world: String) -> Variant:
+	const Characters := preload("res://core/character_service.gd")
+	if from_world == to_world or from_world not in Characters.WORLDS or to_world not in Characters.WORLDS:
+		return null
+	var moved: Array = []
+	var changed: Array = []
+	for username: String in _ctx.store.accounts:
+		for character: Variant in _ctx.store.accounts[username].get("characters", []):
+			if character is Dictionary and str(character.get("world", Characters.DEFAULT_WORLD)) == from_world:
+				changed.append(character)
+				moved.append({"user": username, "name": str(character.get("name", ""))})
+	if changed.is_empty():
+		return []
+	for character: Dictionary in changed:
+		character["world"] = to_world
+	if not _ctx.store.save():
+		for character: Dictionary in changed:
+			character["world"] = from_world
+		return null
+	return moved
+
+
 ## The public card (name and ID) of an account, or an empty dictionary.
 func card_of(username: String) -> Dictionary:
 	if not _ctx.store.accounts.has(username):

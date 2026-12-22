@@ -3,18 +3,20 @@ extends "res://scripts/screens/screen_base.gd"
 ## to MAX_CHARACTERS (the server enforces it). Picking a character plays it at once; with none yet
 ## the create form opens straight away, and a newly created character is played at once too.
 ## Deleting asks for the character's name typed out first, since it cannot be undone.
-## Each character is made for one game version (Eternal, Seasonal or Blitz) and keeps it for life.
+## Each character is made for one game version (Eternal, Seasonal or Blitz); Seasonal and Blitz
+## characters move to Eternal when their round ends.
 
 const CLASSES := ["Warrior", "Trojan", "Archer", "Sorcerer", "Paladin", "Cleric"]
 const MAX_CHARACTERS := 5
 const NAME_LIMIT := 24
 ## The game versions a character can be made for: name, one-line description. The server keeps
 ## the same list and refuses anything else.
+## The numbers are the server's defaults (versions-seasonal and versions-blitz settings).
 const WORLDS := [["Eternal", "Permanent progression that never resets."],
-	["Seasonal", "A fresh start and economy each season."],
-	["Blitz", "Short, fast rounds with PvP rules."]]
-## Shown for versions whose own rules are not live yet.
-const PREVIEW_NOTE := "Its own rules are still being built; until then it plays the shared world."
+	["Seasonal", "90-day seasons; the island gets new layouts each season."],
+	["Blitz", "14-day rounds with 3x experience and 2x gear drops."]]
+## What happens when a Seasonal or Blitz round ends.
+const ROUND_END_NOTE := "When it ends, the character moves to Eternal with everything it earned."
 const PATH := "/v1/characters"
 const DELETE_PATH := "/v1/characters/delete"
 
@@ -104,15 +106,15 @@ func create() -> void:
 	_ask("create", {"name": name, "class": picked_class, "world": picked_world, "payload": {"level": 1}}, HTTPClient.METHOD_POST)
 
 
-## What the picked version is, that it is locked to the character, and whether it is live yet.
+## What the picked version is and, for Seasonal and Blitz, what happens when its round ends.
 func _show_world_note() -> void:
 	var description := ""
 	for world: Array in WORLDS:
 		if world[0] == picked_world:
 			description = world[1]
-	world_note.text = "%s  This character stays %s for life." % [description, picked_world]
+	world_note.text = description
 	if picked_world != "Eternal":
-		world_note.text += "\n" + PREVIEW_NOTE
+		world_note.text += "\n" + ROUND_END_NOTE
 
 
 ## Asks to delete `character`: its name must be typed to confirm.
