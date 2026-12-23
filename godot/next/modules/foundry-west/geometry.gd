@@ -1,6 +1,10 @@
 extends RefCounted
 ## Group scenery by district and primitive so distant districts can be culled.
 const FIELDS := [-680, -565, -420, -305]
+## Scenery districts further than this (metres to their middle) are not drawn; the fog hides the edge.
+const DISTRICT_RANGE_M := 220.0
+## Parts smaller than this on every side (posts, rails, planks) cast no shadow.
+const SHADOWLESS_M := 0.6
 enum Surface { PLASTER, PAVING, GRASS, WOOD, DIRT, CROWN, BLADE, CROP, TILE, BARK, MASONRY, SPRAY, BRICK, BOARD, IRON, GLASS, STAVE, SIDING }
 
 var root: Node3D
@@ -37,7 +41,7 @@ func _init(parent: Node3D):
 	wheat.shader = preload("res://modules/foundry-west/wheat.gdshader")
 	wheat.set_shader_parameter("heads", preload("res://modules/foundry-west/wheat.png"))
 	var drum := CylinderMesh.new()
-	drum.radial_segments = 16
+	drum.radial_segments = 10
 	drum.rings = 1
 	drum.height = 1.0
 	var pine := CylinderMesh.new()
@@ -125,7 +129,9 @@ func part(pos: Vector3, size: Vector3, color: Color, kind := "box", surface := S
 		# The shader accepts five families with ten bark/leaf variations.
 		var family: int = LEAF_FAMILY[tree_species(code)]
 		code = 1 + family*5 + (code-1)%5 + (25 if (code-1)%50 >= 25 else 0)
-	var key := Vector4i(floori(pos.x / cell), floori(pos.z / cell), shapes.keys().find(kind), int(surface == Surface.GRASS))
+	# w: 1 for grass, plus 2 for small parts that need no shadow.
+	var small := 2 if maxf(size.x, maxf(size.y, size.z)) < SHADOWLESS_M and surface not in [Surface.CROP, Surface.SPRAY] else 0
+	var key := Vector4i(floori(pos.x / cell), floori(pos.z / cell), shapes.keys().find(kind), int(surface == Surface.GRASS) + small)
 	if color == Color("737580"):
 		surface = Surface.MASONRY
 	if color == Color("4c3530"):
@@ -189,8 +195,11 @@ func finish():
 			mesh.set_instance_custom_data(i, Color(instances[i][2], instances[i][3], instances[i][4],instances[i][5]))
 		var group := MultiMeshInstance3D.new()
 		group.multimesh = mesh
-		group.material_override = turf if key.w == 1 else material
+		group.material_override = turf if key.w & 1 else material
 		group.extra_cull_margin = 0.4
+		group.visibility_range_end = DISTRICT_RANGE_M
+		if key.w & 2:
+			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if instances[0][2] == Surface.CROP:
 			var crop: String = shapes.keys()[key.z]
 			group.set_meta("crop",crop)

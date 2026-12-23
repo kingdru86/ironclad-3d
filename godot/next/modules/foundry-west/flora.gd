@@ -12,6 +12,12 @@ var clusters := {}
 var forms := {}
 var mat := ShaderMaterial.new()
 var rng := RandomNumberGenerator.new()
+## How far away plants are drawn (metres): flowers and bushes. Small plants cast no shadows: the
+## shadow pass would draw every leaf again, and on phones that cost more than the plants themselves.
+const FLOWER_RANGE_M := 34.0
+const BUSH_RANGE_M := 62.0
+## Leaves on each bush branch.
+const LEAVES := 6
 
 func populate(g,land):
 	mat.shader = preload("res://modules/foundry-west/flora.gdshader")
@@ -55,8 +61,8 @@ func populate(g,land):
 		var patch := MultiMeshInstance3D.new()
 		patch.multimesh = mm
 		patch.material_override = mat
-		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-		patch.visibility_range_end = 46 if key.x>=30 else 88
+		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		patch.visibility_range_end = FLOWER_RANGE_M if key.x>=30 else BUSH_RANGE_M
 		g.root.add_child(patch)
 	g.root.set_meta("flora_forms",forms.size())
 	clusters.clear()
@@ -76,12 +82,12 @@ func build(id: int) -> ArrayMesh:
 			var t := (b+1.0)/branches
 			var tip := side*width*sqrt(t)+Vector3.UP*height*(1.0-t*(0.24+0.09*(k%5)))
 			_blade(s,Vector3.ZERO,tip,side.cross(Vector3.UP)*0.032,Color("684634"))
-			for j in 10:
-				var base := tip*(0.22+0.078*j)
+			for j in LEAVES:
+				var base := tip*(0.22+0.13*j)
 				var axis := side.rotated(Vector3.UP,j*2.4)
 				var end := base+axis*width*0.49+Vector3.UP*height*(0.06+0.07*(j%3))
-				_blade(s,base,end,axis.cross(Vector3.UP)*width*(0.074+0.027*(k%5)),leaf.lightened(0.018*j))
-				if j==8 and (bush or k in [2,3,6,7,9]):
+				_blade(s,base,end,axis.cross(Vector3.UP)*width*(0.1+0.036*(k%5)),leaf.lightened(0.03*j))
+				if j==LEAVES-2 and (bush or k in [2,3,6,7,9]):
 					_head(s,base,Color(FRUIT[k]),5,0.05,0.045)
 	else:
 		var n := id-30

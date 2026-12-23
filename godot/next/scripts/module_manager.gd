@@ -22,7 +22,9 @@ var event_bus
 var ui_factories: Dictionary = {}
 var host: HostType
 
-## {id: {manifest, provider, state, error, config}} view kept for existing callers.
+## {id: {manifest, provider, state, error, config}} view kept for existing callers. It is built
+## fresh on every read (manifests and configs included), so per-frame code should use
+## provider_of(id) or enabled_provider(id) instead.
 var modules: Dictionary:
 	get:
 		return _modules_view()
@@ -141,6 +143,16 @@ func enable_all() -> bool:
 		if not host.is_enabled(id):
 			return false
 	return true
+
+
+## A module's provider (or null), whatever its state. Cheap: safe to call every frame.
+func provider_of(id: String) -> Object:
+	return _providers.get(id, null)
+
+
+## A module's provider while it is enabled, else null. Cheap: safe to call every frame.
+func enabled_provider(id: String) -> Object:
+	return _providers.get(id, null) if get_state(id) == "enabled" else null
 
 
 func get_state(id: String) -> String:

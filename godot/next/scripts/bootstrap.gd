@@ -565,7 +565,7 @@ func _tick_modules(delta: float):
 	for id in module_manager.host.ids():
 		if module_manager.get_state(id) != "enabled":
 			continue
-		var provider = module_manager.modules.get(id, {}).get("provider")
+		var provider = module_manager.provider_of(id)
 		if provider != null and provider.has_method("app_tick"):
 			provider.app_tick(delta, self)
 
@@ -574,7 +574,7 @@ func _tick_modules(delta: float):
 ## module is enabled and has one (`open_panel() -> bool`), otherwise shows `fallback` text.
 func open_module_panel(id: String, title: String, fallback: String):
 	if module_manager.get_state(id) == "enabled":
-		var provider = module_manager.modules.get(id, {}).get("provider")
+		var provider = module_manager.provider_of(id)
 		if provider != null and provider.has_method("open_panel") and provider.open_panel():
 			return
 	show_social_section(title, fallback)
@@ -582,10 +582,10 @@ func open_module_panel(id: String, title: String, fallback: String):
 
 ## Passes a server reply to every enabled module that listens for replies.
 func _forward_reply(result: Dictionary):
-	for id in module_manager.modules:
+	for id in module_manager.host.ids():
 		if module_manager.get_state(id) != "enabled":
 			continue
-		var provider = module_manager.modules[id].get("provider")
+		var provider = module_manager.provider_of(id)
 		if provider != null and provider.has_method("app_reply"):
 			provider.app_reply(result, self)
 
@@ -593,12 +593,12 @@ func _forward_reply(result: Dictionary):
 ## Friend presence runs only while its module is enabled and a session exists.
 func _tick_presence(delta: float):
 	if module_manager.get_state("messenger") == "enabled":
-		var messenger = module_manager.modules.get("messenger", {}).get("provider")
+		var messenger = module_manager.provider_of("messenger")
 		if messenger != null and messenger.has_method("tick"):
 			messenger.tick(delta, remote_auth, chat_peer)
 	if module_manager.get_state("presence") != "enabled":
 		return
-	var provider = module_manager.modules.get("presence", {}).get("provider")
+	var provider = module_manager.provider_of("presence")
 	if provider != null and provider.has_method("tick"):
 		provider.tick(delta, remote_auth)
 

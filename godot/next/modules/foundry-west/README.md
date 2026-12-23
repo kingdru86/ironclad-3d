@@ -387,3 +387,12 @@ warning, then approach again and watch the transition into pursuit.
 ## 1.18.0 • South Paddock horse
 
 The bay horse uses a 75-joint skeleton with a short walking circuit, grazing, pawing, alert poses, idle breathing and tail swishes. Visit the fenced paddock at X -24, Z 56. Trot and Gallop remain available in the GLB for open spaces. This decorative animal pauses when the camera is more than 70 m away. The other nine stock species retain their procedural animation.
+
+## Performance (1.20.0)
+
+- Scenery districts (100 m batches) are drawn up to 220 m from their middle; the fog hides the edge.
+- Parts under 0.6 m on every side (posts, rails, planks) and all flora cast no shadow.
+- Flowers are drawn to 34 m and bushes to 62 m; bushes have 6 leaves a branch; round parts use
+  10 sides.
+- Phones use one shadow pass (orthogonal) to 34 m; computers keep two splits to 48 m.
+In the spawn view this took the scene from about 451k to 232k triangles and 339 to 259 draw calls.

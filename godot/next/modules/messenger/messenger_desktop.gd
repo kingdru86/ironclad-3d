@@ -71,7 +71,7 @@ func toggle_buddy_list() -> void:
 ## Sets the presence state ("online", "away" or "invisible") through the presence module.
 ## Does nothing when that module is off.
 func set_status(state: String) -> void:
-	var provider = app.module_manager.modules.get("presence", {}).get("provider")
+	var provider = app.module_manager.provider_of("presence")
 	if provider != null and provider.has_method("set_state"):
 		provider.set_state(state)
 
