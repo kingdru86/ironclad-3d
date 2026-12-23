@@ -277,7 +277,7 @@ func any_panel_open() -> bool:
 func on_escape() -> void:
 	if not is_instance_valid(game_hud) or screen != ScreenIds.Screen.GAME:
 		return
-	var combat = app.module_manager.modules.get("combat", {}).get("provider") if app.module_manager != null else null
+	var combat = app.module_manager.provider_of("combat") if app.module_manager != null else null
 	if combat != null and combat.get("attacking") == true:
 		return
 	if any_panel_open():

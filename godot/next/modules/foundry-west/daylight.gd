@@ -4,13 +4,17 @@ const CYCLE_SECONDS := 1440.0
 var hour := 10.0
 var sun: DirectionalLight3D
 var sky_env: Environment
+## True to use the phone shadow settings on any device (tests and measurements).
+var mobile := false
 
 func bind(source: DirectionalLight3D, env: Environment):
 	sun = source
 	sky_env = env
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 48.0
+	# Phones draw one shadow pass over a shorter distance; computers get two splits.
+	var phone := mobile or OS.has_feature("mobile")
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if phone else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 34.0 if phone else 48.0
 	sun.directional_shadow_split_1 = 0.29
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_normal_bias = 0.58

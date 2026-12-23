@@ -31,5 +31,9 @@ func _initialize():
 	assert(catalog.initialize_catalog("res://modules/modules.json"))
 	assert(catalog.get_state("core-auth")=="enabled")
 	assert(catalog.get_state("admin")=="enabled")
+	# Cheap provider lookups match the full view and respect the enabled state.
+	assert(catalog.provider_of("presence") != null and catalog.provider_of("presence") == catalog.modules["presence"].provider)
+	assert(catalog.enabled_provider("presence") == catalog.provider_of("presence"))
+	assert(catalog.provider_of("nonexistent") == null and catalog.enabled_provider("nonexistent") == null)
 	print("Module manager contract OK")
 	quit()

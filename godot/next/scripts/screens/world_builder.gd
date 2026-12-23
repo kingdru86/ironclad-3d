@@ -98,7 +98,7 @@ func build_world():
 	for entry in module_manager.list_modules():
 		if entry.state != "enabled" or "world_environment" not in entry.capabilities:
 			continue
-		var provider = module_manager.modules[entry.id].provider
+		var provider = module_manager.provider_of(entry.id)
 		if provider != null and provider.has_method("build_environment"):
 			environment_provider = provider
 			break

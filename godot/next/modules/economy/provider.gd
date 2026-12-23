@@ -87,7 +87,7 @@ func _world_provider():
 		return world_override
 	if _app == null or _app.module_manager.get_state("world-network") != "enabled":
 		return null
-	return _app.module_manager.modules.get("world-network", {}).get("provider")
+	return _app.module_manager.provider_of("world-network")
 
 
 func _message(message: Dictionary) -> void:

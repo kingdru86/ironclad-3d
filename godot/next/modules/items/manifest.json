@@ -1,1 +1,1 @@
-{"id":"items","version":"0.3.0","core_api_min":1,"core_api_max":1,"dependencies":["core-world","world-network"],"capabilities":["items_bag"],"client_entrypoint":"res://modules/items/provider.gd","server_entrypoint":"","migration_namespace":"items","remote":{"items":"^0.1.0"}}
+{"id":"items","version":"0.3.1","core_api_min":1,"core_api_max":1,"dependencies":["core-world","world-network"],"capabilities":["items_bag"],"client_entrypoint":"res://modules/items/provider.gd","server_entrypoint":"","migration_namespace":"items","remote":{"items":"^0.1.0"}}

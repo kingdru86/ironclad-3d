@@ -76,7 +76,7 @@ func app_tick(_delta: float, app) -> void:
 func _world_provider():
 	if _app == null or _app.module_manager.get_state("world-network") != "enabled":
 		return null
-	return _app.module_manager.modules.get("world-network", {}).get("provider")
+	return _app.module_manager.provider_of("world-network")
 
 
 func _message(message: Dictionary) -> void:
@@ -134,8 +134,8 @@ func _setup() -> void:
 	_root.name = "IslandMaps"
 	_app.world_root.add_child(_root)
 	_built_by_others = []
-	for id in _app.module_manager.modules:
-		var provider = _app.module_manager.modules[id].get("provider")
+	for id in _app.module_manager.host.ids():
+		var provider = _app.module_manager.provider_of(id)
 		if provider != null and provider != self and provider.has_method("built_maps") and _app.module_manager.get_state(id) == "enabled":
 			_built_by_others.append_array(provider.built_maps())
 	_lands.clear()
