@@ -26,6 +26,8 @@ var roster: Array = []
 var waiting := ""
 var picked_class := "Warrior"
 var picked_world := "Eternal"
+## What was picked for how the character looks (body, skin, hair), filled in by the module that offers it.
+var picked_look: Dictionary = {}
 var world_note: Label
 var name_field: LineEdit
 var message: Label
@@ -46,10 +48,16 @@ func show_select() -> void:
 ## The create form: a name and one of the classes.
 func show_create() -> void:
 	_open("CREATE YOUR CHARACTER", "%d of %d character slots used" % [roster.size(), MAX_CHARACTERS])
+	# How the character looks has nothing to do with its class; an optional module offers the choices.
+	picked_look = {}
+	var look_picker: Variant = app.module_manager.build_ui("character.look", {"picked": picked_look})
+	var beside: bool = look_picker is Control
+	if beside:
+		_open_columns(look_picker)
 	name_field = add_field("Character name")
 	name_field.max_length = NAME_LIMIT
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 2 if beside else 3
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	content.add_child(grid)
@@ -76,7 +84,7 @@ func show_create() -> void:
 		version.toggle_mode = true
 		version.button_group = version_group
 		version.button_pressed = world[0] == picked_world
-		version.custom_minimum_size = Vector2(190, 48)
+		version.custom_minimum_size = Vector2(125 if beside else 190, 48)
 		version.pressed.connect(func(): picked_world = world[0]; _show_world_note())
 		versions.add_child(version)
 	world_note = add_message_label()
@@ -103,7 +111,7 @@ func create() -> void:
 		return
 	create_button.disabled = true
 	message.text = "Creating %s…" % name
-	_ask("create", {"name": name, "class": picked_class, "world": picked_world, "payload": {"level": 1}}, HTTPClient.METHOD_POST)
+	_ask("create", {"name": name, "class": picked_class, "world": picked_world, "payload": {"level": 1, "look": picked_look}}, HTTPClient.METHOD_POST)
 
 
 ## What the picked version is and, for Seasonal and Blitz, what happens when its round ends.
@@ -147,6 +155,7 @@ func play(character: Dictionary) -> void:
 	selected_server = world_of(character)
 	app.characters.select_character({"name": name, "class": selected_class,
 		"level": int(payload.get("level", 1)), "world": selected_server})
+	app.event_bus.publish("character.play", {"name": name, "look": payload.get("look", {})})
 	app.show_game()
 
 
@@ -235,6 +244,20 @@ func _open(title: String, subtitle: String) -> void:
 	panel.add_child(content)
 	add_title(title, 25, appearance.color_for("#ffe2a0"))
 	add_title(subtitle, 14, appearance.color_for("#c6d5dc"))
+
+
+## Puts the look picker on the left and everything added after it on the right, so the form fits a phone.
+func _open_columns(left: Control) -> void:
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 24)
+	content.add_child(columns)
+	left.custom_minimum_size.x = 500
+	columns.add_child(left)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = 400
+	right.add_theme_constant_override("separation", 10)
+	columns.add_child(right)
+	content = right
 
 
 func _ask(kind: String, body: Dictionary, method: int, path := PATH) -> void:

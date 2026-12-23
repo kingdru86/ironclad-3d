@@ -1,7 +1,7 @@
 extends RefCounted
 ## Items: Equipment, a sub-module of `items` that also plugs into `combat`. Rolled gear from the bag
 ## can be worn in its slot (Head, Chest, Shoulders, Arms, Hands, Legs, Boots, Off-hand, Amulet,
-## Weapon), one piece per slot, and what is worn adds to the player's combat stats.
+## Weapon, Cape), one piece per slot, and what is worn adds to the player's combat stats.
 ##
 ## Hands (see gear.gd WEAPONS, CLASS_ONLY and CLASS_GEAR): any class may wield any kind except the
 ## class-only ones (bows, crossbows and quivers are the Archer's). A two-handed weapon empties the off-hand (into the bag), except that a bow or
@@ -182,6 +182,9 @@ func _store(peer_id: int, worn: Dictionary) -> void:
 	_items.call("commit", peer_id)
 	_send(peer_id)
 	_restat(peer_id)
+	if _events != null:
+		# For modules that show what is worn (appearance).
+		_events.publish("items.worn_changed", {"peer": peer_id})
 
 
 # --- hooks for items ------------------------------------------------------------

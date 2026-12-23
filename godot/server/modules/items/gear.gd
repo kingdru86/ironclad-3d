@@ -25,13 +25,13 @@ const ID := "gear"
 ## the names suit a medieval world.
 const SLOTS := {
 	"head": "Head", "chassis": "Chest", "shoulders": "Shoulders", "arms": "Arms", "hands": "Hands",
-	"legs": "Legs", "drive": "Boots", "offhand": "Off-hand", "module": "Amulet", "weapon": "Weapon",
+	"legs": "Legs", "drive": "Boots", "offhand": "Off-hand", "module": "Amulet", "weapon": "Weapon", "cape": "Cape",
 }
 ## Item name per slot (rarity prefix + this). Weapons and off-hand items are named by their kind.
 const PIECE := {
 	"head": "Helm", "chassis": "Breastplate", "shoulders": "Pauldrons", "arms": "Vambraces",
 	"hands": "Gauntlets", "legs": "Greaves", "drive": "Boots", "offhand": "Shield",
-	"module": "Amulet", "weapon": "Sword",
+	"module": "Amulet", "weapon": "Sword", "cape": "Cloak",
 }
 ## Weapon kinds: shown name, hands (1 leaves the off-hand free, 2 fills both), base damage
 ## multiplier (one-handed 1x, two-handed 2x) and range in metres for ranged weapons (0 = the
@@ -103,7 +103,7 @@ const AFFIXES := {
 	"force": ["Attack Damage", "damage", 15, "", ["weapon", "arms", "hands"]],
 	"precision": ["Critical Strike Chance", "crit", 3, "%", ["head", "hands", "module"]],
 	"haste": ["Attack Speed", "attackSpeed", 7, "%", ["weapon", "arms", "hands"]],
-	"evasion": ["Dodge Chance", "dodge", 3, "%", ["drive", "legs", "module"]],
+	"evasion": ["Dodge Chance", "dodge", 3, "%", ["drive", "legs", "module", "cape"]],
 	"block": ["Block Chance", "blockChance", 8, "%", ["chassis", "shoulders", "arms"]],
 	"cooldown": ["Cooldown Reduction", "cooldownReduction", 5, "%", ["head", "offhand", "module"]],
 	"capacity": ["Maximum Energy", "maxEnergy", 15, "", ["head", "offhand", "module"]],
@@ -115,14 +115,14 @@ const AFFIXES := {
 	"fortune": ["Lucky Hit Bonus", "luckyHit", 8, "%", ["head", "hands", "module"]],
 	"exposure": ["Vulnerable Damage Bonus", "vulnerable", 8, "%", ["weapon", "arms", "module"]],
 	"physicalWard": ["Physical Resistance", "physicalResistance", 80, "", ["chassis", "shoulders", "legs", "drive"]],
-	"mobility": ["Movement Speed", "speed", 8, "", ["legs", "drive"]],
+	"mobility": ["Movement Speed", "speed", 8, "", ["legs", "drive", "cape"]],
 	"repairBoost": ["Healing Bonus", "heal", 8, "%", ["chassis", "offhand", "module"]],
 }
 ## Base value at the top of the curve, per slot and model (weapon damage, otherwise armour).
 const BASE_ANCHORS := {
 	"weapon": [130, 320, 90], "head": [90, 120, 75], "chassis": [260, 180, 360], "shoulders": [80, 60, 70],
 	"arms": [70, 60, 80], "hands": [60, 45, 50], "legs": [100, 75, 90], "drive": [70, 55, 80],
-	"offhand": [50, 45, 60], "module": [35, 40, 30],
+	"offhand": [50, 45, 60], "module": [35, 40, 30], "cape": [40, 35, 45],
 }
 const HIDDEN_TRAITS := ["venomous_corruption", "infernal_ignition", "serrated_wound", "static_disruption",
 	"cryo_lock", "life_siphon", "armor_shatter", "energy_leech"]
@@ -134,12 +134,12 @@ const RARITY_WEIGHTS := {
 }
 ## Monster tier -> which slots it tends to drop (a slot listed twice is twice as likely).
 const DROP_SLOTS := {
-	"regular": ["head", "chassis", "shoulders", "arms", "hands", "legs", "drive", "offhand", "module", "weapon"],
-	"elite": ["chassis", "shoulders", "legs", "drive", "head", "arms", "hands", "offhand", "module", "weapon", "weapon"],
-	"enhanced": ["head", "offhand", "module", "weapon", "weapon", "chassis", "shoulders", "arms", "hands", "legs", "drive"],
-	"boss": ["weapon", "weapon", "offhand", "module", "chassis", "head", "shoulders", "arms", "hands", "legs", "drive"],
-	"uber": ["weapon", "weapon", "offhand", "offhand", "module", "chassis", "head", "shoulders", "arms", "hands", "legs", "drive"],
-	"world": ["weapon", "weapon", "offhand", "offhand", "module", "module", "chassis", "head", "shoulders", "arms", "hands", "legs", "drive"],
+	"regular": ["head", "chassis", "shoulders", "arms", "hands", "legs", "drive", "offhand", "module", "weapon", "cape"],
+	"elite": ["chassis", "shoulders", "legs", "drive", "head", "arms", "hands", "offhand", "module", "weapon", "weapon", "cape"],
+	"enhanced": ["head", "offhand", "module", "weapon", "weapon", "chassis", "shoulders", "arms", "hands", "legs", "drive", "cape"],
+	"boss": ["weapon", "weapon", "offhand", "module", "chassis", "head", "shoulders", "arms", "hands", "legs", "drive", "cape"],
+	"uber": ["weapon", "weapon", "offhand", "offhand", "module", "chassis", "head", "shoulders", "arms", "hands", "legs", "drive", "cape"],
+	"world": ["weapon", "weapon", "offhand", "offhand", "module", "module", "chassis", "head", "shoulders", "arms", "hands", "legs", "drive", "cape"],
 }
 ## The original capped item level at its level cap (70); ours is 140, so the curve spans 1-140.
 const ITEM_LEVEL_MAX := 140

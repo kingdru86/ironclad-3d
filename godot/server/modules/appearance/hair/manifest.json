@@ -1,0 +1,41 @@
+{
+  "manifest_version": 2,
+  "id": "appearance-hair",
+  "name": "Appearance: Hair colour",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "appearance": "^0.1.0"
+  },
+  "uses": [
+    "appearance.core"
+  ],
+  "entrypoint": "res://modules/appearance/choice_part.gd",
+  "config": {
+    "defaults": {
+      "key": "hair",
+      "values": [
+        "navy",
+        "black",
+        "brown",
+        "auburn",
+        "red",
+        "blonde",
+        "white",
+        "silver",
+        "teal",
+        "violet"
+      ],
+      "default": "navy"
+    },
+    "schema": {
+      "key": "string",
+      "values": "array",
+      "default": "string"
+    }
+  },
+  "migration_namespace": "appearance-hair"
+}

@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "items",
   "name": "Items",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "core_api": {
     "min": 1,
     "max": 1

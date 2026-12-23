@@ -37,7 +37,7 @@ Hooks a part may implement: `items_use(peer, item, def)`, `items_describe(item, 
 ## Rolled gear (`gear.gd`)
 
 Ported from the browser game's items engine: 10 slots (Head, Chest, Shoulders, Arms, Hands, Legs,
-Boots, Off-hand, Amulet, Weapon), rarity weights per monster tier (regular 45/30/20/4.9/0.1 up to world
+Boots, Off-hand, Amulet, Weapon, Cape), rarity weights per monster tier (regular 45/30/20/4.9/0.1 up to world
 bosses 0/0/27/70/3), 0/1/2/3/5 affixes by rarity drawn from the 23 the slot allows, base damage or
 armour, item level = killer level +-7, 2% class-bound, 0.1% hidden weapon traits. The item-level curve
 runs to 140 (the original capped at 70). Stored in a bag slot as `{"id":"gear","gear":{...}}`; it
