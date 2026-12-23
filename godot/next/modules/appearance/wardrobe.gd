@@ -6,11 +6,14 @@ extends RefCounted
 ## A recipe is {"body": "male", "swaps": {from Color: to Color}, "hide": [region...],
 ##              "pieces": [{"path": gear model, "swaps": {...}}]}.
 ## Body regions are the armour slot ids, decided by which bone moves each triangle most, plus "hair".
+## The upper arm is shared: its top (under the shoulder pad) is "shoulders" and the rest "arms", so
+## shoulders worn alone still leave the arm under them.
 
 const REGION_BONES := {
 	"head": ["Neck", "Head", "Jaw", "Visor"],
 	"chassis": ["Spine", "Chest", "UpperChest", "Pack"],
-	"shoulders": ["RClavicle", "LClavicle", "RArm", "LArm", "RArmRoll", "LArmRoll", "RMantle", "LMantle"],
+	"shoulders": ["RClavicle", "LClavicle", "RMantle", "LMantle"],
+	"upper_arm": ["RArm", "LArm", "RArmRoll", "LArmRoll"],
 	"arms": ["RElbow", "LElbow", "RForearm", "LForearm", "RGuard", "LGuard"],
 	"legs": ["Pelvis", "RThigh", "LThigh", "RThighRoll", "LThighRoll", "RKnee", "LKnee", "RShin", "LShin", "RSkirt", "LSkirt", "RPouch", "LPouch"],
 	"drive": ["RAnkle", "LAnkle", "RFoot", "LFoot", "RToe", "LToe"],
@@ -20,6 +23,10 @@ const SKIN := Color("b9784c")
 const HAIR := Color("1e2b58")
 const KEEP_MESHES := 48
 const SAME_COLOR := 0.03
+## How far up the upper arm (0 at the elbow end, 1 at the shoulder) the shoulder pad begins to cover.
+## plate01: the pad reaches down to 43% of the bare arm and the arm piece up to 83%, so 60% is
+## covered by each piece with room to spare.
+const SHOULDER_CAP := 0.6
 
 ## Model path -> {"arrays", "skin", "names": bone name per skin bind, "regions": region per triangle}.
 var _sources := {}
@@ -118,6 +125,28 @@ static func _regions(arrays: Array, names: Array) -> PackedStringArray:
 			if best.is_empty() or pull[region] > pull[best]:
 				best = region
 		regions.append("hair" if hair and best == "head" else best)
+	return _split_upper_arm(regions, arrays)
+
+
+## Gives the upper arm's top to "shoulders" and the rest to "arms", by height along it.
+static func _split_upper_arm(regions: PackedStringArray, arrays: Array) -> PackedStringArray:
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var heights := PackedFloat32Array()
+	var low := INF
+	var high := -INF
+	for triangle in regions.size():
+		var y := 0.0
+		for corner in 3:
+			y += corners[index[triangle * 3 + corner]].y / 3.0
+		heights.append(y)
+		if regions[triangle] == "upper_arm":
+			low = minf(low, y)
+			high = maxf(high, y)
+	var cut := low + (high - low) * SHOULDER_CAP
+	for triangle in regions.size():
+		if regions[triangle] == "upper_arm":
+			regions[triangle] = "shoulders" if heights[triangle] >= cut else "arms"
 	return regions
 
 
