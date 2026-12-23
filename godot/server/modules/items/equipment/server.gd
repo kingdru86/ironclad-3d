@@ -45,6 +45,10 @@ const DEFAULTS := {"crit_damage": 1.5, "vulnerable_multiplier": 1.2, "heal": 1.0
 ## How much of an off-hand weapon's base damage counts.
 const OFF_HAND_SHARE := 0.5
 const QUIVER_WEAPONS := ["bow", "crossbow"]
+## Bare hands: a punch reaches this far (metres) and hits for this share of the class's damage,
+## whatever the class. A weapon gives back the class's reach (or its own, for ranged weapons).
+const UNARMED_RANGE := 1.2
+const UNARMED_POWER := 0.4
 
 var _items: Object
 var _events
@@ -241,6 +245,8 @@ func _send(peer_id: int) -> void:
 ## Adds every worn piece's base value and affixes to the player's combat stats.
 func combat_stats(stats: Dictionary, fighter: Dictionary) -> void:
 	var worn: Dictionary = _worn_by_key.get(str(fighter.get("key", "")), {})
+	if not worn.has("weapon"):
+		_bare_hands(stats)
 	for slot: String in worn:
 		var gear: Dictionary = worn[slot]
 		if gear["base_type"] == "damage":
@@ -251,6 +257,14 @@ func combat_stats(stats: Dictionary, fighter: Dictionary) -> void:
 			stats["armor"] = float(stats.get("armor", 0.0)) + float(gear["base"])
 		for affix: Dictionary in gear["affixes"]:
 			add_affix(stats, str(affix["type"]), float(affix["value"]))
+
+
+## Fists: short reach and a fraction of the class's damage (before gear and affixes add theirs).
+static func _bare_hands(stats: Dictionary) -> void:
+	stats["range"] = minf(float(stats.get("range", UNARMED_RANGE)), UNARMED_RANGE)
+	var damage: Variant = stats.get("damage", [0, 0])
+	if damage is Array and damage.size() == 2:
+		stats["damage"] = [maxf(1.0, float(damage[0]) * UNARMED_POWER), maxf(1.0, float(damage[1]) * UNARMED_POWER)]
 
 
 ## Adds one affix to a stat block.

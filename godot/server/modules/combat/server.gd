@@ -66,7 +66,8 @@ extends RefCounted
 ##     not saved yet.
 ##   - An attack is accepted only when the attacker is alive and outside the safe zone, the
 ##     target monster is alive, the ground distance is within the fighter's range plus
-##     `range_slack_m`, and the swing interval has passed since the last accepted attack.
+##     `range_slack_m` (at most half the range, so fists stay close), and the swing interval has
+##     passed since the last accepted attack.
 ##     Refused attacks are answered with "denied" and a reason.
 ##   - Monsters wait at home, chase the nearest living player outside the safe zone within
 ##     their aggro radius (or whoever hit them), attack in range on their own interval, give
@@ -439,7 +440,9 @@ func aim(peer_id: int, target: Variant) -> Variant:
 		return "target"
 	if in_safe_zone(here):
 		return "safe"
-	if _flat(here, mob["p"]) > float(fighter["stats"]["range"]) + range_slack_m:
+	# The slack covers movement between position updates; at fist reach it is halved at most.
+	var reach := float(fighter["stats"]["range"])
+	if _flat(here, mob["p"]) > reach + minf(range_slack_m, reach * 0.5):
 		return "range"
 	return mob
 

@@ -330,6 +330,15 @@ func test_module() -> void:
 	check(combat.attack(1, raider["id"], 1000) == "range", "out of range is refused")
 	for bad in ["1", [1], null, 1e9, -3, {"id": 1}]:
 		check(combat.attack(1, bad, 1000) == "target", "bad target refused: %s" % str(bad))
+	# Fists (1.2 m): the slack is at most half the reach, so 2 m away is too far.
+	var kept_range: float = combat.fighters[1]["stats"]["range"]
+	combat.fighters[1]["stats"]["range"] = 1.2
+	world.places[1] = home + Vector3(0, 0, 2.0)
+	check(combat.attack(1, raider["id"], 1000) == "range", "bare fists do not reach 2 m")
+	world.places[1] = home + Vector3(0, 0, 1.5)
+	check(combat.attack(1, raider["id"], 1000) != "range", "bare fists reach 1.5 m")
+	combat.fighters[1]["stats"]["range"] = kept_range
+	combat.fighters[1]["swing_ms"] = 0
 	world.places[1] = home + Vector3(0, 0, 18)
 	var life: float = raider["hp"]
 	check(combat.attack(1, raider["id"], 1000) == "", "an attack in range lands")
@@ -882,7 +891,9 @@ func test_stat_parts() -> void:
 	var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modules/catalog.json"))
 	for folder in ["attributes", "damage", "defense", "vitality", "shields", "energy", "statuses", "skills", "tiers", "thorns", "rebirth"]:
 		var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/%s/manifest.json" % folder))
-		check(manifest["id"] == "combat-" + folder and manifest["requires"]["combat"] == "^" + str(parent_manifest["version"]), "%s requires this parent version" % folder)
+		# A part asks for this parent's major.minor line (patch releases stay compatible).
+		var line: String = "^" + str(parent_manifest["version"]).rsplit(".", true, 1)[0] + "."
+		check(manifest["id"] == "combat-" + folder and str(manifest["requires"]["combat"]).begins_with(line), "%s requires this parent version" % folder)
 		check(catalog.has("res://modules/combat/%s/manifest.json" % folder), "%s is in the module catalog" % folder)
 
 

@@ -25,3 +25,8 @@ Reduction and Movement Speed have no combat stat yet, so they show but do nothin
 Switched off: nothing can be equipped and worn gear adds nothing; it stays saved and counts again
 when the part is back. Works without combat (no stats, everything else the same).
 Tests: `tests/items_test.gd`.
+
+Bare hands (0.2.1): with no weapon worn, a fighter punches: reach 1.2 m (`UNARMED_RANGE`) and 40% of
+the class's damage (`UNARMED_POWER`), whatever the class. Wearing any weapon gives back the class's
+reach (ranged weapons set their own). The combat server's range slack is at most half the reach,
+so fists must be within about 1.8 m.

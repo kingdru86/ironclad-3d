@@ -619,7 +619,11 @@ func test_equipment() -> void:
 	OS.delay_msec(60)
 	rig.items.realtime_message(1, "user", {"op": "unequip", "worn": "weapon"})
 	check(not rig.realtime.last(1, "worn")["slots"].has("weapon") and rig.items.bag_of(1)["slots"].size() == before + 1, "taking it off puts it back in the bag")
-	check(rig.combat.fighters[1]["stats"]["damage"] == [20.0, 30.0], "and its damage is gone")
+	var bare: Dictionary = rig.combat.fighters[1]["stats"]
+	check(bare["damage"] == [8.0, 12.0] and bare["range"] <= 1.2, "and its damage is gone: bare fists hit for 40%% and reach 1.2 m (%s)" % str([bare["damage"], bare["range"]]))
+	OS.delay_msec(60)
+	rig.items.realtime_message(1, "user", {"op": "equip", "slot": rig.items.bag_of(1)["slots"].size() - 1})
+	check(rig.realtime.last(1, "worn")["slots"].has("weapon") and rig.combat.fighters[1]["stats"].get("range", 2.5) > 1.2, "a weapon in hand gives back the class's reach")
 	# Saved with the bag, back after a reconnect, and nothing is ever duplicated.
 	var total_gear: int = rig.items.count_of(1, "gear") + equipment.worn_of(1).size()
 	rig.items.realtime_leave(1, "user")
