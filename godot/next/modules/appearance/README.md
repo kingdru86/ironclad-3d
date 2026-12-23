@@ -36,3 +36,7 @@ player is dressed per frame. Beyond 18 m the lighter body is used.
 ## Tests
 
 From `godot/next`: `--script tests/appearance_client_test.gd` (needs `tools/build_localworld.py` first).
+
+0.1.2: the bare upper arm is shared between the shoulders and arms regions (top 40% under the
+pad is "shoulders", the rest "arms", `wardrobe.SHOULDER_CAP`), so shoulders worn alone no longer
+cut the upper arm away.

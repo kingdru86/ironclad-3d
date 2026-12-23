@@ -146,6 +146,12 @@ func test_wardrobe() -> void:
 	var tan := wardrobe.mesh_for(MALE, {"body": "male", "swaps": {Wardrobe.SKIN: Color("ff0000")}})
 	check(has_color(tan, Color("ff0000")) and not has_color(tan, Wardrobe.SKIN) and has_color(tan, Wardrobe.HAIR), "a colour swap changes only that colour")
 	check(has_color(wardrobe.mesh_for(MALE, {"body": "male"}), Wardrobe.SKIN), "and never the shared original")
+	# The upper arm is split: shoulders worn alone leave the arm below the pad.
+	var regions: PackedStringArray = wardrobe.source(MALE)["regions"]
+	check(not regions.has("upper_arm") and regions.has("shoulders") and regions.has("arms"), "the upper arm is shared out between shoulders and arms")
+	var arms_left: int = wardrobe.mesh_for(MALE, {"body": "male", "hide": ["shoulders"]}).surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
+	var arms_gone: int = wardrobe.mesh_for(MALE, {"body": "male", "hide": ["shoulders", "arms"]}).surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
+	check(arms_left > arms_gone, "shoulders alone keep the arm under them")
 	var recipe := {"body": "male", "hide": ["drive"], "pieces": [{"path": "res://modules/appearance/gear/models/plate01_boots.glb", "swaps": {}}]}
 	var started := Time.get_ticks_usec()
 	var booted := wardrobe.mesh_for(MALE, recipe)
