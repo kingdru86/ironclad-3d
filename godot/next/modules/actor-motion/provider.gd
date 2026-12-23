@@ -1,6 +1,6 @@
 extends RefCounted
 
-const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"RustHound"}
+const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"RustHound", "town_guard":"Player"}
 const LOOPING := ["Idle", "Walk", "Run", "Fall"]
 const HideBlade := preload("res://modules/actor-motion/hide_blade.gd")
 const Painted := preload("res://modules/actor-motion/painted.gdshader")

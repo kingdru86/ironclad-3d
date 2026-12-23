@@ -232,19 +232,19 @@ func test_rules() -> void:
 	check(Rules.monster_kind({"damage": [1, 2], "speed": 1e12})["speed"] == 50.0, "monster settings are clamped")
 
 
-## The shipped defaults are a training yard in the client's town plaza (the player walks
-## within 15 m of the origin and spawns at 0, 4): the spawn is safe, every monster can be
-## reached, stands outside the safe zone, and its leash cannot drag it off the plaza.
+## The shipped defaults: the walled city is the safe zone (the player spawns at 0, 4 inside it),
+## and the monsters live in the fields outside the walls, within the city's own 500 m map, where
+## neither their leash nor their roaming can bring them back to the wall.
 func check_training_yard(config: Dictionary) -> void:
 	var world := FakeWorld.new()
 	var combat := start_module(world, FakeRealtime.new(), config)
 	check(combat.in_safe_zone(Vector3(0, 0.1, 4)), "the player spawn is safe")
-	check(combat.mobs.size() >= 2, "the yard has monsters")
+	check(combat.mobs.size() >= 2, "the fields have monsters")
 	for mob in combat.mobs:
 		var home: Vector3 = mob["home"]
-		check(absf(home.x) <= 14.0 and absf(home.z) <= 14.0, "monster %d stands on the plaza" % mob["id"])
-		check(not combat.in_safe_zone(home), "monster %d stands outside the safe zone" % mob["id"])
-		check(float(mob["kind"]["leash"]) <= 12.0, "monster %d stays near its post" % mob["id"])
+		var reach := float(mob["kind"]["leash"]) + maxf(float(mob.get("roam", 0.0)), 0.0)
+		check(absf(home.x) <= 250.0 and absf(home.z) <= 250.0, "monster %d lives on the city's map" % mob["id"])
+		check(maxf(absf(home.x), absf(home.z)) - reach > combat.safe_half_extent, "monster %d cannot be drawn to the wall" % mob["id"])
 	combat.module_stop({})
 
 
@@ -560,6 +560,7 @@ func test_carrion() -> void:
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/combat/manifest.json"))
 	var cfg: Dictionary = manifest.config.defaults
 	cfg.spawns = [{"kind":"rust_hound", "alternate":"carrion", "chance":1.0, "p":[0,0,-10]}]
+	cfg.safe_half_extent = 4.0  # a small yard, so the carrion and the player are both outside it
 	var world := FakeWorld.new()
 	var rt := FakeRealtime.new()
 	var combat := start_module(world, rt, cfg)

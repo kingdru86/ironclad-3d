@@ -28,6 +28,10 @@ const BODY_PATH := "res://modules/appearance/bodies/%s_lod%d.glb"
 const FAR_M := 18.0
 const PANEL_SIZE := Vector2(620, 540)
 
+## Town guards wear the full plate set with red (Legendary) trim and carry a sword.
+const GUARD_LOOK := {"body": "male", "gear": {"head": [0, 3], "shoulders": [0, 3], "chassis": [0, 3], "arms": [0, 3],
+	"hands": [0, 3], "legs": [0, 3], "drive": [0, 3]}, "hold": {"main": "sword"}, "cape": [0, 3]}
+
 var wardrobe := Wardrobe.new()
 var parts: Dictionary = {}
 ## Actor key -> look, and actor key -> the model it stands on.
@@ -147,7 +151,14 @@ func _key_of(entry: Dictionary) -> String:
 
 
 func _on_event(topic: String, payload: Dictionary) -> void:
-	if topic == "actor.built" and payload.get("kind") == "player":
+	if topic == "actor.built" and payload.get("kind") == "town_guard":
+		var guard := str(payload["key"])
+		if str(payload["path"]).begins_with("res://modules/appearance/bodies/"):
+			models[guard] = payload["model"]
+			_wait(guard)
+		elif not looks.has(guard):
+			_show(guard, GUARD_LOOK)
+	elif topic == "actor.built" and payload.get("kind") == "player":
 		var key := str(payload["key"])
 		if str(payload["path"]).begins_with("res://modules/appearance/bodies/"):
 			models[key] = payload["model"]

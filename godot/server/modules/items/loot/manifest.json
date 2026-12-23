@@ -2,14 +2,14 @@
   "manifest_version": 2,
   "id": "items-loot",
   "name": "Items: Loot (gold and rolled gear drops)",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "core_api": {
     "min": 1,
     "max": 1
   },
   "requires": {
     "items": "^0.1.0",
-    "combat": "^0.3.0",
+    "combat": "^0.4.0",
     "world-network": "^0.1.0"
   },
   "uses": [

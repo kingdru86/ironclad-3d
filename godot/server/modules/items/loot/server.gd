@@ -104,6 +104,8 @@ func gold_for(level: int, tier: String, roll: float) -> int:
 
 ## Hook for combat: a monster died, so pay its gold and maybe drop a piece of gear.
 func combat_monster_killed(mob: Dictionary) -> void:
+	if mob["kind"].get("no_reward", false):
+		return  # town guards and the like give nothing
 	var hurt_by: Dictionary = mob.get("hurt_by", {})
 	var total: float = 0.0
 	var top := -1

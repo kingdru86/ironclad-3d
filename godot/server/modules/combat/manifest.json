@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "combat",
   "name": "Combat",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "core_api": {
     "min": 1,
     "max": 1
@@ -15,8 +15,8 @@
   "entrypoint": "res://modules/combat/server.gd",
   "config": {
     "defaults": {
-      "safe_center": [-6.0, 6.0],
-      "safe_half_extent": 9.0,
+      "safe_center": [0.0, 0.0],
+      "safe_half_extent": 138.0,
       "range_slack_m": 1.0,
       "respawn_seconds": 5.0,
       "regen_delay": 6.0,
@@ -45,8 +45,12 @@
           "leash": 18.0, "speed": 3.6, "respawn": 300.0, "level": 15, "tier": "world"}
       },
       "spawns": [
-        {"kind": "scrap_raider", "p": [9.0, 0.1, -10.0], "count": 2, "radius": 2.5},
-        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-8.0, 0.1, -12.0], "count": 2, "radius": 1.5}
+        {"kind": "scrap_raider", "p": [30.0, 0.1, -185.0], "count": 3, "radius": 4.0, "roam": 16.0},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-35.0, 0.1, -200.0], "count": 2, "radius": 3.0, "roam": 20.0},
+        {"kind": "scrap_raider", "p": [-28.0, 0.1, 188.0], "count": 3, "radius": 4.0, "roam": 16.0},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [32.0, 0.1, 198.0], "count": 2, "radius": 3.0, "roam": 20.0},
+        {"kind": "scrap_raider", "p": [188.0, 0.1, 30.0], "count": 3, "radius": 4.0, "roam": 16.0},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-190.0, 0.1, -30.0], "count": 2, "radius": 3.0, "roam": 20.0}
       ]
     },
     "schema": {

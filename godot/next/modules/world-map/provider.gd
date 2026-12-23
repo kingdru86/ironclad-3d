@@ -287,10 +287,13 @@ func clear() -> void:
 
 # --- where you are ----------------------------------------------------------------
 
-## "Hardwood Desert" and its danger, from a local position.
+## "Hardwood Desert" and its danger, from a local position. Safe ends at the city walls.
 static func place_of(where: Vector3) -> Dictionary:
 	var map := Land.map_at(where.x, where.z)
 	var tier := Land.ring_of(map)
+	# Only inside the city walls is safe; the rest of the city's map is its outskirts.
+	if tier == 0 and maxf(absf(where.x), absf(where.z)) > WorldConfig.SAFE_CITY_HALF_M:
+		tier = 1
 	return {"map": map, "region": Land.pretty(Land.region_of(map)), "tier": tier, "danger": TIERS[tier]}
 
 
