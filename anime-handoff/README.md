@@ -28,3 +28,20 @@ Use `rigs/Gear_rig.glb` for the 76 shared bones. The grip origins in the charact
 Use `rigs/Cape_rig.glb` for the same 76 bones plus nine cape joints. The template uses three chains under UpperChest, named Cape_L_1 through Cape_L_3, Cape_C_1 through Cape_C_3 and Cape_R_1 through Cape_R_3. Joint 1 sits at the shoulder line. These are provisional placements for fitting a cape mesh.
 
 Both templates contain skeletons only. No gear or cape meshes were supplied. Godot 4.7.2 imported 76 and 85 bones respectively. All shared global rest transforms matched the six bodies by bone name.
+
+## Already in the game
+
+These handoff files were wired into the client, so only the game copy is kept:
+
+- `gear/plate01_hands.glb` → `godot/next/modules/appearance/gear/models/plate01_hands.glb`
+- `gear/plate01_shoulders.glb` → `godot/next/modules/appearance/gear/models/plate01_shoulders.glb`
+- `Body_female_LOD1.glb` → `godot/next/modules/appearance/bodies/female_lod1.glb`
+- `gear/plate01_head.glb` → `godot/next/modules/appearance/gear/models/plate01_head.glb`
+- `gear/cape01.glb` → `godot/next/modules/appearance/cape/models/cape01.glb`
+- `Body_male_LOD2.glb` → `godot/next/modules/appearance/bodies/male_lod2.glb`
+- `Body_female_LOD2.glb` → `godot/next/modules/appearance/bodies/female_lod2.glb`
+- `gear/plate01_legs.glb` → `godot/next/modules/appearance/gear/models/plate01_legs.glb`
+- `gear/plate01_boots.glb` → `godot/next/modules/appearance/gear/models/plate01_boots.glb`
+- `Body_male_LOD1.glb` → `godot/next/modules/appearance/bodies/male_lod1.glb`
+- `gear/plate01_arms.glb` → `godot/next/modules/appearance/gear/models/plate01_arms.glb`
+- `gear/plate01_chest.glb` → `godot/next/modules/appearance/gear/models/plate01_chest.glb`
