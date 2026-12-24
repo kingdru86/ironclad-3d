@@ -21,13 +21,14 @@ const CHANNEL := "combat"
 ## Without a target, attacking picks the nearest monster within this distance.
 const AUTO_TARGET_M := 30.0
 const NOTICE_SECONDS := 1.6
+const WARNING_SECONDS := 4.5
 ## Floating combat text stays inside this part of the screen, clear of the top status line,
 ## the side panels and the action bar.
 const FLOAT_AREA := Rect2(300, 170, 690, 420)
 const REASONS := {
 	"range": "Too far away",
 	"cooldown": "Not ready yet",
-	"safe": "No fighting inside Foundry City",
+	"safe": "No fighting inside the city walls",
 	"target": "No target",
 	"dead": "You are defeated",
 	"energy": "Not enough energy",
@@ -157,6 +158,10 @@ func _message(message: Dictionary) -> void:
 				_remove_monster(int(who.substr(1)))
 			elif who == "p%d" % _world.my_id():
 				_set_dead(true)
+		"warning":
+			# The town guard speaks: kept on screen longer than an ordinary notice.
+			_say(str(message.get("text", "")).left(120))
+			_notice_left = WARNING_SECONDS
 		"denied":
 			var reason := str(message.get("reason", ""))
 			_say(REASONS.get(reason, "Cannot attack"))

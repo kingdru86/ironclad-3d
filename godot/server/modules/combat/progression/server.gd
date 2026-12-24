@@ -110,6 +110,8 @@ func combat_fighter_leaving(_peer_id: int, fighter: Dictionary) -> void:
 
 ## Shares a dead monster's XP among the players who damaged it, by damage dealt.
 func combat_monster_killed(mob: Dictionary) -> void:
+	if mob["kind"].get("no_reward", false):
+		return  # town guards and the like give nothing
 	var hurt_by: Dictionary = mob["hurt_by"]
 	var total: float = 0.0
 	for peer_id: int in hurt_by:

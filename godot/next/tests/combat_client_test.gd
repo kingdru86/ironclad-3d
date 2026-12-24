@@ -128,7 +128,9 @@ func verify() -> void:
 
 	# Refusals stop the attack where retrying cannot help.
 	world.deliver({"op": "denied", "reason": "safe"})
-	check(not combat.attacking and combat._notice.text.contains("Foundry"), "a safe-zone refusal stops attacking and says why")
+	check(not combat.attacking and combat._notice.text.contains("city walls"), "a safe-zone refusal stops attacking and says why")
+	world.deliver({"op": "warning", "text": "No fighting inside the city walls. The guards are watching."})
+	check(combat._notice.text.begins_with("No fighting") and combat._notice_left > combat.NOTICE_SECONDS, "a guard's warning stays up longer")
 
 	# The HUD shows own life.
 	world.deliver({"op": "hit", "src": "m3", "dst": "p7", "amount": 40, "crit": false, "dodged": false, "hp": 210, "max": 260})

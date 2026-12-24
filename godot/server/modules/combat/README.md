@@ -113,3 +113,18 @@ stat block. Parts can add fields to it with `combat_sheet(fighter)` (combat-rebi
 `points`, `rebirth_level`, `spent`). `read_saved(key)` and `write_saved(key, data)` give parts the
 parent's document store as plain data (the real store answers `{"ok","data"}`; a bug read that as
 the data itself, so levels and XP did not load in real runs).
+
+## 0.4.0: the walled town
+
+- The safe zone is the whole walled city (`safe_center` [0, 0], `safe_half_extent` 138 m). No
+  attack is accepted from inside it or at anything standing in it (reason `"safe"`).
+- Monsters live in the fields outside the walls (six groups, 45–60 m beyond them) and are turned
+  back if a step would take them into town.
+- New hooks: `combat_mob_step` (a part runs a monster itself: town guards), `combat_mob_idle` (a
+  monster with nobody to chase: roaming) and `combat_attack_refused` (warnings, outlaws).
+- New calls for parts: `add_mob(owner, kind_id, kind, home)` / `remove_mobs(owner)` (monsters a
+  part owns), `mob_hits_mob(attacker, target, now_ms)` and `player_position(peer_id)`.
+- A spawn group may set `"roam"` (metres) for the roaming part. A monster kind with `"no_reward"`
+  gives no XP or loot.
+- New parts: `roaming` (idle wandering) and `guards` (City Guards, level 140).
+Tests: `tests/town_test.gd`.

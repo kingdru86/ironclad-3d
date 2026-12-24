@@ -55,6 +55,10 @@ extends RefCounted
 ##   combat_monster_killed(mob)                           before the kill credit is cleared (every part)
 ##   combat_player_killed(peer_id, where)                 a player just died (where: Vector3 or null; every part)
 ##   combat_tick(now_ms)                                  once per simulation step (every part)
+##   combat_mob_step(mob, delta, now_ms) -> bool          true when the part moved this monster itself this
+##                                                        step (town guards); the parent then leaves it alone
+##   combat_mob_idle(mob, delta, now_ms)                  a living monster with nobody to chase (roaming)
+##   combat_attack_refused(peer_id, fighter, reason, target)   a player's attack was refused (every part)
 ##   combat_parent_stopping()                             when this module stops (every part)
 ##
 ## Needs the world-network module: positions come from its "world.players" service, so a
@@ -109,7 +113,7 @@ const FALLBACK_FIGHTER := {"life": 260, "armor": 220, "resistance": 60, "damage"
 ## order they were added, so the simulation step allocates nothing to find them.
 const HOOKS := ["combat_class", "combat_mitigation", "combat_stats", "combat_player_hit", "combat_absorb", "combat_modify_hit", "combat_before_attack", "combat_speed_scale", "combat_message", "combat_healing_scale", "combat_mob_spawned", "combat_mob_absorb", "combat_monster_hit", "combat_snapshot_me", "combat_snapshot_mob", "combat_swing_seconds", "combat_swing_grace_ms",
 	"combat_fighter_joining", "combat_ready_fields", "combat_sheet", "combat_fighter_leaving", "combat_monster_killed",
-	"combat_player_killed", "combat_tick", "combat_parent_stopping"]
+	"combat_player_killed", "combat_tick", "combat_parent_stopping", "combat_mob_step", "combat_mob_idle", "combat_attack_refused"]
 
 var _realtime
 var _world
@@ -318,9 +322,38 @@ func place_monsters(kinds: Variant, spawns: Variant) -> String:
 			var kind: Dictionary = checked[str(group["kind"])]
 			mobs.append({"id": mobs.size() + 1, "k": str(group["kind"]), "kind": kind, "home": home, "p": home,
 				"hp": float(kind["life"]), "target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false, "hurt_by": {}, "last_hit_by": -1,
-				"pool": pool, "base": str(group["kind"]), "alt": alternate, "chance": chance})
+				"pool": pool, "base": str(group["kind"]), "alt": alternate, "chance": chance,
+				"roam": clampf(Rules._number(group.get("roam"), -1.0), -1.0, 200.0)})
 			_roll_spawn(mobs.back())
 	return ""
+
+
+## Adds a monster a part owns (town guards): `kind` is a full monster kind (checked like the
+## manifest's), `home` where it stands. Returns the monster, or {} when the kind is invalid.
+func add_mob(owner: String, kind_id: String, kind: Dictionary, home: Vector3) -> Dictionary:
+	var checked: Dictionary = Rules.monster_kind(kind)
+	if checked.is_empty():
+		return {}
+	for key: String in kind:
+		if not checked.has(key):
+			checked[key] = kind[key]  # extra fields the owner reads (the parent ignores them)
+	var mob := {"id": mobs.size() + 1, "k": kind_id, "kind": checked, "home": home, "p": home, "hp": float(checked["life"]),
+		"target": -1, "swing_ms": 0, "dead_ms": 0, "returning": false, "hurt_by": {}, "last_hit_by": -1,
+		"pool": {kind_id: checked}, "base": kind_id, "alt": kind_id, "chance": 0.0, "roam": 0.0, "owner": owner}
+	mobs.append(mob)
+	_roll_spawn(mob)
+	return mob
+
+
+## Takes away every monster a part added. Monster ids are their place in the list, so the rest
+## are numbered again (clients see them leave and come back).
+func remove_mobs(owner: String) -> void:
+	var kept: Array = mobs.filter(func(mob): return str(mob.get("owner", "")) != owner)
+	if kept.size() == mobs.size():
+		return
+	mobs = kept
+	for index in mobs.size():
+		mobs[index]["id"] = index + 1
 
 
 func _roll_spawn(mob: Dictionary) -> void:
@@ -371,6 +404,8 @@ func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
 			var reason := attack(peer_id, message.get("target"), Time.get_ticks_msec())
 			if not reason.is_empty():
 				_realtime.send(peer_id, CHANNEL, {"op": "denied", "reason": reason})
+				for part: Object in _hooks["combat_attack_refused"]:
+					part.call("combat_attack_refused", peer_id, fighter, reason, message.get("target"))
 		"respawn":
 			respawn(peer_id, Time.get_ticks_msec())
 		"sheet":
@@ -438,7 +473,8 @@ func aim(peer_id: int, target: Variant) -> Variant:
 	var here: Variant = _world.position_of(peer_id)
 	if here == null:
 		return "target"
-	if in_safe_zone(here):
+	# No fighting inside the walls: neither from there nor at anything standing there.
+	if in_safe_zone(here) or in_safe_zone(mob["p"]):
 		return "safe"
 	# The slack covers movement between position updates; at fist reach it is halved at most.
 	var reach := float(fighter["stats"]["range"])
@@ -465,6 +501,18 @@ func strike(peer_id: int, mob: Dictionary, attacker: Dictionary, now_ms: int) ->
 		mob["target"] = peer_id
 	_announce_hit("p%d" % peer_id, "m%d" % mob["id"], outcome, mob["hp"], mob["kind"]["life"], mob["p"])
 	kill_mob(mob, now_ms)
+	return outcome
+
+
+## One hit of monster `attacker` on monster `target` (town guards on intruders, and later camps at war):
+## rolls it against the target's kind, takes the life through its shields, tells clients, and
+## finishes it if it died. No player is credited. Returns the outcome ({"amount", "hits"}).
+func mob_hits_mob(attacker: Dictionary, target: Dictionary, now_ms: int) -> Dictionary:
+	var outcome: Dictionary = Rules.resolve(attacker["kind"], target["kind"], rng, [], mitigator())
+	target["hp"] = maxf(float(target["hp"]) - absorb_mob(target, float(outcome["amount"])), 0.0)
+	target["last_hit_by"] = -1
+	_announce_hit("m%d" % attacker["id"], "m%d" % target["id"], outcome, target["hp"], target["kind"]["life"], target["p"])
+	kill_mob(target, now_ms)
 	return outcome
 
 
@@ -585,6 +633,18 @@ func step(delta: float, now_ms: int) -> void:
 
 
 func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
+	for part: Object in _hooks["combat_mob_step"]:
+		if part.call("combat_mob_step", mob, delta, now_ms):
+			return
+	var before: Vector3 = mob["p"]
+	_think(mob, delta, now_ms)
+	# Monsters never walk into town: one that would is turned back home.
+	if mob["dead_ms"] == 0 and in_safe_zone(mob["p"]) and not in_safe_zone(before):
+		mob["p"] = before
+		_give_up(mob)
+
+
+func _think(mob: Dictionary, delta: float, now_ms: int) -> void:
 	var kind: Dictionary = mob["kind"]
 	if mob["dead_ms"] != 0:
 		if now_ms - int(mob["dead_ms"]) >= float(kind["respawn"]) * 1000.0:
@@ -607,6 +667,8 @@ func _step_mob(mob: Dictionary, delta: float, now_ms: int) -> void:
 	if mob["target"] == -1:
 		mob["target"] = _nearest_prey(mob)
 		if mob["target"] == -1:
+			for part: Object in _hooks["combat_mob_idle"]:
+				part.call("combat_mob_idle", mob, delta, now_ms)
 			return
 	var prey: Dictionary = fighters[mob["target"]]
 	var there: Vector3 = _world.position_of(mob["target"])
@@ -791,6 +853,11 @@ func snapshot_for(peer_id: int) -> Dictionary:
 
 func mob_by_id(id: int) -> Dictionary:
 	return mobs[id - 1] if id >= 1 and id <= mobs.size() else {}
+
+
+## Where the server has a player (Vector3), or null when they are not in the world.
+func player_position(peer_id: int) -> Variant:
+	return _world.position_of(peer_id) if _world != null else null
 
 
 func in_safe_zone(position: Vector3) -> bool:

@@ -1,0 +1,37 @@
+{
+  "manifest_version": 2,
+  "id": "combat-guards",
+  "name": "Combat: Town Guards",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "combat": "^0.4.0"
+  },
+  "uses": ["combat.core"],
+  "entrypoint": "res://modules/combat/guards/server.gd",
+  "config": {
+    "defaults": {
+      "posts": [[-6.0, -128.0], [6.0, -128.0], [-6.0, 128.0], [6.0, 128.0], [128.0, -6.0], [128.0, 6.0],
+        [-128.0, -6.0], [-128.0, 6.0], [5.0, 14.0], [-5.0, -14.0]],
+      "guard": {"name": "City Guard", "life": 90000, "armor": 9000, "resistance": 6000, "damage": [2500, 3000],
+        "type": "physical", "range": 2.6, "interval": 1.0, "crit": 0.25, "dodge": 0.25, "aggro": 0.0,
+        "leash": 400.0, "speed": 6.0, "respawn": 60.0, "level": 140, "tier": "guard"},
+      "warnings": 1,
+      "outlaw_seconds": 60.0,
+      "watch_m": 10.0,
+      "sight_m": 90.0
+    },
+    "schema": {
+      "posts": "array",
+      "guard": "dictionary",
+      "warnings": "int",
+      "outlaw_seconds": "float",
+      "watch_m": "float",
+      "sight_m": "float"
+    }
+  },
+  "migration_namespace": "combat-guards"
+}
