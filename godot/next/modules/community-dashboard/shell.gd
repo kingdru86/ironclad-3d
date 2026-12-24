@@ -35,6 +35,8 @@ func _ready():
 	_apply_margins()
 	add_child(margins)
 	page=VBoxContainer.new(); page.add_theme_constant_override("separation",8); margins.add_child(page)
+	# The chosen zodiac header as a slim strip across the top, on every page.
+	var pinned:=_header_strip()
 	# Top bar: the game logo (or wordmark), RETURN TO GAME while a character is in play, the
 	# search, messenger, notifications and settings shortcuts (with unread counts) and the
 	# account menu.
@@ -91,8 +93,8 @@ func _ready():
 	var middle=PanelContainer.new(); middle.name="ActivityPanel"; middle.size_flags_horizontal=Control.SIZE_EXPAND_FILL; middle.add_theme_stylebox_override("panel",window("panel",14)); columns.add_child(middle)
 	var scroll=ScrollContainer.new(); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; middle.add_child(scroll)
 	center.name="PageContent"; center.size_flags_horizontal=Control.SIZE_EXPAND_FILL; center.add_theme_constant_override("separation",10); scroll.add_child(center)
-	# Home opens with the chosen zodiac header, whole and at its own shape; it scrolls away with the feed.
-	if str(context.get("section","HOME"))=="HOME": _header_banner(center)
+	# Without a strip for this header, Home opens with the whole banner instead (scrolls with the feed).
+	if not pinned and str(context.get("section","HOME"))=="HOME": _header_banner(center)
 	right=rail(); right.name="FriendsRail"; columns.add_child(right)
 	var right_scroll=ScrollContainer.new(); right_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(right_scroll)
 	# Find a player, friend requests, friends with their menus, then the modules' panels.
@@ -145,6 +147,21 @@ func _badge(owner:Control) -> Label:
 	badge.set_anchors_preset(Control.PRESET_TOP_RIGHT); badge.offset_left=-20; badge.offset_top=-4; badge.offset_right=4; badge.offset_bottom=14
 	owner.add_child(badge)
 	return badge
+
+
+## The slim header strip pinned above the top bar, the whole picture at its own shape (it grows
+## and shrinks with the width, never cropped or stretched). False when this header has none.
+func _header_strip() -> bool:
+	var path:String=appearance.strip_path() if appearance!=null and appearance.has_method("strip_path") else ""
+	if path.is_empty():
+		return false
+	var strip=TextureRect.new(); strip.name="HeaderStrip"; strip.texture=load(path)
+	strip.expand_mode=TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL; strip.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL; strip.mouse_filter=Control.MOUSE_FILTER_STOP
+	strip.tooltip_text="Header art · change it in Settings"
+	strip.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT: go("SETTINGS"))
+	page.add_child(strip)
+	return true
 
 
 ## The chosen zodiac header, the whole picture across the column at its own shape (never

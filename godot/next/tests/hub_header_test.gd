@@ -29,12 +29,19 @@ func verify() -> void:
 	app.show_home()
 	await process_frame
 	var shell: Node = app.ui.find_child("CommunityShell", false, false)
-	var banner: TextureRect = shell.find_child("HeaderBanner", true, false)
-	check(banner != null and banner.texture != null and banner.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED and banner.expand_mode == TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL, "the zodiac header shows whole, at its own shape")
+	var strip: TextureRect = shell.find_child("HeaderStrip", true, false)
+	check(strip != null and strip.texture.get_width() == 2560 and strip.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED and strip.expand_mode == TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL, "the zodiac header strip is pinned at the top, whole")
+	check(shell.find_child("HeaderBanner", true, false) == null, "with a strip, Home shows no second banner")
 	await process_frame
-	var ratio := banner.size.x / maxf(banner.size.y, 1.0)
-	var art := float(banner.texture.get_width()) / banner.texture.get_height()
-	check(absf(ratio - art) < 0.05, "the header box has the picture's shape (%.2f vs %.2f)" % [ratio, art])
+	check(absf(strip.size.x / maxf(strip.size.y, 1.0) - 2560.0 / 240.0) < 0.1, "the strip keeps its shape (%.2f)" % (strip.size.x / maxf(strip.size.y, 1.0)))
+	# A header with no strip falls back to the whole banner on Home.
+	var strips_of: Callable = func(): return app.appearance.strip_path()
+	app.appearance.select_header("theme")
+	app.appearance.select_theme("dark")
+	app.show_home()
+	await process_frame
+	shell = app.ui.find_child("CommunityShell", false, false)
+	check(strips_of.call() != "" or shell.find_child("HeaderBanner", true, false) != null, "without a strip, Home shows the whole banner")
 	shell._show_counts()
 	var friends_badge: Label = shell._badges.get("FRIENDS")
 	check(friends_badge != null and friends_badge.visible and friends_badge.text == "2", "friend requests are counted on Friends")

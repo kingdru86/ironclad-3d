@@ -94,6 +94,11 @@ func header_path() -> String:
 	var corrected="res://modules/zodiac-themes/artwork/"+d.id+".png"
 	return corrected if ResourceLoader.exists(corrected) else d.header_art
 
+## The slim 1280 x 120 version of the chosen header (from the zodiac art pack), or "" if none.
+func strip_path() -> String:
+	var strip="res://modules/zodiac-themes/artwork/strips/"+str(header_definition().id)+".png"
+	return strip if ResourceLoader.exists(strip) else ""
+
 static func luminance(color:Color) -> float:
 	var value=0.0
 	for pair in [[color.r,0.2126],[color.g,0.7152],[color.b,0.0722]]:

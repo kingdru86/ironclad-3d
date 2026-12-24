@@ -123,9 +123,11 @@ Tests: `tests/hub_rail_test.gd`.
 
 ## 1.5.0 (Phase 4: header and account)
 
-- Home opens with the chosen zodiac header: the whole picture across the feed column at its own
-  shape (never cropped, squashed or stretched), scrolling away with the feed; tapping it opens
-  Settings.
+- The chosen zodiac header as a slim strip pinned above the top bar on every page (the art pack's
+  2560 x 240 `artwork/strips/`, shown whole at its own shape: about 120 px tall on a 1280-wide
+  window, never cropped or stretched). A header with no strip falls back to the whole banner at
+  the top of Home. Tapping either opens Settings. (`appearance.strip_path()`; the strips'
+  preview sheet is left out of the app build.)
 - Unread counts on the messenger and notification buttons and on Friends (requests), refreshed
   every 5 s from the context's `counts` callable (`hub.count.NOTIFICATIONS` slot, the messenger's
   unread total, incoming requests).
