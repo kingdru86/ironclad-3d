@@ -15,8 +15,6 @@ var page:VBoxContainer
 var appearance
 var margins:MarginContainer
 const BASE_MARGIN:=12
-## How tall the zodiac header strip is (pixels before scaling).
-const HEADER_STRIP_H:=64
 ## Seconds between unread-count refreshes while the community is open.
 const COUNT_SECONDS:=5.0
 ## Route -> its count badge (Label), for MESSAGES, NOTIFICATIONS and the FRIENDS menu entry.
@@ -37,8 +35,6 @@ func _ready():
 	_apply_margins()
 	add_child(margins)
 	page=VBoxContainer.new(); page.add_theme_constant_override("separation",8); margins.add_child(page)
-	# A slim strip of the chosen zodiac header art; tapping it opens Settings to change it.
-	_header_strip()
 	# Top bar: the game logo (or wordmark), RETURN TO GAME while a character is in play, the
 	# search, messenger, notifications and settings shortcuts (with unread counts) and the
 	# account menu.
@@ -95,6 +91,8 @@ func _ready():
 	var middle=PanelContainer.new(); middle.name="ActivityPanel"; middle.size_flags_horizontal=Control.SIZE_EXPAND_FILL; middle.add_theme_stylebox_override("panel",window("panel",14)); columns.add_child(middle)
 	var scroll=ScrollContainer.new(); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; middle.add_child(scroll)
 	center.name="PageContent"; center.size_flags_horizontal=Control.SIZE_EXPAND_FILL; center.add_theme_constant_override("separation",10); scroll.add_child(center)
+	# Home opens with the chosen zodiac header, whole and at its own shape; it scrolls away with the feed.
+	if str(context.get("section","HOME"))=="HOME": _header_banner(center)
 	right=rail(); right.name="FriendsRail"; columns.add_child(right)
 	var right_scroll=ScrollContainer.new(); right_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(right_scroll)
 	# Find a player, friend requests, friends with their menus, then the modules' panels.
@@ -149,17 +147,18 @@ func _badge(owner:Control) -> Label:
 	return badge
 
 
-## The chosen zodiac header as a slim panoramic strip (cropped to fit, never stretched).
-func _header_strip() -> void:
+## The chosen zodiac header, the whole picture across the column at its own shape (never
+## cropped, squashed or stretched). Tapping it opens Settings to choose another.
+func _header_banner(column:Control) -> void:
 	var path:String=appearance.header_path() if appearance!=null and appearance.has_method("header_path") else ""
 	if path.is_empty() or not ResourceLoader.exists(path):
 		return
-	var strip=TextureRect.new(); strip.name="HeaderStrip"; strip.texture=load(path)
-	strip.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; strip.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	strip.custom_minimum_size.y=HEADER_STRIP_H; strip.clip_contents=true; strip.mouse_filter=Control.MOUSE_FILTER_STOP
-	strip.tooltip_text="Header art · change it in Settings"
-	strip.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT: go("SETTINGS"))
-	page.add_child(strip)
+	var banner=TextureRect.new(); banner.name="HeaderBanner"; banner.texture=load(path)
+	banner.expand_mode=TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL; banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL; banner.mouse_filter=Control.MOUSE_FILTER_STOP
+	banner.tooltip_text="Header art · change it in Settings"
+	banner.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT: go("SETTINGS"))
+	column.add_child(banner)
 
 
 ## Your name with a menu: profile, privacy, your status (when the presence module is on),

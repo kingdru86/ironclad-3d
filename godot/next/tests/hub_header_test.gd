@@ -29,8 +29,12 @@ func verify() -> void:
 	app.show_home()
 	await process_frame
 	var shell: Node = app.ui.find_child("CommunityShell", false, false)
-	var strip: TextureRect = shell.find_child("HeaderStrip", true, false)
-	check(strip != null and strip.texture != null and strip.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED, "the zodiac header shows as a strip")
+	var banner: TextureRect = shell.find_child("HeaderBanner", true, false)
+	check(banner != null and banner.texture != null and banner.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED and banner.expand_mode == TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL, "the zodiac header shows whole, at its own shape")
+	await process_frame
+	var ratio := banner.size.x / maxf(banner.size.y, 1.0)
+	var art := float(banner.texture.get_width()) / banner.texture.get_height()
+	check(absf(ratio - art) < 0.05, "the header box has the picture's shape (%.2f vs %.2f)" % [ratio, art])
 	shell._show_counts()
 	var friends_badge: Label = shell._badges.get("FRIENDS")
 	check(friends_badge != null and friends_badge.visible and friends_badge.text == "2", "friend requests are counted on Friends")
