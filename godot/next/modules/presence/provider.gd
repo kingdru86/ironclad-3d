@@ -23,6 +23,7 @@ func module_enable(manager) -> bool:
 		state = str(saved.get_value("presence", "state", "online"))
 	if manager != null and manager.has_method("register_ui"):
 		manager.register_ui("presence", "social.presence_picker", build_picker)
+		manager.register_ui("presence", "account.status", func(_context): return {"states": STATES, "current": state, "set": set_state})
 	return true
 
 

@@ -13,7 +13,7 @@ func verify():
 			assert(shell.columns.get_child_count()==3)
 			var left=shell.columns.get_child(0).get_global_rect(); var middle=shell.columns.get_child(1).get_global_rect(); var right=shell.columns.get_child(2).get_global_rect()
 			assert(left.end.x<=middle.position.x); assert(middle.end.x<=right.position.x)
-			assert(shell.center.get_child(0).name=="ActivityCenter")
+			assert(shell.center.find_child("ActivityCenter",false,false)!=null and shell.center.get_child(0).name in ["HeaderBanner","ActivityCenter"])
 	assert(not app.module_manager.disable("core-social"))
 	assert(app.module_manager.disable("community-dashboard")); app.show_home(); await process_frame
 	assert(app.module_manager.build_ui("social.activity",app.dashboard_context())==null)

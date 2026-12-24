@@ -7,3 +7,5 @@ UI slot `social.presence_picker`: the status picker under your name on the commu
 (● Online, Away, Busy or Invisible). The choice is kept on this device (`user://presence.cfg`).
 Needs the server's `presence` 1.1.0 (for Busy). Switched off, friends show as offline.
 Tests: `tests/hub_rail_test.gd`.
+
+1.2.0: UI slot `account.status` → {states, current, set} for the community's account menu.

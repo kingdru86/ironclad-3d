@@ -15,6 +15,11 @@ var page:VBoxContainer
 var appearance
 var margins:MarginContainer
 const BASE_MARGIN:=12
+## Seconds between unread-count refreshes while the community is open.
+const COUNT_SECONDS:=5.0
+## Route -> its count badge (Label), for MESSAGES, NOTIFICATIONS and the FRIENDS menu entry.
+var _badges:Dictionary={}
+var _count_left:=0.0
 
 func _ready():
 	name="CommunityShell"
@@ -30,9 +35,11 @@ func _ready():
 	_apply_margins()
 	add_child(margins)
 	page=VBoxContainer.new(); page.add_theme_constant_override("separation",8); margins.add_child(page)
-	# Top bar: the game logo (or wordmark), RETURN TO GAME while a character is in play, and the
-	# search, messenger, notifications and settings shortcuts. The zodiac banner art is not shown
-	# for now; the themes module keeps it for later.
+	# The chosen zodiac header as a slim strip across the top, on every page.
+	var pinned:=_header_strip()
+	# Top bar: the game logo (or wordmark), RETURN TO GAME while a character is in play, the
+	# search, messenger, notifications and settings shortcuts (with unread counts) and the
+	# account menu.
 	var bar=PanelContainer.new(); bar.name="TopBar"; bar.add_theme_stylebox_override("panel",window("panel",12)); page.add_child(bar)
 	var nav=HBoxContainer.new(); nav.add_theme_constant_override("separation",8); bar.add_child(nav)
 	var logo_art=iron.logo() if iron!=null else null
@@ -51,6 +58,8 @@ func _ready():
 		var b=button("",item[2],false); b.icon=load("res://modules/community-dashboard/assets/"+item[2].to_lower()+".svg"); b.tooltip_text=item[1]; b.custom_minimum_size=Vector2(40,40); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if iron!=null: iron.button(b,true); b.add_theme_color_override("icon_normal_color",iron.TEXT); b.add_theme_color_override("icon_hover_color",iron.TITLE)
 		nav.add_child(b)
+		_badges[item[2]]=_badge(b)
+	nav.add_child(_account_menu())
 	var close_page=context.get("close")
 	if close_page is Callable:
 		var shut=Button.new(); shut.name="CloseCommunity"; shut.text="✕"; shut.tooltip_text="Close the community"; shut.custom_minimum_size=Vector2(40,40); shut.focus_mode=Control.FOCUS_NONE; shut.add_theme_font_size_override("font_size",18); shut.pressed.connect(close_page)
@@ -79,10 +88,13 @@ func _ready():
 	menu.add_child(HSeparator.new())
 	for item in [["⌂ Home","HOME"],["♙ Profile","PROFILE"],["♧ Friends","FRIENDS"],["☏ Messenger","MESSAGES"],["♧ Groups","GROUPS"],["◷ Events","EVENTS"],["⚙ Settings","SETTINGS"]]:
 		var nav_button=button(item[0].substr(item[0].find(" ")+1),item[1],str(context.get("section","HOME"))==item[1]); nav_button.icon=load("res://modules/community-dashboard/assets/"+("friends" if item[1]=="GROUPS" else item[1].to_lower())+".svg"); nav_button.add_theme_constant_override("icon_max_width",18); menu.add_child(nav_button)
+		if item[1]=="FRIENDS": _badges["FRIENDS"]=_badge(nav_button)
 	menu.add_child(button("Log out","LOGOUT",false))
 	var middle=PanelContainer.new(); middle.name="ActivityPanel"; middle.size_flags_horizontal=Control.SIZE_EXPAND_FILL; middle.add_theme_stylebox_override("panel",window("panel",14)); columns.add_child(middle)
 	var scroll=ScrollContainer.new(); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; middle.add_child(scroll)
 	center.name="PageContent"; center.size_flags_horizontal=Control.SIZE_EXPAND_FILL; center.add_theme_constant_override("separation",10); scroll.add_child(center)
+	# Without a strip for this header, Home opens with the whole banner instead (scrolls with the feed).
+	if not pinned and str(context.get("section","HOME"))=="HOME": _header_banner(center)
 	right=rail(); right.name="FriendsRail"; columns.add_child(right)
 	var right_scroll=ScrollContainer.new(); right_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(right_scroll)
 	# Find a player, friend requests, friends with their menus, then the modules' panels.
@@ -106,6 +118,93 @@ static func safe_margins(safe:Rect2i, screen:Vector2i, base:int) -> Dictionary:
 		"right":base+clampi(screen.x-safe.end.x,0,cap_x),
 		"bottom":base+clampi(screen.y-safe.end.y,0,cap_y),
 	}
+
+func _process(delta:float) -> void:
+	_count_left-=delta
+	if _count_left<=0.0:
+		_count_left=COUNT_SECONDS
+		_show_counts()
+
+
+## Puts the unread counts on their badges (hidden at zero; "99+" past 99).
+func _show_counts() -> void:
+	var counts=context.get("counts")
+	var known:Dictionary=counts.call() if counts is Callable else {}
+	for route in _badges:
+		var badge:Label=_badges[route]
+		var count:=int(known.get(route,0))
+		badge.text="99+" if count>99 else str(count)
+		badge.visible=count>0
+
+
+## A small count in the button's top-right corner.
+func _badge(owner:Control) -> Label:
+	var badge=Label.new(); badge.name="Badge"; badge.visible=false; badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_font_size_override("font_size",11); badge.add_theme_color_override("font_color",Color.WHITE)
+	badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var dot=StyleBoxFlat.new(); dot.bg_color=Color("#c8283a"); dot.set_corner_radius_all(9); dot.content_margin_left=5; dot.content_margin_right=5
+	badge.add_theme_stylebox_override("normal",dot)
+	badge.set_anchors_preset(Control.PRESET_TOP_RIGHT); badge.offset_left=-20; badge.offset_top=-4; badge.offset_right=4; badge.offset_bottom=14
+	owner.add_child(badge)
+	return badge
+
+
+## The slim header strip pinned above the top bar, the whole picture at its own shape (it grows
+## and shrinks with the width, never cropped or stretched). False when this header has none.
+func _header_strip() -> bool:
+	var path:String=appearance.strip_path() if appearance!=null and appearance.has_method("strip_path") else ""
+	if path.is_empty():
+		return false
+	var strip=TextureRect.new(); strip.name="HeaderStrip"; strip.texture=load(path)
+	strip.expand_mode=TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL; strip.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL; strip.mouse_filter=Control.MOUSE_FILTER_STOP
+	strip.tooltip_text="Header art · change it in Settings"
+	strip.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT: go("SETTINGS"))
+	page.add_child(strip)
+	return true
+
+
+## The chosen zodiac header, the whole picture across the column at its own shape (never
+## cropped, squashed or stretched). Tapping it opens Settings to choose another.
+func _header_banner(column:Control) -> void:
+	var path:String=appearance.header_path() if appearance!=null and appearance.has_method("header_path") else ""
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return
+	var banner=TextureRect.new(); banner.name="HeaderBanner"; banner.texture=load(path)
+	banner.expand_mode=TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL; banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL; banner.mouse_filter=Control.MOUSE_FILTER_STOP
+	banner.tooltip_text="Header art · change it in Settings"
+	banner.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT: go("SETTINGS"))
+	column.add_child(banner)
+
+
+## Your name with a menu: profile, privacy, your status (when the presence module is on),
+## settings and sign out.
+func _account_menu() -> MenuButton:
+	var account=MenuButton.new(); account.name="AccountMenu"; account.flat=false; account.focus_mode=Control.FOCUS_NONE
+	account.text=str(context.get("account",{}).get("username","Account"))+"  ▾"; account.custom_minimum_size=Vector2(120,40)
+	account.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	if iron!=null: iron.button(account,true)
+	var popup:=account.get_popup()
+	var actions:Array=[["View profile",func(): go("PROFILE")],["Privacy",func(): go("PROFILE")]]
+	var status=context.ui_factory.call("account.status",context)
+	if status is Dictionary and status.get("states") is Array and status.get("set") is Callable:
+		for state in status.states:
+			var chosen:String=str(state)
+			actions.append([("● " if chosen==str(status.get("current","")) else "   ")+"Status: "+chosen.capitalize(),func(): status.set.call(chosen)])
+	actions.append(["Settings",func(): go("SETTINGS")])
+	if context.get("sign_out") is Callable: actions.append(["Sign out",context.sign_out])
+	for index in actions.size():
+		popup.add_item(actions[index][0],index)
+	popup.id_pressed.connect(func(id:int): actions[id][1].call())
+	account.set_meta("actions",actions.map(func(a): return a[0]))
+	return account
+
+
+func go(route:String) -> void:
+	var navigation=context.get("navigation",{})
+	if navigation is Dictionary and navigation.get(route) is Callable: navigation[route].call()
+
 
 func _apply_margins():
 	var sizes:=safe_margins(DisplayServer.get_display_safe_area(),DisplayServer.screen_get_size(),BASE_MARGIN)

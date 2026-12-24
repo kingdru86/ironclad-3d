@@ -39,6 +39,11 @@ func show_for(screen: int) -> void:
 		panel.visible = false
 
 
+## How many notifications are unread.
+func unread() -> int:
+	return _unread
+
+
 ## "ALERTS", or "ALERTS (n)" with n unread: the title of the menu entry that opens the list.
 func title() -> String:
 	return "ALERTS (%d)" % _unread if _unread > 0 else "ALERTS"

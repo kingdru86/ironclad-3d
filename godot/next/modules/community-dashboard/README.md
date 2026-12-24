@@ -120,3 +120,19 @@ The right rail (`friends_rail.gd`):
   Panels are built with the core helper `scripts/screens/rail_section.gd` (one server route per panel).
 Context gains `ui_slots`, `message_friend` and `respond_request`.
 Tests: `tests/hub_rail_test.gd`.
+
+## 1.5.0 (Phase 4: header and account)
+
+- The chosen zodiac header as a slim strip pinned above the top bar on every page (the art pack's
+  2560 x 240 `artwork/strips/`, shown whole at its own shape: about 120 px tall on a 1280-wide
+  window, never cropped or stretched). A header with no strip falls back to the whole banner at
+  the top of Home. Tapping either opens Settings. (`appearance.strip_path()`; the strips'
+  preview sheet is left out of the app build.)
+- Unread counts on the messenger and notification buttons and on Friends (requests), refreshed
+  every 5 s from the context's `counts` callable (`hub.count.NOTIFICATIONS` slot, the messenger's
+  unread total, incoming requests).
+- The account menu (your name ▾): View profile, Privacy, your status (from the presence module's
+  `account.status` slot), Settings, Sign out.
+- ⌕ opens the SEARCH page (`page.search`, from the search module).
+- Settings gains Appearance: the theme and the header banner, each chosen on its own.
+Tests: `tests/hub_header_test.gd`.

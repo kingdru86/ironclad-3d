@@ -254,7 +254,11 @@ try:
     assert request('/v1/status/maintenance', {'message': 'Patch'}, ann)[0] == 403, 'only server staff post notices'
     expect(200, '/v1/presence/heartbeat', {'state': 'busy'}, bob)
     assert request('/v1/presence/friends', token=ann)[1]['friends'] == [{'username': 'bob', 'state': 'busy'}]
-    for path in ['/v1/party/state', '/v1/status/summary']:
+    found = request('/v1/search/find?q=bob', token=ann)[1]
+    assert found['ok'] and found['results'][0]['kind'] == 'player' and found['results'][0]['id'] == 'bob', found
+    assert request('/v1/search/find?q=b', token=ann)[0] == 400
+    assert request('/v1/search/find?q=bo', token=ann)[1]['results'] == [], 'part of a name finds nobody'
+    for path in ['/v1/party/state', '/v1/status/summary', '/v1/search/find?q=bob']:
         assert request(path)[0] == 401, path
 
     # ===================== all three: auth, limits, restart, module off =====================

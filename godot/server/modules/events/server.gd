@@ -53,11 +53,25 @@ func module_start(context: Dictionary) -> Variant:
 	_forbidden_chars.compile("[\\x00-\\x08\\x0B-\\x1F\\x7F\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
 	if not _reload():
 		return "the events could not be read"
+	_events.subscribe(str(context.get("id", "events")), "search.query", _on_search)
 	return true
 
 
+## Community search: events the viewer may see whose title holds the query.
+func _on_search(_topic: String, asked: Dictionary) -> void:
+	var query := str(asked.get("query", ""))
+	var viewer := str(asked.get("viewer", ""))
+	_forget_ended()
+	for event: Dictionary in _state["items"]:
+		if query in str(event["title"]).to_lower() and _may_see(viewer, event, asked) and asked.get("add") is Callable:
+			asked["add"].call({"kind": "event", "id": event["id"], "title": event["title"],
+				"subtitle": Time.get_datetime_string_from_unix_time(int(event.get("starts_at", 0)), true).left(16) + " UTC"})
+
+
 ## Forgets the in-memory copy. Saved events are left untouched.
-func module_stop(_context: Dictionary) -> void:
+func module_stop(context: Dictionary) -> void:
+	if _events != null:
+		_events.unsubscribe_owner(str(context.get("id", "events")))
 	_state = {"v": 1, "seq": 0, "items": []}
 
 
