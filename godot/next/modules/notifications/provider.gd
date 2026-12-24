@@ -20,6 +20,9 @@ func module_enable(manager) -> bool:
 		manager.register_ui("notifications", "hud.system.alerts", func(_context):
 			var title: String = _bell.title() if _bell != null and is_instance_valid(_bell) else "ALERTS"
 			return {"title": title, "open": open_panel})
+		# The unread count for the community's top bar.
+		manager.register_ui("notifications", "hub.count.NOTIFICATIONS", func(_context):
+			return _bell.unread() if _bell != null and is_instance_valid(_bell) else 0)
 	return true
 
 

@@ -55,11 +55,25 @@ func module_start(context: Dictionary) -> Variant:
 	_forbidden_chars.compile("[\\x00-\\x08\\x0B-\\x1F\\x7F\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]")
 	if not _reload():
 		return "the groups could not be read"
+	if _events != null:
+		_events.subscribe(str(context.get("id", "groups")), "search.query", _on_search)
 	return true
 
 
+## Community search: groups the viewer may see whose name holds the query.
+func _on_search(_topic: String, asked: Dictionary) -> void:
+	var query := str(asked.get("query", ""))
+	var viewer := str(asked.get("viewer", ""))
+	for group: Dictionary in _state["items"]:
+		if query in str(group.get("name", "")).to_lower() and not _hidden_from(viewer, group) and asked.get("add") is Callable:
+			asked["add"].call({"kind": "group", "id": group["id"], "title": group["name"],
+				"subtitle": "%d members" % group["members"].size()})
+
+
 ## Forgets the in-memory copy. Saved groups are left untouched.
-func module_stop(_context: Dictionary) -> void:
+func module_stop(context: Dictionary) -> void:
+	if _events != null:
+		_events.unsubscribe_owner(str(context.get("id", "groups")))
 	_state = {"v": 1, "seq": 0, "items": []}
 
 

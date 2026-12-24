@@ -40,5 +40,6 @@
   "res://modules/appearance/cape/manifest.json",
   "res://modules/identity/manifest.json",
   "res://modules/party/manifest.json",
-  "res://modules/server-status/manifest.json"
+  "res://modules/server-status/manifest.json",
+  "res://modules/search/manifest.json"
 ]

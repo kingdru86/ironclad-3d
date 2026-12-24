@@ -75,6 +75,7 @@ func module_start(context: Dictionary) -> Variant:
 	if _events != null:
 		# Characters of a version whose round ended now play Eternal, and so do their guilds.
 		_events.subscribe(_id, "versions.round_ended", func(_topic, payload): move_guilds(str(payload.get("version", "")), "Eternal"))
+		_events.subscribe(_id, "search.query", _on_search)
 	if not _realtime.register_channel(context["id"], CHANNEL, self):
 		return "the realtime channel \"guild\" is already taken"
 	if context["services"].has_method("register") and not context["services"].register(context["id"], SERVICE, self):
@@ -110,6 +111,15 @@ func _rebuild_hooks() -> void:
 # --- service ------------------------------------------------------------------
 
 ## The guild the character `key` is in, or {}.
+## Community search: guilds whose name holds the query.
+func _on_search(_topic: String, asked: Dictionary) -> void:
+	var query := str(asked.get("query", ""))
+	for guild: Dictionary in data["guilds"].values():
+		if query in str(guild["name"]).to_lower() and asked.get("add") is Callable:
+			asked["add"].call({"kind": "guild", "id": guild["id"], "title": guild["name"],
+				"subtitle": "%d members • %s" % [guild["members"].size(), guild["world"]]})
+
+
 func guild_of(key: String) -> Dictionary:
 	for guild: Dictionary in data["guilds"].values():
 		if guild["members"].has(key):

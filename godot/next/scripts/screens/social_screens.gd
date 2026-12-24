@@ -15,11 +15,12 @@ func dashboard_context(section: String = "HOME") -> Dictionary:
 		"game_label":config.get("game_label", "New World"),
 		"content_ready":func(_center): pass, "open_profile":show_player_profile,
 		"message_friend":show_messages_to, "respond_request":respond_friend_request,
+		"counts":unread_counts, "sign_out":app.sign_out,
 		"navigation":{"HOME":show_home, "PROFILE":show_profile, "FRIENDS":show_friends, "MESSAGES":show_messages,
 			"SETTINGS":show_settings, "LOGOUT":app.sign_out,
 			"GROUPS":func(): show_module_page("GROUPS", "page.groups", "Groups are not available on this server."),
 			"EVENTS":func(): show_module_page("EVENTS", "page.events", "Community events are not available on this server."),
-			"SEARCH":show_friends, "NOTIFICATIONS":func(): app.open_module_panel("notifications", "NOTIFICATIONS", "No new notifications.")}}
+			"SEARCH":func(): show_module_page("SEARCH", "page.search", "Search is not available on this server."), "NOTIFICATIONS":func(): app.open_module_panel("notifications", "NOTIFICATIONS", "No new notifications.")}}
 
 
 func show_home():
@@ -321,6 +322,39 @@ func show_friends():
 	)
 
 
+## Unread counts for the community's top bar: messages, notifications and friend requests.
+func unread_counts() -> Dictionary:
+	var desktop = app.get("messenger_desktop")
+	var alerts = module_manager.build_ui("hub.count.NOTIFICATIONS", {})
+	return {"MESSAGES": int(desktop.get("unread_total")) if desktop != null else 0,
+		"NOTIFICATIONS": int(alerts) if alerts is int else 0,
+		"FRIENDS": social.friend_requests.filter(func(r): return r is Dictionary and r.get("direction") == "incoming" and r.get("status", "pending") == "pending").size()}
+
+
+## Theme and header banner, each chosen on its own and kept on this device.
+func _appearance_settings() -> void:
+	add_title("Appearance", 18, appearance.accent())
+	var themes := OptionButton.new()
+	themes.name = "ThemePicker"
+	for index in appearance.THEMES.size():
+		themes.add_item("Theme: " + str(appearance.THEMES[index][1]), index)
+		if appearance.THEMES[index][0] == appearance.selected:
+			themes.selected = index
+	themes.item_selected.connect(func(index: int): appearance.select_theme(str(appearance.THEMES[index][0])))
+	content.add_child(themes)
+	var headers := OptionButton.new()
+	headers.name = "HeaderPicker"
+	var header_ids: Array = ["theme"]
+	headers.add_item("Header: match the theme")
+	for entry: Array in appearance.THEMES:
+		if not str(appearance.definitions[entry[0]].gemstone).is_empty():
+			header_ids.append(entry[0])
+			headers.add_item("Header: " + str(appearance.definitions[entry[0]].label))
+	headers.selected = maxi(header_ids.find(appearance.selected_header), 0)
+	headers.item_selected.connect(func(index: int): appearance.select_header(str(header_ids[index])))
+	content.add_child(headers)
+
+
 ## Accepts or refuses an incoming friend request (here and, when signed in, on the server),
 ## then redraws Home.
 func respond_friend_request(request: Dictionary, accept: bool) -> void:
@@ -527,6 +561,7 @@ func show_settings():
 	var activity_preferences = module_manager.build_ui("social.preferences", dashboard_context("SETTINGS"))
 	if activity_preferences != null:
 		content.add_child(activity_preferences)
+	_appearance_settings()
 	add_title("Client updates", 18, appearance.accent())
 	content.add_child(update_service.make_status_view(appearance.color_for("#c6d5dc")))
 	var check_updates = Button.new()

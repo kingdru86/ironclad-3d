@@ -7,3 +7,5 @@ There is no floating button. The list closes off the community and game screens.
 themselves read and take the player where they point; settings mute kinds of notification.
 Switched off, SYSTEM has no ALERTS entry. Tests: `tests/notifications_bell_test.gd`,
 `tests/system_menu_test.gd`.
+
+1.3.0: UI slot `hub.count.NOTIFICATIONS` → the unread count, for the community's top bar badge.

@@ -119,6 +119,8 @@ professions and PvP modes can be added or switched off without touching the core
   the game's HUD.
 - A community rail with player search, friend requests, upcoming events, server status and
   maintenance notices, friends' new badges and the week's highlights.
+- A community header with the zodiac banner of your choice, unread counts, an account menu
+  (profile, privacy, status, sign out) and one search box for players, guilds, groups and events.
 
 ### Under the hood
 - **Plug-and-play modules:** every feature is a versioned module with a manifest, README
