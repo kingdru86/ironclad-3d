@@ -145,6 +145,10 @@ func _message(message: Dictionary) -> void:
 		"skill":
 			_show_cast(message)
 		"sheet":
+			# Gear changes reach and swing speed (a weapon in hand, or bare fists).
+			var stats: Variant = message.get("stats")
+			if stats is Dictionary and stats.get("range") is float:
+				ready_info["range"] = stats["range"]
 			if _events != null:
 				_events.publish("combat.sheet", message)
 		"die":
