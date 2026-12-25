@@ -226,6 +226,27 @@ func add_gear(peer_id: int, gear: Dictionary) -> bool:
 	return true
 
 
+## Staff tool (called by the core's audited /v1/admin/items/give): rolls one weapon or off-hand of
+## `kind` at `level` and `rarity` into the bag of `user`, who must be in the world.
+## Returns {ok, name, kind, level, rarity} or {ok: false, message}.
+func staff_give(user: String, kind: String, level: int, rarity: int) -> Dictionary:
+	var slot := "weapon" if Gear.WEAPONS.has(kind) else "offhand" if Gear.OFFHANDS.has(kind) else ""
+	if slot.is_empty():
+		return {"ok": false, "message": "Unknown weapon or off-hand kind."}
+	var peer_id := -1
+	for id: int in players.keys():
+		if str(_world.call("user_of", id)) == user:
+			peer_id = id
+	if peer_id < 0:
+		return {"ok": false, "message": "%s is not in the world right now." % user}
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var gear := Gear.make(slot, 0, rarity, level, rng, [], kind)
+	if not add_gear(peer_id, gear):
+		return {"ok": false, "message": "%s's bag is full." % user}
+	return {"ok": true, "name": gear["name"], "kind": kind, "level": gear["level"], "rarity": gear["rarity"]}
+
+
 ## Empty slots left in a player's bag (0 for a player with no bag).
 func free_slots(peer_id: int) -> int:
 	return _free(peer_id)

@@ -58,6 +58,9 @@ class FakeWorld:
 	func key_of(peer_id: int) -> String:
 		return str(here.get(peer_id, ""))
 
+	func user_of(peer_id: int) -> String:
+		return "user%d" % peer_id if here.has(peer_id) else ""
+
 
 ## Answers the way the real module_document_store does: {"ok", "data"}.
 class FakeStore:
@@ -161,8 +164,25 @@ func _init() -> void:
 	test_weapons_and_hands()
 	test_parts_off_and_saving()
 	test_manifests()
+	test_staff_give()
 	print("items test: ", "PASS" if failures == 0 else "%d failures" % failures)
 	quit(1 if failures else 0)
+
+
+## The staff tool behind /v1/admin/items/give: a level 1 bow lands in the named player's bag.
+func test_staff_give() -> void:
+	var rig := start()
+	join(rig, 7)
+	var given: Dictionary = rig.items.staff_give("user7", "bow", 1, 0)
+	var bag: Dictionary = rig.items.bag_of(7)
+	var gear: Dictionary = {}
+	for slot: Dictionary in bag["slots"]:
+		if slot.has("gear"):
+			gear = slot["gear"]
+	check(given.get("ok", false) and gear.get("kind") == "bow" and gear.get("slot") == "weapon" and int(gear.get("level")) == 1 and int(gear.get("rarity")) == 0 and not gear.has("class"), "staff give puts a level 1 common bow in the bag: %s" % str(gear))
+	check(rig.items.staff_give("user7", "laser", 1, 0).get("message") == "Unknown weapon or off-hand kind.", "unknown kinds are refused")
+	check(not rig.items.staff_give("user9", "bow", 1, 0).get("ok", true), "a player who is not in the world gets nothing")
+	check(int(rig.items.staff_give("user7", "quiver", 999, 99).get("level")) == Gear.ITEM_LEVEL_MAX, "level and rarity are clamped")
 
 
 func shipped() -> Dictionary:

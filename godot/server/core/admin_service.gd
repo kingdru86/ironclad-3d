@@ -18,6 +18,8 @@ func handle(method: String, endpoint: String, query: String, username: String, b
 			return _admin_modules(username)
 		["POST", "/v1/admin/modules"]:
 			return _admin_set_module(username, body)
+		["POST", "/v1/admin/items/give"]:
+			return _admin_give_gear(username, body)
 	return _fail(404, "Not found.")
 
 
@@ -85,6 +87,28 @@ func _admin_audit(username: String, query: String) -> Dictionary:
 		return denied
 	var limit := int(_query_param(query, "limit")) if _query_param(query, "limit").is_valid_int() else 50
 	return {"code": 200, "body": {"ok": true, "entries": audit.recent(limit)}}
+
+
+## Puts a new piece of gear (weapon or off-hand kind, level, rarity) in an online player's bag:
+## {user (name or User ID; blank = yourself), kind, level, rarity}. Audited as items.give.
+func _admin_give_gear(username: String, body: Dictionary) -> Dictionary:
+	var denied := _require_permission(username, "items.manage", "/v1/admin/items/give")
+	if not denied.is_empty():
+		return denied
+	var lookup := str(body.get("user", "")).strip_edges()
+	var target: String = username if lookup.is_empty() else ctx.store.resolve_user(lookup)
+	if target == "":
+		return _fail(400, "No account has that name or User ID.")
+	var items: Object = ctx.modules.host.services.get_service("items.core")
+	if items == null or not items.has_method("staff_give"):
+		return _fail(503, "The items module is not running.")
+	var given: Dictionary = items.staff_give(target, str(body.get("kind", "")), _int_field(body, "level"), _int_field(body, "rarity"))
+	if not given.get("ok", false):
+		return _fail(400, str(given.get("message", "That could not be given.")))
+	var detail := {"item": given["name"], "kind": given["kind"], "level": given["level"], "rarity": given["rarity"]}
+	if not audit.record(username, "items.give", target, detail, request_ip):
+		return _fail(500, "The audit log could not be written, so nothing was recorded.")
+	return {"code": 200, "body": {"ok": true, "user": target, "item": given["name"]}}
 
 
 func _admin_set_level(username: String, body: Dictionary) -> Dictionary:
