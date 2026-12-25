@@ -108,7 +108,7 @@ func _admin_give_gear(username: String, body: Dictionary) -> Dictionary:
 	var detail := {"item": given["name"], "kind": given["kind"], "level": given["level"], "rarity": given["rarity"]}
 	if not audit.record(username, "items.give", target, detail, request_ip):
 		return _fail(500, "The audit log could not be written, so nothing was recorded.")
-	return {"code": 200, "body": {"ok": true, "user": target, "item": given["name"]}}
+	return {"code": 200, "body": {"ok": true, "user": target, "item": given["name"], "waiting": given.get("waiting", false)}}
 
 
 func _admin_set_level(username: String, body: Dictionary) -> Dictionary:

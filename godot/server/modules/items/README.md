@@ -63,8 +63,9 @@ Tests: `tests/items_test.gd`.
 
 ## Staff gifts
 
-`staff_give(user, kind, level, rarity)` rolls one weapon or off-hand into the bag of a player who
-is in the world. Only the core's `POST /v1/admin/items/give` calls it, after checking the
+`staff_give(user, kind, level, rarity)` rolls one weapon or off-hand for a player: straight into
+their bag when they are in the world with room, otherwise kept in a waiting-gifts document (up to
+20) and delivered as they next enter the world. Only the core's `POST /v1/admin/items/give` calls it, after checking the
 `items.manage` permission (Administrator) and writing an `items.give` audit entry. The Staff
 Console's Items tab is the button for it.
 

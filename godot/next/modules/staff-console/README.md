@@ -12,8 +12,9 @@ writes each change to the audit log.
 | Modules | `/v1/admin/modules` | Administrators |
 | Items | `/v1/admin/items/give` | Administrators (`items.manage`) |
 
-**Items** gives one weapon or off-hand of any kind, level (1–140) and rarity to a player who is in
-the world (leave the name blank for yourself). It lands in their bag, unbound to any class, and
-the gift is audited as `items.give`.
+**Items** gives one weapon or off-hand of any kind, level (1–140) and rarity to a player (leave the
+name blank for yourself). It lands in their bag at once if they are in the world with room;
+otherwise it waits (up to 20) and arrives the next time they enter the world. Gifts are unbound to
+any class and audited as `items.give`. In Single Player this page is the ADMIN PANEL.
 
 Removing the module removes the page; the server routes stay and keep refusing non-staff.

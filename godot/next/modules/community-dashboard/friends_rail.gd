@@ -13,6 +13,8 @@ const STATE_ORDER := {"in_game": 0, "online": 1, "away": 2, "busy": 3}
 var context: Dictionary
 ## The shell, for its label, button and colour helpers.
 var shell
+## Requests and friends: the only part that changes when the friend list reloads.
+var _people := VBoxContainer.new()
 
 
 func _ready() -> void:
@@ -20,13 +22,24 @@ func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 12)
 	_search()
-	_requests()
-	_friends()
+	_people.name = "People"
+	_people.add_theme_constant_override("separation", 12)
+	add_child(_people)
+	refresh_people()
 	for slot: String in _rail_slots():
 		var panel: Variant = context.ui_factory.call(slot, context)
 		if panel is Control:
 			add_child(HSeparator.new())
 			add_child(panel)
+
+
+## Redraws only the requests and friends (after the friend list or presence reloads); the search
+## box and the modules' panels below stay as they are.
+func refresh_people() -> void:
+	for child in _people.get_children():
+		child.queue_free()
+	_requests()
+	_friends()
 
 
 func _search() -> void:
@@ -62,12 +75,12 @@ func _requests() -> void:
 		return
 	var title: Label = shell.label("REQUESTS  %d" % incoming.size(), 15, "highlight")
 	title.name = "RequestsTitle"
-	add_child(title)
+	_people.add_child(title)
 	for request: Dictionary in incoming:
 		var row := HBoxContainer.new()
 		row.name = "Request_" + str(request.get("from", ""))
 		row.add_theme_constant_override("separation", 4)
-		add_child(row)
+		_people.add_child(row)
 		var who := Button.new()
 		who.text = str(request.get("from", ""))
 		who.flat = true
@@ -101,11 +114,11 @@ func _friends() -> void:
 	var online_count := friends.filter(func(f): return str(context.social.get_presence(f).state) != "offline").size()
 	var title: Label = shell.label("FRIENDS  %d / %d online" % [online_count, friends.size()] if not friends.is_empty() else "FRIENDS", 15, "highlight")
 	title.name = "FriendsTitle"
-	add_child(title)
+	_people.add_child(title)
 	if friends.is_empty():
-		add_child(shell.label("Add friends to\nstart connecting.", 12, "muted"))
+		_people.add_child(shell.label("Add friends to\nstart connecting.", 12, "muted"))
 	for friend: String in friends:
-		add_child(_friend_row(friend))
+		_people.add_child(_friend_row(friend))
 
 
 func _friend_row(friend: String) -> HBoxContainer:

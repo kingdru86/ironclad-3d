@@ -34,9 +34,9 @@ func verify() -> void:
 	var shell: Node = app.ui.find_child("CommunityShell", false, false)
 	var rail: Node = shell.find_child("FriendsColumn", true, false)
 	check(rail != null, "the right rail is drawn")
-	var rows: Array = rail.find_children("Friend_*", "HBoxContainer", false, false).map(func(r): return str(r.name))
+	var rows: Array = rail.get_node("People").find_children("Friend_*", "HBoxContainer", false, false).map(func(r): return str(r.name))
 	check(rows == ["Friend_cat", "Friend_bob", "Friend_dan"], "in game, then busy, then offline: %s" % str(rows))
-	var cat_text: String = rail.find_child("Friend_cat", false, false).find_children("*", "Label", true, false)[0].text
+	var cat_text: String = rail.get_node("People").find_child("Friend_cat", false, false).find_children("*", "Label", true, false)[0].text
 	check(cat_text == "● In game • Cara (Seasonal)", "what a friend plays shows: %s" % cat_text)
 	# Panels: order and contents.
 	var panels: Array = []
@@ -72,9 +72,9 @@ func verify() -> void:
 	await process_frame
 	shell = app.ui.find_child("CommunityShell", false, false)
 	rail = shell.find_child("FriendsColumn", true, false)
-	var cat_menu: MenuButton = rail.find_child("Friend_cat", false, false).find_child("FriendMenu", false, false)
+	var cat_menu: MenuButton = rail.get_node("People").find_child("Friend_cat", false, false).find_child("FriendMenu", false, false)
 	check(cat_menu.get_meta("actions") == ["View profile", "Message", "Invite to party", "Join party"], "a friend's menu: %s" % str(cat_menu.get_meta("actions")))
-	var bob_menu: MenuButton = rail.find_child("Friend_bob", false, false).find_child("FriendMenu", false, false)
+	var bob_menu: MenuButton = rail.get_node("People").find_child("Friend_bob", false, false).find_child("FriendMenu", false, false)
 	check(bob_menu.get_meta("actions") == ["View profile", "Message"], "no invite for someone already in your party")
 	var panel: Node = rail.find_child("PartyPanel", true, false)
 	check(panel.find_child("Member_ann", true, false) != null and panel.find_child("Member_bob", true, false) != null and panel.find_child("PartyOpen", true, false) != null, "the party panel lists members and the leader's options")
@@ -91,7 +91,7 @@ func verify() -> void:
 	app.show_home()
 	await process_frame
 	rail = app.ui.find_child("CommunityShell", false, false).find_child("FriendsColumn", true, false)
-	check(rail.find_child("PartyPanel", true, false) == null and rail.find_child("Friend_cat", false, false).find_child("FriendMenu", false, false).get_meta("actions") == ["View profile", "Message"], "party off: no panel and no party actions")
+	check(rail.find_child("PartyPanel", true, false) == null and rail.get_node("People").find_child("Friend_cat", false, false).find_child("FriendMenu", false, false).get_meta("actions") == ["View profile", "Message"], "party off: no panel and no party actions")
 	app.module_manager.enable("party")
 	party.module_disable(null)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://presence.cfg"))

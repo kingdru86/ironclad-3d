@@ -181,7 +181,13 @@ func test_staff_give() -> void:
 			gear = slot["gear"]
 	check(given.get("ok", false) and gear.get("kind") == "bow" and gear.get("slot") == "weapon" and int(gear.get("level")) == 1 and int(gear.get("rarity")) == 0 and not gear.has("class"), "staff give puts a level 1 common bow in the bag: %s" % str(gear))
 	check(rig.items.staff_give("user7", "laser", 1, 0).get("message") == "Unknown weapon or off-hand kind.", "unknown kinds are refused")
-	check(not rig.items.staff_give("user9", "bow", 1, 0).get("ok", true), "a player who is not in the world gets nothing")
+	var later: Dictionary = rig.items.staff_give("user9", "bow", 1, 4)
+	check(later.get("ok", false) and later.get("waiting", false), "a gift for a player who is away waits for them")
+	join(rig, 9, "p_nine")
+	var arrived := false
+	for slot: Dictionary in rig.items.bag_of(9)["slots"]:
+		arrived = arrived or (slot.has("gear") and slot["gear"].get("kind") == "bow" and int(slot["gear"]["rarity"]) == 4)
+	check(arrived and (rig.items._gifts("user9") as Array).is_empty(), "the waiting level 1 mythic bow arrives when they enter the world")
 	check(int(rig.items.staff_give("user7", "quiver", 999, 99).get("level")) == Gear.ITEM_LEVEL_MAX, "level and rarity are clamped")
 
 
@@ -221,7 +227,7 @@ func start(with_store := true, with_combat := true, with_parts := true) -> Rig:
 
 func join(rig: Rig, peer_id: int, key := "p_one") -> Variant:
 	rig.world.here[peer_id] = key
-	return rig.items.realtime_join(peer_id, "user", {"op": "join"})
+	return rig.items.realtime_join(peer_id, "user%d" % peer_id, {"op": "join"})
 
 
 func test_rules() -> void:

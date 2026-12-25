@@ -83,7 +83,8 @@ func handle_reply(result: Dictionary) -> void:
 	elif path == "/v1/admin/modules":
 		show_tab("modules")
 	elif path == "/v1/admin/items/give":
-		say("Gave %s to %s. It is in their bag." % [str(result.get("item", "the item")), str(result.get("user", "them"))])
+		var where := "It will be in their bag the next time they enter the world." if result.get("waiting", false) else "It is in their bag."
+		say("Gave %s to %s. %s" % [str(result.get("item", "the item")), str(result.get("user", "them")), where])
 	elif path == "/v1/activity/reports/resolve" or path == "/v1/messages/reports/resolve":
 		say("Report closed.")
 		show_tab("reports")
@@ -111,7 +112,7 @@ func _draw_give() -> void:
 	var rarity := OptionButton.new()
 	for rarity_name in RARITIES:
 		rarity.add_item(rarity_name)
-	_body.add_child(label("GIVE GEAR  ·  the player must be in the world", 13))
+	_body.add_child(label("GIVE GEAR  ·  arrives in their bag now, or when they next enter the world", 13))
 	_body.add_child(who)
 	_body.add_child(row([kind, level, rarity, button("GIVE", func(): ask("/v1/admin/items/give", {
 		"user": who.text.strip_edges(), "kind": GEAR_KINDS[kind.selected], "level": int(level.value), "rarity": rarity.selected}))]))

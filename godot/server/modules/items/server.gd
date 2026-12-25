@@ -30,6 +30,7 @@ extends RefCounted
 const Rules := preload("res://modules/items/rules.gd")
 const Gear := preload("res://modules/items/gear.gd")
 const CHANNEL := "items"
+const MAX_WAITING_GIFTS := 20
 const SERVICE := "items.core"
 const HOOKS := ["items_use", "items_describe", "items_op", "items_tick", "items_joined", "items_leaving"]
 const MIN_OP_MS: int = 40
@@ -106,7 +107,7 @@ func _rebuild_hooks() -> void:
 
 # --- the channel --------------------------------------------------------------
 
-func realtime_join(peer_id: int, _user: String, message: Dictionary) -> Variant:
+func realtime_join(peer_id: int, user: String, message: Dictionary) -> Variant:
 	if message.get("op", "") != "join":
 		return "Join items first."
 	if not _world.in_world(peer_id):
@@ -118,6 +119,7 @@ func realtime_join(peer_id: int, _user: String, message: Dictionary) -> Variant:
 		if other_id != peer_id and players[other_id]["key"] == key:
 			players[peer_id] = players[other_id]
 			players.erase(other_id)
+			_deliver_gifts(peer_id, user)
 			send_bag(peer_id)
 			_joined(peer_id)
 			return true
@@ -125,6 +127,7 @@ func realtime_join(peer_id: int, _user: String, message: Dictionary) -> Variant:
 	if bag == null:
 		return "Your bag could not be read. Try again soon."
 	players[peer_id] = {"key": key, "bag": bag, "op_ms": 0}
+	_deliver_gifts(peer_id, user)
 	send_bag(peer_id)
 	_joined(peer_id)
 	return true
@@ -227,24 +230,59 @@ func add_gear(peer_id: int, gear: Dictionary) -> bool:
 
 
 ## Staff tool (called by the core's audited /v1/admin/items/give): rolls one weapon or off-hand of
-## `kind` at `level` and `rarity` into the bag of `user`, who must be in the world.
-## Returns {ok, name, kind, level, rarity} or {ok: false, message}.
+## `kind` at `level` and `rarity` for `user`. It goes straight into their bag when they are in the
+## world with room; otherwise it waits (`_gift_key`) and arrives when they next enter the world.
+## Returns {ok, name, kind, level, rarity, waiting} or {ok: false, message}.
 func staff_give(user: String, kind: String, level: int, rarity: int) -> Dictionary:
 	var slot := "weapon" if Gear.WEAPONS.has(kind) else "offhand" if Gear.OFFHANDS.has(kind) else ""
 	if slot.is_empty():
 		return {"ok": false, "message": "Unknown weapon or off-hand kind."}
-	var peer_id := -1
-	for id: int in players.keys():
-		if str(_world.call("user_of", id)) == user:
-			peer_id = id
-	if peer_id < 0:
-		return {"ok": false, "message": "%s is not in the world right now." % user}
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var gear := Gear.make(slot, 0, rarity, level, rng, [], kind)
-	if not add_gear(peer_id, gear):
-		return {"ok": false, "message": "%s's bag is full." % user}
-	return {"ok": true, "name": gear["name"], "kind": kind, "level": gear["level"], "rarity": gear["rarity"]}
+	var given := {"ok": true, "name": gear["name"], "kind": kind, "level": gear["level"], "rarity": gear["rarity"], "waiting": false}
+	for id: int in players.keys():
+		if str(_world.call("user_of", id)) == user and add_gear(id, gear):
+			return given
+	var stored: Variant = _gifts(user)
+	if stored == null:
+		return {"ok": false, "message": "Gifts cannot be saved right now. Try again soon."}
+	var waiting: Array = stored
+	if waiting.size() >= MAX_WAITING_GIFTS:
+		return {"ok": false, "message": "%s already has %d gifts waiting." % [user, MAX_WAITING_GIFTS]}
+	waiting.append(gear)
+	if documents == null or not documents.write_document(_gift_key(user), {"gear": waiting}):
+		return {"ok": false, "message": "The gift could not be saved."}
+	given["waiting"] = true
+	return given
+
+
+## The document holding `user`'s waiting gifts (hashed: document keys allow only letters, digits, _).
+static func _gift_key(user: String) -> String:
+	return "gifts_" + user.md5_text()
+
+
+## Gifts waiting for `user` (see staff_give), or null when they cannot be read right now.
+func _gifts(user: String) -> Variant:
+	var saved: Variant = documents.read_document(_gift_key(user), {}) if documents != null else {}
+	if saved is Dictionary and saved.has("ok"):
+		if not saved["ok"]:
+			return null
+		saved = saved.get("data", {})
+	return (saved["gear"] as Array).duplicate(true) if saved is Dictionary and saved.get("gear") is Array else []
+
+
+## Puts the waiting gifts that fit into a player's bag as they enter the world; the rest keep waiting.
+func _deliver_gifts(peer_id: int, user: String) -> void:
+	var stored: Variant = _gifts(user)
+	if stored == null or (stored as Array).is_empty():
+		return
+	var waiting: Array = stored
+	var left: Array = []
+	for gear: Variant in waiting:
+		if not (gear is Dictionary and add_gear(peer_id, gear)):
+			left.append(gear)
+	documents.write_document(_gift_key(user), {"gear": left})
 
 
 ## Empty slots left in a player's bag (0 for a player with no bag).
