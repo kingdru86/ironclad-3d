@@ -552,8 +552,10 @@ func show_settings():
 	# Staff only: the console appears for accounts holding a staff permission and when the module is on.
 	var held = auth.account.get("permissions", [])
 	var is_staff: bool = typeof(held) == TYPE_ARRAY and (held.has("accounts.read") or held.has("audit.read") or held.has("content.moderate"))
+	# In Single Player the player owns the world, so it is their admin panel.
+	var console_title := "ADMIN PANEL" if app.solo_mode() else "STAFF CONSOLE"
 	if is_staff and module_manager.has_ui("page.staff"):
-		add_button("STAFF CONSOLE", func(): show_module_page("STAFF CONSOLE", "page.staff", "The staff console is not available."))
+		add_button(console_title, func(): show_module_page(console_title, "page.staff", "The admin panel is not available."))
 	# Graphics section, supplied by the performance-guard module when it is on.
 	var graphics = module_manager.build_ui("settings.graphics", dashboard_context("SETTINGS"))
 	if graphics != null:

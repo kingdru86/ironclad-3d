@@ -43,6 +43,13 @@ func start() -> bool:
 	return running
 
 
+## The device's own player owns this private world, so after signing in they are made its
+## Administrator (the server only promotes accounts that exist, and does nothing if already done).
+func make_owner_admin() -> bool:
+	OS.set_environment("BOOTSTRAP_ADMIN", ACCOUNT_NAME)
+	return _server != null and _server.has_method("_bootstrap_administrators") and _server.call("_bootstrap_administrators")
+
+
 func stop() -> void:
 	if _server != null:
 		_server.queue_free()

@@ -446,6 +446,7 @@ func start_single_player():
 		return
 	remote_auth.api_url = LocalWorldType.URL
 	update_service.server_url = ""
+	local_world.make_owner_admin()
 	solo_step = "login"
 	var account: Dictionary = LocalWorldType.account()
 	remote_auth.request_login(account["username"], account["password"])
@@ -467,6 +468,13 @@ func solo_mode() -> bool:
 ## straight to choosing a character.
 func _solo_auth_completed(path: String, succeeded: bool, result: Dictionary):
 	if succeeded and path in ["/v1/auth/login", "/v1/auth/register"]:
+		if path == "/v1/auth/register":
+			# A brand-new world: make its owner Administrator, then sign in so the account carries it.
+			local_world.make_owner_admin()
+			solo_step = "login"
+			var owner: Dictionary = LocalWorldType.account()
+			remote_auth.request_login(owner["username"], owner["password"])
+			return
 		solo_step = ""
 		auth.account = remote_auth.account
 		auth.session_token = remote_auth.session_token
