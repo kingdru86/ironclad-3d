@@ -122,7 +122,7 @@ func _init() -> void:
 	check(manager.event_bus.seen.back()[1]["text"].contains("first pick"), "the owner's minute is explained")
 	# Equipment: what is worn is kept and published; equip and take off go to the server.
 	world.handler.call({"op": "worn", "slots": {"head": {"name": "Azure Visor", "color": "#66b6ff"}}, "bp": 3})
-	check(items.worn.has("head") and items.worn_bp == 3 and manager.event_bus.seen[-2][0] == "items.worn", "keeps and publishes what is worn")
+	check(items.worn.has("head") and items.worn_bp == 3 and manager.event_bus.seen[-3][0] == "items.worn" and manager.event_bus.seen.back() == ["actor.hold", {"key": "local", "hand": "left", "model": ""}], "keeps and publishes what is worn (nothing in the left hand without an off-hand)")
 	manager.event_bus.publish("items.equip", {"slot": 4})
 	manager.event_bus.publish("items.equip", {"slot": 5, "hand": "off"})
 	manager.event_bus.publish("items.unequip", {"worn": "head"})
@@ -131,7 +131,7 @@ func _init() -> void:
 	check(manager.event_bus.seen.back()[0] == "items.worn" and manager.event_bus.seen.back()[1]["bp"] == 3, "a screen that asks gets what is worn right away")
 	# The worn weapon's model goes to the character's hand.
 	world.handler.call({"op": "worn", "slots": {"weapon": {"type": "gear", "gear_slot": "weapon", "kind": "sword"}}, "bp": 5})
-	check(manager.event_bus.seen.back() == ["actor.hold", {"key": "local", "model": "res://modules/items/models/sword.glb"}], "a worn sword is put in the hand")
+	check(manager.event_bus.seen[-2] == ["actor.hold", {"key": "local", "model": "res://modules/items/models/sword.glb"}], "a worn sword is put in the hand")
 	world.handler.call({"op": "worn", "slots": {"weapon": {"type": "gear", "gear_slot": "weapon", "kind": "crossbow"}}, "bp": 5})
 	check(manager.event_bus.seen.back()[1]["model"] == "", "a bow has no model yet, so the built-in blade stays")
 	world.handler.call({"op": "worn", "slots": {}, "bp": 0})
@@ -144,7 +144,9 @@ func _init() -> void:
 	check(Items2.icon_for({"type": "gear", "gear_slot": "head"}).ends_with("helmet.png"), "a helm shows the helmet icon")
 	check(Items2.icon_for({"type": "gear", "gear_slot": "weapon", "kind": "crossbow"}).ends_with("bow.png") and Items2.icon_for({"type": "gear", "gear_slot": "weapon", "kind": "greataxe"}).ends_with("sword.png"), "bows and crossbows show the bow, melee weapons the sword")
 	check(Items2.icon_for({"type": "gear", "gear_slot": "weapon", "kind": "wand"}).ends_with("staff.png") and Items2.icon_for({"type": "gear", "gear_slot": "offhand", "kind": "shield"}) == "", "wands show the staff; off-hand items have no icon yet")
-	check(Items2.icon_for({"type": "gear", "gear_slot": "legs"}) == "" and Items2.icon_for({"id": "heal_potion"}) == "", "slots without art (and potions) show text")
+	check(Items2.icon_for({"type": "gear", "gear_slot": "legs"}) == "" and Items2.icon_for({"type": "gear", "gear_slot": "shoulders"}) == "" and Items2.icon_for({"id": "heal_potion"}) == "", "slots without art (and potions) show text")
+	check(Items2.icon_for({"type": "gear", "gear_slot": "weapon", "kind": "sword"}).ends_with("sword.png") and Items2.icon_for({"type": "gear", "gear_slot": "weapon", "kind": "bow"}).ends_with("bow.png"), "a kind with its own art uses it")
+	check(Items2.held_model({"weapon": {"kind": "bow"}}) == "" and Items2.held_model({"weapon": {"kind": "axe"}}).ends_with("sword.glb") and Items2.held_model({"offhand": {"kind": "shield"}}, "offhand") == "", "no bow or shield model yet; melee holds the sword")
 	world.handler.call({"op": "bag", "gold": 0, "capacity": 30, "slots": [{"slot": 0, "type": "gear", "gear_slot": "drive", "name": "Iron Striders"}]})
 	check(str(items.slots[0].get("icon", "")).ends_with("boots.png"), "bag views carry the icon path")
 	# Remains: markers on the ground, LOOT within reach, the panel, TAKE and TAKE ALL.

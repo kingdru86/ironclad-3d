@@ -42,13 +42,16 @@ const HudLayout := preload("res://scripts/screens/hud_layout.gd")
 ## How close you must be for the PICK UP button (the server allows a little more, for lag).
 const REACH := 3.5
 const BEAM_HEIGHT := 2.4
-## Icon art per gear slot; a weapon picks its icon by kind. Slots with no art yet show text.
+## Art is found by name, so new icons and models work as soon as their file is added:
+## icons/<kind>.png for a weapon or off-hand, icons/<slot art name>.png for armour (no art: text);
+## models/<kind>.glb is held in the hand (right for the weapon, left for the off-hand).
 const ICONS := "res://modules/items/icons/%s.png"
+const MODELS := "res://modules/items/models/%s.glb"
+## Armour slots whose art has another name (every other slot's art is named after the slot).
 const SLOT_ICONS := {"head": "helmet", "chassis": "chest", "hands": "gauntlets", "drive": "boots", "module": "amulet"}
-## Weapon kinds drawn with the bow or staff icon (every other weapon uses the sword icon for now).
+## Until a weapon kind has its own art it borrows its family's: bows, staves, otherwise the sword.
 const BOW_KINDS := ["bow", "crossbow"]
 const STAFF_KINDS := ["staff", "wand"]
-## The model the player holds for a worn melee weapon (bows and staves have none yet).
 const SWORD_MODEL := "res://modules/items/models/sword.glb"
 
 var gold: int = 0
@@ -151,6 +154,7 @@ func _reset() -> void:
 	_close_loot()
 	if not worn.is_empty():
 		_publish("actor.hold", {"key": "local", "model": ""})
+		_publish("actor.hold", {"key": "local", "hand": "left", "model": ""})
 	worn = {}
 	worn_bp = 0
 	gold = 0
@@ -185,6 +189,7 @@ func _message(message: Dictionary) -> void:
 			worn_bp = int(message.get("bp", 0))
 			_publish("items.worn", {"slots": worn.duplicate(true), "bp": worn_bp})
 			_publish("actor.hold", {"key": "local", "model": held_model(worn)})
+			_publish("actor.hold", {"key": "local", "hand": "left", "model": held_model(worn, "offhand")})
 		"remains_near":
 			_show_graves(message.get("list", []) if message.get("list") is Array else [])
 		"remains":
@@ -354,11 +359,16 @@ func pick_up_nearest() -> void:
 
 
 ## The model the player's character holds for what is worn ("" = its own built-in blade).
-static func held_model(slots: Dictionary) -> String:
-	var weapon: Variant = slots.get("weapon")
-	if not weapon is Dictionary:
+static func held_model(slots: Dictionary, slot := "weapon") -> String:
+	var piece: Variant = slots.get(slot)
+	if not piece is Dictionary:
 		return ""
-	if STAFF_KINDS.has(str(weapon.get("kind", ""))) or BOW_KINDS.has(str(weapon.get("kind", ""))):
+	var kind := str(piece.get("kind", ""))
+	var own := MODELS % kind
+	if not kind.is_empty() and ResourceLoader.exists(own):
+		return own
+	# Melee weapons without their own model hold the sword; bows, staves and off-hands show nothing.
+	if slot != "weapon" or STAFF_KINDS.has(kind) or BOW_KINDS.has(kind):
 		return ""
 	return SWORD_MODEL if ResourceLoader.exists(SWORD_MODEL) else ""
 
@@ -370,16 +380,18 @@ static func icon_for(entry: Dictionary) -> String:
 	if entry.get("type") != "gear":
 		return ""
 	var slot := str(entry.get("gear_slot", ""))
-	var name := ""
+	var kind := str(entry.get("kind", ""))
+	var names: Array = []
+	if slot in ["weapon", "offhand"] and not kind.is_empty():
+		names.append(kind)
 	if slot == "weapon":
-		var kind := str(entry.get("kind", ""))
-		name = "staff" if STAFF_KINDS.has(kind) else ("bow" if BOW_KINDS.has(kind) else "sword")
-	else:
-		name = str(SLOT_ICONS.get(slot, ""))
-	if name.is_empty():
-		return ""
-	var path := ICONS % name
-	return path if ResourceLoader.exists(path) else ""
+		names.append("staff" if STAFF_KINDS.has(kind) else ("bow" if BOW_KINDS.has(kind) else "sword"))
+	elif slot != "offhand" and not slot.is_empty():
+		names.append(str(SLOT_ICONS.get(slot, slot)))
+	for art: String in names:
+		if ResourceLoader.exists(ICONS % art):
+			return ICONS % art
+	return ""
 
 
 ## Adds "icon" (a texture path) to an item view, so any screen can draw it.
