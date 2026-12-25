@@ -16,3 +16,16 @@ model yet, so the rig's own blade stays). Other players do not see your weapon y
 
 UI slots: `items.held_model` (the model a character holds) and, from 0.3.0, `items.icon`
 ({slot, kind} → the item's icon texture), used by feed cards for rare finds.
+
+## Art by name
+
+Icons and held models are looked up by file name, so new art works as soon as it is added, with no
+code change:
+
+- `icons/<kind>.png` for a weapon or off-hand kind (bow, crossbow, shield, tome, ...). A weapon
+  without its own icon borrows its family's (bow, staff, otherwise sword); an off-hand shows text.
+- `icons/<slot>.png` for armour (`helmet`, `chest`, `gauntlets`, `boots`, `amulet`, and the slot's
+  own name for `shoulders`, `arms`, `legs`, `cape`). No file: the slot shows its name.
+- `models/<kind>.glb` is held in the hand: the weapon in the right, the off-hand in the left.
+  Melee weapons without their own model hold the sword; bows, staves and off-hands hold nothing.
+

@@ -17,6 +17,8 @@ const RARITY_TRIM := [null, "a3eb91", "66b6ff", "ff5358", "da7cff"]
 const BLADE := "res://modules/items/models/sword.glb"
 const HELD := {"sword": BLADE, "axe": BLADE, "mace": BLADE, "dagger": BLADE, "rapier": BLADE, "claw": BLADE,
 	"greatsword": BLADE, "greataxe": BLADE, "warhammer": BLADE, "glaive": BLADE}
+## A kind's own model (items/models/<kind>.glb) once it exists; otherwise HELD's stand-in.
+const MODELS := "res://modules/items/models/%s.glb"
 
 
 func part_id() -> String:
@@ -41,7 +43,7 @@ func dress(look: Dictionary, recipe: Dictionary) -> void:
 func shown(key: String, look: Dictionary) -> void:
 	var hold: Dictionary = look["hold"] if look.get("hold") is Dictionary else {}
 	for hand: Array in [["right", "main"], ["left", "off"]]:
-		_looks.publish("actor.hold", {"key": key, "hand": hand[0], "model": str(HELD.get(str(hold.get(hand[1], "")), ""))})
+		_looks.publish("actor.hold", {"key": key, "hand": hand[0], "model": _model_of(str(hold.get(hand[1], "")))})
 
 
 static func model_for(piece: String, model: int, body: String) -> String:
@@ -55,3 +57,11 @@ static func model_for(piece: String, model: int, body: String) -> String:
 static func trim(rarity: int) -> Dictionary:
 	var color: Variant = RARITY_TRIM[clampi(rarity, 0, RARITY_TRIM.size() - 1)]
 	return {} if color == null else {TRIM: Color(color)}
+
+
+## What a hand holds for `kind`: its own model when there is one, else the stand-in ("" for none).
+static func _model_of(kind: String) -> String:
+	if not kind.is_empty() and ResourceLoader.exists(MODELS % kind):
+		return MODELS % kind
+	return str(HELD.get(kind, ""))
+
