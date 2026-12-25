@@ -1,16 +1,20 @@
 extends "res://scripts/module_page.gd"
-## The staff console: four tabs (Accounts, Audit log, Reports, Modules) that call the server's
+## The staff console: five tabs (Accounts, Audit log, Reports, Modules, Items) that call the server's
 ## existing staff routes. This page only displays what the server returns and sends the
 ## requested change; the server decides who is allowed to do what and records every change in
 ## the audit log. Replies that are not dictionaries or lists are ignored.
 
-const TABS := ["accounts", "audit", "reports", "modules"]
+const TABS := ["accounts", "audit", "reports", "modules", "items"]
 ## Levels an administrator may assign (the server rejects reserved levels).
 const LEVELS := {"Player": 10, "Staff": 20, "Moderator": 30}
 
 ## Permissions an administrator can grant, deny or clear for one account. The two that control
 ## levels and permissions are locked to administrators by the server and are not listed.
-const GRANTABLE := ["accounts.read", "audit.read", "reports.review", "content.moderate", "server.manage"]
+const GRANTABLE := ["accounts.read", "audit.read", "reports.review", "content.moderate", "server.manage", "items.manage"]
+## What the Items tab can give (the server's weapon and off-hand kinds) and the rarity names, in order.
+const GEAR_KINDS := ["bow", "crossbow", "quiver", "sword", "axe", "mace", "dagger", "rapier", "claw", "wand",
+	"greatsword", "greataxe", "warhammer", "glaive", "staff", "shield", "orb", "tome"]
+const RARITIES := ["Common", "Uncommon", "Rare", "Legendary", "Mythic"]
 
 var _tab := "accounts"
 var _perm_target := ""
@@ -49,6 +53,8 @@ func show_tab(id: String) -> void:
 			ask("/v1/activity/reports", {}, HTTPClient.METHOD_GET)
 		"modules":
 			ask("/v1/admin/modules", {}, HTTPClient.METHOD_GET)
+		"items":
+			_draw_give()
 
 
 ## Draws a reply into the tab it belongs to. Failed replies show the server's message.
@@ -76,6 +82,8 @@ func handle_reply(result: Dictionary) -> void:
 		show_tab("accounts")
 	elif path == "/v1/admin/modules":
 		show_tab("modules")
+	elif path == "/v1/admin/items/give":
+		say("Gave %s to %s. It is in their bag." % [str(result.get("item", "the item")), str(result.get("user", "them"))])
 	elif path == "/v1/activity/reports/resolve" or path == "/v1/messages/reports/resolve":
 		say("Report closed.")
 		show_tab("reports")
@@ -89,6 +97,24 @@ func _list(value) -> Array:
 ## Only dictionaries are rows; anything else in a list is skipped.
 func _dict(value) -> Dictionary:
 	return value if typeof(value) == TYPE_DICTIONARY else {}
+
+
+## Give gear (administrators): a weapon or off-hand of any kind, level and rarity into an online
+## player's bag. Blank player = yourself. The server checks items.manage and audits each gift.
+func _draw_give() -> void:
+	var who := field("Player name or User ID (blank = you)")
+	var kind := OptionButton.new()
+	for id in GEAR_KINDS:
+		kind.add_item(id.capitalize())
+	var level := SpinBox.new()
+	level.min_value = 1; level.max_value = 140; level.value = 1; level.prefix = "Level"
+	var rarity := OptionButton.new()
+	for rarity_name in RARITIES:
+		rarity.add_item(rarity_name)
+	_body.add_child(label("GIVE GEAR  ·  the player must be in the world", 13))
+	_body.add_child(who)
+	_body.add_child(row([kind, level, rarity, button("GIVE", func(): ask("/v1/admin/items/give", {
+		"user": who.text.strip_edges(), "kind": GEAR_KINDS[kind.selected], "level": int(level.value), "rarity": rarity.selected}))]))
 
 
 func _draw_accounts() -> void:

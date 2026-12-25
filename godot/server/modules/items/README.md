@@ -60,3 +60,11 @@ The five starter items are placeholders; the real catalogue arrives with loot an
 Equipment slots feeding combat stats, sockets and gems, affix rolls, enhancement actions, the trader
 and market, death bags. Rules the browser game never recorded stay out rather than invented.
 Tests: `tests/items_test.gd`.
+
+## Staff gifts
+
+`staff_give(user, kind, level, rarity)` rolls one weapon or off-hand into the bag of a player who
+is in the world. Only the core's `POST /v1/admin/items/give` calls it, after checking the
+`items.manage` permission (Administrator) and writing an `items.give` audit entry. The Staff
+Console's Items tab is the button for it.
+

@@ -87,6 +87,10 @@ try:
     assert code==403,code
     code,_=request('/v1/admin/audit',token=player)
     assert code==403,code
+    code,_=request('/v1/admin/items/give',{'kind':'bow','level':1,'rarity':0},helper)
+    assert code==403,code
+    code,result=request('/v1/admin/items/give',{'kind':'bow','level':1,'rarity':0},owner)
+    assert code==503,(code,result)
     code,result=request('/v1/admin/account/level',{'user_id':ids['player'],'user_level':35},owner)
     assert code==400,(code,result)
     code,result=request('/v1/admin/account/permissions',{'user_id':ids['player'],'permission':'reports.review','effect':'grant'},owner)

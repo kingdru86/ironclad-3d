@@ -30,6 +30,7 @@ const DEFAULT_REQUIRED_LEVEL := {
 	"reports.review": 30,
 	"content.moderate": 30,
 	"server.manage": 40,
+	"items.manage": 40,
 }
 
 ## Control over levels and permissions themselves always needs an administrator and
