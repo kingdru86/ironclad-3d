@@ -79,6 +79,21 @@ func verify() -> void:
 	check(app.appearance.selected_header != "theme" and app.appearance.header_path() != "", "choosing a header keeps it")
 	app.appearance.select_header("theme")
 	check(before != "", "a header is always available")
+	# The friend list reloads every few seconds: it must not redraw the page being read.
+	app.show_settings()
+	await process_frame
+	var open_page: Node = app.ui.get_child(0)
+	var reply := {"ok": true, "path": "/v1/friends", "friends": [], "requests": [], "outgoing": [], "blocked": []}
+	app._remote_auth_completed(reply.duplicate(true))
+	app._remote_auth_completed(reply.duplicate(true))
+	await process_frame
+	check(app.ui.get_child(0) == open_page, "an unchanged friend list leaves the page alone")
+	reply["friends"] = [{"username": "newpal", "online": true}]
+	app._remote_auth_completed(reply.duplicate(true))
+	await process_frame
+	var rail: Node = app.ui.find_child("FriendsColumn", true, false)
+	var names: Array = rail.find_children("*", "", true, false).map(func(n): return str(n.get("text")) + str(n.get("tooltip_text")) + n.name) if rail != null else []
+	check(app.ui.get_child(0) == open_page and names.any(func(t): return "newpal" in t.to_lower()), "a new friend updates only the friends rail")
 	app.queue_free()
 	await process_frame
 	quit(1 if failures > 0 else 0)

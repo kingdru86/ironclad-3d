@@ -203,6 +203,7 @@ func _remote_auth_completed(result: Dictionary):
 		return
 	if not result.get("ok", false):
 		return
+	var before := _friends_snapshot()
 	if result.has("friends"):
 		social.friends = []
 		social.profiles.clear()
@@ -221,10 +222,21 @@ func _remote_auth_completed(result: Dictionary):
 		social.outgoing = result.outgoing
 	if result.has("blocked"):
 		social.blocked = result.blocked
-	if result.has("friends") and screen == Screen.HOME:
-		show_home()
-	elif result.has("friends") and friends_page_open:
+	# The list reloads every few seconds: redraw only what shows friends, and only if they changed,
+	# so the page being read (and its other panels) stays as it is.
+	if _friends_snapshot() == before:
+		return
+	if friends_page_open:
 		show_friends()
+	elif screen == Screen.HOME:
+		var rail: Node = ui.find_child("FriendsColumn", true, false)
+		if rail != null and rail.has_method("refresh_people"):
+			rail.refresh_people()
+
+
+## What the friends rail and Friends page show, to tell whether a reload changed anything.
+func _friends_snapshot() -> String:
+	return var_to_str([social.friends, social.profiles, social.friend_requests, social.outgoing, social.blocked])
 
 
 ## A messenger reply: keep the conversation list and the open chat up to date.

@@ -1,1 +1,1 @@
-{"id": "staff-console", "version": "1.1.0", "core_api_min": 1, "core_api_max": 1, "dependencies": ["core-auth"], "capabilities": ["staff-console"], "client_entrypoint": "res://modules/staff-console/provider.gd", "server_entrypoint": "", "migration_namespace": "staff-console"}
+{"id": "staff-console", "version": "1.1.1", "core_api_min": 1, "core_api_max": 1, "dependencies": ["core-auth"], "capabilities": ["staff-console"], "client_entrypoint": "res://modules/staff-console/provider.gd", "server_entrypoint": "", "migration_namespace": "staff-console"}
