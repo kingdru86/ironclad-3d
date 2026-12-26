@@ -50,6 +50,9 @@ const ICONS := "res://modules/items/icons/%s.png"
 const MODELS := "res://modules/items/models/%s.glb"
 ## Armour slots whose art has another name (every other slot's art is named after the slot).
 const SLOT_ICONS := {"head": "helmet", "chassis": "chest", "hands": "gauntlets", "drive": "boots", "module": "amulet"}
+## Faint markers for empty equipment slots: icons/slots/<name>.png, named after the slot it marks.
+const MARKERS := "res://modules/items/icons/slots/%s.png"
+const MARKER_NAMES := {"chassis": "chest", "drive": "boots", "module": "amulet"}
 ## Until a weapon kind has its own art it borrows its family's: bows, staves, otherwise the sword.
 const BOW_KINDS := ["bow", "crossbow"]
 const STAFF_KINDS := ["staff", "wand"]
@@ -95,6 +98,10 @@ func module_enable(manager) -> bool:
 			# The feed shows item artwork: {"slot", "kind"} -> the item's icon texture, or null.
 			manager.register_ui("items", "items.icon", func(context):
 				var path := icon_for({"type": "gear", "gear_slot": str(context.get("slot", "")), "kind": str(context.get("kind", ""))})
+				return load(path) if not path.is_empty() else null)
+			# The character sheet's empty slots: {"slot"} -> a faint marker texture, or null.
+			manager.register_ui("items", "items.slot_marker", func(context):
+				var path := slot_marker(str(context.get("slot", "")))
 				return load(path) if not path.is_empty() else null)
 	return true
 
@@ -374,6 +381,12 @@ static func held_model(slots: Dictionary, slot := "weapon") -> String:
 	if slot != "weapon" or STAFF_KINDS.has(kind) or BOW_KINDS.has(kind):
 		return ""
 	return SWORD_MODEL if ResourceLoader.exists(SWORD_MODEL) else ""
+
+
+## The faint marker shown in an empty equipment slot, or "" when there is none.
+static func slot_marker(slot: String) -> String:
+	var path := MARKERS % str(MARKER_NAMES.get(slot, slot))
+	return path if not slot.is_empty() and ResourceLoader.exists(path) else ""
 
 
 ## How the worn piece in `slot` is held: "upright" for UPRIGHT_KINDS, otherwise "" (like a sword).

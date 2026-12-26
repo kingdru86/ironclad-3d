@@ -8,3 +8,7 @@
 Like `sword.glb`, the models use metres, a grip at (0, 0, 0) and +Y along the handle. Both strings face the player on the +Z side of the right grip. Each new GLB has one material and one embedded 512×512 texture.
 
 Left-hand attachment requires a rig with the `BladeL` grip bone.
+
+The 17 models use vertex colors for albedo. Metal and non-metal surfaces share a material so Godot 4.7 imports the colors on both. The embedded map stores roughness in green and a metal mask in blue. Metal has 0.68 metallic and other surfaces have 0.
+
+The greatsword, greataxe, warhammer and glaive have 12.5% less reach from the grip. Their handles stay centered at the same origin.

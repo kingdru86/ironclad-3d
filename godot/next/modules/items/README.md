@@ -26,6 +26,8 @@ code change:
   without its own icon borrows its family's (bow, staff, otherwise sword); an off-hand shows text.
 - `icons/<slot>.png` for armour (`helmet`, `chest`, `gauntlets`, `boots`, `amulet`, and the slot's
   own name for `shoulders`, `arms`, `legs`, `cape`). No file: the slot shows its name.
+- `icons/slots/<slot>.png` is the faint marker in an empty equipment slot (`chest`, `boots`,
+  `amulet`, otherwise the slot's own name), shared through the `items.slot_marker` UI slot.
 - `models/<kind>.glb` is held in the hand: the weapon in the right, the off-hand in the left.
   Melee weapons without their own model hold the sword; others without one hold nothing.
   Staves, glaives, bows, crossbows and quivers are held upright (actor.hold `grip: "upright"`);
