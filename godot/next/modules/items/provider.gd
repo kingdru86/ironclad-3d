@@ -17,7 +17,8 @@ extends RefCounted
 ##
 ## Events it publishes:  items.bag {gold, capacity, slots}   items.notice {text}
 ##                       items.drops {list}   items.worn {slots, bp}
-##                       actor.hold {key: "local", model} (the worn weapon's model, for actor-motion)
+##                       actor.hold {key: "local", hand, model, grip} (the worn weapon's and off-hand's
+##                       models and how they are held, for actor-motion)
 ## Events it listens to: items.request {}   items.use {slot}   items.discard {slot, qty}
 ##                       items.pickup {drop}   items.equip {slot}   items.unequip {worn}
 
@@ -53,6 +54,8 @@ const SLOT_ICONS := {"head": "helmet", "chassis": "chest", "hands": "gauntlets",
 const BOW_KINDS := ["bow", "crossbow"]
 const STAFF_KINDS := ["staff", "wand"]
 const SWORD_MODEL := "res://modules/items/models/sword.glb"
+## Kinds held standing up (actor-motion's "upright" grip) instead of pointing ahead like a sword.
+const UPRIGHT_KINDS := ["staff", "glaive", "bow", "crossbow", "quiver"]
 
 var gold: int = 0
 var capacity: int = 0
@@ -188,8 +191,8 @@ func _message(message: Dictionary) -> void:
 					_add_icon(entry)
 			worn_bp = int(message.get("bp", 0))
 			_publish("items.worn", {"slots": worn.duplicate(true), "bp": worn_bp})
-			_publish("actor.hold", {"key": "local", "model": held_model(worn)})
-			_publish("actor.hold", {"key": "local", "hand": "left", "model": held_model(worn, "offhand")})
+			_publish("actor.hold", {"key": "local", "model": held_model(worn), "grip": grip_of(worn)})
+			_publish("actor.hold", {"key": "local", "hand": "left", "model": held_model(worn, "offhand"), "grip": grip_of(worn, "offhand")})
 		"remains_near":
 			_show_graves(message.get("list", []) if message.get("list") is Array else [])
 		"remains":
@@ -371,6 +374,12 @@ static func held_model(slots: Dictionary, slot := "weapon") -> String:
 	if slot != "weapon" or STAFF_KINDS.has(kind) or BOW_KINDS.has(kind):
 		return ""
 	return SWORD_MODEL if ResourceLoader.exists(SWORD_MODEL) else ""
+
+
+## How the worn piece in `slot` is held: "upright" for UPRIGHT_KINDS, otherwise "" (like a sword).
+static func grip_of(slots: Dictionary, slot := "weapon") -> String:
+	var piece: Variant = slots.get(slot)
+	return "upright" if piece is Dictionary and UPRIGHT_KINDS.has(str(piece.get("kind", ""))) else ""
 
 
 # --- icons ----------------------------------------------------------------------

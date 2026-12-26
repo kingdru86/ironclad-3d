@@ -10,6 +10,10 @@ var actors := {}
 var scenes := {}
 ## Actor key -> {hand: model path it should hold} (missing = nothing, or its own built-in blade).
 var holds := {}
+## Actor key -> {hand: grip}: "" holds it like a sword (pointing ahead), "upright" stands it up
+## (staves, polearms, bows, crossbows, quivers). Sent with actor.hold as "grip".
+var grips := {}
+const UPRIGHT := Basis(Vector3.FORWARD, PI * 0.5)
 ## Actor key -> model path to use instead of the one for its kind.
 var bodies := {}
 var _events
@@ -127,6 +131,7 @@ func _action(topic: String, message: Dictionary) -> void:
 		if not HANDS.has(hand):
 			return
 		holds.get_or_add(str(message.get("key", "")), {})[hand] = path if path.begins_with("res://") and path.ends_with(".glb") else ""
+		grips.get_or_add(str(message.get("key", "")), {})[hand] = "upright" if message.get("grip") == "upright" else ""
 		for item in actors.values():
 			if is_instance_valid(item.model):
 				_apply_hold(item)
@@ -200,7 +205,8 @@ func _drive(item: Dictionary, delta: float) -> void:
 func _apply_hold(item: Dictionary) -> void:
 	for hand: String in HANDS:
 		var wanted := str(holds.get(item.key, {}).get(hand, ""))
-		if wanted == str(item.held.get(hand, "")):
+		var grip_kind := str(grips.get(item.key, {}).get(hand, ""))
+		if wanted + grip_kind == str(item.held.get(hand, "")):
 			continue
 		if is_instance_valid(item.sockets.get(hand)):
 			item.sockets[hand].queue_free()
@@ -215,11 +221,11 @@ func _apply_hold(item: Dictionary) -> void:
 		var grip := skeleton.find_bone(HANDS[hand][1])
 		if bone < 0 or grip < 0:
 			continue
-		item.sockets[hand] = _socket(skeleton, wanted, hand, bone, grip)
-		item.held[hand] = wanted
+		item.sockets[hand] = _socket(skeleton, wanted, hand, bone, grip, grip_kind == "upright")
+		item.held[hand] = wanted + grip_kind
 
 
-func _socket(skeleton: Skeleton3D, wanted: String, hand: String, bone: int, grip: int) -> BoneAttachment3D:
+func _socket(skeleton: Skeleton3D, wanted: String, hand: String, bone: int, grip: int, upright := false) -> BoneAttachment3D:
 	var held: Node3D = load(wanted).instantiate()
 	var socket := BoneAttachment3D.new()
 	socket.name = "HeldItem" if hand == "right" else "HeldItemLeft"
@@ -228,6 +234,8 @@ func _socket(skeleton: Skeleton3D, wanted: String, hand: String, bone: int, grip
 	# file, grip at the origin) runs the same way with its flat facing out.
 	var turn := Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI * 0.5)
 	held.transform = skeleton.get_bone_global_rest(bone).affine_inverse() * skeleton.get_bone_global_rest(grip) * Transform3D(turn, Vector3.ZERO)
+	if upright:
+		held.transform *= Transform3D(UPRIGHT, Vector3.ZERO)
 	socket.add_child(held)
 	skeleton.add_child(socket)
 	if hand == "right":

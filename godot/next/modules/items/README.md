@@ -27,5 +27,7 @@ code change:
 - `icons/<slot>.png` for armour (`helmet`, `chest`, `gauntlets`, `boots`, `amulet`, and the slot's
   own name for `shoulders`, `arms`, `legs`, `cape`). No file: the slot shows its name.
 - `models/<kind>.glb` is held in the hand: the weapon in the right, the off-hand in the left.
-  Melee weapons without their own model hold the sword; bows, staves and off-hands hold nothing.
+  Melee weapons without their own model hold the sword; others without one hold nothing.
+  Staves, glaives, bows, crossbows and quivers are held upright (actor.hold `grip: "upright"`);
+  everything else points ahead like the sword.
 
