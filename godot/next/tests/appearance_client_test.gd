@@ -209,10 +209,10 @@ func test_gear() -> void:
 	rig.world.handler.call({"op": "look", "id": 1, "look": {"gear": {"chassis": [0, 4]}, "hold": {"main": "sword", "off": "dagger"}}})
 	rig.parent.app_tick(0.1, rig.app)
 	check(triangles(rack.get_node("Look1").mesh) != bare and has_color(rack.get_node("Look1").mesh, Color("da7cff")), "a Mythic chest shows with Mythic trim")
-	check(str(bus.last("actor.hold", "local", "left")["model"]) == GearPart.BLADE and str(bus.last("actor.hold", "local", "right")["model"]) == GearPart.BLADE, "one weapon in each hand")
+	check(str(bus.last("actor.hold", "local", "left")["model"]).ends_with("dagger.glb") and str(bus.last("actor.hold", "local", "right")["model"]) == GearPart.BLADE, "one weapon in each hand, each with its own model")
 	rig.world.handler.call({"op": "look", "id": 1, "look": {"gear": {}, "hold": {"main": "bow"}}})
 	rig.parent.app_tick(0.1, rig.app)
-	check(triangles(rack.get_node("Look1").mesh) == bare and bus.last("actor.hold", "local", "right")["model"] == "", "taken off again; a bow has no model yet, so the hand is empty")
+	check(triangles(rack.get_node("Look1").mesh) == bare and str(bus.last("actor.hold", "local", "right")["model"]).ends_with("bow.glb") and bus.last("actor.hold", "local", "right")["grip"] == "upright" and bus.last("actor.hold", "local", "left")["model"] == "", "armour taken off; the bow is held upright and the off-hand is empty")
 	check(GearPart.model_for("chest", 2, "male").ends_with("plate01_chest.glb"), "a style with no file borrows the first one")
 	check(GearPart.model_for("no_such_piece", 0, "male") == "", "a piece with no file shows the plain body")
 	for piece: String in GearPart.PIECES.values():
