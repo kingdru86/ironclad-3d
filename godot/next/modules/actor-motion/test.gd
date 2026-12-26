@@ -70,6 +70,12 @@ func _verify() -> void:
 			check(item.held.is_empty(), "other actors are untouched")
 	manager.event_bus.publish("actor.hold", {"key":"local", "model":"res://modules/items/models/sword.glb"})
 	check(rig.get_children().filter(func(c): return c.name.begins_with("HeldItem")).size() == 1, "holding the same model again adds nothing")
+	var ahead: Vector3 = rig.get_node("HeldItem").get_child(0).transform.basis.y
+	manager.event_bus.publish("actor.hold", {"key":"local", "model":"res://modules/items/models/sword.glb", "grip":"upright"})
+	await process_frame
+	check(absf(ahead.dot(local.sockets["right"].get_child(0).transform.basis.y)) < 0.01, "an upright grip turns the held model a quarter turn")
+	manager.event_bus.publish("actor.hold", {"key":"local", "model":"res://modules/items/models/sword.glb"})
+	await process_frame
 	await process_frame
 	await process_frame
 	var hider = rig.get_node("HideBuiltInBlade")

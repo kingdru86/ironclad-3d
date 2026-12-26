@@ -19,6 +19,8 @@ const HELD := {"sword": BLADE, "axe": BLADE, "mace": BLADE, "dagger": BLADE, "ra
 	"greatsword": BLADE, "greataxe": BLADE, "warhammer": BLADE, "glaive": BLADE}
 ## A kind's own model (items/models/<kind>.glb) once it exists; otherwise HELD's stand-in.
 const MODELS := "res://modules/items/models/%s.glb"
+## Kinds held standing up (actor-motion's "upright" grip), the same list as the items module's.
+const UPRIGHT_KINDS := ["staff", "glaive", "bow", "crossbow", "quiver"]
 
 
 func part_id() -> String:
@@ -43,7 +45,8 @@ func dress(look: Dictionary, recipe: Dictionary) -> void:
 func shown(key: String, look: Dictionary) -> void:
 	var hold: Dictionary = look["hold"] if look.get("hold") is Dictionary else {}
 	for hand: Array in [["right", "main"], ["left", "off"]]:
-		_looks.publish("actor.hold", {"key": key, "hand": hand[0], "model": _model_of(str(hold.get(hand[1], "")))})
+		_looks.publish("actor.hold", {"key": key, "hand": hand[0], "model": _model_of(str(hold.get(hand[1], ""))),
+			"grip": "upright" if UPRIGHT_KINDS.has(str(hold.get(hand[1], ""))) else ""})
 
 
 static func model_for(piece: String, model: int, body: String) -> String:

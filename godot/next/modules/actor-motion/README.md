@@ -29,3 +29,6 @@ Disable restores the original meshes and disconnects the handler.
 ## Verification
 
 From godot/next after import, run Godot with --headless --script modules/actor-motion/test.gd. It checks all four local and replicated slots, skeleton counts, clips, combat cues, movement transitions and disable/re-enable behavior.
+
+`actor.hold` takes an optional `grip`: `"upright"` turns the held model a quarter turn to stand up
+(staves, polearms, bows, crossbows, quivers); omitted, it points ahead like the sword.
