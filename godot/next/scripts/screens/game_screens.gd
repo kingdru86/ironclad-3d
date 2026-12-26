@@ -588,7 +588,17 @@ func equipment_column(slots: Array) -> VBoxContainer:
 		cell.add_theme_stylebox_override("panel", gs.slot(border, not entry.is_empty()))
 		var caption := Label.new()
 		var icon := item_icon(entry)
-		if icon != null:
+		var marker: Variant = app.module_manager.build_ui("items.slot_marker", {"slot": slot_id}) if entry.is_empty() else null
+		if marker is Texture2D:
+			# Empty: the slot's faint marker, with its name in small type along the bottom.
+			var faint := TextureRect.new()
+			faint.texture = marker; faint.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			faint.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; faint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cell.add_child(faint)
+			caption.text = SLOT_NAMES.get(slot_id, slot_id)
+			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			caption.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		elif icon != null:
 			cell.add_child(icon)
 			caption.text = "Lv %d" % int(entry.get("level", 1))
 			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
