@@ -1,6 +1,6 @@
 extends "res://modules/versions/part.gd"
-## Blitz: short rounds with faster experience and more gear drops. At a round's end its characters
-## move to Eternal.
+## Blitz: rounds half as long as a Seasonal season (45 days) with 4x Seasonal's experience and gear
+## drops (manifest config). At a round's end its characters move to Eternal.
 
 
 func get_version() -> String:

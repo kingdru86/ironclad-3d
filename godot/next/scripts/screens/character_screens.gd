@@ -14,7 +14,7 @@ const NAME_LIMIT := 24
 ## The numbers are the server's defaults (versions-seasonal and versions-blitz settings).
 const WORLDS := [["Eternal", "Permanent progression that never resets."],
 	["Seasonal", "90-day seasons; the island gets new layouts each season."],
-	["Blitz", "14-day rounds with 3x experience and 2x gear drops."]]
+	["Blitz", "45-day rounds (half a season) with 4x experience and 4x gear drops."]]
 ## What happens when a Seasonal or Blitz round ends.
 const ROUND_END_NOTE := "When it ends, the character moves to Eternal with everything it earned."
 const PATH := "/v1/characters"

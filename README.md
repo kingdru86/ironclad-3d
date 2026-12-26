@@ -7,7 +7,7 @@ levels and randomly rolled gear. Monsters and other players can attack at the sa
 character PvP is the main competitive focus.
 
 Every character is made for one **game version**: **Eternal** (permanent), **Seasonal**
-(90-day seasons with a new island layout each time) or **Blitz** (fast 14-day rounds). When a
+(90-day seasons with a new island layout each time) or **Blitz** (45-day rounds, half a season, at 4x the rates). When a
 season or round ends, its characters carry everything into Eternal. Around the game sit
 **guilds**, friends, a messenger with chat rooms, profiles and notifications, all in the same
 gothic iron style as the HUD.
@@ -36,7 +36,7 @@ professions and PvP modes can be added or switched off without touching the core
   name to confirm. New characters always start fresh, even with a reused name.
 - **Game versions** (chosen at creation, locked to the character):
   **Eternal** (permanent progression), **Seasonal** (90-day seasons; the island gets new map
-  layouts each season) and **Blitz** (14-day rounds with 3x XP and 2x gear drops). When a
+  layouts each season) and **Blitz** (45-day rounds, half a Seasonal season, with 4x Seasonal's XP and gear drops). When a
   season or round ends, its characters move to Eternal with everything they earned. The HUD
   shows the current round and time left.
 - **Shared world:** players see each other move in real time over UDP (DTLS-encrypted when

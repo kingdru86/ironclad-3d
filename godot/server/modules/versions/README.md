@@ -6,9 +6,10 @@ A parent module: what makes **Seasonal** and **Blitz** characters play different
 | Part | Default rules (manifest config) |
 |---|---|
 | [`versions-seasonal`](seasonal/) | 90-day seasons, normal XP and drops; a season's end gives the island new map layouts |
-| [`versions-blitz`](blitz/) | 14-day rounds, 3x XP, 2x gear-drop chance |
+| [`versions-blitz`](blitz/) | 45-day rounds (half a season), 4x XP and 4x gear-drop chance (4x Seasonal's rates) |
 
-- Round 1 starts when a part first plugs in; each round lasts `days`.
+- Round 1 starts when a part first plugs in; each round lasts `days`. A round keeps the length it
+  started with; a new `days` applies from the next round.
 - When a round ends, every character of that version moves to **Eternal** with its level, gear
   and gold (core API `move_characters`), each account is notified once, online players of that
   version are signed out of the world (they come back as Eternal), the event

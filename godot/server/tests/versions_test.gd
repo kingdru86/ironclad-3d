@@ -111,9 +111,9 @@ func test_rounds_and_rates() -> void:
 	var seasonal := rig.realtime.last(2, "round")
 	check(seasonal.get("label") == "Season" and seasonal.get("number") == 1 and seasonal.get("seconds_left") == 90 * 86400, "Seasonal starts season 1 of 90 days: %s" % str(seasonal))
 	var blitz := rig.realtime.last(3, "round")
-	check(blitz.get("label") == "Round" and blitz.get("seconds_left") == 14 * 86400 and blitz.get("xp_rate") == 3.0 and blitz.get("drop_rate") == 2.0, "Blitz runs 14-day rounds at 3x XP and 2x drops: %s" % str(blitz))
-	check(rig.versions.xp_rate(1) == 1.0 and rig.versions.xp_rate(2) == 1.0 and rig.versions.xp_rate(3) == 3.0, "XP rates follow each player's version")
-	check(rig.versions.drop_rate(1) == 1.0 and rig.versions.drop_rate(3) == 2.0, "drop rates follow each player's version")
+	check(blitz.get("label") == "Round" and blitz.get("seconds_left") == 45 * 86400 and blitz.get("xp_rate") == 4.0 and blitz.get("drop_rate") == 4.0, "Blitz runs 45-day rounds (half a season) at 4x XP and 4x drops: %s" % str(blitz))
+	check(rig.versions.xp_rate(1) == 1.0 and rig.versions.xp_rate(2) == 1.0 and rig.versions.xp_rate(3) == 4.0, "XP rates follow each player's version")
+	check(rig.versions.drop_rate(1) == 1.0 and rig.versions.drop_rate(3) == 4.0, "drop rates follow each player's version")
 	check(not rig.versions.add_version("Eternal", {}) and rig.versions.round_of("Eternal").is_empty(), "Eternal has no rounds")
 	check(rig.versions.add_version("Odd", {"xp_rate": 999, "days": -5}) and rig.versions.rules["Odd"]["xp_rate"] == 10.0 and rig.versions.rules["Odd"]["days"] > 0.0, "silly settings are clamped")
 
@@ -129,12 +129,12 @@ func test_round_end() -> void:
 	rig.guild.realtime_message(2, "user2", {"op": "create", "name": "Tide"})
 	check(rig.guild.guild_of("key_Bram").get("world") == "Seasonal", "a Seasonal guild exists before the season ends")
 	var season_before: int = rig.map.season_number()
-	# Time passes: the tick ends Blitz's round first (14 days), Seasonal still runs.
-	rig.versions.now_override += 15 * 86400
+	# Time passes: the tick ends Blitz's round first (45 days), Seasonal still runs.
+	rig.versions.now_override += 46 * 86400
 	rig.versions.realtime_tick(31.0)
-	check(rig.api.accounts["user3"][0]["world"] == "Eternal" and rig.api.accounts["user2"][0]["world"] == "Seasonal", "after 15 days the Blitz round ended and only Blitz characters moved")
+	check(rig.api.accounts["user3"][0]["world"] == "Eternal" and rig.api.accounts["user2"][0]["world"] == "Seasonal", "after 46 days the Blitz round ended and only Blitz characters moved")
 	check(rig.realtime.dropped.has(3) and not rig.realtime.dropped.has(2) and not rig.realtime.dropped.has(1), "online Blitz players are signed out to come back as Eternal")
-	check(rig.versions.round_of("Blitz")["number"] == 2 and rig.versions.round_of("Blitz")["seconds_left"] == 14 * 86400, "Blitz round 2 starts at once")
+	check(rig.versions.round_of("Blitz")["number"] == 2 and rig.versions.round_of("Blitz")["seconds_left"] == 45 * 86400, "Blitz round 2 starts at once")
 	check(rig.notices.any(func(n): return n["to"] == "user3" and "Round 1 of Blitz has ended" in n["text"]), "Blitz players are told by notification")
 	check(rig.map.season_number() == season_before, "a Blitz round does not reset the island")
 	# The Seasonal end: characters, guilds and the map.
@@ -160,7 +160,7 @@ func test_parts_and_restart() -> void:
 	rig.versions.end_round("Seasonal")
 	var again := start(rig.store)
 	check(again.versions.round_of("Seasonal")["number"] == 2 and again.versions.round_of("Blitz")["number"] == 1, "round numbers survive a restart")
-	check(int(again.store.docs["rounds"]["Blitz"]["ends"]) == 1_000_000 + 14 * 86400, "a running round keeps its end date across restarts")
+	check(int(again.store.docs["rounds"]["Blitz"]["ends"]) == 1_000_000 + 45 * 86400, "a running round keeps its end date across restarts")
 	var broken := ItemsTest.FakeStore.new()
 	broken.broken = true
 	var refused := Versions.new()
