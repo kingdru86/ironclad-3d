@@ -40,3 +40,6 @@ From `godot/next`: `--script tests/appearance_client_test.gd` (needs `tools/buil
 0.1.2: the bare upper arm is shared between the shoulders and arms regions (top 40% under the
 pad is "shoulders", the rest "arms", `wardrobe.SHOULDER_CAP`), so shoulders worn alone no longer
 cut the upper arm away.
+
+`appearance.dress {key, look, like}` dresses another module's stand-in (the profile showcase)
+in a look; an empty look borrows the look already shown for `like` ("local" is your character).

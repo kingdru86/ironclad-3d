@@ -120,7 +120,14 @@ func _build_stage() -> void:
 	var held: Variant = provider.held_model_for(username)
 	var bus = provider.event_bus
 	if bus != null:
-		bus.publish("actor.hold", {"key": "showcase", "model": str(held) if held is String else ""})
+		# Dressed as the character really looks (body, hair, gear): the look their profile
+		# shares, or for your own character the one you are playing in.
+		var own: bool = username.is_empty() or username == provider.viewer
+		var look: Variant = provider.view_of(username).get("look", {})
+		bus.publish("appearance.dress", {"key": "showcase", "look": look if look is Dictionary else {}, "like": "local" if own else ""})
+		# A look that carries its weapons is held by appearance; otherwise hold the worn one here.
+		if not (look is Dictionary and look.has("hold")):
+			bus.publish("actor.hold", {"key": "showcase", "model": str(held) if held is String else ""})
 
 
 func _process(delta: float) -> void:
