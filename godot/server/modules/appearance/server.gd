@@ -31,6 +31,7 @@ var change_later := true
 var _realtime
 var _world
 var _documents
+var _events
 
 
 func module_start(context: Dictionary) -> Variant:
@@ -38,6 +39,7 @@ func module_start(context: Dictionary) -> Variant:
 	_realtime = services.get_service("core.realtime")
 	_world = services.get_service("world.players")
 	_documents = context.get("documents")
+	_events = context.get("events")
 	if _realtime == null or _world == null or _documents == null:
 		return "core.realtime, world.players and document storage are required"
 	change_later = context.get("config", {}).get("change_later", true) == true
@@ -91,6 +93,9 @@ func refresh(peer_id: int) -> void:
 	players[peer_id]["sent"] = look
 	for other_id: int in players:
 		_realtime.send(other_id, CHANNEL, {"op": "look", "id": peer_id, "look": look})
+	# For profiles (identity's showcase): the character's whole look, gear included.
+	if _events != null:
+		_events.publish("appearance.look", {"key": str(_world.key_of(peer_id)), "look": look})
 
 
 func _refresh_all() -> void:

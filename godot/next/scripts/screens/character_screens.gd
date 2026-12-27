@@ -156,6 +156,12 @@ func play(character: Dictionary) -> void:
 	app.characters.select_character({"name": name, "class": selected_class,
 		"level": int(payload.get("level", 1)), "world": selected_server})
 	app.event_bus.publish("character.play", {"name": name, "look": payload.get("look", {})})
+	# Single Player has one hidden account for every character, so its profile shows the one
+	# being played instead of the account's internal name.
+	if app.solo_mode():
+		app.auth.account["display_name"] = name
+		app.social.profile["display_name"] = name
+		app.remote_auth.update_profile({"display_name": name})
 	app.show_game()
 
 

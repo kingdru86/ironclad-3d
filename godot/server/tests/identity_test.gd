@@ -94,6 +94,8 @@ func play(rig: Rig) -> void:
 	rig.events.publish("combat.progress", {"user": "ann", "key": "Aria#a1", "rebirths": 1})
 	rig.events.publish("guild.membership", {"key": "Aria#a1", "guild": "g1", "name": "Iron Wolves", "rank": "officer"})
 	rig.events.publish("items.worn", {"key": "Aria#a1", "worn": [{"slot": "weapon", "name": "Azure Longbow", "rarity": "rare", "color": "#66b6ff", "kind": "longbow"}]})
+	rig.events.publish("appearance.look", {"key": "Aria#a1", "look": {"body": "female", "hair": "long", "hold": {"main": "bow"}}})
+	rig.events.publish("appearance.look", {"key": "Aria#a1", "look": {"huge": "x".repeat(5000)}})
 
 
 func test_built_from_events() -> void:
@@ -105,6 +107,7 @@ func test_built_from_events() -> void:
 	check(mine["character"] == {"name": "Aria", "class": "Archer", "world": "Seasonal", "level": 23, "rebirths": 1}, "the last played character: %s" % str(mine.get("character")))
 	check(mine["guild"] == {"name": "Iron Wolves", "rank": "officer"}, "its guild and rank")
 	check(mine["worn"][0]["name"] == "Azure Longbow" and mine["worn"][0]["rarity"] == "rare", "what it wears")
+	check(mine.get("look", {}).get("hold", {}).get("main") == "bow" and mine["look"]["body"] == "female", "how it looks, for the showcase (an oversized look is ignored)")
 	check(mine["playing"]["game"] == "Ironclad: New World" and mine["playing"]["character"] == "Aria", "playing right now")
 	check(mine["privacy"] == {}, "the owner sees their privacy settings (all public by default)")
 	rig.events.publish("world.left", {"user": "ann", "key": "Aria#a1"})

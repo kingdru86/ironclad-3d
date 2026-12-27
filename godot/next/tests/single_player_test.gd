@@ -70,6 +70,12 @@ func _init() -> void:
 	if slot.size() == 1:
 		slot[0].pressed.emit()
 	check(app.screen == ScreenIds.Screen.GAME and app.selected_character == "Hero", "picking a character plays it at once")
+	await wait_until(func(): return str(app.local_world._server.ctx.store.accounts[LocalWorld.ACCOUNT_NAME].get("display_name", "")) == "Hero")
+	check(str(app.auth.account.get("display_name", "")) == "Hero" and str(app.local_world._server.ctx.store.accounts[LocalWorld.ACCOUNT_NAME].get("display_name", "")) == "Hero", "the profile shows the character being played, not the hidden account")
+	var looks_of = app.module_manager.provider_of("appearance")
+	if looks_of != null:
+		app.event_bus.publish("appearance.dress", {"key": "showcase", "look": {}, "like": "local"})
+		check(looks_of.looks.has("showcase"), "the showcase figure is dressed as your character")
 	# Deleting: the name must be typed, then the account has no characters and create opens.
 	app.show_character()
 	await wait_until(func(): return not app.ui.find_children("Delete_Hero", "Button", true, false).is_empty())

@@ -81,7 +81,7 @@ func _ready():
 			portrait.tooltip_text="Account portrait · change it in Profile"; avatar.add_child(portrait)
 		else:
 			var symbol=label(str(context.account.get("username","S")).left(1).to_upper(),36,"highlight"); symbol.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; avatar.add_child(symbol)
-		var identity=label(str(context.account.get("username","Survivor")),19); identity.name="ProfileUsername"; menu.add_child(identity)
+		var identity=label(_shown_name("Survivor"),19); identity.name="ProfileUsername"; menu.add_child(identity)
 		var rank=label(str(context.account.get("rank","Player")),13,"muted"); menu.add_child(rank)
 		var id_button=button(str(context.account.get("user_id","")),"PROFILE",false); id_button.add_theme_font_size_override("font_size",12); id_button.custom_minimum_size.y=26; menu.add_child(id_button)
 		var own_presence=label("● Online",13,"highlight"); own_presence.add_theme_color_override("font_color",Color("#087D55") if appearance.resolved()=="light" else Color("#16D598")); menu.add_child(own_presence)
@@ -180,9 +180,17 @@ func _header_banner(column:Control) -> void:
 
 ## Your name with a menu: profile, privacy, your status (when the presence module is on),
 ## settings and sign out.
+## The account's display name when it has one (in Single Player, the character being played),
+## otherwise its username.
+func _shown_name(fallback: String) -> String:
+	var account: Dictionary = context.get("account", {})
+	var shown := str(account.get("display_name", ""))
+	return shown if not shown.is_empty() else str(account.get("username", fallback))
+
+
 func _account_menu() -> MenuButton:
 	var account=MenuButton.new(); account.name="AccountMenu"; account.flat=false; account.focus_mode=Control.FOCUS_NONE
-	account.text=str(context.get("account",{}).get("username","Account"))+"  ▾"; account.custom_minimum_size=Vector2(120,40)
+	account.text=_shown_name("Account")+"  ▾"; account.custom_minimum_size=Vector2(120,40)
 	account.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	if iron!=null: iron.button(account,true)
 	var popup:=account.get_popup()

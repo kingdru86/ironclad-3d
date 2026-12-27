@@ -69,7 +69,7 @@ func _fill() -> void:
 		child.queue_free()
 	var account: Dictionary = context.get("account", {})
 	var view: Dictionary = provider.view_of(provider.viewer)
-	var name_button := _link(str(account.get("username", "Survivor")), 19, "PROFILE")
+	var name_button := _link(str(account.get("display_name", "")) if not str(account.get("display_name", "")).is_empty() else str(account.get("username", "Survivor")), 19, "PROFILE")
 	name_button.name = "IdentityName"
 	_body.add_child(name_button)
 	if not str(view.get("title", "")).is_empty():

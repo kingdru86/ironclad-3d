@@ -30,6 +30,8 @@ const GAME_NAME := "Ironclad: New World"
 const VIEWS_PER_MINUTE := 60
 const SAVES_PER_MINUTE := 20
 const MAX_WORN := 12
+## A character's look (body, hair, gear on show) is kept for the showcase up to this size.
+const MAX_LOOK_CHARS := 4000
 
 var parts: Dictionary = {}
 var _api
@@ -54,7 +56,7 @@ func module_start(context: Dictionary) -> Variant:
 	if context["services"].has_method("register") and not context["services"].register(_id, SERVICE, self):
 		return "the service \"%s\" is already taken" % SERVICE
 	if _events != null:
-		for topic: String in ["world.joined", "world.left", "combat.progress", "guild.membership", "items.worn"]:
+		for topic: String in ["world.joined", "world.left", "combat.progress", "guild.membership", "items.worn", "appearance.look"]:
 			_events.subscribe(_id, topic, _on_event)
 	return true
 
@@ -110,6 +112,10 @@ func _on_event(topic: String, payload: Dictionary) -> void:
 					worn.append({"slot": str(entry.get("slot", "")), "name": str(entry.get("name", "")),
 						"rarity": str(entry.get("rarity", "")), "color": str(entry.get("color", "")), "kind": str(entry.get("kind", ""))})
 			character["worn"] = worn
+		"appearance.look":
+			var look: Variant = payload.get("look")
+			if look is Dictionary and JSON.stringify(look).length() <= MAX_LOOK_CHARS:
+				character["look"] = look
 	data["characters"][key] = character
 	_documents.write_document(_key(user), data)
 
@@ -155,6 +161,7 @@ func _view(viewer: String, query: String, context: Dictionary) -> Dictionary:
 		shown["guild"] = {"name": character["guild"], "rank": character.get("rank", "member")}
 	if not character.is_empty() and may.call("gear"):
 		shown["worn"] = character.get("worn", [])
+		shown["look"] = character.get("look", {})
 	if not data["playing"].is_empty() and may.call("playing"):
 		var playing: Dictionary = data["characters"].get(data["playing"]["key"], {})
 		shown["playing"] = {"game": GAME_NAME, "character": playing.get("name", ""), "since": int(data["playing"]["since"])}

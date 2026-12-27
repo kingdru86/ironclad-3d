@@ -165,6 +165,15 @@ func _on_event(topic: String, payload: Dictionary) -> void:
 			_wait(key)
 		elif _app != null and _app.screen == ScreenIds.Screen.GAME and not looks.has(key):
 			_show(key, {})  # someone whose look has not arrived yet stands in the plain body
+	elif topic == "appearance.dress":
+		# Another module's stand-in (the profile showcase) wearing a look: its own, or, when that
+		# is empty, the look of an actor already shown here ("like": "local" is your character).
+		var look: Variant = payload.get("look")
+		if str(payload.get("key", "")).is_empty():
+			return
+		if not (look is Dictionary and not look.is_empty()):
+			look = looks.get(str(payload.get("like", "")), picked)
+		_show(str(payload.get("key", "")), look if look is Dictionary else {})
 	elif topic == "character.play":
 		picked = payload.get("look", {}).duplicate() if payload.get("look") is Dictionary else {}
 

@@ -26,3 +26,6 @@ Tests: `tests/identity_test.gd` (stand-ins), identity section of `tools/test_p7_
 
 0.2.0: `playing_visible(owner, friend)` on `identity.core`, so presence shows what a friend is
 playing only when their "Playing now" privacy allows it.
+
+It also keeps each character's look (`appearance.look`: body, hair and gear on show, up to
+4,000 characters) and shares it with the gear, so the profile showcase shows the real character.
