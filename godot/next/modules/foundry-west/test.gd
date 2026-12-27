@@ -38,10 +38,7 @@ func verify():
 	check_light(app.world_root.get_node("Daylight"))
 	check(app.world_root.get_meta("flora_forms")==600,"ten forms for each of 60 plants")
 	var plans = app.world_builder.environment_provider.plans
-	check(plans.size()==24,"furnished residences")
-	var finishes := {}
-	for layout in plans: finishes[layout.finish]=true
-	check(finishes.size()==10,"siding variety")
+	check(plans.size()==2,"the inn and the store are furnished inside")
 	check_grass(app.world_root.get_node("NearGrass"))
 	check_growth(app.world_root.get_node("CropGrowth"))
 	var forms := {}
@@ -51,7 +48,7 @@ func verify():
 	var totals := {}
 	var population := 0
 	for node in app.world_root.get_children():
-		if node is MultiMeshInstance3D and node.visibility_range_end == 34:
+		if node is MultiMeshInstance3D and node.visibility_range_end == 34 and node.material_override is ShaderMaterial and node.material_override.shader == preload("res://modules/foundry-west/surface.gdshader"):
 			sprays[node.multimesh.mesh] = true
 		if node.has_meta("tree_form"):
 			var code: int = node.get_meta("tree_form")
@@ -90,7 +87,7 @@ func verify():
 			check(tags.has(1) and tags.has(Crops.PLANTS[kind]+1),kind+" foliage and identifying detail")
 	check(population == 430, "tree population (%d)" % population)
 	check(totals.size() == 15 and forms.size() == 150, "15 tree types with ten forms each")
-	check(sprays.size() == 15, "one shared foliage mesh per species")
+	check(sprays.size() == 15, "one shared foliage mesh per species (%d)" % sprays.size())
 	for id in range(1,151):
 		check(forms.has(id), "tree species and form %d" % id)
 	check(patches > 3, "ground, lawns and hills use grass")
@@ -102,21 +99,22 @@ func verify():
 		for vertex in map.disc:
 			check(is_equal_approx(vertex.distance_to(map.CENTER), map.RADIUS), "rim is circular")
 	check(player.bounds.size == Vector2(998, 498), "two sectors with safety margin")
-	check(app.world_builder.environment_provider.footprints.size() == 56, "54 city and two farm buildings")
+	check(app.world_builder.environment_provider.footprints.size() == 13, "the village's 11 buildings and the two farm buildings")
+	check_village(app, player)
 	player.use_input_actions = false
 	player.sprint_input = true
-	player.teleport(Vector3(0, 0.05, 0))
+	player.teleport(Vector3(-48, 0.05, 0))
 	player.move_input = Vector2.LEFT
 	for tick in 2350:
 		await physics_frame
-		if tick == 1820:
-			check(app.status.text.contains("outskirts"), "left city through west gate")
+		if tick == 1400:
+			check(app.status.text.contains("outskirts"), "the fields west of the village are the outskirts")
 	check(player.position.x < -260 and player.is_on_floor(), "continuous traversal across sector seam")
 	check(app.status.text.contains("Farmland"), "western region on HUD")
 	player.teleport(Vector3(-WorldConfig.SAFE_CITY_HALF_M + 10, 0.05, 24))
 	for tick in 150:
 		await physics_frame
-	check(player.position.x > 2 - WorldConfig.SAFE_CITY_HALF_M and player.position.x < 3 - WorldConfig.SAFE_CITY_HALF_M, "solid perimeter outside gate")
+	check(player.position.x > 0.6 - WorldConfig.SAFE_CITY_HALF_M and player.position.x < 1.6 - WorldConfig.SAFE_CITY_HALF_M, "the spiked barricade stops a player (%.2f)" % player.position.x)
 	for side in [-1, 1]:
 		var origin := Vector3(-510, 65, side * 225)
 		var ray := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 70, 1)
@@ -316,16 +314,38 @@ func check_stockyard(app, space: PhysicsDirectSpaceState3D):
 	check_bird_routes(app.world_root.get_node("ResidentBirds"))
 	var gate: Vector3 = yard.position+Vector3(3,1.08,-7)
 	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(gate,gate+Vector3.BACK*2,1)).is_empty(),"solid paddock fence")
-	var lots = app.world_builder.environment_provider.footprints
-	for i in range(48,54):
-		var lot: Rect2 = lots[i]
+
+## The village: every building clear of the plaza, roads and its neighbours, everything inside
+## the barricades, the open buildings' doorways clear, the gates open and the walls solid.
+func check_village(app, player) -> void:
+	const Village = preload("res://modules/foundry-west/village.gd")
+	check(Village.HALF == WorldConfig.SAFE_CITY_HALF_M, "the barricade is the edge of the safe zone")
+	var rooms: Array = Village.footprints()
+	for i in rooms.size():
+		var room: Rect2 = rooms[i]
+		check(Rect2(-Village.HALF + 3, -Village.HALF + 3, Village.HALF * 2 - 6, Village.HALF * 2 - 6).encloses(room), "building %d stands inside the barricades" % i)
+		check(not room.intersects(Rect2(-11, -11, 22, 22)), "building %d keeps off the plaza" % i)
+		check(not room.intersects(Rect2(-3, -Village.HALF - 4, 6, Village.HALF * 2 + 8)), "building %d keeps off the gate road" % i)
 		for j in i:
-			check(not lot.grow(3).intersects(lots[j]),"new lot clears neighbours")
-		check(not lot.intersects(Rect2(-32,50,16,12)),"no paddock overlap")
-		var p := lot.get_center()
-		var front := Vector3.FORWARD*signf(p.y)
-		var door := Vector3(p.x,1.3,p.y)+front*lot.size.y*0.5
-		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(door+front*3,door-front*3,1)).is_empty(),"cottage doorway open")
+			check(not room.grow(1.5).intersects(rooms[j]), "buildings %d and %d keep apart" % [i, j])
+	var farthest := 0.0
+	for a: Vector3 in [Village.PLAN["inn"]["at"], Village.PLAN["smithy"]["at"], Village.PLAN["store"]["at"], Village.SHRINE]:
+		for b: Vector3 in [Village.PLAN["inn"]["at"], Village.PLAN["smithy"]["at"], Village.PLAN["store"]["at"], Village.SHRINE]:
+			farthest = maxf(farthest, a.distance_to(b))
+	check(farthest / 6.0 < 15.0, "any two hubs are under 15 seconds apart at a run (%.0f m)" % farthest)
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	for id: String in Village.PLAN:
+		var at: Vector3 = Village.PLAN[id]["at"]
+		var size: Vector3 = Village.PLAN[id]["size"]
+		var front := 1.0 if at.z < 0 else -1.0
+		var door := at + Vector3(0, 1.3, front * size.z / 2)
+		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(door + Vector3.BACK * front * 3, door - Vector3.BACK * front * 3, 1)).is_empty(), id + " doorway is open")
+	for z: float in [-Village.HALF, Village.HALF]:
+		var through := Vector3(0, 1.0, z)
+		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(through + Vector3.BACK * 3, through - Vector3.BACK * 3, 1)).is_empty(), "the gate at z %d is open" % z)
+		var beside := Vector3(12, 1.0, z)
+		check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(beside + Vector3.BACK * 3, beside - Vector3.BACK * 3, 1)).is_empty(), "the barricade beside the gate at z %d is solid" % z)
+
 
 func check_bird_routes(residents):
 	const Land = preload("res://modules/foundry-west/landscape.gd")

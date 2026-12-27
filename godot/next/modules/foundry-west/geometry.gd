@@ -164,6 +164,19 @@ func solid(pos: Vector3, size: Vector3, color: Color, surface := Surface.PLASTER
 	body.position = pos
 	root.add_child(body)
 
+## An unseen wall: collision only, for barriers drawn from many small parts.
+func blocker(pos: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = WorldConfig.PHYSICS_LAYER_WORLD
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	body.position = pos
+	root.add_child(body)
+
+
 func sign_at(pos: Vector3, title: String, south := true):
 	var label := Label3D.new()
 	label.position = pos

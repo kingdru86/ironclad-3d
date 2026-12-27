@@ -34,13 +34,15 @@ func plant(g: Geometry):
 		_grove(g, side, 28, -744, -264, 156, 193, false)
 		_grove(g, side, 123, -744, -264, 157, 246, true)
 
-## Street trees inside the walls: on free ground, 4 m clear of every building and off the roads.
+## Meadow trees in the open fields round the village: outside its barricades (with room to walk
+## round them), inside MEADOW_HALF_M, 4 m clear of every building and off the roads.
+const MEADOW_HALF_M := 134.0
 func _street_trees(g: Geometry):
-	var half := WorldConfig.SAFE_CITY_HALF_M
+	var fence := WorldConfig.SAFE_CITY_HALF_M + 8.0
 	var planted := 0
 	for attempt in 3000:
-		var point := Vector2(rng.randf_range(-half + 6, half - 6), rng.randf_range(-half + 6, half - 6))
-		if absf(point.x) < 9 or absf(point.y) < 9 or not _available(point):
+		var point := Vector2(rng.randf_range(-MEADOW_HALF_M, MEADOW_HALF_M), rng.randf_range(-MEADOW_HALF_M, MEADOW_HALF_M))
+		if absf(point.x) < 9 or absf(point.y) < 9 or maxf(absf(point.x), absf(point.y)) < fence or not _available(point):
 			continue
 		var clear := true
 		for rect in g.footprints:

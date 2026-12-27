@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "combat",
   "name": "Combat",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "core_api": {
     "min": 1,
     "max": 1
@@ -16,7 +16,7 @@
   "config": {
     "defaults": {
       "safe_center": [0.0, 0.0],
-      "safe_half_extent": 138.0,
+      "safe_half_extent": 42.0,
       "range_slack_m": 1.0,
       "respawn_seconds": 5.0,
       "regen_delay": 6.0,
@@ -45,18 +45,18 @@
           "leash": 18.0, "speed": 3.6, "respawn": 300.0, "level": 15, "tier": "world"}
       },
       "spawns": [
-        {"kind": "scrap_raider", "p": [30.0, 0.1, -185.0], "count": 6, "radius": 7.0, "roam": 18.0},
-        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-35.0, 0.1, -200.0], "count": 5, "radius": 6.0, "roam": 22.0},
-        {"kind": "scrap_raider", "p": [-28.0, 0.1, 188.0], "count": 6, "radius": 7.0, "roam": 18.0},
-        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [32.0, 0.1, 198.0], "count": 5, "radius": 6.0, "roam": 22.0},
-        {"kind": "scrap_raider", "p": [188.0, 0.1, 30.0], "count": 6, "radius": 7.0, "roam": 18.0},
-        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-190.0, 0.1, -30.0], "count": 5, "radius": 6.0, "roam": 22.0},
-        {"kind": "scrap_raider", "p": [205.0, 0.1, 205.0], "count": 6, "radius": 7.0, "roam": 18.0},
-        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-210.0, 0.1, 200.0], "count": 5, "radius": 6.0, "roam": 22.0},
-        {"kind": "scrap_raider", "p": [-205.0, 0.1, -210.0], "count": 6, "radius": 7.0, "roam": 18.0},
-        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [210.0, 0.1, -200.0], "count": 5, "radius": 6.0, "roam": 22.0},
-        {"kind": "scrap_raider", "p": [-200.0, 0.1, 60.0], "count": 6, "radius": 7.0, "roam": 18.0},
-        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [205.0, 0.1, -55.0], "count": 5, "radius": 6.0, "roam": 22.0}
+        {"kind": "scrap_raider", "p": [20.0, 0.1, -100.0], "count": 6, "radius": 7.0, "roam": 18.0},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-30.0, 0.1, -110.0], "count": 5, "radius": 6.0, "roam": 22.0},
+        {"kind": "scrap_raider", "p": [-20.0, 0.1, 105.0], "count": 6, "radius": 7.0, "roam": 18.0},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [30.0, 0.1, 110.0], "count": 5, "radius": 6.0, "roam": 22.0},
+        {"kind": "scrap_raider", "p": [105.0, 0.1, 20.0], "count": 6, "radius": 7.0, "roam": 18.0},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-105.0, 0.1, -25.0], "count": 5, "radius": 6.0, "roam": 22.0},
+        {"kind": "scrap_raider", "p": [90.0, 0.1, 90.0], "count": 6, "radius": 7.0, "roam": 18.0},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [-90.0, 0.1, 95.0], "count": 5, "radius": 6.0, "roam": 22.0},
+        {"kind": "scrap_raider", "p": [-95.0, 0.1, -90.0], "count": 6, "radius": 7.0, "roam": 18.0},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [95.0, 0.1, -90.0], "count": 5, "radius": 6.0, "roam": 22.0},
+        {"kind": "scrap_raider", "p": [-115.0, 0.1, 50.0], "count": 6, "radius": 7.0, "roam": 18.0},
+        {"kind": "rust_hound", "alternate": "carrion", "chance": 0.25, "p": [118.0, 0.1, -45.0], "count": 5, "radius": 6.0, "roam": 22.0}
       ]
     },
     "schema": {

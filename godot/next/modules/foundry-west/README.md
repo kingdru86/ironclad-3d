@@ -1,4 +1,4 @@
-# Foundry West 1.19.0
+# Foundry West 1.21.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -16,14 +16,17 @@ Change providers at restart, not mid-session.
 
 ## Exploring
 
-Spawn at Foundry City center. Travel west along the main road through the
-gate at local x = -137. Cross into sector_2_3 at x < -250 and turn north
-at x = -500 to enter the mill. North is negative local Z. The circular map
-stays north up, showing the camera bearing and sector pair above island
-coordinates referenced to the southwest corner. The walled city is 280 m square. Lots keep real-town distances (8 m between buildings, 12 m streets,
-10 m main roads); `city_layout.gd` computes them. The city contains 54 lots,
-42 with accessible ground floors including six guildhalls. The mill and
-granary are additional buildings. Residential ground floors use procedural furnishing. The cellar
+Spawn at the village plaza in Foundry City. The village (`village.gd`) is a compact
+hub-and-spoke settlement 84 m square inside spiked wooden barricades (crossed sharpened logs
+on a rail, with an unseen wall the same height), with gates north and south. A well and
+notice board mark the plaza; the Hearthstone Inn (west, nearest the main gate), the Smithy
+(east, forge and anvil outdoors), the General Store (south-west, market stall) and the raised
+Shrine of Dawn (north-east) face it, with six doorless background houses in the corners and a
+windmill outside the west barricade. Any two hubs are under 15 s apart at a run. Leave by the
+south gate and head west along the road; cross into sector_2_3 at x < -250 and turn north at
+x = -500 to enter the mill. North is negative local Z. The circular map stays north up. The
+open meadow round the village (to 134 m) holds scattered trees and the monster camps. The
+inn and store interiors use procedural furnishing.  The cellar
 dungeon, gameplay services and server enforcement of safe areas are pending.
 
 Both adjacent sectors stay loaded. Static geometry uses district batches,

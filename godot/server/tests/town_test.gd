@@ -36,20 +36,20 @@ func _initialize() -> void:
 	check(combat.module_start({"id": "combat", "services": services, "config": config}) == true, "combat starts")
 	services.services["combat.core"] = combat
 	# The safe zone is the walled city; every monster lives outside it.
-	check(combat.in_safe_zone(Vector3(130, 0, -130)) and not combat.in_safe_zone(Vector3(150, 0, 0)), "the safe zone reaches the walls")
+	check(combat.in_safe_zone(Vector3(40, 0, -40)) and not combat.in_safe_zone(Vector3(50, 0, 0)), "the safe zone reaches the barricades")
 	check(combat.mobs.size() == 66 and combat.mobs.all(func(m): return not combat.in_safe_zone(m["home"])), "66 monsters in 12 groups, all outside the walls")
 	world.places[1] = Vector3(0, 0.1, 0)
 	combat.realtime_join(1, "ann", {"op": "join"})
 	var raider: Dictionary = combat.mobs[0]
 	# Fighting from town, or at something in town, is refused.
-	world.places[1] = Vector3(raider["p"].x, 0.1, -137.0)
+	world.places[1] = Vector3(raider["p"].x, 0.1, -41.0)
 	check(combat.attack(1, raider["id"], 1000) == "safe", "no attacks from inside the walls")
 	# A monster chasing someone stops at the wall.
-	world.places[1] = Vector3(raider["p"].x, 0.1, -140.5)
-	raider["p"] = Vector3(raider["p"].x, 0.1, -141.5)
+	world.places[1] = Vector3(raider["p"].x, 0.1, -44.5)
+	raider["p"] = Vector3(raider["p"].x, 0.1, -45.5)
 	raider["home"] = raider["p"]
 	raider["kind"]["aggro"] = 20.0
-	world.places[1] = Vector3(raider["p"].x, 0.1, -137.5)  # just inside
+	world.places[1] = Vector3(raider["p"].x, 0.1, -41.5)  # just inside
 	for i in 30:
 		combat.step(0.1, 2000 + i * 100)
 	check(not combat.in_safe_zone(raider["p"]), "monsters never walk into town")
@@ -81,7 +81,7 @@ func _initialize() -> void:
 	var guards := Guards.new()
 	check(guards.module_start({"id": "combat-guards", "services": services, "config": defaults("res://modules/combat/guards/manifest.json")}) == true, "guards start")
 	var posted: Array = combat.mobs.filter(func(m): return m.get("owner") == "combat-guards")
-	check(posted.size() == 10 and posted.all(func(m): return combat.in_safe_zone(m["p"]) and m["kind"]["level"] == 140 and m["kind"]["no_reward"]), "10 level-140 guards inside the walls")
+	check(posted.size() == 6 and posted.all(func(m): return combat.in_safe_zone(m["p"]) and m["kind"]["level"] == 140 and m["kind"]["no_reward"]), "6 level-140 guards at the gates and the plaza")
 	var sentry: Dictionary = posted[0]
 	world.places[1] = sentry["p"] + Vector3(1.0, 0, 0)
 	check(combat.attack(1, sentry["id"], 90000) == "safe", "guards in town cannot be attacked")
@@ -106,7 +106,7 @@ func _initialize() -> void:
 	check(combat.fighters[1]["dead_ms"] != 0 and not guards.marks.has(1), "and an outlaw who falls has paid")
 	# A monster at the gate is cut down, with no XP for anyone.
 	var intruder: Dictionary = combat.mobs[1]
-	intruder["home"] = Vector3(0, 0.1, -145.0)
+	intruder["home"] = Vector3(0, 0.1, -49.0)
 	intruder["p"] = intruder["home"]
 	intruder["hurt_by"] = {}
 	intruder["roam"] = 0.0  # it waits at the gate rather than wandering off
