@@ -76,10 +76,17 @@ func start() -> bool:
 	# REALTIME_PORT (blank or 0 = off) opens the UDP channel, encrypted with the TLS
 	# certificate when there is one; see realtime_service.gd.
 	if not ctx.realtime.start(Fields.env_int("REALTIME_PORT", 0), http.tls_options,
-			OS.get_environment("REALTIME_ALLOW_PLAIN") == "1", Fields.env_int("REALTIME_MAX_PEERS", 256)):
+			OS.get_environment("REALTIME_ALLOW_PLAIN") == "1", Fields.env_int("REALTIME_MAX_PEERS", 256), bind_address()):
 		return false
 	# HTTPS_PORT (blank or 0 = off) adds HTTPS next to plain HTTP; see http_server.listen.
-	return http.listen(Fields.env_int("HTTP_PORT", DEFAULT_HTTP_PORT), Fields.env_int("HTTPS_PORT", 0))
+	return http.listen(Fields.env_int("HTTP_PORT", DEFAULT_HTTP_PORT), Fields.env_int("HTTPS_PORT", 0), bind_address())
+
+
+## Where the ports listen: every network ("*") unless BIND_ADDRESS names one, such as the
+## Single Player world's 127.0.0.1, which only its own device can reach.
+static func bind_address() -> String:
+	var wanted := OS.get_environment("BIND_ADDRESS").strip_edges()
+	return wanted if not wanted.is_empty() else "*"
 
 
 func _process(delta) -> void:

@@ -55,14 +55,14 @@ func _init(context) -> void:
 
 ## Opens the endpoint. `port` 0 leaves realtime off (returns true). Returns false only
 ## when the port was asked for but could not be opened, so the server stops loudly.
-func start(port: int, tls_options: TLSOptions, allow_plain: bool, max_peers := 256) -> bool:
+func start(port: int, tls_options: TLSOptions, allow_plain: bool, max_peers := 256, bind_address := "*") -> bool:
 	if port <= 0:
 		return true
 	if tls_options == null and not allow_plain:
 		push_warning("Realtime is off: REALTIME_PORT needs TLS_CERT and TLS_KEY, or REALTIME_ALLOW_PLAIN=1 for an unencrypted test setup.")
 		return true
 	_host = ENetConnection.new()
-	if _host.create_host_bound("*", port, clampi(max_peers, 1, 4095), 2) != OK:
+	if _host.create_host_bound(bind_address, port, clampi(max_peers, 1, 4095), 2) != OK:
 		push_error("Could not open the realtime UDP port %d." % port)
 		_host = null
 		return false

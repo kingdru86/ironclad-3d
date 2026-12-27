@@ -452,6 +452,11 @@ func dress_pregame() -> void:
 
 ## Single Player: start the on-device server, point the client at it and sign in there.
 func start_single_player():
+	# Show the message before the world starts, so the screen is never left blank meanwhile.
+	clear_ui()
+	add_title("Starting your private world…", 20, appearance.color_for("#ffe2a0"))
+	await get_tree().process_frame
+	await get_tree().process_frame
 	if not local_world.start():
 		login_notice = "Single player could not start on this device."
 		show_login()
@@ -459,11 +464,14 @@ func start_single_player():
 	remote_auth.api_url = LocalWorldType.URL
 	update_service.server_url = ""
 	local_world.make_owner_admin()
-	solo_step = "login"
 	var account: Dictionary = LocalWorldType.account()
-	remote_auth.request_login(account["username"], account["password"])
-	clear_ui()
-	add_title("Starting your private world…", 20, appearance.color_for("#ffe2a0"))
+	# A brand-new world has no account yet: register straight away instead of a failed sign-in.
+	if local_world.has_owner():
+		solo_step = "login"
+		remote_auth.request_login(account["username"], account["password"])
+	else:
+		solo_step = "register"
+		remote_auth.request_register(account["username"], account["password"])
 
 
 ## True while the client is signed in to the on-device world.

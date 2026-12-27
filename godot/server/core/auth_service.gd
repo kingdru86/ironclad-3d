@@ -66,12 +66,14 @@ func handle_login(body: Dictionary) -> Dictionary:
 	var supplied := _string_field(body, "password")
 	var known := accounts.has(account_name)
 	# Unknown names are checked against a dummy hash so timing does not reveal them.
-	var stored := str(accounts[account_name].get("password", "")) if known else PasswordServiceType.DUMMY_HASH
+	var stored: String = str(accounts[account_name].get("password", "")) if known else ctx.passwords.dummy_hash()
 	var verified: bool = ctx.passwords.verify_password(supplied, stored)
 	if not known or not verified:
 		return _fail(401, "Invalid username or password.")
 	ctx.rates.forget(_login_pair_bucket(account_name))
-	if not stored.begins_with("pbkdf2-sha256$"):
+	# Old formats, and hashes made at another work factor (a Single Player world from before
+	# it used light work), are re-saved at this server's work factor after a good sign-in.
+	if not stored.begins_with("pbkdf2-sha256$%d$" % ctx.passwords.rounds):
 		accounts[account_name].password = ctx.passwords.hash_password(supplied)
 		ctx.store.save()
 	return login(account_name, _clean_device(_string_field(body, "device")))
@@ -248,7 +250,7 @@ func _plan_login(body: Dictionary, jobs: Array) -> void:
 	var account_name := _username_from(body)
 	if not _login_allowed(account_name, false):
 		return
-	var stored := str(accounts[account_name].get("password", "")) if accounts.has(account_name) else PasswordServiceType.DUMMY_HASH
+	var stored: String = str(accounts[account_name].get("password", "")) if accounts.has(account_name) else ctx.passwords.dummy_hash()
 	if stored.begins_with("pbkdf2-sha256$"):
 		jobs.append(ctx.passwords.verify_job(_string_field(body, "password"), stored))
 
