@@ -28,3 +28,6 @@ The optional actor-motion module can animate the Raider, Hound and player figure
 ## Combat 0.1.3
 
 Snapshots are also published on the event bus as `combat.snapshot` (`me` and the targeted monster's row) for display modules such as combat-hud.
+
+Tap (phone) or left-click (PC) on a monster to target it and start fighting; the fight goes on
+until it dies, you press Esc or pick another. Town guards are never targeted.

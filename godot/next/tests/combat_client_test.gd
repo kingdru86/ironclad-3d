@@ -132,6 +132,27 @@ func verify() -> void:
 	world.deliver({"op": "warning", "text": "No fighting inside the city walls. The guards are watching."})
 	check(combat._notice.text.begins_with("No fighting") and combat._notice_left > combat.NOTICE_SECONDS, "a guard's warning stays up longer")
 
+	# Guards are never targeted; a tap or click on a monster targets it and starts the fight.
+	world.deliver({"op": "snap", "me": {"hp": 250, "max": 260, "dead": false}, "mobs": [
+		{"id": 3, "k": "scrap_raider", "n": "Scrap Raider", "p": [1.5, 0.1, 0.0], "hp": 140, "max": 140},
+		{"id": 4, "k": "rust_hound", "n": "Rust Hound", "p": [0.0, 0.1, 9.0], "hp": 90, "max": 90},
+		{"id": 9, "k": "town_guard", "n": "Town Guard", "p": [0.4, 0.1, 0.0], "hp": 9000, "max": 9000}]})
+	combat._select(-1)
+	combat.attacking = false
+	check(combat._nearest_monster(combat.AUTO_TARGET_M, -1) == 3, "the nearest-monster pick skips the guard")
+	var eye := Camera3D.new()
+	app.world_root.add_child(eye)
+	eye.look_at_from_position(Vector3(0, 6, -10), Vector3(0, 1, 4))
+	eye.make_current()
+	combat.tap_at(eye.unproject_position(combat.monsters[9].global_position + Vector3.UP))
+	check(combat.target_id == -1 and combat._notice.text.contains("guards keep the peace"), "tapping a guard does not target it")
+	combat.tap_at(eye.unproject_position(combat.monsters[4].global_position + Vector3.UP))
+	check(combat.target_id == 4 and combat.attacking, "tapping a monster targets it and starts the fight")
+	combat.tap_at(Vector2(5, 5))
+	check(combat.target_id == 4, "tapping empty ground leaves the target alone")
+	eye.queue_free()
+	combat.attacking = false
+
 	# The HUD shows own life.
 	world.deliver({"op": "hit", "src": "m3", "dst": "p7", "amount": 40, "crit": false, "dodged": false, "hp": 210, "max": 260})
 	combat.app_tick(0.016, app)

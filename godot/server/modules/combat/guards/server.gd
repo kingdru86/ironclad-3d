@@ -24,6 +24,7 @@ var posts: Array = []
 var guard: Dictionary = {}
 var warnings := 1
 var outlaw_seconds := 60.0
+const TRY_GAP_MS := 2000
 var watch_m := 10.0
 var sight_m := 90.0
 ## peer id -> {"tries": int, "since_ms": int, "outlaw_until_ms": int}
@@ -73,13 +74,21 @@ func is_outlaw(peer_id: int, now_ms: int) -> bool:
 # --- hooks ----------------------------------------------------------------------
 
 ## A refused attack: fighting in town earns a warning, then the guards.
-func combat_attack_refused(peer_id: int, _fighter: Dictionary, reason: String, _target: Variant) -> void:
+## Aiming at a guard is never an offence (they are not to be fought), and repeated presses
+## within TRY_GAP_MS count once, so only a deliberate fight in town makes an outlaw.
+func combat_attack_refused(peer_id: int, _fighter: Dictionary, reason: String, target: Variant) -> void:
 	if reason != "safe":
 		return
 	var now := Time.get_ticks_msec()
-	var mark: Dictionary = marks.get(peer_id, {"tries": 0, "since_ms": now, "outlaw_until_ms": 0})
+	if _is_guard(target):
+		_core.call("send", peer_id, {"op": "warning", "text": "The guards keep the peace here. They can't be attacked."})
+		return
+	var mark: Dictionary = marks.get(peer_id, {"tries": 0, "since_ms": now, "outlaw_until_ms": 0, "last_ms": -TRY_GAP_MS})
 	if now - int(mark["since_ms"]) > int(outlaw_seconds * 1000.0):
-		mark = {"tries": 0, "since_ms": now, "outlaw_until_ms": 0}  # an old warning is forgiven
+		mark = {"tries": 0, "since_ms": now, "outlaw_until_ms": 0, "last_ms": -TRY_GAP_MS}  # an old warning is forgiven
+	if now - int(mark.get("last_ms", -TRY_GAP_MS)) < TRY_GAP_MS:
+		return
+	mark["last_ms"] = now
 	mark["tries"] = int(mark["tries"]) + 1
 	marks[peer_id] = mark
 	if int(mark["tries"]) <= warnings:
@@ -87,6 +96,14 @@ func combat_attack_refused(peer_id: int, _fighter: Dictionary, reason: String, _
 	elif not is_outlaw(peer_id, now):
 		mark["outlaw_until_ms"] = now + int(outlaw_seconds * 1000.0)
 		_core.call("send", peer_id, {"op": "warning", "text": "You broke the peace. The guards are coming for you!"})
+
+
+## True when `target` (a monster id) is one of the guards.
+func _is_guard(target: Variant) -> bool:
+	if typeof(target) not in [TYPE_INT, TYPE_FLOAT]:
+		return false
+	var mob: Variant = _core.call("mob_by_id", int(target))
+	return mob is Dictionary and str(mob.get("owner", "")) == _id
 
 
 ## An outlaw who dies has paid; their mark is cleared.

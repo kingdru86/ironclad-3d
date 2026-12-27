@@ -37,7 +37,7 @@ func _initialize() -> void:
 	services.services["combat.core"] = combat
 	# The safe zone is the walled city; every monster lives outside it.
 	check(combat.in_safe_zone(Vector3(130, 0, -130)) and not combat.in_safe_zone(Vector3(150, 0, 0)), "the safe zone reaches the walls")
-	check(combat.mobs.size() == 15 and combat.mobs.all(func(m): return not combat.in_safe_zone(m["home"])), "15 monsters, all outside the walls")
+	check(combat.mobs.size() == 66 and combat.mobs.all(func(m): return not combat.in_safe_zone(m["home"])), "66 monsters in 12 groups, all outside the walls")
 	world.places[1] = Vector3(0, 0.1, 0)
 	combat.realtime_join(1, "ann", {"op": "join"})
 	var raider: Dictionary = combat.mobs[0]
@@ -85,12 +85,20 @@ func _initialize() -> void:
 	var sentry: Dictionary = posted[0]
 	world.places[1] = sentry["p"] + Vector3(1.0, 0, 0)
 	check(combat.attack(1, sentry["id"], 90000) == "safe", "guards in town cannot be attacked")
-	# Warned once, then an outlaw.
+	# Aiming at a guard, however often, is never an offence.
 	realtime.sent.clear()
-	combat.realtime_message(1, "ann", {"op": "attack", "target": sentry["id"]})
-	check(realtime.ops(1, "warning").size() == 1 and not guards.is_outlaw(1, Time.get_ticks_msec()), "the first try is a warning")
-	combat.realtime_message(1, "ann", {"op": "attack", "target": sentry["id"]})
-	check(guards.is_outlaw(1, Time.get_ticks_msec()) and realtime.ops(1, "warning").size() == 2, "trying again makes an outlaw")
+	for i in 5:
+		combat.realtime_message(1, "ann", {"op": "attack", "target": sentry["id"]})
+	check(not guards.is_outlaw(1, Time.get_ticks_msec()) and not guards.marks.has(1), "aiming at a guard never makes an outlaw")
+	# Fighting a monster in town: warned twice (rapid presses count once), then an outlaw.
+	realtime.sent.clear()
+	for i in 3:
+		guards.combat_attack_refused(1, {}, "safe", -1)
+	check(realtime.ops(1, "warning").size() == 1 and not guards.is_outlaw(1, Time.get_ticks_msec()), "rapid presses count as one warning")
+	for i in 2:
+		guards.marks[1]["last_ms"] -= 5000
+		guards.combat_attack_refused(1, {}, "safe", -1)
+	check(guards.is_outlaw(1, Time.get_ticks_msec()) and realtime.ops(1, "warning").size() == 3, "after two warnings, fighting again makes an outlaw")
 	var before: float = combat.fighters[1]["hp"]
 	for i in 40:
 		combat.step(0.1, Time.get_ticks_msec() + i * 100)
@@ -121,7 +129,7 @@ func _initialize() -> void:
 	check(after_guard == 0 and int(combat.fighters[1].get("xp", 0)) > 0, "a fallen guard gives no XP; a monster does")
 	# Stopping the module takes the guards away and keeps the other monsters' numbering whole.
 	guards.module_stop({})
-	check(combat.mobs.size() == 15 and combat.mobs.all(func(m): return not m.has("owner")), "stopping the guards removes them")
+	check(combat.mobs.size() == 66 and combat.mobs.all(func(m): return not m.has("owner")), "stopping the guards removes them")
 	for index in combat.mobs.size():
 		check(combat.mob_by_id(index + 1) == combat.mobs[index], "monster %d keeps its number" % (index + 1))
 	roaming.module_stop({})

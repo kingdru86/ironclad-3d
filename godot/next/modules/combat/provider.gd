@@ -45,6 +45,13 @@ var ready_info: Dictionary = {}
 ## monster id -> MonsterAvatar
 var monsters: Dictionary = {}
 var target_id := -1
+## Kinds that are never targeted (the town guards keep the peace and cannot be fought).
+const UNTARGETABLE := ["town_guard"]
+## Tap or click on a monster: how close (in 720p pixels) and how short a press counts.
+const TAP_PIXELS := 56.0
+const TAP_MOVE_PIXELS := 14.0
+const TAP_MS := 450
+var _tap := {}
 var attacking := false
 var hp := 0
 var max_hp := 0
@@ -303,6 +310,47 @@ func _handle_input() -> void:
 		_start_attack()
 	if _pressed(KEY_ESCAPE):
 		attacking = false
+	_read_tap()
+
+
+## Tap (phone) or left click (PC) on a monster targets it and starts fighting. A press that
+## starts on a window or button, drags (looking around) or lasts long is not a tap.
+func _read_tap() -> void:
+	var viewport: Viewport = _app.get_viewport()
+	var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var at := viewport.get_mouse_position()
+	if down and _tap.is_empty():
+		var over: Control = viewport.gui_get_hovered_control()
+		_tap = {"at": at, "ms": Time.get_ticks_msec(), "ui": over != null and over.mouse_filter == Control.MOUSE_FILTER_STOP}
+	elif not down and not _tap.is_empty():
+		var tap := _tap
+		_tap = {}
+		if not tap["ui"] and at.distance_to(tap["at"]) <= TAP_MOVE_PIXELS and Time.get_ticks_msec() - int(tap["ms"]) <= TAP_MS:
+			tap_at(at)
+
+
+## Targets and attacks the monster drawn nearest to the screen point `at`, if one is close.
+func tap_at(at: Vector2) -> void:
+	var camera: Camera3D = _app.get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var reach: float = TAP_PIXELS * _app.get_viewport().get_visible_rect().size.y / 720.0
+	var best := -1
+	for id: int in monsters:
+		var middle: Vector3 = monsters[id].global_position + Vector3.UP
+		if camera.is_position_behind(middle):
+			continue
+		var gap := camera.unproject_position(middle).distance_to(at)
+		if gap <= reach:
+			best = id
+			reach = gap
+	if best == -1:
+		return
+	if monsters[best].kind in UNTARGETABLE:
+		_say("The guards keep the peace here. They can't be attacked.")
+		return
+	_select(best)
+	_start_attack()
 
 
 ## True once per key press (on the frame it goes down).
@@ -350,7 +398,7 @@ func _try_swing() -> void:
 
 
 func _cycle_target() -> void:
-	var ordered: Array = monsters.keys()
+	var ordered: Array = monsters.keys().filter(func(id): return not monsters[id].kind in UNTARGETABLE)
 	ordered.sort_custom(func(a, b): return _flat(_app.player.global_position, monsters[a].global_position) \
 		< _flat(_app.player.global_position, monsters[b].global_position))
 	if ordered.is_empty():
@@ -366,7 +414,7 @@ func _nearest_monster(limit: float, skip: int) -> int:
 	var best_gap := limit
 	for id in monsters:
 		var gap := _flat(_app.player.global_position, monsters[id].global_position)
-		if id != skip and gap <= best_gap:
+		if id != skip and gap <= best_gap and not monsters[id].kind in UNTARGETABLE:
 			best = id
 			best_gap = gap
 	return best
