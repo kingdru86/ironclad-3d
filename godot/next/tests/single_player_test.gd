@@ -48,6 +48,8 @@ func _init() -> void:
 	var solo_server = app.local_world._server
 	check(solo_server.ctx.admin.permissions.level_of(solo_server.ctx.admin.accounts[LocalWorld.ACCOUNT_NAME]) == 40, "the device's own player is Administrator of their private world")
 	check("items.manage" in app.auth.account.get("permissions", []), "the signed-in account already carries Administrator rights")
+	var stored := str(solo_server.ctx.store.accounts[LocalWorld.ACCOUNT_NAME].get("password", ""))
+	check(stored.begins_with("pbkdf2-sha256$1000$") and solo_server.ctx.passwords.rounds == 1000, "the device-only world uses light password work")
 	var screens = app.character_screens
 	check(await wait_until(func(): return is_instance_valid(screens.create_button) and screens.create_button.is_inside_tree()), "a new account goes straight to creating a character")
 	screens.name_field.text = "Hero"

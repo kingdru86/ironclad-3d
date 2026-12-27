@@ -27,7 +27,13 @@ func _initialize():
 	restored.accounts.alice.sessions[0].expires=0
 	check(restored._user_for_token(token)=="","expired token rejected")
 	restored._load()
-	check(restored.accounts.alice.password.begins_with("pbkdf2-sha256$"),"password persisted with slow KDF")
+	check(restored.accounts.alice.password.begins_with("pbkdf2-sha256$600000$"),"password persisted with the full slow KDF")
+	check(service.ctx.passwords.rounds==600000,"an online server keeps the full work factor")
+	var light=load("res://auth_crypto.gd").new()
+	light.iterations=1000
+	var quick: String = light.hash_password("password123")
+	check(quick.begins_with("pbkdf2-sha256$1000$") and light.verify("password123",quick) and light.verify("password123",vector),"Single Player's light hashes verify, and so do older full ones")
+	check(not credentials.verify("password123",quick),"a full-strength server refuses a light hash")
 	var headers=PackedStringArray(["Authorization: Bearer "+token])
 	check(restored._route("POST","/v1/auth/logout",headers,{}).code==200,"logout succeeds")
 	check(restored._user_for_token(token)=="","logged-out token rejected")

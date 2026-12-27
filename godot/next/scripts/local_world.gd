@@ -34,6 +34,10 @@ func start() -> bool:
 	OS.set_environment("HTTP_PORT", str(HTTP_PORT))
 	OS.set_environment("REALTIME_PORT", str(REALTIME_PORT))
 	OS.set_environment("REALTIME_ALLOW_PLAIN", "1")
+	# Only this device can reach the world, which lets it use light password work (see the
+	# server's password_service.gd): its one password is a random secret kept on the device.
+	OS.set_environment("BIND_ADDRESS", "127.0.0.1")
+	OS.set_environment("SINGLE_PLAYER_WORLD", "1")
 	_server = load(SERVER_SCRIPT).new()
 	add_child(_server)
 	running = _server.start()
@@ -41,6 +45,11 @@ func start() -> bool:
 		_server.queue_free()
 		_server = null
 	return running
+
+
+## True once this world has its player's account (false on the very first start).
+func has_owner() -> bool:
+	return _server != null and _server.ctx.store.accounts.has(ACCOUNT_NAME)
 
 
 ## The device's own player owns this private world, so after signing in they are made its

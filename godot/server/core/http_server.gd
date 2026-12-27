@@ -48,7 +48,7 @@ var https_port := 0
 ##     `wanted_https_port`, both answered by the same router, at the same time.
 ## Fails (returns false) when an HTTPS port is asked for without TLS, when both ports are the
 ## same, or when a port cannot be opened. It never quietly drops the HTTPS side.
-func listen(wanted_port: int, wanted_https_port: int = 0) -> bool:
+func listen(wanted_port: int, wanted_https_port: int = 0, bind_address := "*") -> bool:
 	port = wanted_port
 	https_port = wanted_https_port
 	if https_port != 0:
@@ -58,9 +58,9 @@ func listen(wanted_port: int, wanted_https_port: int = 0) -> bool:
 		if https_port == port:
 			push_error("HTTPS_PORT must differ from HTTP_PORT.")
 			return false
-	if listener.listen(port) != OK:
+	if listener.listen(port, bind_address) != OK:
 		return false
-	if https_port != 0 and tls_listener.listen(https_port) != OK:
+	if https_port != 0 and tls_listener.listen(https_port, bind_address) != OK:
 		listener.stop()
 		return false
 	return true

@@ -7,6 +7,22 @@ const WEAK_PASSWORDS := ["password", "password1", "12345678", "123456789", "qwer
 const DUMMY_HASH := "pbkdf2-sha256$600000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000"
 
 var credentials := CryptoType.new()
+## Password rounds for this server: the full work factor, except in a Single Player world
+## (SINGLE_PLAYER_WORLD=1 and only reachable from its own device, BIND_ADDRESS=127.0.0.1),
+## whose one account has a random device-made password; see auth_crypto.gd.
+var rounds := CryptoType.ITERATIONS
+
+
+func _init(context) -> void:
+	super(context)
+	if OS.get_environment("SINGLE_PLAYER_WORLD") == "1" and OS.get_environment("BIND_ADDRESS") == "127.0.0.1":
+		rounds = CryptoType.LOCAL_ITERATIONS
+	credentials.iterations = rounds
+
+
+## Stands in for a missing account's password, at this server's work factor.
+func dummy_hash() -> String:
+	return DUMMY_HASH.replace("$600000$", "$%d$" % rounds)
 ## Results of password work already done on worker threads for the current request.
 var precomputed: Dictionary = {}
 
@@ -63,6 +79,7 @@ func verify_password(password: String, encoded: String) -> bool:
 ## Runs on a worker thread. Uses its own crypto object and writes only its own slot.
 func run_job(job: Dictionary, results: Array, slot: int) -> void:
 	var worker_crypto := CryptoType.new()
+	worker_crypto.iterations = rounds
 	if str(job.kind) == "hash":
 		results[slot] = worker_crypto.hash_password(str(job.password))
 	else:
