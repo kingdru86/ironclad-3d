@@ -1,0 +1,26 @@
+{
+  "manifest_version": 2,
+  "id": "items-starter-kit",
+  "name": "Items: Starter Kit",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "items": "^0.4.0"
+  },
+  "uses": ["items.core", "world.players"],
+  "entrypoint": "res://modules/items/starter-kit/server.gd",
+  "config": {
+    "defaults": {
+      "weapons": {"Warrior": "sword", "Trojan": "axe", "Archer": "bow", "Sorcerer": "staff", "Paladin": "mace", "Cleric": "wand"},
+      "armour": ["chassis", "drive"]
+    },
+    "schema": {
+      "weapons": "dictionary",
+      "armour": "array"
+    }
+  },
+  "migration_namespace": "items-starter-kit"
+}

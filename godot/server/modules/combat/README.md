@@ -128,3 +128,8 @@ the data itself, so levels and XP did not load in real runs).
   gives no XP or loot.
 - New parts: `roaming` (idle wandering) and `guards` (City Guards, level 140).
 Tests: `tests/town_test.gd`.
+
+**Class spells** (combat-skills, setting `class_spells`): Thunder for Sorcerers strikes a monster up
+to 14 m away for (20 + 4 a level) x (1 + 1% an Intelligence point), 20 MP, 2.5 s cooldown; Heal for
+Clerics restores 22% of max life plus 0.2% a Willpower point, 25 MP, 3 s. Other classes are refused
+with "class". New characters also start with a class weapon, chest and boots (items-starter-kit).

@@ -24,7 +24,19 @@ const SKILLS := {
 	"shock_burst": {"cooldown": 12.0, "cost": 25.0},
 	"repair_pulse": {"cooldown": 12.0, "cost": 30.0},
 	"phase_drive": {"cooldown": 10.0, "cost": 20.0},
+	"thunder": {"cooldown": 2.5, "cost": 20.0},
+	"heal": {"cooldown": 3.0, "cost": 25.0},
 }
+## Class spells: only the classes listed in the `class_spells` setting may cast them.
+##   thunder (Sorcerer)  a lightning bolt on a monster up to THUNDER_REACH away, whatever is held:
+##                       (THUNDER_BASE + THUNDER_PER_LEVEL a level) x (1 + 1% an Intelligence point)
+##   heal    (Cleric)    heals max life x (HEAL_BASE + HEAL_PER_WILLPOWER a Willpower point) x healing
+const SPELLS := ["thunder", "heal"]
+const THUNDER_REACH: float = 14.0
+const THUNDER_BASE: float = 20.0
+const THUNDER_PER_LEVEL: float = 4.0
+const HEAL_BASE: float = 0.22
+const HEAL_PER_WILLPOWER: float = 0.002
 const PASSIVES := ["assault_calibration", "reactive_armor", "evasion_matrix"]
 const SHOCK_BASE: float = 0.65
 const SHOCK_PER_INTELLIGENCE: float = 0.006
@@ -45,6 +57,8 @@ var _core: Object
 var _id: String = ""
 ## Class name -> the passive that class starts with (setting `class_passives`).
 var _class_passives: Dictionary = {}
+## Spell id -> the classes that may cast it (setting `class_spells`).
+var _class_spells: Dictionary = {}
 
 
 func module_start(context: Dictionary) -> Variant:
@@ -54,6 +68,8 @@ func module_start(context: Dictionary) -> Variant:
 	_id = str(context["id"])
 	var chosen: Variant = context["config"].get("class_passives", {})
 	_class_passives = chosen if chosen is Dictionary else {}
+	var spells: Variant = context["config"].get("class_spells", {})
+	_class_spells = spells if spells is Dictionary else {}
 	_core.call("add_part", _id, self)
 	return true
 
@@ -128,9 +144,11 @@ func combat_message(peer_id: int, fighter: Dictionary, message: Dictionary, now_
 	var ready: Dictionary = fighter["skill_ready"]
 	if now_ms < int(ready.get(skill, 0)):
 		return "cooldown"
+	if skill in SPELLS and not str(fighter.get("class", "")) in _class_spells.get(skill, []):
+		return "class"
 	var mob: Dictionary = {}
-	if skill == "shock_burst":
-		var aimed: Variant = _core.call("aim", peer_id, message.get("target"))
+	if skill in ["shock_burst", "thunder"]:
+		var aimed: Variant = _core.call("aim", peer_id, message.get("target"), THUNDER_REACH if skill == "thunder" else -1.0)
 		if aimed is String:
 			return aimed
 		mob = aimed
@@ -149,6 +167,10 @@ func combat_message(peer_id: int, fighter: Dictionary, message: Dictionary, now_
 			report["healed"] = int(round(_repair_pulse(peer_id, fighter)))
 		"phase_drive":
 			_phase_drive(fighter, now_ms)
+		"thunder":
+			_thunder(peer_id, fighter, mob, now_ms)
+		"heal":
+			report["healed"] = int(round(_heal(peer_id, fighter)))
 	_core.call("send", peer_id, report)
 	return ""
 
@@ -187,6 +209,24 @@ func _repair_pulse(peer_id: int, fighter: Dictionary) -> float:
 	if statuses != null:
 		statuses.purge(stats, 1)
 	return healed
+
+
+func _thunder(peer_id: int, fighter: Dictionary, mob: Dictionary, now_ms: int) -> void:
+	var power: float = (THUNDER_BASE + THUNDER_PER_LEVEL * float(fighter.get("level", 1))) * (1.0 + _attribute(fighter, "intelligence") * 0.01)
+	var bolt: Dictionary = fighter["stats"].duplicate()
+	bolt["damage"] = [power * 0.85, power * 1.15]
+	bolt["type"] = "lightning"
+	bolt["hits"] = 1
+	_core.call("strike", peer_id, mob, bolt, now_ms)
+	var statuses: Variant = _statuses()
+	if statuses != null and mob["dead_ms"] == 0:
+		statuses.afflict_mob(mob["id"], "shocked", 0.0, 0.0, peer_id)
+
+
+func _heal(peer_id: int, fighter: Dictionary) -> float:
+	var stats: Dictionary = fighter["stats"]
+	var share: float = HEAL_BASE + _attribute(fighter, "willpower") * HEAL_PER_WILLPOWER
+	return _core.call("heal_player", peer_id, float(stats["life"]) * share * maxf(float(stats.get("heal", 1.0)), 0.0))
 
 
 func _phase_drive(fighter: Dictionary, now_ms: int) -> void:

@@ -6,6 +6,18 @@ const STICK_RADIUS := 80.0
 const DEADZONE := 0.15
 ## Hotbar slot index (0 is the slot labelled 1) -> skill id.
 const SKILL_SLOTS := ["shock_burst", "repair_pulse", "phase_drive"]
+## Each class's own spell, in slot 4 after the shared skills.
+const CLASS_SPELLS := {"Sorcerer": "thunder", "Cleric": "heal"}
+## Spells without their own icon yet borrow one.
+const ICON_STAND_INS := {"thunder": "shock_burst", "heal": "repair_pulse"}
+
+
+## The skills on hotbar slots 1, 2, 3 (and 4 for a class with its own spell).
+static func slots_for(class_name_text: String) -> Array:
+	var ids: Array = SKILL_SLOTS.duplicate()
+	if CLASS_SPELLS.has(class_name_text):
+		ids.append(CLASS_SPELLS[class_name_text])
+	return ids
 
 
 ## The left half of the screen moves, the right half looks.

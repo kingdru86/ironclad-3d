@@ -12,6 +12,7 @@ const Potions := preload("res://modules/items/potions/server.gd")
 const Loot := preload("res://modules/items/loot/server.gd")
 const Gear := preload("res://modules/items/gear.gd")
 const Equipment := preload("res://modules/items/equipment/server.gd")
+const StarterKit := preload("res://modules/items/starter-kit/server.gd")
 const DeathBag := preload("res://modules/items/deathbag/server.gd")
 
 var failures := 0
@@ -51,6 +52,9 @@ class FakeWorld:
 
 	func name_of(peer_id: int) -> String:
 		return "Hero%d" % peer_id
+
+	func class_of(_peer_id: int) -> String:
+		return "Sorcerer"
 
 	func in_world(peer_id: int) -> bool:
 		return here.has(peer_id)
@@ -165,8 +169,29 @@ func _init() -> void:
 	test_parts_off_and_saving()
 	test_manifests()
 	test_staff_give()
+	test_starter_kit()
 	print("items test: ", "PASS" if failures == 0 else "%d failures" % failures)
 	quit(1 if failures else 0)
+
+
+## A new character starts wearing a common level 1 weapon for its class, a chest piece and boots,
+## once: coming back does not hand out another kit.
+func test_starter_kit() -> void:
+	var rig := start()
+	rig.combat.fighters = {4: {"key": "p_four", "class": "Sorcerer", "level": 1, "hp": 100.0}}
+	var equipment := Equipment.new()
+	check(equipment.module_start({"id": "items-equipment", "services": rig.services, "config": {}}) == true, "equipment starts")
+	var kit := StarterKit.new()
+	var config: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/items/starter-kit/manifest.json"))["config"]["defaults"]
+	check(kit.module_start({"id": "items-starter-kit", "services": rig.services, "config": config}) == true, "the starter kit starts")
+	join(rig, 4, "p_four")
+	var worn: Dictionary = equipment.worn_of(4)
+	check(worn.get("weapon", {}).get("kind") == "staff" and worn.has("chassis") and worn.has("drive"), "a new Sorcerer wears a staff, a chest piece and boots: %s" % str(worn.keys()))
+	check(worn.values().all(func(g): return int(g["level"]) == 1 and int(g["rarity"]) == 0), "all common, level 1")
+	check(rig.realtime.last(4, "worn")["slots"].size() == 3, "the player is told what they wear")
+	equipment.unequip(4, "weapon")
+	kit.items_joined(4)
+	check(not equipment.worn_of(4).has("weapon") and rig.items.bag_of(4)["slots"].filter(func(slot): return slot.has("gear")).size() == 1, "the kit is given once")
 
 
 ## The staff tool behind /v1/admin/items/give: a level 1 bow lands in the named player's bag.
