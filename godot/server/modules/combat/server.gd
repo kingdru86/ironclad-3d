@@ -461,7 +461,8 @@ func attack(peer_id: int, target: Variant, now_ms: int) -> String:
 
 ## Checks that `peer_id` may hit `target` (a monster id) right now with a weapon of its own range.
 ## Returns the monster, or the reason it cannot: "dead", "target", "safe" or "range".
-func aim(peer_id: int, target: Variant) -> Variant:
+## `reach` overrides the weapon's range (spells reach further than the weapon held).
+func aim(peer_id: int, target: Variant, reach_m := -1.0) -> Variant:
 	var fighter: Dictionary = fighters.get(peer_id, {})
 	if fighter.is_empty() or fighter["dead_ms"] != 0:
 		return "dead"
@@ -477,7 +478,7 @@ func aim(peer_id: int, target: Variant) -> Variant:
 	if in_safe_zone(here) or in_safe_zone(mob["p"]):
 		return "safe"
 	# The slack covers movement between position updates; at fist reach it is halved at most.
-	var reach := float(fighter["stats"]["range"])
+	var reach := float(fighter["stats"]["range"]) if reach_m <= 0.0 else reach_m
 	if _flat(here, mob["p"]) > reach + minf(range_slack_m, reach * 0.5):
 		return "range"
 	return mob

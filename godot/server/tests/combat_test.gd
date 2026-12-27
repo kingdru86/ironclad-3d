@@ -1258,6 +1258,32 @@ func test_skills() -> void:
 	check(is_equal_approx(float(fighter["hp"]), minf(life, 1.0 + expected * 0.65)), "corruption cuts the heal by 35%")
 	fighter["stats"].erase("corrupted")
 
+	# Class spells: Thunder for Sorcerers (reaches 14 m whatever is held), Heal for Clerics; both cost MP.
+	var was_class: String = fighter["class"]
+	var was_spells: Dictionary = skills._class_spells
+	skills._class_spells = {"thunder": ["Sorcerer"], "heal": ["Cleric"]}
+	fighter["skill_ready"] = {}
+	fighter["energy"] = 100.0
+	raider["hp"] = 140.0
+	fighter["class"] = "Warrior"
+	check(skills.combat_message(1, fighter, skill_message("thunder", raider["id"]), 100000) == "class" and fighter["energy"] == 100.0, "only a Sorcerer may cast Thunder")
+	fighter["class"] = "Sorcerer"
+	combat.get("_world").places[1] = raider["p"] + Vector3(0, 0, 12.0)
+	check(skills.combat_message(1, fighter, skill_message("thunder", raider["id"]), 100000) == "" and raider["hp"] < 140.0 and fighter["energy"] == 80.0, "Thunder strikes from 12 m away and costs 20 MP")
+	check(skills.combat_message(1, fighter, skill_message("thunder", raider["id"]), 101000) == "cooldown", "and cools down")
+	combat.get("_world").places[1] = raider["p"] + Vector3(0, 0, 16.0)
+	fighter["skill_ready"] = {}
+	check(skills.combat_message(1, fighter, skill_message("thunder", raider["id"]), 110000) == "range", "beyond 14 m it is refused")
+	combat.get("_world").places[1] = home
+	fighter["energy"] = 10.0
+	check(skills.combat_message(1, fighter, skill_message("thunder", raider["id"]), 120000) == "energy", "without the MP it is refused")
+	fighter["class"] = "Cleric"
+	fighter["energy"] = 100.0
+	fighter["hp"] = 1.0
+	check(skills.combat_message(1, fighter, skill_message("heal"), 130000) == "" and float(fighter["hp"]) > 1.0 and fighter["energy"] == 75.0, "a Cleric's Heal restores life and costs 25 MP")
+	fighter["class"] = was_class
+	skills._class_spells = was_spells
+
 	# Phase Drive: purges control, adds dodge (0.2% a Dexterity point) and speed for 4 seconds.
 	fighter["skill_ready"] = {}
 	fighter["energy"] = 100.0

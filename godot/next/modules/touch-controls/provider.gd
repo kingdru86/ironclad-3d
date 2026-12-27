@@ -2,7 +2,8 @@ extends RefCounted
 ## Touch controls (client): move with the left half of the screen, look with the right half,
 ## and cast skills from the hotbar. It replaces the old on-screen arrow pad while it is on.
 ##
-## Skills: hotbar slots 1-3 become Shock Burst, Repair Pulse and Phase Drive. Tapping one asks
+## Skills: hotbar slots 1-3 become Shock Burst, Repair Pulse and Phase Drive, and slot 4 the class
+## spell (Thunder for Sorcerers, Heal for Clerics). Tapping one asks
 ## the combat client to cast it (event bus topic "combat.cast"); the cooldown shows on the
 ## slot, read from the "combat.snapshot" topic. Without the combat client nothing happens.
 
@@ -17,6 +18,8 @@ var _layer: Control
 var _slots: Array = []
 ## One countdown label per skill slot, drawn over the icon.
 var _timers: Array = []
+## The skill on each bound hotbar slot (see touch_model.slots_for).
+var _ids: Array = []
 var _cooldowns: Dictionary = {}
 
 
@@ -78,10 +81,13 @@ func _bind_hotbar() -> void:
 		return
 	_slots = slots.duplicate()
 	_timers = []
-	for index in mini(Model.SKILL_SLOTS.size(), slots.size()):
-		var id: String = Model.SKILL_SLOTS[index]
+	_ids = Model.slots_for(str(_app.get("selected_class")))
+	for index in mini(_ids.size(), slots.size()):
+		var id: String = _ids[index]
 		var slot: Button = slots[index]
 		var path := ART % id
+		if not ResourceLoader.exists(path):
+			path = ART % str(Model.ICON_STAND_INS.get(id, id))
 		if ResourceLoader.exists(path):
 			slot.icon = load(path)
 			slot.expand_icon = true
@@ -108,11 +114,11 @@ func cast(id: String) -> void:
 
 
 func _show_cooldowns() -> void:
-	for index in mini(Model.SKILL_SLOTS.size(), _slots.size()):
+	for index in mini(_ids.size(), _slots.size()):
 		if not is_instance_valid(_slots[index]) or index >= _timers.size() or not is_instance_valid(_timers[index]):
 			continue
 		var slot: Button = _slots[index]
-		var left := float(_cooldowns.get(Model.SKILL_SLOTS[index], 0.0))
+		var left := float(_cooldowns.get(_ids[index], 0.0))
 		slot.modulate = Color(0.5, 0.5, 0.55) if left > 0.0 else Color.WHITE
 		_timers[index].text = Model.cooldown_text(left)
 		slot.tooltip_text = Model.cooldown_text(left)

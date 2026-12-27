@@ -73,6 +73,7 @@ func _init() -> void:
 	check(Model.stick(Vector2(100, 100), Vector2(100, 400)).length() <= 1.0001, "the stick never exceeds length 1")
 	check(Model.knob_at(Vector2.ZERO, Vector2(500, 0)).length() <= Model.STICK_RADIUS + 0.01, "the drawn knob stays inside the ring")
 	check(Model.cooldown_text(0.0) == "" and Model.cooldown_text(4.2) == "5", "cooldown text rounds up and hides when ready")
+	check(Model.slots_for("Sorcerer").back() == "thunder" and Model.slots_for("Cleric").back() == "heal" and Model.slots_for("Warrior").size() == 3, "slot 4 holds the class spell (Thunder, Heal) for classes that have one")
 
 	# the layer, with two fingers at once
 	var layer = Layer.new()
