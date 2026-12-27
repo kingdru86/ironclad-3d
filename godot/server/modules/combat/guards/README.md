@@ -21,3 +21,6 @@ combat hooks `combat_mob_step`, `combat_attack_refused` and `combat_player_kille
 parent's `add_mob`, `remove_mobs`, `hit_player` and `mob_hits_mob`. Switched off: no guards;
 fighting in town is still refused.
 Tests: `tests/town_test.gd`.
+
+Aiming at a guard is never an offence (the client will not target them, and a tap on one only
+says so). Presses within 2 seconds count as one try, and two warnings come before outlawry.
