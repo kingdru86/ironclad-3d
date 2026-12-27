@@ -32,7 +32,7 @@ const SECTORS := {
 	"sector_0_3": {"x":0,"z":3,"region":"western_cliffs","landmarks":["Windmills","Wilderness Cabin"],"dungeon":false},
 	"sector_1_3": {"x":1,"z":3,"region":"farmland","landmarks":["Millbrook Haven","Grain Mill","Whispering Root Barrow"],"dungeon":true},
 	"sector_2_3": {"x":2,"z":3,"region":"farmland","landmarks":["Old Mill Cellar","Fertile Crop Fields"],"dungeon":true},
-	"sector_3_3": {"x":3,"z":3,"region":"foundry_city","landmarks":["Foundry City","6 Class Guildhalls","North Caravan Stop"],"safe":true},
+	"sector_3_3": {"x":3,"z":3,"region":"foundry_city","landmarks":["Foundry City","Hearthstone Inn","Shrine of Dawn"],"safe":true},
 	"sector_4_3": {"x":4,"z":3,"region":"river_valley","landmarks":["Foundry East Road","River Bridge","Wilderness Cabin"],"dungeon":false},
 	"sector_5_3": {"x":5,"z":3,"region":"alpine_hunter_rest","landmarks":["Hunter Rest","Juggernaut Gatehouse","Frostbite Wolf Den"],"dungeon":true},
 	"sector_6_3": {"x":6,"z":3,"region":"east_shore","landmarks":["Icy Coves","Deep Fishing"],"dungeon":false},

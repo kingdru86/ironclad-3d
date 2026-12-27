@@ -4,11 +4,9 @@ const Housing = preload("res://modules/foundry-west/housing.gd")
 const Detail = preload("res://modules/foundry-west/detailing.gd")
 const Geometry = preload("res://modules/foundry-west/geometry.gd")
 const Map = preload("res://modules/foundry-west/map.gd")
-const CityLayout = preload("res://modules/foundry-west/city_layout.gd")
+const Village = preload("res://modules/foundry-west/village.gd")
 const Timber := Color("4c3530")
 const Stone := Color("737580")
-const Brass := Color("dda354")
-const City := WorldConfig.SAFE_CITY_FOOTPRINT_M
 const Chunk := SectorIndex.CHUNK_SIZE_M
 var footprints := []
 var plans := []
@@ -25,10 +23,6 @@ func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	g.shapes["wheat"] = Detail.wheat_mesh()
 	var land := Rect2(-1.5 * Chunk, -0.5 * Chunk, 2 * Chunk, Chunk)
 	g.solid(Vector3(-Chunk / 2, -0.5, 0), Vector3(land.size.x, 1, land.size.y), Color("769451"), Geometry.Surface.GRASS)
-	g.part(Vector3(0, -0.04, 0), Vector3(City.x, 0.1, City.y), Color("94877a"), "box", Geometry.Surface.PAVING)
-	g.part(Vector3(0, -0.03, 0), Vector3(City.x, 0.1, 10), Color("ae9c85"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 1)
-	g.part(Vector3(0, -0.025, 0), Vector3(10, 0.1, City.y), Color("ae9c85"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 1)
-	g.part(Vector3(0, -0.01, 0), Vector3(15.4, 0.1, 18), Color("9e978e"), "box", Geometry.Surface.PAVING, Basis.IDENTITY, 3)
 	_city(g)
 	preload("res://modules/foundry-west/pasture.gd").new().install(g)
 	_farms(g)
@@ -79,78 +73,8 @@ func build_map(hud: Control, player: CharacterBody3D, status: Label):
 	map.footprints = footprints
 	hud.add_child(map)
 
-func _cottage_sizes() -> Array:
-	var sizes := []
-	for i in 6:
-		var layout := Housing.plan(i % 4, 8 + i)
-		sizes.append(Vector3(layout.size.x, 6.4 + 0.31 * (i % 3), layout.size.y))
-	return sizes
-
 func _city(g: Geometry):
-	var half := WorldConfig.SAFE_CITY_HALF_M
-	var wall := (half + 4.0) / 2.0
-	for side in [-1, 1]:
-		for h in [-1, 1]:
-			g.solid(Vector3(side * (half - 1), 3, h * wall), Vector3(2, 6, half - 4), Stone)
-			g.solid(Vector3(h * wall, 3, side * (half - 1)), Vector3(half - 4, 6, 2), Stone)
-			g.solid(Vector3(side * (half - 3), 5, h * 7), Vector3(6, 10, 6), Stone)
-			g.solid(Vector3(h * 7, 5, side * (half - 3)), Vector3(6, 10, 6), Stone)
-		g.solid(Vector3(side * (half - 3), 6, 0), Vector3(5, 3, 8), Timber)
-		g.solid(Vector3(0, 6, side * (half - 3)), Vector3(8, 3, 5), Timber)
-	Detail.fortifications(g)
-	var halls := WorldConfig.CLASS_GUILDHALLS
-	var names := ["Wren Cottage", "Orchard House", "Flax House", "Hearth Cottage", "Willow House", "Millstone House"]
-	for lot in CityLayout.lots(_cottage_sizes()):
-		var row: int = lot.row
-		var col: int = lot.col
-		var size: Vector3 = lot.size
-		var kind: String = lot.kind
-		var front: int = lot.front
-		var center: Vector3 = lot.center
-		var title := ""
-		var layout := {}
-		var open := true
-		if kind == "cottage":
-			var i: int = lot.cottage
-			title = names[i]
-			layout = Housing.plan(i % 4, 8 + i)
-			plans.append(layout)
-		else:
-			if row in [1, 2, 3] and col in [3, 4]:
-				title = halls[(row - 1) * 2 + col - 3].name
-			elif row == 2 and col == 2:
-				title = "Foundry Bank"
-			elif row == 2 and col == 5:
-				title = "Market Hall"
-			open = col in [3, 4] or (col in [2, 5] and row in [1, 2, 3, 4]) or (row == 2 and col in [0, 7])
-			if title.is_empty() and kind in ["farmhouse", "manor", "apartment"]:
-				var id := plans.size()
-				layout = Housing.plan(id % 15, 6 if id == 15 else (row * 8 + col) % 15, Vector2(size.x, size.z))
-				plans.append(layout)
-				open = true
-		_house(g, center, size, open, title, layout)
-		# Brick entry courts rest just above the flagstone plane, on the street side.
-		var apron := center + Vector3(0, 0.006, front * (size.z * 0.5 + 1.44))
-		g.part(apron, Vector3(minf(size.x, 9.6), 0.022, 2.88), Color("aa674a"), "box", Geometry.Surface.BRICK, Basis.IDENTITY, posmod(row + col * 3, 10))
-		if kind == "cottage":
-			Detail.barrel(g, apron + Vector3(2.78, 0, front * 0.66))
-		if kind == "blacksmith" and title.is_empty():
-			for offset in [-3, 0, 3]:
-				Detail.chimney(g, Vector3(center.x + offset, 0, center.z), 17.0 + offset)
-	var lamps := int(half) - 20
-	for x in range(-lamps, lamps + 1, 20):
-		for side in [-1, 1]:
-			var p := Vector3(x, 0, side * 6)
-			if x == 0:
-				p.x = side * 6
-			g.solid(p + Vector3.UP * 2, Vector3(0.24, 4, 0.24), Timber)
-			g.part(p + Vector3.UP * 0.24, Vector3(0.51, 0.48, 0.51), Stone)
-			for y in [0.55, 3.58, 4.36]:
-				g.part(p + Vector3.UP * y, Vector3(0.62, 0.09, 0.62), Timber)
-			g.part(p + Vector3.UP * 4, Vector3(0.55, 0.75, 0.55), Color("ffcc73"))
-			g.part(p + Vector3.UP * 4.5, Vector3(0.8, 0.32, 0.8), Timber, "pine")
-			g.part(p + Vector3(0.55, 2.8, 0), Vector3(0.92, 1.6, 0.09), Color("9b2739"))
-			g.part(p + Vector3(0.55, 3.6, 0), Vector3(1.3, 0.12, 0.15), Brass)
+	plans.append_array(Village.build(g, _house))
 
 func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := "", layout := {}):
 	var w := size.x
@@ -218,26 +142,7 @@ func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := "", lay
 func _farms(g: Geometry):
 	_house(g, Vector3(-500, 0, -30), WorldConfig.BUILDING_DIMENSIONS.lumber_mill, true, "Old Mill Cellar")
 	_house(g, Vector3(-500, 0, 30), WorldConfig.BUILDING_DIMENSIONS.barn_silo, true, "Granary")
-	g.solid(Vector3(-512, 7, -28), Vector3(6, 14, 6), Color("ded0a6"))
-	g.part(Vector3(-512, 16, -28), Vector3(10, 4, 10), Color("803e30"), "pine")
-	var rotor := Node3D.new()
-	rotor.position = Vector3(-512, 10, -24)
-	g.root.add_child(rotor)
-	for i in 4:
-		var arm := Node3D.new()
-		arm.rotation.z = i * PI / 2
-		rotor.add_child(arm)
-		for blade in [false, true]:
-			var piece := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(1.3, 5, 0.12) if blade else Vector3(0.24, 8, 0.24)
-			piece.mesh = box
-			piece.position = Vector3(0.7, 5.4, 0) if blade else Vector3(0, 4, 0)
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color("e5cda1") if blade else Timber
-			piece.material_override = mat
-			arm.add_child(piece)
-	rotor.create_tween().set_loops().tween_property(rotor, "rotation:z", TAU, 18.0).from(0.0)
+	Village._windmill(g, Vector3(-512, 0, -28))
 	for x in Geometry.FIELDS:
 		for side in [-1, 1]:
 			Detail.field(g, x, side)

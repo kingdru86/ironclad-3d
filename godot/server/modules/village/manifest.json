@@ -1,0 +1,24 @@
+{
+  "manifest_version": 2,
+  "id": "village",
+  "name": "Village",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "items": "^0.4.0"
+  },
+  "uses": ["core.realtime", "world.players", "items.core", "combat.core", "realism.clock"],
+  "entrypoint": "res://modules/village/server.gd",
+  "config": {
+    "defaults": {
+      "npc_file": "res://modules/village/npcs.json"
+    },
+    "schema": {
+      "npc_file": "string"
+    }
+  },
+  "migration_namespace": "village"
+}
