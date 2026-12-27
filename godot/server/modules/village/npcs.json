@@ -1,0 +1,494 @@
+{
+  "innkeeper": {
+    "name": "Marta the Innkeeper",
+    "role": "Innkeeper",
+    "at": [
+      -24.0,
+      -3.0
+    ],
+    "facing": 180.0,
+    "look": {
+      "body": "female",
+      "hair": "auburn",
+      "gear": {
+        "chassis": [
+          0,
+          1
+        ],
+        "legs": [
+          0,
+          0
+        ]
+      }
+    },
+    "services": [
+      "rest",
+      "storage"
+    ],
+    "lines": [
+      {
+        "text": "Welcome to the Hearthstone. A bed and a hot meal put you right again."
+      },
+      {
+        "text": "First time through? Rest here whenever the fields wear you down, and I'll keep your spare things safe.",
+        "when": {
+          "visits_below": 1
+        }
+      },
+      {
+        "text": "Lamps are lit. Stay inside the barricades after dark; the raiders get bold.",
+        "when": {
+          "period": [
+            "dusk",
+            "night"
+          ]
+        }
+      },
+      {
+        "text": "You're making a name for yourself out there.",
+        "when": {
+          "min_level": 10
+        }
+      }
+    ]
+  },
+  "patron_bram": {
+    "name": "Bram",
+    "role": "Patron",
+    "at": [
+      -27.5,
+      -4.2
+    ],
+    "facing": 180.0,
+    "look": {
+      "body": "male",
+      "hair": "brown",
+      "gear": {
+        "chassis": [
+          1,
+          0
+        ],
+        "legs": [
+          1,
+          0
+        ]
+      }
+    },
+    "lines": [
+      {
+        "text": "The raider camps used to be two or three of them. Now they're whole crews."
+      },
+      {
+        "text": "Old Tomas swears the hounds only come out at night. He's not wrong.",
+        "when": {
+          "period": [
+            "night"
+          ]
+        }
+      }
+    ]
+  },
+  "patron_lysa": {
+    "name": "Lysa",
+    "role": "Patron",
+    "at": [
+      -20.5,
+      -4.2
+    ],
+    "facing": 180.0,
+    "look": {
+      "body": "female",
+      "hair": "blonde",
+      "gear": {
+        "chassis": [
+          1,
+          1
+        ],
+        "legs": [
+          1,
+          0
+        ]
+      }
+    },
+    "lines": [
+      {
+        "text": "They say the shrine was here before the village. Ask the Elder."
+      },
+      {
+        "text": "If you're new, buy a few potions from Pell before you head out.",
+        "when": {
+          "visits_below": 1
+        }
+      }
+    ]
+  },
+  "blacksmith": {
+    "name": "Garrick the Smith",
+    "role": "Blacksmith",
+    "at": [
+      17.5,
+      -1.6
+    ],
+    "facing": 180.0,
+    "look": {
+      "body": "male",
+      "hair": "black",
+      "gear": {
+        "chassis": [
+          2,
+          1
+        ],
+        "hands": [
+          2,
+          1
+        ],
+        "legs": [
+          2,
+          0
+        ],
+        "drive": [
+          2,
+          0
+        ]
+      }
+    },
+    "services": [
+      "shop"
+    ],
+    "buys": true,
+    "stock": [
+      {
+        "id": "sword_1",
+        "gear": "weapon",
+        "kind": "sword",
+        "level": 1,
+        "price": 40
+      },
+      {
+        "id": "axe_1",
+        "gear": "weapon",
+        "kind": "axe",
+        "level": 1,
+        "price": 40
+      },
+      {
+        "id": "mace_1",
+        "gear": "weapon",
+        "kind": "mace",
+        "level": 1,
+        "price": 40
+      },
+      {
+        "id": "dagger_1",
+        "gear": "weapon",
+        "kind": "dagger",
+        "level": 1,
+        "price": 35
+      },
+      {
+        "id": "bow_1",
+        "gear": "weapon",
+        "kind": "bow",
+        "level": 1,
+        "price": 45
+      },
+      {
+        "id": "crossbow_1",
+        "gear": "weapon",
+        "kind": "crossbow",
+        "level": 1,
+        "price": 50
+      },
+      {
+        "id": "staff_1",
+        "gear": "weapon",
+        "kind": "staff",
+        "level": 1,
+        "price": 45
+      },
+      {
+        "id": "wand_1",
+        "gear": "weapon",
+        "kind": "wand",
+        "level": 1,
+        "price": 40
+      },
+      {
+        "id": "shield_1",
+        "gear": "offhand",
+        "kind": "shield",
+        "level": 1,
+        "price": 35
+      },
+      {
+        "id": "helm_1",
+        "gear": "head",
+        "level": 1,
+        "price": 30
+      },
+      {
+        "id": "chest_1",
+        "gear": "chassis",
+        "level": 1,
+        "price": 35
+      },
+      {
+        "id": "gloves_1",
+        "gear": "hands",
+        "level": 1,
+        "price": 25
+      },
+      {
+        "id": "legs_1",
+        "gear": "legs",
+        "level": 1,
+        "price": 30
+      },
+      {
+        "id": "boots_1",
+        "gear": "drive",
+        "level": 1,
+        "price": 25
+      },
+      {
+        "id": "sword_10",
+        "gear": "weapon",
+        "kind": "sword",
+        "level": 10,
+        "price": 260
+      },
+      {
+        "id": "bow_10",
+        "gear": "weapon",
+        "kind": "bow",
+        "level": 10,
+        "price": 280
+      },
+      {
+        "id": "staff_10",
+        "gear": "weapon",
+        "kind": "staff",
+        "level": 10,
+        "price": 280
+      },
+      {
+        "id": "chest_10",
+        "gear": "chassis",
+        "level": 10,
+        "price": 220
+      }
+    ],
+    "lines": [
+      {
+        "text": "Steel for steel. Show me what you need, or what you've dragged back to sell."
+      },
+      {
+        "text": "That forge doesn't cool down, and neither do I.",
+        "when": {
+          "period": [
+            "night"
+          ]
+        }
+      },
+      {
+        "text": "Level ten already? I've some heavier work in the back for you.",
+        "when": {
+          "min_level": 10
+        }
+      }
+    ]
+  },
+  "merchant": {
+    "name": "Pell the Merchant",
+    "role": "Merchant",
+    "at": [
+      -18.0,
+      18.0
+    ],
+    "facing": 0.0,
+    "look": {
+      "body": "male",
+      "hair": "brown",
+      "gear": {
+        "chassis": [
+          1,
+          2
+        ],
+        "legs": [
+          1,
+          1
+        ],
+        "drive": [
+          1,
+          0
+        ]
+      }
+    },
+    "services": [
+      "shop"
+    ],
+    "buys": true,
+    "stock": [
+      {
+        "id": "heal_potion",
+        "item": "heal_potion",
+        "qty": 1,
+        "price": 15
+      },
+      {
+        "id": "mana_potion",
+        "item": "mana_potion",
+        "qty": 1,
+        "price": 15
+      },
+      {
+        "id": "heal_potion_5",
+        "item": "heal_potion",
+        "qty": 5,
+        "price": 70
+      },
+      {
+        "id": "mana_potion_5",
+        "item": "mana_potion",
+        "qty": 5,
+        "price": 70
+      }
+    ],
+    "lines": [
+      {
+        "text": "Potions, supplies, and fair coin for whatever you scavenge."
+      },
+      {
+        "text": "Never leave the gate without a heal potion. Never.",
+        "when": {
+          "visits_below": 1
+        }
+      }
+    ]
+  },
+  "elder": {
+    "name": "Elder Wenna",
+    "role": "Village Elder",
+    "at": [
+      14.0,
+      -26.6
+    ],
+    "facing": 180.0,
+    "look": {
+      "body": "female",
+      "hair": "silver",
+      "gear": {
+        "chassis": [
+          0,
+          3
+        ],
+        "legs": [
+          0,
+          3
+        ]
+      },
+      "cape": [
+        0,
+        2
+      ]
+    },
+    "services": [
+      "cleanse"
+    ],
+    "lines": [
+      {
+        "text": "The Shrine of Dawn keeps us. Come to me if anything clings to you out there."
+      },
+      {
+        "text": "The camps grow when they're left alone. Someone must thin them.",
+        "when": {
+          "min_level": 5
+        }
+      },
+      {
+        "text": "At night the shrine's light is all that stands between us and the dark.",
+        "when": {
+          "period": [
+            "night"
+          ]
+        }
+      }
+    ]
+  },
+  "crier": {
+    "name": "Tobin the Crier",
+    "role": "Town Crier",
+    "at": [
+      6.5,
+      -2.4
+    ],
+    "facing": 110.0,
+    "look": {
+      "body": "male",
+      "hair": "blonde",
+      "gear": {
+        "chassis": [
+          1,
+          1
+        ],
+        "legs": [
+          1,
+          1
+        ],
+        "drive": [
+          1,
+          1
+        ]
+      }
+    },
+    "lines": [
+      {
+        "text": "Hear ye! Raiders spotted in the fields north and south! Travel in pairs!"
+      },
+      {
+        "text": "The notice board will carry work soon enough. Check back!"
+      }
+    ]
+  },
+  "farmer": {
+    "name": "Old Tomas",
+    "role": "Farmer",
+    "at": [
+      -55.0,
+      -1.0
+    ],
+    "facing": 270.0,
+    "look": {
+      "body": "male",
+      "hair": "brown",
+      "gear": {
+        "chassis": [
+          1,
+          0
+        ],
+        "legs": [
+          1,
+          0
+        ],
+        "drive": [
+          1,
+          0
+        ]
+      }
+    },
+    "lines": [
+      {
+        "text": "Mill keeps the village fed. Raiders keep trying to burn it."
+      },
+      {
+        "text": "Hounds. Every night. I hear them from here.",
+        "when": {
+          "period": [
+            "dusk",
+            "night"
+          ]
+        }
+      }
+    ]
+  }
+}

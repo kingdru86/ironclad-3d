@@ -20,6 +20,7 @@
   "res://modules/hud-frames/manifest.json",
   "res://modules/player-plate/manifest.json",
   "res://modules/economy/manifest.json",
+  "res://modules/village/manifest.json",
   "res://modules/economy/recovery/manifest.json",
   "res://modules/world-map/manifest.json",
   "res://modules/notifications/manifest.json",
