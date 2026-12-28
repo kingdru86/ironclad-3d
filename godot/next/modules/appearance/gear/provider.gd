@@ -20,9 +20,11 @@ const HELD := {"sword": BLADE, "axe": BLADE, "mace": BLADE, "dagger": BLADE, "ra
 ## A kind's own model (items/models/<kind>.glb) once it exists; otherwise HELD's stand-in.
 const MODELS := "res://modules/items/models/%s.glb"
 ## Kinds held standing up (actor-motion's "upright" grip), the same list as the items module's.
-const UPRIGHT_KINDS := ["staff", "glaive", "bow", "crossbow", "quiver"]
-## Casting foci float above the open left palm, the same map as the items module's.
-const FLOAT_GRIPS := {"orb": "float", "tome": "float_read"}
+const UPRIGHT_KINDS := ["staff", "glaive", "crossbow", "quiver"]
+## Kinds with their own grip (float, float_read, bow), the same map as the items module's.
+const KIND_GRIPS := {"orb": "float", "tome": "float_read", "bow": "bow"}
+## Kinds that may have their own floating model (<kind>_float.glb: a bare orb, an open tome).
+const FLOAT_KINDS := ["orb", "tome"]
 
 
 func part_id() -> String:
@@ -53,7 +55,7 @@ func shown(key: String, look: Dictionary) -> void:
 
 ## How a held kind is gripped: "upright", a float grip, or "" (like a sword).
 static func grip_for(kind: String) -> String:
-	return "upright" if UPRIGHT_KINDS.has(kind) else str(FLOAT_GRIPS.get(kind, ""))
+	return "upright" if UPRIGHT_KINDS.has(kind) else str(KIND_GRIPS.get(kind, ""))
 
 
 static func model_for(piece: String, model: int, body: String) -> String:
@@ -72,7 +74,7 @@ static func trim(rarity: int) -> Dictionary:
 ## What a hand holds for `kind`: its own model when there is one, else the stand-in ("" for none).
 static func _model_of(kind: String) -> String:
 	# Floating foci use their own floating model once there is one (a bare orb, an open tome).
-	for own: String in [MODELS % (kind + "_float"), MODELS % kind] if FLOAT_GRIPS.has(kind) else [MODELS % kind]:
+	for own: String in [MODELS % (kind + "_float"), MODELS % kind] if FLOAT_KINDS.has(kind) else [MODELS % kind]:
 		if not kind.is_empty() and ResourceLoader.exists(own):
 			return own
 	return str(HELD.get(kind, ""))

@@ -7,6 +7,7 @@ const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"
 const LOOPING := ["Idle", "Walk", "Run", "Fall"]
 const HideBlade := preload("res://modules/actor-motion/hide_blade.gd")
 const FloatHold := preload("res://modules/actor-motion/float_hold.gd")
+const BowHold := preload("res://modules/actor-motion/bow_hold.gd")
 const Painted := preload("res://modules/actor-motion/painted.gdshader")
 ## Hand -> [the hand's bone, the bone whose rest pose is the grip].
 const HANDS := {"right": ["RHand", "Blade"], "left": ["LHand", "BladeL"]}
@@ -16,10 +17,11 @@ var scenes := {}
 var holds := {}
 ## Actor key -> {hand: grip}: "" holds it like a sword (pointing ahead), "upright" stands it up
 ## (staves, polearms, bows, crossbows, quivers), "float" floats it above an open left palm (orbs,
-## tomes; "float_read" for a tome, tilted like an open page). Sent with actor.hold as "grip".
+## tomes; "float_read" for a tome, tilted like an open page), "bow" carries it standing straight up
+## in the closed hand, string toward the body. Sent with actor.hold as "grip".
 var grips := {}
 const UPRIGHT := Basis(Vector3.FORWARD, PI * 0.5)
-const GRIPS := ["upright", "float", "float_read"]
+const GRIPS := ["upright", "float", "float_read", "bow"]
 ## Actor key -> model path to use instead of the one for its kind.
 var bodies := {}
 var _events
@@ -229,6 +231,12 @@ func _apply_hold(item: Dictionary) -> void:
 				item.sockets[hand] = floating
 				item.held[hand] = wanted + grip_kind
 			continue
+		if grip_kind == "bow":
+			var carried := _bow(skeleton, wanted, hand)
+			if carried != null:
+				item.sockets[hand] = carried
+				item.held[hand] = wanted + grip_kind
+			continue
 		var bone := skeleton.find_bone(HANDS[hand][0])
 		var grip := skeleton.find_bone(HANDS[hand][1])
 		if bone < 0 or grip < 0:
@@ -259,6 +267,22 @@ func _float(skeleton: Skeleton3D, wanted: String, hand: String, reading: bool) -
 	return hold
 
 
+## A bow carried upright in either hand, on a rig with that hand's bones (null otherwise).
+func _bow(skeleton: Skeleton3D, wanted: String, hand: String) -> Node3D:
+	var hold := BowHold.new()
+	hold.name = "CarriedBow" if hand == "right" else "CarriedBowLeft"
+	var scene: Variant = load(wanted)
+	if not hold.setup(skeleton, "R" if hand == "right" else "L") or not scene is PackedScene:
+		hold.free()
+		return null
+	hold.item = scene.instantiate()
+	hold.add_child(hold.item)
+	skeleton.add_child(hold)
+	if hand == "right":
+		_hide_blade(skeleton, hold)
+	return hold
+
+
 ## The held model on a bone socket, or null when the model file cannot be loaded.
 func _socket(skeleton: Skeleton3D, wanted: String, hand: String, bone: int, grip: int, upright := false) -> BoneAttachment3D:
 	var scene: Variant = load(wanted)
@@ -277,9 +301,14 @@ func _socket(skeleton: Skeleton3D, wanted: String, hand: String, bone: int, grip
 	socket.add_child(held)
 	skeleton.add_child(socket)
 	if hand == "right":
-		var hider := HideBlade.new()
-		hider.name = "HideBuiltInBlade"
-		skeleton.add_child(hider)
-		# Both go together, so removing the socket must also remove the hider.
-		socket.tree_exiting.connect(func(): if is_instance_valid(hider): hider.queue_free())
+		_hide_blade(skeleton, socket)
 	return socket
+
+
+## Hides the rig's own blade while `holder` holds something in the right hand.
+func _hide_blade(skeleton: Skeleton3D, holder: Node) -> void:
+	var hider := HideBlade.new()
+	hider.name = "HideBuiltInBlade"
+	skeleton.add_child(hider)
+	# Both go together, so removing the holder must also remove the hider.
+	holder.tree_exiting.connect(func(): if is_instance_valid(hider): hider.queue_free())
