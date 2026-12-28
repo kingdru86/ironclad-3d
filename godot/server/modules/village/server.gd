@@ -109,6 +109,8 @@ func realtime_message(peer_id: int, _user: String, message: Dictionary) -> void:
 			reason = rest(peer_id, id)
 		"cleanse":
 			reason = cleanse(peer_id, id)
+		"learn":
+			reason = learn(peer_id, id, str(message.get("spell", "")).left(32))
 		"store":
 			reason = store(peer_id, id, message.get("slot"))
 		"retrieve":
@@ -152,6 +154,9 @@ func talk(peer_id: int, id: String, visit := true) -> Dictionary:
 			for index in (vault as Array).size():
 				reply["vault"].append({"index": index, "name": _entry_name(vault[index])})
 		reply["bag"] = _bag_rows(peer_id)
+	if "teach" in npc.get("services", []):
+		var book: Object = _spellbook()
+		reply["spells"] = book.call("offer_for", peer_id) if book != null else []
 	if visit:
 		visits[id] = seen + 1
 		record["visits"] = visits
@@ -257,6 +262,25 @@ func cleanse(peer_id: int, id: String) -> String:
 	if statuses != null:
 		cleared = statuses.purge(fighter["stats"], 99) + statuses.purge_control(fighter["stats"])
 	return "ok:The Elder's blessing washes over you." + (" %d afflictions lifted." % cleared if cleared > 0 else "")
+
+
+## Teaches a spell of the player's class for its gold (the combat-spellbook part checks class,
+## level and gold, and keeps what was learned).
+func learn(peer_id: int, id: String, spell_id: String) -> String:
+	if not "teach" in npcs[id].get("services", []):
+		return "service"
+	var book: Object = _spellbook()
+	if book == null:
+		return "unavailable"
+	var refusal: String = book.call("learn", peer_id, spell_id, true)
+	if not refusal.is_empty():
+		return refusal
+	return "ok:You have learned %s." % str(book.get("spells")[spell_id]["name"])
+
+
+func _spellbook() -> Object:
+	var combat: Object = _services.get_service("combat.core")
+	return combat.get("parts").get("combat-spellbook") if combat != null else null
 
 
 func store(peer_id: int, id: String, slot: Variant) -> String:

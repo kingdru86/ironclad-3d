@@ -10,7 +10,7 @@ person has `at` ([x, z] metres from the plaza), `facing` (degrees; 0 faces north
 | Marta the Innkeeper | inn porch | rest (full life and MP), storage (vault) |
 | Garrick the Smith | forge | sells weapons, shields and armour (levels 1 and 10), buys anything |
 | Pell the Merchant | market stall | sells heal and mana potions, buys anything |
-| Elder Wenna | Shrine of Dawn | cleanses harmful statuses |
+| Elder Wenna | Shrine of Dawn | cleanses harmful statuses; teaches your class's spells for gold (op `learn`, with combat-spellbook) |
 | Bram, Lysa, Tobin, Old Tomas | inn porch, plaza, windmill | lore and hints |
 
 **Server-checked:** the player must be within 6 m of the person, have the gold and the bag room.

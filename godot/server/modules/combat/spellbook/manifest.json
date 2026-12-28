@@ -1,0 +1,33 @@
+{
+  "manifest_version": 2,
+  "id": "combat-spellbook",
+  "name": "Combat: Spellbook (learning spells)",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "combat": "^0.4.0",
+    "items": "^0.4.0"
+  },
+  "uses": ["combat.core", "items.core"],
+  "entrypoint": "res://modules/combat/spellbook/server.gd",
+  "config": {
+    "defaults": {
+      "spells": {
+        "thunder": {"name": "Thunder", "classes": ["Sorcerer"], "level": 1, "gold": 0},
+        "shock_burst": {"name": "Shock Burst", "classes": ["Sorcerer"], "level": 3, "gold": 50},
+        "heal": {"name": "Heal", "classes": ["Cleric"], "level": 1, "gold": 0},
+        "repair_pulse": {"name": "Repair Pulse", "classes": ["Cleric", "Paladin"], "level": 3, "gold": 50},
+        "phase_drive": {"name": "Phase Drive", "classes": ["Archer", "Trojan"], "level": 3, "gold": 50}
+      },
+      "book_chance": {"regular": 0.015, "elite": 0.08, "enhanced": 0.12, "boss": 0.5, "uber": 0.5, "world": 0.5}
+    },
+    "schema": {
+      "spells": "dictionary",
+      "book_chance": "dictionary"
+    }
+  },
+  "migration_namespace": "combat-spellbook"
+}

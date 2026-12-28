@@ -4,19 +4,19 @@ extends RefCounted
 
 const STICK_RADIUS := 80.0
 const DEADZONE := 0.15
-## Hotbar slot index (0 is the slot labelled 1) -> skill id.
-const SKILL_SLOTS := ["shock_burst", "repair_pulse", "phase_drive"]
-## Each class's own spell, in slot 4 after the shared skills.
-const CLASS_SPELLS := {"Sorcerer": "thunder", "Cleric": "heal"}
+## Every spell in hotbar order: a character's slots hold the ones it has learned, in this order.
+const SKILL_ORDER := ["thunder", "heal", "shock_burst", "repair_pulse", "phase_drive"]
 ## Spells without their own icon yet borrow one.
 const ICON_STAND_INS := {"thunder": "shock_burst", "heal": "repair_pulse"}
 
 
-## The skills on hotbar slots 1, 2, 3 (and 4 for a class with its own spell).
-static func slots_for(class_name_text: String) -> Array:
-	var ids: Array = SKILL_SLOTS.duplicate()
-	if CLASS_SPELLS.has(class_name_text):
-		ids.append(CLASS_SPELLS[class_name_text])
+## The skills on hotbar slots 1, 2, 3...: the spells `known` holds, in SKILL_ORDER (any others
+## the server teaches come after, in the order given).
+static func slots_for(known: Array) -> Array:
+	var ids: Array = SKILL_ORDER.filter(func(id): return known.has(id))
+	for id: Variant in known:
+		if not ids.has(str(id)):
+			ids.append(str(id))
 	return ids
 
 

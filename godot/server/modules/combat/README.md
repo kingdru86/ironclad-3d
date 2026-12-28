@@ -129,6 +129,14 @@ the data itself, so levels and XP did not load in real runs).
 - New parts: `roaming` (idle wandering) and `guards` (City Guards, level 140).
 Tests: `tests/town_test.gd`.
 
+## Spells and MP
+
+- `spellbook`: spells are learned (Elder Wenna, or spell books from monsters) and belong to
+  classes; see its README.
+- `energy` 1.1.0: MP is for spells. Basic attacks are free and MP refills at 15% of the old speed
+  (3 a second, plus 0.03 a Willpower point), so a full 100 MP is about eight Thunders in a row.
+  Settings `swings_cost_mana` and `regen_scale` bring back the original energy.
+
 ## 0.4.4: danger rising with distance, and bandit camps
 
 - 28 monster groups (186 monsters): the twelve 100–120 m out, eight more at 165 m and eight larger

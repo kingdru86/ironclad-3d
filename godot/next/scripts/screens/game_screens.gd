@@ -394,9 +394,8 @@ const SLOT_NAMES := {"head": "HEAD", "chassis": "CHEST", "shoulders": "SHOULDERS
 ## The four tabs down the left edge of the sheet: glyph, name.
 const SHEET_TABS := [["☻", "CHARACTER"], ["▣", "EQUIPMENT"], ["⚔", "WEAPON SKILLS"], ["✦", "CLASS SKILLS"]]
 const ATTRIBUTE_NAMES := ["strength", "dexterity", "intelligence", "willpower"]
-const CLASS_SKILLS := ["shock_burst", "repair_pulse", "phase_drive"]
-## Each class's own spell, shown after the shared skills (the server decides who may cast it).
-const CLASS_SPELLS := {"Sorcerer": "thunder", "Cleric": "heal"}
+## Spells in the order they are listed (the character's learned ones, from the snapshot's "spells").
+const SPELL_ORDER := ["thunder", "heal", "shock_burst", "repair_pulse", "phase_drive"]
 
 
 ## CHARACTER opens (or closes) the character sheet docked on the left: a tab rail, the open tab
@@ -487,9 +486,11 @@ func show_character_tab(index: int) -> void:
 			add_sheet_line(character_body, "No weapon skills yet.", gs.TEXT)
 			add_sheet_line(character_body, "They arrive with weapons and crafting.", gs.MUTED)
 		3:
-			var skills: Array = CLASS_SKILLS.duplicate()
-			if CLASS_SPELLS.has(str(app.selected_class)):
-				skills.append(CLASS_SPELLS[str(app.selected_class)])
+			var learned: Variant = character_snapshot.get("spells", [])
+			var skills: Array = SPELL_ORDER.filter(func(id): return learned is Array and learned.has(id))
+			if skills.is_empty():
+				add_sheet_line(character_body, "No spells learned yet.", gs.TEXT)
+				add_sheet_line(character_body, "Elder Wenna at the Shrine of Dawn teaches your class's spells; spell books teach them too.", gs.MUTED)
 			for number in skills.size():
 				var left := float(character_snapshot.get("cd", {}).get(skills[number], 0.0))
 				add_sheet_line(character_body, "%d   %s%s" % [number + 1, str(skills[number]).replace("_", " ").capitalize(), "   (%ds)" % int(ceilf(left)) if left > 0.0 else ""], Color.WHITE)

@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "combat-energy",
   "name": "Combat: Energy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "core_api": {
     "min": 1,
     "max": 1
@@ -13,8 +13,8 @@
   "uses": ["combat.core"],
   "entrypoint": "res://modules/combat/energy/server.gd",
   "config": {
-    "defaults": {},
-    "schema": {}
+    "defaults": {"swings_cost_mana": false, "regen_scale": 0.15},
+    "schema": {"swings_cost_mana": "bool", "regen_scale": "float"}
   },
   "migration_namespace": "combat-energy"
 }

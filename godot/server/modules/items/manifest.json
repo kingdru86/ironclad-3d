@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "items",
   "name": "Items",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "core_api": {
     "min": 1,
     "max": 1
@@ -58,7 +58,7 @@
           "stack": 1,
           "rarity": "uncommon",
           "sell": 20
-        }
+        }, "book_thunder": {"name": "Spell Book: Thunder", "type": "consumable", "stack": 5, "rarity": "rare", "sell": 15, "use": "spell_book", "teaches": "thunder"}, "book_shock_burst": {"name": "Spell Book: Shock Burst", "type": "consumable", "stack": 5, "rarity": "rare", "sell": 15, "use": "spell_book", "teaches": "shock_burst"}, "book_heal": {"name": "Spell Book: Heal", "type": "consumable", "stack": 5, "rarity": "rare", "sell": 15, "use": "spell_book", "teaches": "heal"}, "book_repair_pulse": {"name": "Spell Book: Repair Pulse", "type": "consumable", "stack": 5, "rarity": "rare", "sell": 15, "use": "spell_book", "teaches": "repair_pulse"}, "book_phase_drive": {"name": "Spell Book: Phase Drive", "type": "consumable", "stack": 5, "rarity": "rare", "sell": 15, "use": "spell_book", "teaches": "phase_drive"}
       }
     },
     "schema": {

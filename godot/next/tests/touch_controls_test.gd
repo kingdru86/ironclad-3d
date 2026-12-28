@@ -73,7 +73,8 @@ func _init() -> void:
 	check(Model.stick(Vector2(100, 100), Vector2(100, 400)).length() <= 1.0001, "the stick never exceeds length 1")
 	check(Model.knob_at(Vector2.ZERO, Vector2(500, 0)).length() <= Model.STICK_RADIUS + 0.01, "the drawn knob stays inside the ring")
 	check(Model.cooldown_text(0.0) == "" and Model.cooldown_text(4.2) == "5", "cooldown text rounds up and hides when ready")
-	check(Model.slots_for("Sorcerer").back() == "thunder" and Model.slots_for("Cleric").back() == "heal" and Model.slots_for("Warrior").size() == 3, "slot 4 holds the class spell (Thunder, Heal) for classes that have one")
+	check(Model.slots_for([]) == [] and Model.slots_for(["shock_burst", "thunder"]) == ["thunder", "shock_burst"], "the hotbar holds only learned spells, in a fixed order")
+	check(Model.slots_for(["phase_drive", "new_spell"]) == ["phase_drive", "new_spell"], "spells the client does not know of come last")
 
 	# the layer, with two fingers at once
 	var layer = Layer.new()
@@ -112,12 +113,22 @@ func _init() -> void:
 	bus.published.connect(func(topic, payload): if topic == "combat.cast": casts.append(payload["id"]))
 	module.app_tick(0.0, app)
 	check(app.camera_rig.touch_look_enabled == false, "the camera hands touch looking to the module")
+	check(app.hotbar_slots[0].text == "1", "with nothing learned, the hotbar stays empty")
+	bus.publish("combat.spells", {"known": ["shock_burst", "repair_pulse", "phase_drive"]})
+	module.app_tick(0.0, app)
 	app.hotbar_slots[1].pressed.emit()
 	app.hotbar_slots[0].pressed.emit()
 	check(casts == ["repair_pulse", "shock_burst"], "hotbar slots 1-3 ask for their skills: %s" % str(casts))
 	bus.publish("combat.snapshot", {"me": {"cd": {"phase_drive": 6.0}}})
 	check(app.hotbar_slots[2].modulate != Color.WHITE and app.hotbar_slots[0].modulate == Color.WHITE, "a skill cooling down is greyed out")
 	check(app.hotbar_slots[3].text == "4", "slots beyond the skills are left alone")
+	# Learning a spell rebinds the hotbar: no press is counted twice.
+	bus.publish("combat.snapshot", {"me": {"cd": {}, "spells": ["shock_burst", "repair_pulse", "phase_drive", "thunder"]}})
+	module.app_tick(0.0, app)
+	casts.clear()
+	app.hotbar_slots[0].pressed.emit()
+	app.hotbar_slots[3].pressed.emit()
+	check(casts == ["thunder", "phase_drive"], "a newly learned spell joins the hotbar in order (Thunder first), each press once: %s" % str(casts))
 	## A cleared screen leaves freed buttons in the list; that must not break the next tick.
 	var old_slots: Array = app.hotbar_slots.duplicate()
 	for slot in old_slots:

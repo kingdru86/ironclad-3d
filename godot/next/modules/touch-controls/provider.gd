@@ -2,8 +2,8 @@ extends RefCounted
 ## Touch controls (client): move with the left half of the screen, look with the right half,
 ## and cast skills from the hotbar. It replaces the old on-screen arrow pad while it is on.
 ##
-## Skills: hotbar slots 1-3 become Shock Burst, Repair Pulse and Phase Drive, and slot 4 the class
-## spell (Thunder for Sorcerers, Heal for Clerics). Tapping one asks
+## Skills: the hotbar holds the spells this character has learned (event "combat.spells", from
+## the server's spellbook), in touch_model's order; unlearned spells are not shown. Tapping one asks
 ## the combat client to cast it (event bus topic "combat.cast"); the cooldown shows on the
 ## slot, read from the "combat.snapshot" topic. Without the combat client nothing happens.
 
@@ -21,6 +21,10 @@ var _timers: Array = []
 ## The skill on each bound hotbar slot (see touch_model.slots_for).
 var _ids: Array = []
 var _cooldowns: Dictionary = {}
+## The spells this character knows (from "combat.spells").
+var known: Array = []
+## The press handler bound on each slot, so a rebind can take it off again.
+var _calls: Array = []
 
 
 func module_enable(manager) -> bool:
@@ -39,7 +43,14 @@ func module_disable(_manager) -> bool:
 
 
 func _on_event(topic: String, payload: Dictionary) -> void:
+	if topic == "combat.spells" and payload.get("known") is Array:
+		known = (payload["known"] as Array).map(func(id): return str(id))
+		_unbind()
 	if topic == "combat.snapshot" and payload.get("me") is Dictionary:
+		var listed: Variant = payload["me"].get("spells")
+		if listed is Array and (listed as Array).map(func(id): return str(id)) != known:
+			known = (listed as Array).map(func(id): return str(id))
+			_unbind()
 		var cd = payload["me"].get("cd", {})
 		_cooldowns = cd if cd is Dictionary else {}
 		_show_cooldowns()
@@ -66,8 +77,7 @@ func _stop() -> void:
 		_layer = null
 	if _app != null:
 		_app.camera_rig.touch_look_enabled = true
-	_slots = []
-	_timers = []
+	_unbind()
 
 
 ## Gives hotbar slots 1-3 their skills. The hotbar is rebuilt whenever the game screen is,
@@ -81,7 +91,8 @@ func _bind_hotbar() -> void:
 		return
 	_slots = slots.duplicate()
 	_timers = []
-	_ids = Model.slots_for(str(_app.get("selected_class")))
+	_calls = []
+	_ids = Model.slots_for(known)
 	for index in mini(_ids.size(), slots.size()):
 		var id: String = _ids[index]
 		var slot: Button = slots[index]
@@ -94,7 +105,9 @@ func _bind_hotbar() -> void:
 			slot.text = ""
 		else:
 			slot.text = id.get_slice("_", 0).substr(0, 4).to_upper()
-		slot.pressed.connect(func(): cast(id))
+		var press := func(): cast(id)
+		slot.pressed.connect(press)
+		_calls.append(press)
 		var timer := Label.new()
 		timer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -106,6 +119,29 @@ func _bind_hotbar() -> void:
 		slot.add_child(timer)
 		_timers.append(timer)
 	_show_cooldowns()
+
+
+## Takes the skills off the bound slots (they get their numbers back), so the next tick binds the
+## current spells.
+func _unbind() -> void:
+	for index in _slots.size():
+		var slot: Variant = _slots[index]
+		if not is_instance_valid(slot):
+			continue
+		if index < _calls.size() and slot.pressed.is_connected(_calls[index]):
+			slot.pressed.disconnect(_calls[index])
+		if index < _ids.size():
+			slot.icon = null
+			slot.text = str((index + 1) % 10)
+		slot.modulate = Color.WHITE
+		slot.tooltip_text = ""
+	for timer in _timers:
+		if is_instance_valid(timer):
+			timer.queue_free()
+	_slots = []
+	_timers = []
+	_calls = []
+	_ids = []
 
 
 func cast(id: String) -> void:

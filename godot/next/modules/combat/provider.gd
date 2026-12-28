@@ -33,6 +33,7 @@ const REASONS := {
 	"dead": "You are defeated",
 	"energy": "Not enough MP",
 	"class": "Your class cannot cast that",
+	"unlearned": "You have not learned that spell yet",
 	"skill": "Unknown skill",
 	"points": "No attribute points to spend",
 	"attribute": "Unknown attribute",
@@ -142,6 +143,10 @@ func _message(message: Dictionary) -> void:
 	match message.get("op", ""):
 		"ready":
 			ready_info = message
+			if _events != null:
+				_events.publish("combat.ready", message.duplicate(true))
+				if message.get("spells") is Array:
+					_events.publish("combat.spells", {"known": message["spells"]})
 			_draw_safe_border(message.get("safe"))
 			max_hp = int(message.get("life", 0))
 			hp = max_hp
@@ -166,6 +171,11 @@ func _message(message: Dictionary) -> void:
 				_remove_monster(int(who.substr(1)))
 			elif who == "p%d" % _world.my_id():
 				_set_dead(true)
+		"spells":
+			if _events != null and message.get("known") is Array:
+				_events.publish("combat.spells", {"known": message["known"], "learned": str(message.get("learned", ""))})
+			if str(message.get("learned", "")) != "":
+				_say("Spell learned!")
 		"warning":
 			# The town guard speaks: kept on screen longer than an ordinary notice.
 			_say(str(message.get("text", "")).left(120))
