@@ -1,5 +1,6 @@
 class_name AdminService
 extends RefCounted
+## Staff sessions, roles and permission checks for registered admin commands, with an audit trail.
 
 signal audit_event(entry:Dictionary)
 

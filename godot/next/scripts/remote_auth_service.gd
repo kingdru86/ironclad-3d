@@ -1,5 +1,6 @@
 class_name RemoteAuthService
 extends Node
+## Signs in, registers and keeps the session with the game server's HTTP API.
 
 signal completed(result:Dictionary)
 

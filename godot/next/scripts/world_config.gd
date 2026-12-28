@@ -1,5 +1,7 @@
 class_name WorldConfig
 extends RefCounted
+## World measurements shared by the map and gameplay: world size, player size, interiors,
+## doors and the safe city's footprint.
 
 # Authoritative world scale for the 3D rebuild. All generators and placement
 # tools should consume these values instead of inventing local measurements.

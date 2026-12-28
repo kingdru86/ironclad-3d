@@ -1,4 +1,7 @@
 extends RefCounted
+## Actor motion (client): gives every actor in the "actor_visuals" group its rigged, animated model,
+## drives its walk, run, jump and attack clips from movement and combat events, and puts what it
+## holds in its hands (actor.hold, actor.body).
 
 const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"RustHound", "town_guard":"Player"}
 const LOOPING := ["Idle", "Walk", "Run", "Fall"]
@@ -230,8 +233,10 @@ func _apply_hold(item: Dictionary) -> void:
 		var grip := skeleton.find_bone(HANDS[hand][1])
 		if bone < 0 or grip < 0:
 			continue
-		item.sockets[hand] = _socket(skeleton, wanted, hand, bone, grip, grip_kind == "upright")
-		item.held[hand] = wanted + grip_kind
+		var socket := _socket(skeleton, wanted, hand, bone, grip, grip_kind == "upright")
+		if socket != null:
+			item.sockets[hand] = socket
+			item.held[hand] = wanted + grip_kind
 
 
 ## A floating focus: the left hand only, on a rig with the arm and finger bones (null otherwise).
@@ -243,15 +248,23 @@ func _float(skeleton: Skeleton3D, wanted: String, hand: String, reading: bool) -
 	if not hold.setup(skeleton):
 		hold.free()
 		return null
-	skeleton.add_child(hold)
+	var scene: Variant = load(wanted)
+	if not scene is PackedScene:
+		hold.free()
+		return null
 	hold.reading = reading
-	hold.item = load(wanted).instantiate()
+	hold.item = scene.instantiate()
 	hold.add_child(hold.item)
+	skeleton.add_child(hold)
 	return hold
 
 
+## The held model on a bone socket, or null when the model file cannot be loaded.
 func _socket(skeleton: Skeleton3D, wanted: String, hand: String, bone: int, grip: int, upright := false) -> BoneAttachment3D:
-	var held: Node3D = load(wanted).instantiate()
+	var scene: Variant = load(wanted)
+	if not scene is PackedScene:
+		return null
+	var held: Node3D = scene.instantiate()
 	var socket := BoneAttachment3D.new()
 	socket.name = "HeldItem" if hand == "right" else "HeldItemLeft"
 	socket.bone_name = HANDS[hand][0]

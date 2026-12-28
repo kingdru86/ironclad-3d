@@ -154,7 +154,9 @@ func _place(list: Array) -> void:
 		if id.is_empty() or people.has(id):
 			continue
 		var at := Vector3(float(row["at"][0]), 0.0, float(row["at"][1]))
-		var person := Townsfolk.new(id, str(row.get("name", id)).substr(0, 40), str(row.get("role", "")).substr(0, 24), at, deg_to_rad(float(row.get("facing", 0.0))))
+		var shown_name := str(row.get("name", id)).substr(0, 40)
+		var role := str(row.get("role", "")).substr(0, 24)
+		var person := Townsfolk.new(id, shown_name, role, at, deg_to_rad(float(row.get("facing", 0.0))))
 		_app.world_root.add_child(person)
 		people[id] = person
 		if _events != null:
@@ -194,7 +196,8 @@ func _update_nearest() -> void:
 	talk_button.text = "TALK  " + people[best].display_name.to_upper()
 	var view: Vector2 = talk_button.get_viewport_rect().size
 	# Just above where PICK UP and LOOT sit, so the three never cover each other.
-	talk_button.position = Vector2((view.x - talk_button.size.x) * 0.5, HudLayout.bar_rect(view).position.y - 150.0 - HudLayout.TOUCH_MIN - HudLayout.GAP)
+	var above_bar: float = HudLayout.bar_rect(view).position.y - 150.0 - HudLayout.TOUCH_MIN - HudLayout.GAP
+	talk_button.position = Vector2((view.x - talk_button.size.x) * 0.5, above_bar)
 	talk_button.visible = true
 
 
@@ -289,12 +292,20 @@ func _show_talk() -> void:
 		body.add_child(_row("Rest by the fire: full life and MP.", "REST", {"op": "rest", "npc": npc}))
 	if "cleanse" in services:
 		body.add_child(_row("Ask for a blessing: lifts burns, poison and curses.", "CLEANSE", {"op": "cleanse", "npc": npc}))
-	_section(body, "FOR SALE", talk.get("stock"), func(row): return _row("%s  —  %d gold" % [str(row.get("name", "")), int(row.get("price", 0))], "BUY", {"op": "buy", "npc": npc, "item": str(row.get("id", ""))}))
-	_section(body, "THEY WILL BUY", talk.get("offers"), func(row): return _row("%s  —  %d gold" % [str(row.get("name", "")), int(row.get("price", 0))], "SELL", {"op": "sell", "npc": npc, "slot": int(row.get("slot", -1))}))
+	_section(body, "FOR SALE", talk.get("stock"), func(row): return _row(_priced(row), "BUY",
+			{"op": "buy", "npc": npc, "item": str(row.get("id", ""))}))
+	_section(body, "THEY WILL BUY", talk.get("offers"), func(row): return _row(_priced(row), "SELL",
+			{"op": "sell", "npc": npc, "slot": int(row.get("slot", -1))}))
 	if talk.get("vault") is Array:
-		_section(body, "YOUR VAULT", talk["vault"], func(row): return _row(str(row.get("name", "")), "TAKE", {"op": "retrieve", "npc": npc, "index": int(row.get("index", -1))}), "Nothing stored yet.")
-		_section(body, "STORE FROM YOUR BAG", talk.get("bag"), func(row): return _row(str(row.get("name", "")), "STORE", {"op": "store", "npc": npc, "slot": int(row.get("slot", -1))}), "Your bag is empty.")
+		_section(body, "YOUR VAULT", talk["vault"], func(row): return _row(str(row.get("name", "")), "TAKE",
+				{"op": "retrieve", "npc": npc, "index": int(row.get("index", -1))}), "Nothing stored yet.")
+		_section(body, "STORE FROM YOUR BAG", talk.get("bag"), func(row): return _row(str(row.get("name", "")), "STORE",
+				{"op": "store", "npc": npc, "slot": int(row.get("slot", -1))}), "Your bag is empty.")
 	_refresh_gold()
+
+
+static func _priced(row: Dictionary) -> String:
+	return "%s  —  %d gold" % [str(row.get("name", "")), int(row.get("price", 0))]
 
 
 func _section(body: VBoxContainer, title: String, rows: Variant, make: Callable, empty := "") -> void:

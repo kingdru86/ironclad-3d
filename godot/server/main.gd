@@ -1,4 +1,6 @@
 extends "res://shared/link.gd"
+## The original 2.5D arena server (ENet): players, enemies, drops and saving on a fixed tick.
+## It also hosts the HTTP API child (auth_http.gd), which runs the module server.
 
 var db = preload("store.gd").new()
 var bus = preload("modules.gd").new()

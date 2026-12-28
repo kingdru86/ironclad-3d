@@ -597,8 +597,10 @@ func equipment_column(slots: Array) -> VBoxContainer:
 		if marker is Texture2D:
 			# Empty: the slot's faint marker, with its name in small type along the bottom.
 			var faint := TextureRect.new()
-			faint.texture = marker; faint.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			faint.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; faint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			faint.texture = marker
+			faint.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			faint.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			faint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cell.add_child(faint)
 			caption.text = SLOT_NAMES.get(slot_id, slot_id)
 			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

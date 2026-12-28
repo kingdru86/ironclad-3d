@@ -1,4 +1,5 @@
 extends SceneTree
+## Development tool: loads the main scene and saves a screenshot.
 
 func _initialize():
 	call_deferred("capture")

@@ -1,4 +1,5 @@
 extends RefCounted
+## The 2.5D arena server's plugin bus: registers plugins, starts them in order and relays events.
 
 signal event(topic, payload)
 var registry := {}

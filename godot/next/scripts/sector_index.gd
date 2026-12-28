@@ -1,5 +1,6 @@
 class_name SectorIndex
 extends RefCounted
+## The world's grid of named sectors and landmarks, and which chunks are active near the player.
 
 const GRID_SIZE := 7
 const CHUNK_SIZE_M := 500.0

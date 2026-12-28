@@ -1,4 +1,5 @@
 extends RefCounted
+## The 2.5D arena server's save files: one JSON record per player in DATA_DIR.
 
 var directory = OS.get_environment("DATA_DIR") if OS.has_environment("DATA_DIR") else "user://"
 var records = {}

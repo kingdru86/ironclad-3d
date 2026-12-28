@@ -141,7 +141,8 @@ func talk(peer_id: int, id: String, visit := true) -> Dictionary:
 	var reply := {"op": "talk", "npc": id, "name": str(npc.get("name", id)), "role": str(npc.get("role", "")),
 		"line": line_for(npc, _period(), _level_of(peer_id), seen), "services": npc.get("services", [])}
 	if npc.has("stock"):
-		reply["stock"] = (npc["stock"] as Array).map(func(row): return {"id": row["id"], "name": _stock_name(row), "price": int(row["price"]), "level": int(row.get("level", 1))})
+		reply["stock"] = (npc["stock"] as Array).map(func(row): return {"id": row["id"], "name": _stock_name(row),
+				"price": int(row["price"]), "level": int(row.get("level", 1))})
 	if npc.get("buys", false):
 		reply["offers"] = _offers(peer_id)
 	if "storage" in npc.get("services", []):
@@ -345,15 +346,22 @@ func _entry_name(entry: Variant) -> String:
 	if not entry is Dictionary:
 		return "?"
 	if entry.get("gear") is Dictionary:
-		return "%s (L%d)" % [str(entry["gear"].get("name", "Gear")), int(entry["gear"].get("level", 1))]
+		return "%s (Lv %d)" % [str(entry["gear"].get("name", "Gear")), int(entry["gear"].get("level", 1))]
 	var defs: Variant = _items.get("defs")
-	var name := str(defs.get(str(entry.get("id", "")), {}).get("name", entry.get("id", "Item"))) if defs is Dictionary else str(entry.get("id", "Item"))
+	var id := str(entry.get("id", "Item"))
+	var name := str(defs.get(id, {}).get("name", id)) if defs is Dictionary else id
 	return name + (" x%d" % int(entry["qty"]) if int(entry.get("qty", 1)) > 1 else "")
+
+
+## What armour for each gear slot is called in a shop.
+const ARMOUR_NAMES := {"head": "helm", "chassis": "chest armour", "hands": "gloves", "legs": "leg guards", "drive": "boots"}
 
 
 func _stock_name(row: Dictionary) -> String:
 	if row.has("gear"):
-		var what := str(row.get("kind", "")) if not str(row.get("kind", "")).is_empty() else str({"head": "helm", "chassis": "chest armour", "hands": "gloves", "legs": "leg guards", "drive": "boots"}.get(row["gear"], row["gear"]))
+		var what := str(row.get("kind", ""))
+		if what.is_empty():
+			what = str(ARMOUR_NAMES.get(row["gear"], row["gear"]))
 		return "%s (Lv %d)" % [what.capitalize(), int(row.get("level", 1))]
 	var defs: Variant = _items.get("defs")
 	var name := str(defs.get(str(row["item"]), {}).get("name", row["item"])) if defs is Dictionary else str(row["item"])

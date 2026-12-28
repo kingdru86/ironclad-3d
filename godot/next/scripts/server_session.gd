@@ -1,5 +1,6 @@
 class_name ServerSession
 extends RefCounted
+## A minimal connection to a world server: connect, disconnect and send actions.
 
 signal connected
 signal disconnected

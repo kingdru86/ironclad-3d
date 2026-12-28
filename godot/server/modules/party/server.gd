@@ -41,7 +41,10 @@ func module_start(context: Dictionary) -> Variant:
 	_id = str(context.get("id", "party"))
 	max_members = clampi(int(context["config"].get("max_members", 4)), 2, 8)
 	invite_seconds = clampi(int(context["config"].get("invite_seconds", 300)), 30, 3600)
-	_parties.clear(); _member_of.clear(); _invites.clear(); _in_world.clear()
+	_parties.clear()
+	_member_of.clear()
+	_invites.clear()
+	_in_world.clear()
 	if context["services"].has_method("register") and not context["services"].register(_id, SERVICE, self):
 		return "the service \"%s\" is already taken" % SERVICE
 	_events = context.get("events")
@@ -54,7 +57,10 @@ func module_start(context: Dictionary) -> Variant:
 func module_stop(_context: Dictionary) -> void:
 	if _events != null:
 		_events.unsubscribe_owner(_id)
-	_parties.clear(); _member_of.clear(); _invites.clear(); _in_world.clear()
+	_parties.clear()
+	_member_of.clear()
+	_invites.clear()
+	_in_world.clear()
 
 
 ## The usernames in a player's party (empty when they are in none).

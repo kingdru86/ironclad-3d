@@ -1,4 +1,5 @@
 extends RefCounted
+## The 2.5D arena's world layout: map size, the core area, stalls and the outside grids.
 
 const SIZE = 64
 const CORE = Rect2i(24,24,16,16)

@@ -1,4 +1,5 @@
 extends Node3D
+## Occasional flocks flying overhead: one flock at a time, no physics bodies.
 const MeshKit = preload("res://modules/foundry-west/animal_mesh.gd")
 ## Occasional overhead flights. One flock active at a time, no physics bodies.
 # Name, wingspan, body length, wing sweep, tail fork, wingbeat Hz, plumage.

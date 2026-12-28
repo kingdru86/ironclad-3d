@@ -21,10 +21,13 @@ func send(client:Dictionary) -> bool:
 	var file:FileAccess=client.download
 	if client.pending.is_empty():
 		if file.get_position()>=file.get_length():
-			file.close(); client.socket.disconnect_from_host(); return true
+			file.close()
+			client.socket.disconnect_from_host()
+			return true
 		client.pending=file.get_buffer(65536)
 	var result:Array=client.socket.put_partial_data(client.pending)
 	if result[0]!=OK: file.close(); client.socket.disconnect_from_host(); return true
 	if int(result[1])>0:
-		client.pending=client.pending.slice(int(result[1])); client.started=Time.get_ticks_msec()
+		client.pending=client.pending.slice(int(result[1]))
+		client.started=Time.get_ticks_msec()
 	return false

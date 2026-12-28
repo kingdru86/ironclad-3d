@@ -1,4 +1,5 @@
 extends RefCounted
+## The open land around the village: ground, meadow trees and nearby grass, built in chunks.
 
 const Geometry = preload("res://modules/foundry-west/geometry.gd")
 const Surface = Geometry.Surface
