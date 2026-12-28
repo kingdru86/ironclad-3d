@@ -58,9 +58,12 @@ const BOW_KINDS := ["bow", "crossbow"]
 const STAFF_KINDS := ["staff", "wand"]
 const SWORD_MODEL := "res://modules/items/models/sword.glb"
 ## Kinds held standing up (actor-motion's "upright" grip) instead of pointing ahead like a sword.
-const UPRIGHT_KINDS := ["staff", "glaive", "bow", "crossbow", "quiver"]
-## Casting foci float above the open left palm (actor-motion's "float" grips); a tome reads open.
-const FLOAT_GRIPS := {"orb": "float", "tome": "float_read"}
+const UPRIGHT_KINDS := ["staff", "glaive", "crossbow", "quiver"]
+## Kinds with their own actor-motion grip: orbs float above the open left palm, tomes float open,
+## bows are carried standing straight up in the closed hand.
+const KIND_GRIPS := {"orb": "float", "tome": "float_read", "bow": "bow"}
+## Kinds that may have their own floating model (<kind>_float.glb: a bare orb, an open tome).
+const FLOAT_KINDS := ["orb", "tome"]
 
 var gold: int = 0
 var capacity: int = 0
@@ -377,7 +380,7 @@ static func held_model(slots: Dictionary, slot := "weapon") -> String:
 		return ""
 	var kind := str(piece.get("kind", ""))
 	# Floating foci use their own floating model once there is one (a bare orb, an open tome).
-	for own: String in [MODELS % (kind + "_float"), MODELS % kind] if FLOAT_GRIPS.has(kind) else [MODELS % kind]:
+	for own: String in [MODELS % (kind + "_float"), MODELS % kind] if FLOAT_KINDS.has(kind) else [MODELS % kind]:
 		if not kind.is_empty() and ResourceLoader.exists(own):
 			return own
 	# Melee weapons without their own model hold the sword; bows, staves and off-hands show nothing.
@@ -392,14 +395,14 @@ static func slot_marker(slot: String) -> String:
 	return path if not slot.is_empty() and ResourceLoader.exists(path) else ""
 
 
-## How the worn piece in `slot` is held: "upright" for UPRIGHT_KINDS, a float grip for FLOAT_GRIPS,
+## How the worn piece in `slot` is held: "upright" for UPRIGHT_KINDS, the grip in KIND_GRIPS (orb, tome, bow),
 ## otherwise "" (like a sword).
 static func grip_of(slots: Dictionary, slot := "weapon") -> String:
 	var piece: Variant = slots.get(slot)
 	if not piece is Dictionary:
 		return ""
 	var kind := str(piece.get("kind", ""))
-	return "upright" if UPRIGHT_KINDS.has(kind) else str(FLOAT_GRIPS.get(kind, ""))
+	return "upright" if UPRIGHT_KINDS.has(kind) else str(KIND_GRIPS.get(kind, ""))
 
 
 # --- icons ----------------------------------------------------------------------

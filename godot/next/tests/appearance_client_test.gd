@@ -212,7 +212,7 @@ func test_gear() -> void:
 	check(str(bus.last("actor.hold", "local", "left")["model"]).ends_with("dagger.glb") and str(bus.last("actor.hold", "local", "right")["model"]) == GearPart.BLADE, "one weapon in each hand, each with its own model")
 	rig.world.handler.call({"op": "look", "id": 1, "look": {"gear": {}, "hold": {"main": "bow"}}})
 	rig.parent.app_tick(0.1, rig.app)
-	check(triangles(rack.get_node("Look1").mesh) == bare and str(bus.last("actor.hold", "local", "right")["model"]).ends_with("bow.glb") and bus.last("actor.hold", "local", "right")["grip"] == "upright" and bus.last("actor.hold", "local", "left")["model"] == "", "armour taken off; the bow is held upright and the off-hand is empty")
+	check(triangles(rack.get_node("Look1").mesh) == bare and str(bus.last("actor.hold", "local", "right")["model"]).ends_with("bow.glb") and bus.last("actor.hold", "local", "right")["grip"] == "bow" and bus.last("actor.hold", "local", "left")["model"] == "", "armour taken off; the bow is carried upright and the off-hand is empty")
 	check(GearPart.grip_for("orb") == "float" and GearPart.grip_for("tome") == "float_read" and GearPart.grip_for("staff") == "upright" and GearPart.grip_for("sword") == "", "orbs and tomes float, staves stand, blades point ahead")
 	check(GearPart.model_for("chest", 2, "male").ends_with("plate01_chest.glb"), "a style with no file borrows the first one")
 	check(GearPart.model_for("no_such_piece", 0, "male") == "", "a piece with no file shows the plain body")
