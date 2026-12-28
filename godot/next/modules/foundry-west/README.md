@@ -1,4 +1,4 @@
-# Foundry West 1.21.0
+# Foundry West 1.22.0
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -13,6 +13,23 @@ session. Parent generated objects to root and return a Rect2 of local X/Z
 movement bounds. Optional build_map(hud, player, status) mounts a survey on
 each entry to play. HUD children are discarded with the game screen.
 Change providers at restart, not mid-session.
+
+## Graphics detail
+
+The world follows the shared "graphics_detail" level (engine metadata "graphics_detail",
+0 Very low to 3 High; full detail when nothing sets it), which the performance guard's
+World detail setting provides:
+
+| Level | Grass around you | Wildlife | Birds | Distant scenery |
+| --- | --- | --- | --- | --- |
+| Very low | none | hidden | hidden | half as far |
+| Low | 1 cell (12 m across) | yes | resident birds only | 65% as far |
+| Medium | 2 cells (20 m) | yes | yes | 85% as far |
+| High | 3 cells (28 m) | yes | yes | full |
+
+Hidden animals and birds stop processing too. `range_scaler.gd` scales every mesh that fades
+with distance, including patches streamed in later; `detail_switch.gd` hides one node below a
+level.
 
 ## Exploring
 

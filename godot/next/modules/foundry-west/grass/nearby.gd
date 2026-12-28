@@ -1,5 +1,7 @@
 extends Node3D
 ## Fixed four-metre patches around the camera. World seeds keep the same growth on return.
+## How far the patches reach follows the graphics detail level ("graphics_detail" contract):
+## none at Very low, then 1, 2 or 3 cells around the camera.
 const CELL := 4
 const ROW := 14
 const RADIUS := 3
@@ -12,15 +14,30 @@ var center := Vector2i.MAX
 var tuft: ArrayMesh
 var dense: ArrayMesh
 var mat := ShaderMaterial.new()
+## Cells drawn around the camera at each detail level (0 = no grass).
+const REACH := [0, 1, 2, RADIUS]
+var radius := RADIUS
 
 func _ready():
 	tuft = _blades(false)
 	dense = _blades(true)
 	mat.shader = preload("res://modules/foundry-west/grass/blades.gdshader")
+	add_to_group("graphics_detail")
+	set_graphics_detail(int(Engine.get_meta("graphics_detail", 3)))
+
+func set_graphics_detail(level: int):
+	radius = REACH[clampi(level, 0, REACH.size() - 1)]
+	visible = radius > 0
+	center = Vector2i.MAX
+	if radius == 0:
+		for key in patches:
+			if patches[key] != null:
+				patches[key].queue_free()
+		patches.clear()
 
 func _process(_delta):
 	var camera := get_viewport().get_camera_3d()
-	if camera:
+	if camera and radius > 0:
 		refresh(camera.global_position)
 
 func refresh(pos: Vector3):
@@ -28,7 +45,7 @@ func refresh(pos: Vector3):
 	if cell == center:
 		return
 	center = cell
-	var range_cells := Rect2i(cell - Vector2i.ONE * RADIUS, Vector2i.ONE * (2 * RADIUS + 1))
+	var range_cells := Rect2i(cell - Vector2i.ONE * radius, Vector2i.ONE * (2 * radius + 1))
 	for key in patches.keys():
 		if not range_cells.has_point(key):
 			if patches[key] != null:

@@ -4,7 +4,9 @@ extends RefCounted
 ##   - with the "Auto" preset a MobileFPSGuard node adjusts detail while playing; with any other
 ##     preset the fixed values are used instead and the guard stays paused;
 ##   - the Settings screen gets a Graphics section (UI slot "settings.graphics");
-##   - an optional FPS counter is shown.
+##   - an optional FPS counter is shown;
+##   - the world detail level (grass, wildlife, birds, view distance) is shared through the
+##     "graphics_detail" contract (world_detail.gd): the preset's level, or with Auto the guard's.
 ## Turning the module off puts back everything it changed.
 ## Without this module the game renders exactly as before.
 
@@ -12,6 +14,7 @@ const MobileFPSGuard = preload("res://modules/performance-guard/mobile_fps_guard
 const GraphicsSettings = preload("res://modules/performance-guard/graphics_settings.gd")
 const GraphicsPage = preload("res://modules/performance-guard/graphics_page.gd")
 const BattleBenchmark = preload("res://modules/performance-guard/battle_benchmark.gd")
+const WorldDetail = preload("res://modules/performance-guard/world_detail.gd")
 const SETTINGS_PATH := "user://graphics.cfg"
 
 var settings := GraphicsSettings.new()
@@ -33,10 +36,14 @@ func module_enable(manager) -> bool:
 ## Stops the guard, hides the counter and restores the settings it changed.
 func module_disable(_manager) -> bool:
 	if _guard != null and is_instance_valid(_guard):
+		# Off first, so the guard's last tier change cannot set a detail level again.
+		if _guard.quality_tier_changed.is_connected(_on_tier):
+			_guard.quality_tier_changed.disconnect(_on_tier)
 		_guard.shutdown()
 		_guard.queue_free()
 	_guard = null
 	_set_counter(false)
+	WorldDetail.clear()
 	if not _original.is_empty() and _app != null and is_instance_valid(_app):
 		var viewport: Viewport = _app.get_viewport()
 		Engine.max_fps = _original["max_fps"]
@@ -56,6 +63,7 @@ func app_tick(delta: float, app) -> void:
 		_original = {"max_fps": Engine.max_fps, "scale": viewport.scaling_3d_scale, "msaa": viewport.msaa_3d, "aa": viewport.screen_space_aa}
 		_guard = MobileFPSGuard.new()
 		_guard.name = "MobileFPSGuard"
+		_guard.quality_tier_changed.connect(_on_tier)
 		app.add_child(_guard)
 		_apply()
 	_elapsed += delta
@@ -98,10 +106,18 @@ func _apply() -> void:
 		return
 	if settings.is_auto():
 		_guard.resume()
+		WorldDetail.set_level(WorldDetail.for_tier(_guard.current_tier))
 	else:
 		_guard.pause()
 		settings.apply(_app.get_viewport(), _app.get_tree())
+		WorldDetail.set_level(settings.world_detail)
 	_set_counter(settings.show_fps)
+
+
+## With Auto, the world's detail follows the guard's quality tier.
+func _on_tier(tier: String, _threshold: float) -> void:
+	if settings.is_auto() and _app != null and is_instance_valid(_app):
+		WorldDetail.set_level(WorldDetail.for_tier(tier))
 
 
 func _set_counter(visible: bool) -> void:
