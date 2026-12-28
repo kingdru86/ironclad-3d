@@ -37,7 +37,7 @@ func _initialize() -> void:
 	services.services["combat.core"] = combat
 	# The safe zone is the walled city; every monster lives outside it.
 	check(combat.in_safe_zone(Vector3(40, 0, -40)) and not combat.in_safe_zone(Vector3(50, 0, 0)), "the safe zone reaches the barricades")
-	check(combat.mobs.size() == 66 and combat.mobs.all(func(m): return not combat.in_safe_zone(m["home"])), "66 monsters in 12 groups, all outside the walls")
+	check(combat.mobs.size() == 186 and combat.mobs.all(func(m): return not combat.in_safe_zone(m["home"])), "186 monsters in 28 groups (bigger groups farther out), all outside the walls")
 	world.places[1] = Vector3(0, 0.1, 0)
 	combat.realtime_join(1, "ann", {"op": "join"})
 	var raider: Dictionary = combat.mobs[0]
@@ -129,7 +129,7 @@ func _initialize() -> void:
 	check(after_guard == 0 and int(combat.fighters[1].get("xp", 0)) > 0, "a fallen guard gives no XP; a monster does")
 	# Stopping the module takes the guards away and keeps the other monsters' numbering whole.
 	guards.module_stop({})
-	check(combat.mobs.size() == 66 and combat.mobs.all(func(m): return not m.has("owner")), "stopping the guards removes them")
+	check(combat.mobs.size() == 186 and combat.mobs.all(func(m): return not m.has("owner")), "stopping the guards removes them")
 	for index in combat.mobs.size():
 		check(combat.mob_by_id(index + 1) == combat.mobs[index], "monster %d keeps its number" % (index + 1))
 	roaming.module_stop({})
