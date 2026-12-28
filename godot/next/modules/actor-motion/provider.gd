@@ -3,6 +3,7 @@ extends RefCounted
 const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"RustHound", "town_guard":"Player"}
 const LOOPING := ["Idle", "Walk", "Run", "Fall"]
 const HideBlade := preload("res://modules/actor-motion/hide_blade.gd")
+const FloatHold := preload("res://modules/actor-motion/float_hold.gd")
 const Painted := preload("res://modules/actor-motion/painted.gdshader")
 ## Hand -> [the hand's bone, the bone whose rest pose is the grip].
 const HANDS := {"right": ["RHand", "Blade"], "left": ["LHand", "BladeL"]}
@@ -11,9 +12,11 @@ var scenes := {}
 ## Actor key -> {hand: model path it should hold} (missing = nothing, or its own built-in blade).
 var holds := {}
 ## Actor key -> {hand: grip}: "" holds it like a sword (pointing ahead), "upright" stands it up
-## (staves, polearms, bows, crossbows, quivers). Sent with actor.hold as "grip".
+## (staves, polearms, bows, crossbows, quivers), "float" floats it above an open left palm (orbs,
+## tomes; "float_read" for a tome, tilted like an open page). Sent with actor.hold as "grip".
 var grips := {}
 const UPRIGHT := Basis(Vector3.FORWARD, PI * 0.5)
+const GRIPS := ["upright", "float", "float_read"]
 ## Actor key -> model path to use instead of the one for its kind.
 var bodies := {}
 var _events
@@ -131,7 +134,7 @@ func _action(topic: String, message: Dictionary) -> void:
 		if not HANDS.has(hand):
 			return
 		holds.get_or_add(str(message.get("key", "")), {})[hand] = path if path.begins_with("res://") and path.ends_with(".glb") else ""
-		grips.get_or_add(str(message.get("key", "")), {})[hand] = "upright" if message.get("grip") == "upright" else ""
+		grips.get_or_add(str(message.get("key", "")), {})[hand] = str(message.get("grip")) if GRIPS.has(message.get("grip")) else ""
 		for item in actors.values():
 			if is_instance_valid(item.model):
 				_apply_hold(item)
@@ -217,12 +220,34 @@ func _apply_hold(item: Dictionary) -> void:
 			skeleton = found
 		if skeleton == null or wanted.is_empty() or not ResourceLoader.exists(wanted):
 			continue
+		if grip_kind.begins_with("float"):
+			var floating := _float(skeleton, wanted, hand, grip_kind == "float_read")
+			if floating != null:
+				item.sockets[hand] = floating
+				item.held[hand] = wanted + grip_kind
+			continue
 		var bone := skeleton.find_bone(HANDS[hand][0])
 		var grip := skeleton.find_bone(HANDS[hand][1])
 		if bone < 0 or grip < 0:
 			continue
 		item.sockets[hand] = _socket(skeleton, wanted, hand, bone, grip, grip_kind == "upright")
 		item.held[hand] = wanted + grip_kind
+
+
+## A floating focus: the left hand only, on a rig with the arm and finger bones (null otherwise).
+func _float(skeleton: Skeleton3D, wanted: String, hand: String, reading: bool) -> Node3D:
+	if hand != "left":
+		return null
+	var hold := FloatHold.new()
+	hold.name = "FloatingItem"
+	if not hold.setup(skeleton):
+		hold.free()
+		return null
+	skeleton.add_child(hold)
+	hold.reading = reading
+	hold.item = load(wanted).instantiate()
+	hold.add_child(hold.item)
+	return hold
 
 
 func _socket(skeleton: Skeleton3D, wanted: String, hand: String, bone: int, grip: int, upright := false) -> BoneAttachment3D:

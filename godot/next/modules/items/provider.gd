@@ -59,6 +59,8 @@ const STAFF_KINDS := ["staff", "wand"]
 const SWORD_MODEL := "res://modules/items/models/sword.glb"
 ## Kinds held standing up (actor-motion's "upright" grip) instead of pointing ahead like a sword.
 const UPRIGHT_KINDS := ["staff", "glaive", "bow", "crossbow", "quiver"]
+## Casting foci float above the open left palm (actor-motion's "float" grips); a tome reads open.
+const FLOAT_GRIPS := {"orb": "float", "tome": "float_read"}
 
 var gold: int = 0
 var capacity: int = 0
@@ -374,9 +376,10 @@ static func held_model(slots: Dictionary, slot := "weapon") -> String:
 	if not piece is Dictionary:
 		return ""
 	var kind := str(piece.get("kind", ""))
-	var own := MODELS % kind
-	if not kind.is_empty() and ResourceLoader.exists(own):
-		return own
+	# Floating foci use their own floating model once there is one (a bare orb, an open tome).
+	for own: String in [MODELS % (kind + "_float"), MODELS % kind] if FLOAT_GRIPS.has(kind) else [MODELS % kind]:
+		if not kind.is_empty() and ResourceLoader.exists(own):
+			return own
 	# Melee weapons without their own model hold the sword; bows, staves and off-hands show nothing.
 	if slot != "weapon" or STAFF_KINDS.has(kind) or BOW_KINDS.has(kind):
 		return ""
@@ -389,10 +392,14 @@ static func slot_marker(slot: String) -> String:
 	return path if not slot.is_empty() and ResourceLoader.exists(path) else ""
 
 
-## How the worn piece in `slot` is held: "upright" for UPRIGHT_KINDS, otherwise "" (like a sword).
+## How the worn piece in `slot` is held: "upright" for UPRIGHT_KINDS, a float grip for FLOAT_GRIPS,
+## otherwise "" (like a sword).
 static func grip_of(slots: Dictionary, slot := "weapon") -> String:
 	var piece: Variant = slots.get(slot)
-	return "upright" if piece is Dictionary and UPRIGHT_KINDS.has(str(piece.get("kind", ""))) else ""
+	if not piece is Dictionary:
+		return ""
+	var kind := str(piece.get("kind", ""))
+	return "upright" if UPRIGHT_KINDS.has(kind) else str(FLOAT_GRIPS.get(kind, ""))
 
 
 # --- icons ----------------------------------------------------------------------
