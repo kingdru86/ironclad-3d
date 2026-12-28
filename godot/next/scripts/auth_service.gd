@@ -1,5 +1,7 @@
 class_name AuthService
 extends RefCounted
+## Legacy on-device accounts. Switched off (local_accounts_enabled is false): accounts live on the
+## server, and Single Player signs in to its own local world server.
 
 signal auth_changed(account)
 
@@ -43,7 +45,8 @@ func login(username:String, password:String, remember_username:bool=false, remem
 	account=accounts[key]
 	session_token= "%s-%s" % [str(Time.get_unix_time_from_system()),str(randi())]
 	if not _write_json(SESSION_PATH,{"token":session_token,"username":account.username,"expires_at":Time.get_unix_time_from_system()+2592000}):
-		account={}; session_token=""
+		account={}
+		session_token=""
 		return {"ok":false,"message":"Unable to save the login session on this device."}
 	remembered_username=username if remember_username else ""
 	device_unlock_enabled=remember_device
@@ -112,7 +115,8 @@ func remember(username:String, device:bool) -> void:
 	_save_preferences()
 
 func logout():
-	account={}; session_token=""
+	account={}
+	session_token=""
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SESSION_PATH))
 	auth_changed.emit(account)
 
@@ -124,7 +128,10 @@ func restore_session() -> bool:
 	var accounts=_read_accounts()
 	var key=str(saved.get("username","")).to_lower()
 	if not accounts.has(key): return false
-	account=accounts[key]; session_token=str(saved.get("token","")); auth_changed.emit(account); return true
+	account=accounts[key]
+	session_token=str(saved.get("token",""))
+	auth_changed.emit(account)
+	return true
 
 func is_authenticated() -> bool:
 	return not account.is_empty() and not session_token.is_empty()
@@ -149,7 +156,8 @@ func _generate_user_id(accounts:Dictionary, reserved:Dictionary={}) -> String:
 	var used:Dictionary=reserved.duplicate()
 	var highest_suffix:=USER_ID_START_SUFFIX
 	for record in accounts.values():
-		var existing=str(record.get("user_id","")); var parsed=_parse_user_id(existing)
+		var existing=str(record.get("user_id",""))
+		var parsed=_parse_user_id(existing)
 		if not parsed.is_empty():
 			used[existing]=true
 			highest_suffix=max(highest_suffix,int(parsed.suffix))

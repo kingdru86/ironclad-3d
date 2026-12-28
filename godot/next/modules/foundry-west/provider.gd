@@ -1,4 +1,6 @@
 extends RefCounted
+## Foundry West (client): builds the playable map around Foundry City (the village, housing,
+## farms, landscape, wildlife and birds) and keeps detail near the player.
 
 const Housing = preload("res://modules/foundry-west/housing.gd")
 const Detail = preload("res://modules/foundry-west/detailing.gd")

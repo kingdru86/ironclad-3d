@@ -42,8 +42,11 @@ func _query(sql:String) -> Dictionary:
 	if not file: return {"ok":false}
 	# Protect credentials/profile data from other local users before writing.
 	if OS.get_name()=="Linux" and FileAccess.set_unix_permissions(filename,384)!=OK:
-		file.close(); DirAccess.remove_absolute(filename); return {"ok":false}
-	file.store_string(sql); file.close()
+		file.close()
+		DirAccess.remove_absolute(filename)
+		return {"ok":false}
+	file.store_string(sql)
+	file.close()
 	var output:Array=[]
 	var code:=OS.execute(executable,PackedStringArray([
 		"--defaults-extra-file="+ProjectSettings.globalize_path(defaults_file),

@@ -115,7 +115,8 @@ func check_for_updates() -> void:
 		return
 	manifest_urls.assign(manifest_candidates())
 	if manifest_urls.is_empty():
-		_say("Set the server address to check for updates."); return
+		_say("Set the server address to check for updates.")
+		return
 	working=true
 	_progress(-1.0)
 	manifest_request_index=0
@@ -333,9 +334,11 @@ func _valid_version(value:String) -> bool:
 func _valid_manifest(value:Dictionary) -> bool:
 	return str(value.get("product","")) == "ironclad-new-world" and not str(value.get("version","" )).is_empty() and value.has("content_url") and value.has("sha256")
 
+## Opens the new app's download page. Only web links are opened, so a manifest cannot make the
+## device open a local file or another app's scheme.
 func open_apk_update() -> void:
 	var url=str(manifest.get("apk_url",""))
-	if not url.is_empty():
+	if url.begins_with("https://") or url.begins_with("http://"):
 		OS.shell_open(url)
 
 func _is_newer(candidate:String, current:String) -> bool:

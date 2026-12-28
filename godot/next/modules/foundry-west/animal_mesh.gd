@@ -1,6 +1,6 @@
 extends RefCounted
+## Builds the low-poly animal bodies from closed elliptical sections with smooth normals.
 
-# Closed elliptical sections with smooth normals, merged into each animated part.
 static func _part(s: SurfaceTool,p: Vector3,r: Vector3,c: Color, steps := 6):
 	for j in steps:
 		var a := PI*j/steps

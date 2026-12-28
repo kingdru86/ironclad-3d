@@ -1,5 +1,6 @@
 class_name PluginRegistry
 extends RefCounted
+## Registers plugins by id with their version and capabilities, refusing duplicates.
 
 const CORE_API_VERSION := 1
 var plugins: Dictionary = {}

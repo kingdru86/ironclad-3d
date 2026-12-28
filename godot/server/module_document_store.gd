@@ -7,9 +7,12 @@ var database
 var revisions:Dictionary={}
 
 func configure(owner:String,data_directory:String,repository=null) -> bool:
-	var pattern=RegEx.new(); pattern.compile("^[a-z0-9][a-z0-9._-]{0,63}$")
+	var pattern=RegEx.new()
+	pattern.compile("^[a-z0-9][a-z0-9._-]{0,63}$")
 	if pattern.search(owner)==null: return false
-	module_namespace=owner; directory=data_directory.path_join("modules").path_join(owner); database=repository
+	module_namespace=owner
+	directory=data_directory.path_join("modules").path_join(owner)
+	database=repository
 	return database!=null or DirAccess.make_dir_recursive_absolute(directory)==OK
 
 func read_document(key:String,default_data:Dictionary) -> Dictionary:
@@ -28,5 +31,6 @@ func write_document(key:String,data:Dictionary) -> bool:
 	if database!=null:
 		var revision=int(revisions.get(key,0))
 		if not database.save_document(module_namespace,key,data,revision): return false
-		revisions[key]=revision+1; return true
+		revisions[key]=revision+1
+		return true
 	return JsonFile.write(directory.path_join(key+".json"),data)

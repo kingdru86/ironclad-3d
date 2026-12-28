@@ -1,4 +1,5 @@
 extends Node2D
+## The 2.5D arena's network link shared by client and server: ENet peer, protocol version and RPCs.
 
 const World = preload("res://shared/world.gd")
 const VERSION = 5

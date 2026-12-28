@@ -1,4 +1,5 @@
 extends RefCounted
+## The interface themes (zodiac and system themes) and the player's chosen one.
 signal changed
 const PREFS="user://ironclad_appearance.cfg"
 const Definition=preload("res://scripts/ui_theme_definition.gd")
@@ -18,7 +19,10 @@ func _init():
 					if d is Resource: definitions[d.id]=d
 	if definitions.is_empty():
 		for id in ["system","dark","light"]:
-			var fallback=Definition.new(); fallback.id=id; fallback.label=id.capitalize(); definitions[id]=fallback
+			var fallback=Definition.new()
+			fallback.id=id
+			fallback.label=id.capitalize()
+			definitions[id]=fallback
 	for id in definitions:
 		var d=definitions[id]
 		THEMES.append([id,d.label+(" — "+d.gemstone if not d.gemstone.is_empty() else ""),d.primary.to_html()])
@@ -31,7 +35,8 @@ func _init():
 
 func select_theme(id:String) -> Error:
 	if not definitions.has(id): return ERR_INVALID_PARAMETER
-	var before=selected; selected=id
+	var before=selected
+	selected=id
 	var error=_save()
 	if error!=OK: selected=before
 	else: changed.emit()
@@ -39,15 +44,18 @@ func select_theme(id:String) -> Error:
 
 func select_header(id:String) -> Error:
 	if id!="theme" and (not definitions.has(id) or definitions[id].gemstone.is_empty()): return ERR_INVALID_PARAMETER
-	var before=selected_header; selected_header=id
+	var before=selected_header
+	selected_header=id
 	var error=_save()
 	if error!=OK: selected_header=before
 	else: changed.emit()
 	return error
 
 func _save() -> Error:
-	var cfg=ConfigFile.new(); cfg.load(PREFS)
-	cfg.set_value("appearance","theme",selected); cfg.set_value("appearance","header",selected_header)
+	var cfg=ConfigFile.new()
+	cfg.load(PREFS)
+	cfg.set_value("appearance","theme",selected)
+	cfg.set_value("appearance","header",selected_header)
 	return cfg.save(PREFS)
 
 func resolved() -> String:
@@ -70,7 +78,9 @@ func token(key:String) -> Color:
 	return d.get(key) if d.get(key) is Color else d.text
 
 func color_for(value:String) -> Color:
-	var original=Color(value); var key=value.to_lower(); var result=original
+	var original=Color(value)
+	var key=value.to_lower()
+	var result=original
 	if key in ["#ffe2a0","#ffe19a","#d9a957","#75e5d5","#ffcf88"]: result=token("highlight")
 	elif key in ["#081f2bf7","#0d2437ee","#123444","#0e2a38","#17232d"]: result=token("panel")
 	elif key=="#1b2935": result=token("card")
@@ -102,9 +112,11 @@ func strip_path() -> String:
 static func luminance(color:Color) -> float:
 	var value=0.0
 	for pair in [[color.r,0.2126],[color.g,0.7152],[color.b,0.0722]]:
-		var channel=float(pair[0]); value+=(channel/12.92 if channel<=0.04045 else pow((channel+0.055)/1.055,2.4))*float(pair[1])
+		var channel=float(pair[0])
+		value+=(channel/12.92 if channel<=0.04045 else pow((channel+0.055)/1.055,2.4))*float(pair[1])
 	return value
 
 static func contrast(first:Color,second:Color) -> float:
-	var a=luminance(first); var b=luminance(second)
+	var a=luminance(first)
+	var b=luminance(second)
 	return (maxf(a,b)+0.05)/(minf(a,b)+0.05)

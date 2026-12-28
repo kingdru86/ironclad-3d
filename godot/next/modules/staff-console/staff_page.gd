@@ -108,7 +108,10 @@ func _draw_give() -> void:
 	for id in GEAR_KINDS:
 		kind.add_item(id.capitalize())
 	var level := SpinBox.new()
-	level.min_value = 1; level.max_value = 140; level.value = 1; level.prefix = "Level"
+	level.min_value = 1
+	level.max_value = 140
+	level.value = 1
+	level.prefix = "Level"
 	var rarity := OptionButton.new()
 	for rarity_name in RARITIES:
 		rarity.add_item(rarity_name)

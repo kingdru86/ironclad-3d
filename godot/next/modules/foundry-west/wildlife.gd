@@ -1,4 +1,6 @@
 extends Node3D
+## Wild animals in their habitats: each roams near home, warns or hunts players who come close,
+## and returns home. Visual and local only; the server owns monsters that fight.
 
 const Beast = preload("res://modules/foundry-west/beast.gd")
 # Home, defensive warning distance (zero for hunters), pursuit radius, speed, shoulder height, coat

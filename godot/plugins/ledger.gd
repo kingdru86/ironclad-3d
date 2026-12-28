@@ -1,4 +1,5 @@
 extends RefCounted
+## Example plugin for the 2.5D arena server: records every event it hears.
 
 var id = "ledger"
 var requires = []

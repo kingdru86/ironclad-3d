@@ -1,4 +1,5 @@
 extends Node3D
+## One wild animal: its procedural model and its roam, warn, hunt, strike and return behaviour.
 
 const Kit = preload("res://modules/foundry-west/animal_mesh.gd")
 enum State { ROAM, WARN, HUNT, STRIKE, RECOVER, RETURN }

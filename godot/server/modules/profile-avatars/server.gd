@@ -1,4 +1,5 @@
 extends RefCounted
+## Profile avatars (server): which avatar each player picked, and who may see it.
 const IDS=["neutral-wanderer","male-wanderer","female-ranger","female-mage","female-guardian"]
 var directory:=""
 var choices:Dictionary={}
@@ -24,7 +25,8 @@ func handle(method:String,path:String,body:Dictionary,context:Dictionary) -> Dic
 	if path=="/v1/avatars/select" and method=="POST":
 		var id=str(body.get("avatar_id",""))
 		if id not in IDS: return {"code":400,"body":{"ok":false,"error":"Choose a valid free portrait."}}
-		var before=choices.duplicate(true); choices[viewer]=id
+		var before=choices.duplicate(true)
+		choices[viewer]=id
 		if not _save(): choices=before; return {"code":503,"body":{"ok":false,"error":"Could not save account portrait."}}
 		return {"code":200,"body":{"ok":true,"avatar":{"username":viewer,"id":id}}}
 	return {"code":404,"body":{"ok":false,"error":"Portrait route not found."}}

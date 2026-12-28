@@ -1,4 +1,6 @@
 extends Node3D
+## The application: boots the core, loads modules, and moves between the title, sign-in,
+## character and game screens.
 
 const PluginRegistryType = preload("res://scripts/plugin_registry.gd")
 const ServerSessionType = preload("res://scripts/server_session.gd")

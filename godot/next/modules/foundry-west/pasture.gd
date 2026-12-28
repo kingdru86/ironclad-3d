@@ -1,4 +1,5 @@
 extends Node3D
+## Farm animals on short walking circuits inside their pasture fence (local scenery only).
 const MeshKit = preload("res://modules/foundry-west/animal_mesh.gd")
 ## Local ambient stock. Short walking circuits keep the horse clear of the fence.
 var mount: Node3D
