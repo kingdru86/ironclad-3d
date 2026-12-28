@@ -4,3 +4,5 @@ All twelve files are opaque sRGB WebP images. The approved 2172 × 724 banners s
 Files (all 1600 × 300 px): aries.webp, taurus.webp, gemini.webp, cancer.webp, leo.webp, virgo.webp, libra.webp, scorpio.webp, sagittarius.webp, capricorn.webp, aquarius.webp, pisces.webp.
 
 preview.png is a contact sheet. Pivots do not apply to 2D headers. Dimensions and full nameplate visibility checked; in-client rendering not verified.
+
+Revision 2: right-side castle landscape midtones are matched individually to the middle section, using a feathered, highlight-protecting HSL lightness curve on the existing original source. The nameplate and creature composition is unchanged. No source art has been removed or regenerated.
