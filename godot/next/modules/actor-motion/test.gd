@@ -85,6 +85,27 @@ func _verify() -> void:
 	check(local.held.is_empty() and rig.get_node_or_null("HeldItem") == null, "a path outside the game gives the built-in blade back")
 	await process_frame
 	check(rig.get_node_or_null("HideBuiltInBlade") == null, "and stops hiding it")
+	# A float grip: the orb floats above the open left palm; only the left hand floats things.
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"left", "model":"res://modules/items/models/orb.glb", "grip":"float"})
+	var floating = rig.get_node_or_null("FloatingItem")
+	check(floating is SkeletonModifier3D and is_instance_valid(floating.item) and not floating.reading, "a float grip floats the orb above the left palm")
+	await process_frame
+	await process_frame
+	var palm: Vector3 = rig.get_bone_global_pose(rig.find_bone("LHand")).origin
+	check(floating.item.position.y > palm.y, "and it floats above the hand")
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"left", "model":"res://modules/items/models/tome.glb", "grip":"float_read"})
+	await process_frame
+	var reader = local.sockets.get("left")
+	check(reader != null and reader != floating and reader.reading, "a tome floats open, tilted like a page being read")
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"left", "model":"res://modules/items/models/orb.glb", "grip":"spin"})
+	await process_frame
+	check(local.held.get("left", "") == "", "an unknown grip falls back to the plain one, which this rig cannot hold")
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":"res://modules/items/models/orb.glb", "grip":"float"})
+	check(not local.held.has("right"), "the right hand never floats an item")
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":""})
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"left", "model":""})
+	await process_frame
+	check(rig.get_node_or_null("FloatingItem") == null, "letting go removes the floating item")
 	# actor.body: another model for one actor; what it holds carries over, and the left hand works on a rig that has the bone.
 	var built := []
 	manager.event_bus.published.connect(func(topic, message): if topic == "actor.built": built.append(message))

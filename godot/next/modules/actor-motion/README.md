@@ -32,3 +32,9 @@ From godot/next after import, run Godot with --headless --script modules/actor-m
 
 `actor.hold` takes an optional `grip`: `"upright"` turns the held model a quarter turn to stand up
 (staves, polearms, bows, crossbows, quivers); omitted, it points ahead like the sword.
+`"float"` (orbs) and `"float_read"` (tomes) are for the left hand: the arm reaches out in front with
+the palm up and the fingers open, and the item floats about 16 cm above the palm, bobbing gently.
+An orb turns slowly; a tome tips back toward the caster like an open page. This needs the rig's
+LArm, LElbow, LHand and finger bones (any rig without them holds nothing there), and it works the
+same for the local player, other players and townsfolk. Senders prefer `<kind>_float.glb` (a bare
+orb, an open tome) when it exists.
