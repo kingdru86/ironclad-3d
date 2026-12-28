@@ -129,6 +129,14 @@ the data itself, so levels and XP did not load in real runs).
 - New parts: `roaming` (idle wandering) and `guards` (City Guards, level 140).
 Tests: `tests/town_test.gd`.
 
+## 0.4.4: danger rising with distance, and bandit camps
+
+- 28 monster groups (186 monsters): the twelve 100–120 m out, eight more at 165 m and eight larger
+  ones at 225 m, all on the city's map.
+- New parts: `danger` (monsters gain a level every 25 m past 60 m from town, with more life,
+  damage and defence, so more XP and gold) and `camps` (three bandit camps 240–305 m out that raid
+  the town gates every 20–35 minutes). See their READMEs. Tests: `tests/camps_test.gd`.
+
 **Class spells** (combat-skills, setting `class_spells`): Thunder for Sorcerers strikes a monster up
 to 14 m away for (20 + 4 a level) x (1 + 1% an Intelligence point), 20 MP, 2.5 s cooldown; Heal for
 Clerics restores 22% of max life plus 0.2% a Willpower point, 25 MP, 3 s. Other classes are refused

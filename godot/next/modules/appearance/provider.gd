@@ -31,6 +31,13 @@ const PANEL_SIZE := Vector2(620, 540)
 ## Town guards wear the full plate set with red (Legendary) trim and carry a sword.
 const GUARD_LOOK := {"body": "male", "gear": {"head": [0, 3], "shoulders": [0, 3], "chassis": [0, 3], "arms": [0, 3],
 	"hands": [0, 3], "legs": [0, 3], "drive": [0, 3]}, "hold": {"main": "sword"}, "cape": [0, 3]}
+## Bandits from the camps: ragged common gear and an axe; their chief in dark mythic armour.
+const BANDIT_LOOK := {"body": "male", "gear": {"chassis": [0, 0], "legs": [0, 0], "drive": [0, 0], "hands": [0, 0]},
+	"hold": {"main": "axe"}}
+const CHIEF_LOOK := {"body": "male", "gear": {"head": [0, 4], "shoulders": [0, 4], "chassis": [0, 4], "arms": [0, 4],
+	"legs": [0, 4], "drive": [0, 4]}, "hold": {"main": "greataxe"}, "cape": [0, 4]}
+## Monster kinds that stand on a character body, and how each is dressed.
+const KIND_LOOKS := {"town_guard": GUARD_LOOK, "bandit": BANDIT_LOOK, "bandit_chief": CHIEF_LOOK}
 
 var wardrobe := Wardrobe.new()
 var parts: Dictionary = {}
@@ -151,13 +158,13 @@ func _key_of(entry: Dictionary) -> String:
 
 
 func _on_event(topic: String, payload: Dictionary) -> void:
-	if topic == "actor.built" and payload.get("kind") == "town_guard":
-		var guard := str(payload["key"])
+	if topic == "actor.built" and KIND_LOOKS.has(payload.get("kind")):
+		var dressed := str(payload["key"])
 		if str(payload["path"]).begins_with("res://modules/appearance/bodies/"):
-			models[guard] = payload["model"]
-			_wait(guard)
-		elif not looks.has(guard):
-			_show(guard, GUARD_LOOK)
+			models[dressed] = payload["model"]
+			_wait(dressed)
+		elif not looks.has(dressed):
+			_show(dressed, KIND_LOOKS[payload["kind"]])
 	elif topic == "actor.built" and payload.get("kind") == "player":
 		var key := str(payload["key"])
 		if str(payload["path"]).begins_with("res://modules/appearance/bodies/"):

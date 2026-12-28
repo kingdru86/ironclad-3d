@@ -1,0 +1,46 @@
+{
+  "manifest_version": 2,
+  "id": "combat-camps",
+  "name": "Combat: Bandit camps and raids on the town",
+  "version": "0.1.0",
+  "core_api": {
+    "min": 1,
+    "max": 1
+  },
+  "requires": {
+    "combat": "^0.4.0"
+  },
+  "uses": ["combat.core", "economy.core"],
+  "entrypoint": "res://modules/combat/camps/server.gd",
+  "config": {
+    "defaults": {
+      "camps": [
+        {"id": "crows_rest", "name": "Crow's Rest", "p": [215.0, -215.0], "bandits": 5},
+        {"id": "rotten_mill", "name": "Rotten Mill", "p": [-225.0, 210.0], "bandits": 5},
+        {"id": "blackfang", "name": "Blackfang Hollow", "p": [-240.0, -40.0], "bandits": 5}
+      ],
+      "bandit": {"name": "Bandit", "life": 220, "armor": 90, "resistance": 50, "damage": [12, 18], "type": "physical", "range": 2.3, "interval": 1.4, "crit": 0.08, "dodge": 0.08, "aggro": 9.0, "leash": 14.0, "speed": 5.0, "respawn": 90.0, "level": 4, "tier": "regular"},
+      "chief": {"name": "Bandit Chief", "life": 600, "armor": 160, "resistance": 90, "damage": [22, 32], "type": "physical", "range": 2.5, "interval": 1.6, "crit": 0.12, "dodge": 0.06, "aggro": 11.0, "leash": 16.0, "speed": 4.6, "respawn": 300.0, "level": 6, "tier": "elite"},
+      "raid_every_minutes": [20.0, 35.0],
+      "raid_party": 3,
+      "raid_give_up_minutes": 6.0,
+      "siege_seconds": 60.0,
+      "loot_gold": [40, 120],
+      "gates": [[0.0, -47.0], [0.0, 47.0]],
+      "fight_m": 8.0
+    },
+    "schema": {
+      "camps": "array",
+      "bandit": "dictionary",
+      "chief": "dictionary",
+      "raid_every_minutes": "array",
+      "raid_party": "int",
+      "raid_give_up_minutes": "float",
+      "siege_seconds": "float",
+      "loot_gold": "array",
+      "gates": "array",
+      "fight_m": "float"
+    }
+  },
+  "migration_namespace": "combat-camps"
+}

@@ -91,6 +91,7 @@ func _run() -> void:
 	test_wardrobe()
 	test_messages()
 	test_gear()
+	test_dressed_kinds()
 	test_parts_off()
 	await test_cape()
 	await test_picker()
@@ -220,6 +221,21 @@ func test_gear() -> void:
 		var path := GearPart.model_for(piece, 0, "female")
 		check(not rig.parent.wardrobe.source(path).is_empty(), "%s is usable" % path.get_file())
 	model.free()
+
+
+## Guards and bandits stand on a character body and are dressed for their kind.
+func test_dressed_kinds() -> void:
+	var rig := start()
+	var bus: Bus = rig.manager.event_bus
+	var stand_in := Node3D.new()
+	root.add_child(stand_in)
+	for row in [["m7", "town_guard", "sword"], ["m8", "bandit", "axe"], ["m9", "bandit_chief", "greataxe"]]:
+		bus.publish("actor.built", {"key": row[0], "kind": row[1], "path": "res://modules/actor-motion/Player.glb", "model": stand_in})
+		check(rig.parent.looks.get(row[0]) == rig.parent.KIND_LOOKS[row[1]] and str(bus.last("actor.body", row[0])["model"]).contains("/bodies/"), "a %s is dressed for its kind" % row[1])
+		check(str(rig.parent.KIND_LOOKS[row[1]]["hold"]["main"]) == row[2], "a %s carries a %s" % [row[1], row[2]])
+	bus.publish("actor.built", {"key": "m10", "kind": "scrap_raider", "path": "res://modules/actor-motion/ScrapRaider.glb", "model": stand_in})
+	check(not rig.parent.looks.has("m10"), "other monsters keep their own models")
+	stand_in.free()
 
 
 func test_parts_off() -> void:

@@ -3,7 +3,8 @@ extends RefCounted
 ## drives its walk, run, jump and attack clips from movement and combat events, and puts what it
 ## holds in its hands (actor.hold, actor.body).
 
-const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"RustHound", "town_guard":"Player"}
+const MODELS := {"player":"Player", "scrap_raider":"ScrapRaider", "rust_hound":"RustHound", "town_guard":"Player",
+	"bandit":"Player", "bandit_chief":"Player"}
 const LOOPING := ["Idle", "Walk", "Run", "Fall"]
 const HideBlade := preload("res://modules/actor-motion/hide_blade.gd")
 const FloatHold := preload("res://modules/actor-motion/float_hold.gd")
