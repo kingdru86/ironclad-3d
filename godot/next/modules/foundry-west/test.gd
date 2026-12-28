@@ -39,6 +39,9 @@ func verify():
 	check(app.world_root.get_meta("flora_forms")==600,"ten forms for each of 60 plants")
 	var plans = app.world_builder.environment_provider.plans
 	check(plans.size()==2,"the inn and the store are furnished inside")
+	# The device's own detail level (Auto) must not change what these checks expect: with the
+	# performance guard off the world is drawn at High, and only these checks change the level.
+	check(app.module_manager.disable("performance-guard") and not Engine.has_meta("graphics_detail"), "with the guard off no detail level is set")
 	check_grass(app.world_root.get_node("NearGrass"))
 	check_growth(app.world_root.get_node("CropGrowth"))
 	var forms := {}
@@ -91,7 +94,7 @@ func verify():
 	for id in range(1,151):
 		check(forms.has(id), "tree species and form %d" % id)
 	check(patches > 3, "ground, lawns and hills use grass")
-	var survey = app.ui.get_child(-1).get_children().filter(func(node): return node.get_script() == preload("res://modules/foundry-west/map.gd"))
+	var survey = app.ui.find_children("*", "", true, false).filter(func(node): return node.get_script() == preload("res://modules/foundry-west/map.gd"))
 	check(survey.size() == 1, "map registered once")
 	if survey.size() == 1:
 		var map = survey[0]
@@ -138,10 +141,52 @@ func verify():
 			check(player.position.z < -20, "capsule enters through door")
 		else:
 			check(player.position.z > -18, "wall beside door blocks capsule")
+	await check_detail(app)
 	app.queue_free()
 	await process_frame
 	print("Foundry West: %d failures" % failures)
 	quit(1 if failures else 0)
+
+## The world follows the graphics detail level ("graphics_detail" contract): no grass, wildlife or
+## birds at Very low, nearer fade distances, and everything back at High.
+func check_detail(app) -> void:
+	var world: Node3D = app.world_root
+	var grass = world.get_node("NearGrass")
+	var mesh: GeometryInstance3D = null
+	for node in world.find_children("*", "GeometryInstance3D", true, false):
+		if node.visibility_range_end > 0.0 and node.visibility_range_begin == 0.0:
+			mesh = node
+			break
+	var full: float = mesh.visibility_range_end
+	Engine.set_meta("graphics_detail", 0)
+	get_root().get_tree().call_group("graphics_detail", "set_graphics_detail", 0)
+	check(world.get_node("RangeScaler").factor == 0.5, "the scaler follows the level")
+	check(grass.radius == 0 and not grass.visible and grass.patches.is_empty(), "Very low draws no grass")
+	check(not world.get_node("Wildlife").visible and world.get_node("Wildlife").process_mode == Node.PROCESS_MODE_DISABLED, "Very low has no wildlife")
+	check(not world.get_node("SkyBirds").visible and not world.get_node("ResidentBirds").visible, "Very low has no birds")
+	check(is_equal_approx(mesh.visibility_range_end, full * 0.5), "Very low draws scenery half as far")
+	Engine.set_meta("graphics_detail", 1)
+	get_root().get_tree().call_group("graphics_detail", "set_graphics_detail", 1)
+	check(grass.radius == 1 and world.get_node("Wildlife").visible and not world.get_node("SkyBirds").visible, "Low keeps near grass and wildlife, not flocks")
+	var late := MeshInstance3D.new()
+	late.visibility_range_end = 40.0
+	world.add_child(late)
+	await process_frame
+	check(is_equal_approx(late.visibility_range_end, 26.0), "scenery added later fades at the level's distance too")
+	late.queue_free()
+	var person := Node3D.new()
+	person.add_to_group("actor_visuals")
+	var body := MeshInstance3D.new()
+	body.visibility_range_end = 40.0
+	person.add_child(body)
+	world.add_child(person)
+	await process_frame
+	check(body.visibility_range_end == 40.0, "people and monsters keep their own distances")
+	person.queue_free()
+	Engine.remove_meta("graphics_detail")
+	get_root().get_tree().call_group("graphics_detail", "set_graphics_detail", 3)
+	check(grass.radius == grass.RADIUS and grass.visible and world.get_node("SkyBirds").visible, "High puts everything back")
+	check(is_equal_approx(mesh.visibility_range_end, full), "and the full fade distance, never compounded")
 
 func check_grass(grass):
 	var spot := Vector3(-495, 0, -9)

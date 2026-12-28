@@ -49,6 +49,7 @@ func setup(graphics_settings, theme_appearance, changed: Callable) -> void:
 	scale.value_changed.connect(func(value): scale_label.text = "Resolution: %d%%" % roundi(value * 100.0))
 	scale.drag_ended.connect(func(changed): if changed: _update("render_scale", scale.value))
 	add_child(scale)
+	_choice("World detail", GraphicsSettings.DETAIL_LABELS, settings.world_detail, "world_detail")
 	_choice("Shadows", GraphicsSettings.SHADOW_LABELS, settings.shadows, "shadows")
 	_choice("Anti-aliasing", GraphicsSettings.AA_LABELS, settings.anti_aliasing, "anti_aliasing")
 	_switch("Show FPS", "show_fps", settings.show_fps)

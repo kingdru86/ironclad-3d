@@ -7,6 +7,8 @@ const Detail = preload("res://modules/foundry-west/detailing.gd")
 const Geometry = preload("res://modules/foundry-west/geometry.gd")
 const Map = preload("res://modules/foundry-west/map.gd")
 const Village = preload("res://modules/foundry-west/village.gd")
+const DetailSwitch = preload("res://modules/foundry-west/detail_switch.gd")
+const RangeScaler = preload("res://modules/foundry-west/range_scaler.gd")
 const Timber := Color("4c3530")
 const Stone := Color("737580")
 const Chunk := SectorIndex.CHUNK_SIZE_M
@@ -34,15 +36,20 @@ func build_environment(parent: Node3D, env: Environment) -> Rect2:
 	var birds := preload("res://modules/foundry-west/birds.gd").new()
 	birds.name = "SkyBirds"
 	parent.add_child(birds)
+	parent.add_child(DetailSwitch.new(birds, 2))
 	var residents := preload("res://modules/foundry-west/residents.gd").new()
 	residents.name = "ResidentBirds"
 	parent.add_child(residents)
+	parent.add_child(DetailSwitch.new(residents, 1))
 	residents.populate(terrain,g.material.get_shader_parameter("grain"))
 	wildlife = preload("res://modules/foundry-west/wildlife.gd").new()
 	wildlife.name = "Wildlife"
 	parent.add_child(wildlife)
+	parent.add_child(DetailSwitch.new(wildlife, 1))
 	wildlife.populate(g.material.get_shader_parameter("grain"))
 	footprints = g.footprints
+	# Lower graphics detail draws distant scenery closer in (see range_scaler.gd).
+	parent.add_child(RangeScaler.new())
 	env.fog_enabled = true
 	env.fog_density = 0.004
 	env.background_mode = Environment.BG_SKY

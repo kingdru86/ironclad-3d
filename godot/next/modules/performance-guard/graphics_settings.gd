@@ -12,16 +12,23 @@ const PRESET_LABELS := {"auto": "Auto", "battery": "Battery saver", "low": "Low"
 const FPS_CHOICES := [30, 60, 90, 120, 0]
 const SHADOW_LABELS := ["Off", "Low", "High"]
 const AA_LABELS := ["Off", "FXAA", "MSAA 2x", "MSAA 4x"]
+## How much of the world is drawn: grass, wildlife, birds and how far away detail is shown.
+const DETAIL_LABELS := ["Very low", "Low", "Medium", "High"]
+## The full world, used when nothing has chosen otherwise.
+const DETAIL_FULL := 3
 const MIN_SCALE := 0.5
 
 ## What each fixed preset sets. "auto" is handled by the guard and has no table row.
 const TABLE := {
-	"battery": {"max_fps": 30, "render_scale": 0.7, "shadows": 0, "anti_aliasing": 0},
-	"low": {"max_fps": 60, "render_scale": 0.75, "shadows": 0, "anti_aliasing": 0},
-	"medium": {"max_fps": 60, "render_scale": 0.9, "shadows": 1, "anti_aliasing": 1},
-	"high": {"max_fps": 90, "render_scale": 1.0, "shadows": 2, "anti_aliasing": 2},
-	"ultra": {"max_fps": 0, "render_scale": 1.0, "shadows": 2, "anti_aliasing": 3},
+	"battery": {"max_fps": 30, "render_scale": 0.7, "shadows": 0, "anti_aliasing": 0, "world_detail": 0},
+	"low": {"max_fps": 60, "render_scale": 0.75, "shadows": 0, "anti_aliasing": 0, "world_detail": 1},
+	"medium": {"max_fps": 60, "render_scale": 0.9, "shadows": 1, "anti_aliasing": 1, "world_detail": 2},
+	"high": {"max_fps": 90, "render_scale": 1.0, "shadows": 2, "anti_aliasing": 2, "world_detail": 3},
+	"ultra": {"max_fps": 0, "render_scale": 1.0, "shadows": 2, "anti_aliasing": 3, "world_detail": 3},
 }
+
+## The settings kept in the file besides the preset.
+const SAVED := ["max_fps", "render_scale", "shadows", "anti_aliasing", "world_detail", "show_fps"]
 
 var preset := "auto"
 var max_fps := 0
@@ -29,6 +36,7 @@ var render_scale := 1.0
 var shadows := 2
 var anti_aliasing := 0
 var show_fps := false
+var world_detail := DETAIL_FULL
 
 
 ## True when the guard decides the detail level (the "auto" preset).
@@ -72,6 +80,10 @@ func change(key: String, value) -> bool:
 			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or int(value) < 0 or int(value) >= AA_LABELS.size():
 				return false
 			anti_aliasing = int(value)
+		"world_detail":
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or int(value) < 0 or int(value) >= DETAIL_LABELS.size():
+				return false
+			world_detail = int(value)
 		"show_fps":
 			if typeof(value) != TYPE_BOOL:
 				return false
@@ -98,7 +110,7 @@ func load_from(path: String) -> bool:
 		return false
 	var saved = file.get_value("graphics", "preset", "auto")
 	preset = saved if typeof(saved) == TYPE_STRING and saved in PRESETS else "auto"
-	for key in ["max_fps", "render_scale", "shadows", "anti_aliasing", "show_fps"]:
+	for key in SAVED:
 		change(key, file.get_value("graphics", key, get(key)))
 	return true
 
@@ -107,7 +119,7 @@ func load_from(path: String) -> bool:
 func save_to(path: String) -> bool:
 	var file := ConfigFile.new()
 	file.set_value("graphics", "preset", preset)
-	for key in ["max_fps", "render_scale", "shadows", "anti_aliasing", "show_fps"]:
+	for key in SAVED:
 		file.set_value("graphics", key, get(key))
 	return file.save(path) == OK
 

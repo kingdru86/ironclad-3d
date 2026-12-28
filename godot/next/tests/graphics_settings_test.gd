@@ -4,6 +4,16 @@ extends SceneTree
 
 const Settings = preload("res://modules/performance-guard/graphics_settings.gd")
 const Page = preload("res://modules/performance-guard/graphics_page.gd")
+const WorldDetail = preload("res://modules/performance-guard/world_detail.gd")
+
+
+## Listens to the "graphics_detail" contract the way a world module does.
+class Listener extends Node:
+	var heard: Array = []
+	func _ready() -> void:
+		add_to_group("graphics_detail")
+	func set_graphics_detail(level: int) -> void:
+		heard.append(level)
 var failures := 0
 
 
@@ -75,15 +85,51 @@ func verify() -> void:
 	root.add_child(page)
 	await process_frame
 	var pickers := page.find_children("*", "OptionButton", true, false)
-	check(pickers.size() == 4, "a fixed preset shows presets, frame cap, shadows and anti-aliasing")
+	check(pickers.size() == 5, "a fixed preset shows presets, frame cap, world detail, shadows and anti-aliasing")
 	pickers[0].item_selected.emit(Settings.PRESETS.find("low"))
 	check(fixed.preset == "low" and changes == [true], "picking a preset changes it and asks for a redraw")
-	pickers[2].item_selected.emit(0)
+	pickers[3].item_selected.emit(0)
 	check(fixed.shadows == 0 and changes.back() == false, "picking a shadow level changes it")
+	pickers[2].item_selected.emit(0)
+	check(fixed.world_detail == 0, "picking a world detail level changes it")
 	var auto_page = Page.new()
 	auto_page.setup(Settings.new(), appearance, func(_r): pass)
 	root.add_child(auto_page)
 	await process_frame
 	check(auto_page.find_children("*", "OptionButton", true, false).size() == 1, "Auto shows only the preset list")
+	verify_world_detail()
 	print("Graphics settings: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+## World detail: each preset's level, checked values, saved and loaded, and the contract that
+## tells listening world modules (engine metadata plus the "graphics_detail" group).
+func verify_world_detail() -> void:
+	var settings := Settings.new()
+	check(settings.world_detail == Settings.DETAIL_FULL, "a new device draws the full world")
+	for row in [["battery", 0], ["low", 1], ["medium", 2], ["high", 3], ["ultra", 3]]:
+		settings.choose_preset(row[0])
+		check(settings.world_detail == row[1], "%s draws world detail %d" % row)
+	check(not settings.change("world_detail", 4) and not settings.change("world_detail", -1) and not settings.change("world_detail", "low"), "world detail outside Very low to High is refused")
+	var path := "user://graphics_detail_test.cfg"
+	settings.choose_preset("high")
+	settings.change("world_detail", 1)
+	settings.save_to(path)
+	var loaded := Settings.new()
+	check(loaded.load_from(path) and loaded.world_detail == 1 and not loaded.matches_preset(), "a custom world detail is saved and loads back")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var listener := Listener.new()
+	root.add_child(listener)
+	WorldDetail.clear()
+	check(WorldDetail.level() == 3 and listener.heard.back() == 3, "with no level set, listeners draw the full world")
+	listener.heard.clear()
+	WorldDetail.set_level(1)
+	check(WorldDetail.level() == 1 and listener.heard == [1], "a new level reaches every listener")
+	WorldDetail.set_level(1)
+	check(listener.heard == [1], "the same level is not sent twice")
+	WorldDetail.set_level(9)
+	check(WorldDetail.level() == 3, "levels are kept within Very low to High")
+	check(WorldDetail.for_tier("SAFETY_FLOOR") == 1 and WorldDetail.for_tier("ULTRA") == 3 and WorldDetail.for_tier("?") == 2, "Auto maps the guard's tiers to levels")
+	WorldDetail.clear()
+	check(not Engine.has_meta(WorldDetail.META) and listener.heard.back() == 3, "switching off puts the full world back")
+	listener.queue_free()
