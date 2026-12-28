@@ -58,10 +58,10 @@ const BOW_KINDS := ["bow", "crossbow"]
 const STAFF_KINDS := ["staff", "wand"]
 const SWORD_MODEL := "res://modules/items/models/sword.glb"
 ## Kinds held standing up (actor-motion's "upright" grip) instead of pointing ahead like a sword.
-const UPRIGHT_KINDS := ["staff", "glaive", "crossbow", "quiver"]
+const UPRIGHT_KINDS := ["crossbow", "quiver"]
 ## Kinds with their own actor-motion grip: orbs float above the open left palm, tomes float open,
-## bows are carried standing straight up in the closed hand.
-const KIND_GRIPS := {"orb": "float", "tome": "float_read", "bow": "bow"}
+## bows, staves and glaives are carried standing straight up in the closed hand.
+const KIND_GRIPS := {"orb": "float", "tome": "float_read", "bow": "stand", "staff": "stand", "glaive": "stand"}
 ## Kinds that may have their own floating model (<kind>_float.glb: a bare orb, an open tome).
 const FLOAT_KINDS := ["orb", "tome"]
 
@@ -395,7 +395,7 @@ static func slot_marker(slot: String) -> String:
 	return path if not slot.is_empty() and ResourceLoader.exists(path) else ""
 
 
-## How the worn piece in `slot` is held: "upright" for UPRIGHT_KINDS, the grip in KIND_GRIPS (orb, tome, bow),
+## How the worn piece in `slot` is held: "upright" for UPRIGHT_KINDS, the grip in KIND_GRIPS (orb, tome, bow, staff, glaive),
 ## otherwise "" (like a sword).
 static func grip_of(slots: Dictionary, slot := "weapon") -> String:
 	var piece: Variant = slots.get(slot)

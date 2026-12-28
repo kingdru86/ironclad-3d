@@ -107,9 +107,9 @@ func _verify() -> void:
 	await process_frame
 	check(rig.get_node_or_null("FloatingItem") == null, "letting go removes the floating item")
 	# A bow: carried standing straight up at the palm, whatever the arm does, string to the body.
-	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":"res://modules/items/models/bow.glb", "grip":"bow"})
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":"res://modules/items/models/bow.glb", "grip":"stand"})
 	var carried = local.sockets.get("right")
-	check(carried is SkeletonModifier3D and is_instance_valid(carried.item), "a bow grip carries the bow in the right hand")
+	check(carried is SkeletonModifier3D and is_instance_valid(carried.item), "a stand grip carries the bow in the right hand")
 	await process_frame
 	await process_frame
 	var limbs: Vector3 = carried.item.transform.basis.y.normalized()
@@ -120,7 +120,7 @@ func _verify() -> void:
 	check(rig.get_node_or_null("HideBuiltInBlade") != null, "and the rig's own blade is hidden while it is held")
 	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":""})
 	await process_frame
-	check(rig.get_node_or_null("CarriedBow") == null, "letting go removes the bow")
+	check(rig.get_node_or_null("Carried") == null, "letting go removes the bow")
 	# actor.body: another model for one actor; what it holds carries over, and the left hand works on a rig that has the bone.
 	var built := []
 	manager.event_bus.published.connect(func(topic, message): if topic == "actor.built": built.append(message))
