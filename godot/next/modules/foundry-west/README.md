@@ -1,4 +1,4 @@
-# Foundry West 1.22.0
+# Foundry West 1.22.1
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -13,6 +13,12 @@ session. Parent generated objects to root and return a Rect2 of local X/Z
 movement bounds. Optional build_map(hud, player, status) mounts a survey on
 each entry to play. HUD children are discarded with the game screen.
 Change providers at restart, not mid-session.
+
+## The outskirts
+
+The whole city map (250 m either way) is meadow up to the village barricades, with a 6 m dirt
+road out of the north and south gates to the map's edge. (Before 1.22.1 the land between the
+barricades and the map edge had no ground, so the world's blue base showed through.)
 
 ## Graphics detail
 

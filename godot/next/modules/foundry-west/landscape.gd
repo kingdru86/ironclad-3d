@@ -25,6 +25,7 @@ func plant(g: Geometry):
 		_meadow(g, Vector3(-500, 0, side * 86), Vector2(500, 135))
 		_hills(g, side)
 	_meadow(g,preload("res://modules/foundry-west/pasture.gd").CENTER,Vector2(16,12))
+	_outskirts(g)
 	_pond(g)
 	preload("res://modules/foundry-west/flora.gd").new().populate(g,self)
 	# Leave sight lines through the four gates. Scatter extra trees in the
@@ -34,6 +35,21 @@ func plant(g: Geometry):
 		_grove(g, side, 22, -744, -264, 10, 16, false)
 		_grove(g, side, 28, -744, -264, 156, 193, false)
 		_grove(g, side, 123, -744, -264, 157, 246, true)
+
+## The city's own map (CITY_HALF_M either way of the village) is open meadow up to the village
+## barricades, with a dirt road out of the north and south gates to the map's edge.
+const CITY_HALF_M := 250.0
+const ROAD_M := 6.0
+func _outskirts(g: Geometry):
+	var edge := WorldConfig.SAFE_CITY_HALF_M
+	var depth := CITY_HALF_M - edge
+	for side in [-1, 1]:
+		# A little lower than other meadows (the pasture's), so the two never flicker.
+		_meadow(g, Vector3(0, 0, side * (edge + depth / 2)), Vector2(CITY_HALF_M * 2, depth), 0.045)
+		_meadow(g, Vector3(side * (edge + depth / 2), 0, 0), Vector2(depth, edge * 2), 0.045)
+		var road := Rect2(-ROAD_M / 2, edge if side > 0 else -CITY_HALF_M, ROAD_M, depth)
+		g.part(Vector3(0, -0.01, side * (edge + depth / 2)), Vector3(ROAD_M, 0.1, depth), Color("8c7d63"), "box", Surface.DIRT)
+		grass.excluded.append(road.grow(0.5))
 
 ## Meadow trees in the open fields round the village: outside its barricades (with room to walk
 ## round them), inside MEADOW_HALF_M, 4 m clear of every building and off the roads.
@@ -106,8 +122,8 @@ func _ground_y(x: float,z: float) -> float:
 	var corner := _height(a+5,b*side) if u > v else _height(a,(b+5)*side)
 	return (1-maxf(u,v))*_height(a,b*side) + absf(u-v)*corner + minf(u,v)*_height(a+5,(b+5)*side)
 
-func _meadow(g: Geometry, center: Vector3, size: Vector2):
-	g.part(center - Vector3.UP * 0.032, Vector3(size.x, 0.1, size.y), Color.WHITE, "box", Surface.GRASS)
+func _meadow(g: Geometry, center: Vector3, size: Vector2, sink := 0.032):
+	g.part(center - Vector3.UP * sink, Vector3(size.x, 0.1, size.y), Color.WHITE, "box", Surface.GRASS)
 	grass.lawns.append(Rect2(Vector2(center.x, center.z) - size / 2, size))
 
 func _tree(g: Geometry, p: Vector3, pine: bool):
