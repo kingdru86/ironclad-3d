@@ -59,6 +59,8 @@ const STAFF_KINDS := ["staff", "wand"]
 const SWORD_MODEL := "res://modules/items/models/sword.glb"
 ## Kinds held standing up (actor-motion's "upright" grip) instead of pointing ahead like a sword.
 const UPRIGHT_KINDS := ["staff", "glaive", "crossbow", "quiver"]
+## What a fallen player leaves behind (base centre, sitting on the ground).
+const LOOT_SACK := "res://modules/items/models/loot_sack.glb"
 ## Kinds with their own actor-motion grip: orbs float above the open left palm, tomes float open,
 ## bows are carried standing straight up in the closed hand.
 const KIND_GRIPS := {"orb": "float", "tome": "float_read", "bow": "bow"}
@@ -462,13 +464,12 @@ static func _grave_title(entry: Dictionary) -> String:
 	return "%s's remains (%d)" % [str(entry.get("owner", "Someone")), int(entry.get("count", 0))]
 
 
-func _make_grave(entry: Dictionary) -> Node3D:
-	if _app == null or _app.get("world_root") == null:
-		return null
-	var root := Node3D.new()
-	root.name = "Remains%d" % int(entry.get("id", 0))
-	var p: Array = entry["p"]
-	root.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+## The bag of belongings left at a grave: the loot sack model, or a plain sack when it is missing.
+static func _sack() -> Node3D:
+	if ResourceLoader.exists(LOOT_SACK):
+		var scene: Variant = load(LOOT_SACK)
+		if scene is PackedScene:
+			return scene.instantiate()
 	var sack := MeshInstance3D.new()
 	var shape := SphereMesh.new()
 	shape.radius = 0.38
@@ -479,7 +480,17 @@ func _make_grave(entry: Dictionary) -> Node3D:
 	cloth.roughness = 0.95
 	sack.material_override = cloth
 	sack.position.y = 0.2
-	root.add_child(sack)
+	return sack
+
+
+func _make_grave(entry: Dictionary) -> Node3D:
+	if _app == null or _app.get("world_root") == null:
+		return null
+	var root := Node3D.new()
+	root.name = "Remains%d" % int(entry.get("id", 0))
+	var p: Array = entry["p"]
+	root.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+	root.add_child(_sack())
 	var glow := MeshInstance3D.new()
 	var tube := CylinderMesh.new()
 	tube.top_radius = 0.04

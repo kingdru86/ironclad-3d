@@ -30,12 +30,13 @@ const PANEL_SIZE := Vector2(620, 540)
 
 ## Town guards wear the full plate set with red (Legendary) trim and carry a sword.
 const GUARD_LOOK := {"body": "male", "gear": {"head": [0, 3], "shoulders": [0, 3], "chassis": [0, 3], "arms": [0, 3],
-	"hands": [0, 3], "legs": [0, 3], "drive": [0, 3]}, "hold": {"main": "sword"}, "cape": [0, 3]}
-## Bandits from the camps: ragged common gear and an axe; their chief in dark mythic armour.
-const BANDIT_LOOK := {"body": "male", "gear": {"chassis": [0, 0], "legs": [0, 0], "drive": [0, 0], "hands": [0, 0]},
-	"hold": {"main": "axe"}}
-const CHIEF_LOOK := {"body": "male", "gear": {"head": [0, 4], "shoulders": [0, 4], "chassis": [0, 4], "arms": [0, 4],
-	"legs": [0, 4], "drive": [0, 4]}, "hold": {"main": "greataxe"}, "cape": [0, 4]}
+	"hands": [0, 3], "legs": [0, 3], "drive": [0, 3]}, "hold": {"main": "sword"}, "cape": [2, 3]}
+## Bandits from the camps: hooded common leather and an axe; their chief in dark mythic plate
+## with leather boots and the ragged fur cape.
+const BANDIT_LOOK := {"body": "male", "gear": {"head": [1, 0], "chassis": [1, 0], "arms": [1, 0], "hands": [1, 0],
+	"legs": [1, 0], "drive": [1, 0]}, "hold": {"main": "axe"}}
+const CHIEF_LOOK := {"body": "male", "gear": {"shoulders": [0, 4], "chassis": [0, 4], "arms": [0, 4], "hands": [1, 4],
+	"legs": [0, 4], "drive": [1, 4]}, "hold": {"main": "greataxe"}, "cape": [1, 4]}
 ## Monster kinds that stand on a character body, and how each is dressed.
 const KIND_LOOKS := {"town_guard": GUARD_LOOK, "bandit": BANDIT_LOOK, "bandit_chief": CHIEF_LOOK}
 

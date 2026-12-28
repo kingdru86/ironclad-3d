@@ -24,7 +24,9 @@ A raid ends, and everyone hears how, when:
 
 Only one raid at a time. Killing raiders gives XP and loot like any monster.
 
-Uses the combat hooks `combat_tick`, `combat_mob_step` and `combat_monster_killed`, the
+Uses the combat hooks `combat_tick`, `combat_mob_step`, `combat_monster_killed` and
+`combat_ready_fields` (the camps' ids, names and places go to each player with "ready", for the
+client's `camps` module to draw), the
 `economy.core` treasury when it runs (without it a held gate loots nothing), and the client's
 `warning` notice. Stores nothing: after a restart the first raid comes after a full wait. Switched
 off, the camps and their bandits are gone. On the client, bandits stand on a character body

@@ -18,9 +18,11 @@ top of `provider.gd`; it draws through actor-motion's events and never touches i
 Drop a file in and it is used; no code changes.
 
 - `gear/models/<style>_<piece>.glb`: styles `plate01`, `leather01`, `cloth01` (an item's model number 0, 1
-  or 2); pieces `head`, `shoulders`, `chest`, `arms`, `hands`, `legs`, `boots`. A piece that cannot fit
+  or 2), then townsfolk clothes for looks the server gives (villagers): `apron01` 3, `dress01` 4,
+  `robe01` 5, `vest01` 6, `hat01` 7, `cap01` 8; pieces `head`, `shoulders`, `chest`, `arms`, `hands`,
+  `legs`, `boots`. Guards wear `cape03`, bandits hooded `leather01`, the Bandit Chief `cape02`. A piece that cannot fit
   both bodies is two files ending in `_male` and `_female`. A missing style borrows `plate01`.
-- `cape/models/cape01.glb` to `cape03.glb`.
+- `cape/models/cape01.glb` to `cape03.glb` (all three exist).
 - Bodies and gear: one skinned mesh with one surface, at most four bones to a corner, the shared 76 bone
   names, flat colours in the vertex colours. Capes add `Cape_L_1` to `Cape_R_3`.
 - The skin colour `#B9784C`, hair `#1E2B58` and trim `#FEC639` are swapped by the game: skin and hair for
