@@ -38,6 +38,10 @@ An orb turns slowly; a tome tips back toward the caster like an open page. This 
 LArm, LElbow, LHand and finger bones (any rig without them holds nothing there), and it works the
 same for the local player, other players and townsfolk. Senders prefer `<kind>_float.glb` (a bare
 orb, an open tome) when it exists.
-`"stand"` carries a bow, staff or glaive in either hand the way an archer or mage walks with one:
-gripped in the closed hand, standing straight up beside the body with a slight forward lean (a
-bow's string toward the body), whatever the arm is doing (stand_hold.gd).
+`"stand"` carries a bow in either hand the way an archer walks with one: gripped in the closed
+hand, standing straight up beside the body with a slight forward lean, string toward the body,
+whatever the arm is doing (stand_hold.gd).
+`"two_hand"` (sent for the right hand) holds a staff or glaive with both hands: the right hand low
+in front of the hip, the left hand 42 cm higher up the shaft, the shaft slanting up across the
+body. Both arms are bent onto it with a two-bone reach after each animation step, so walking never
+tips it (two_hand_hold.gd). It replaces the arms' own animation while held.

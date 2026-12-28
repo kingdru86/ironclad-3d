@@ -21,8 +21,8 @@ const HELD := {"sword": BLADE, "axe": BLADE, "mace": BLADE, "dagger": BLADE, "ra
 const MODELS := "res://modules/items/models/%s.glb"
 ## Kinds held standing up (actor-motion's "upright" grip), the same list as the items module's.
 const UPRIGHT_KINDS := ["crossbow", "quiver"]
-## Kinds with their own grip (float, float_read, stand), the same map as the items module's.
-const KIND_GRIPS := {"orb": "float", "tome": "float_read", "bow": "stand", "staff": "stand", "glaive": "stand"}
+## Kinds with their own grip (float, float_read, stand, two_hand), the same map as the items module's.
+const KIND_GRIPS := {"orb": "float", "tome": "float_read", "bow": "stand", "staff": "two_hand", "glaive": "two_hand"}
 ## Kinds that may have their own floating model (<kind>_float.glb: a bare orb, an open tome).
 const FLOAT_KINDS := ["orb", "tome"]
 

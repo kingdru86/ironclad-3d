@@ -9,6 +9,7 @@ const LOOPING := ["Idle", "Walk", "Run", "Fall"]
 const HideBlade := preload("res://modules/actor-motion/hide_blade.gd")
 const FloatHold := preload("res://modules/actor-motion/float_hold.gd")
 const StandHold := preload("res://modules/actor-motion/stand_hold.gd")
+const TwoHandHold := preload("res://modules/actor-motion/two_hand_hold.gd")
 const Painted := preload("res://modules/actor-motion/painted.gdshader")
 ## Hand -> [the hand's bone, the bone whose rest pose is the grip].
 const HANDS := {"right": ["RHand", "Blade"], "left": ["LHand", "BladeL"]}
@@ -19,10 +20,11 @@ var holds := {}
 ## Actor key -> {hand: grip}: "" holds it like a sword (pointing ahead), "upright" stands it up
 ## (staves, polearms, bows, crossbows, quivers), "float" floats it above an open left palm (orbs,
 ## tomes; "float_read" for a tome, tilted like an open page), "stand" carries it standing straight up
-## in the closed hand (bows, staves, polearms), a bow's string toward the body. Sent with actor.hold as "grip".
+## in the closed hand (bows), a bow's string toward the body, and "two_hand" holds a staff or
+## polearm with both hands, the shaft slanting across the body. Sent with actor.hold as "grip".
 var grips := {}
 const UPRIGHT := Basis(Vector3.FORWARD, PI * 0.5)
-const GRIPS := ["upright", "float", "float_read", "stand"]
+const GRIPS := ["upright", "float", "float_read", "stand", "two_hand"]
 ## Actor key -> model path to use instead of the one for its kind.
 var bodies := {}
 var _events
@@ -232,6 +234,12 @@ func _apply_hold(item: Dictionary) -> void:
 				item.sockets[hand] = floating
 				item.held[hand] = wanted + grip_kind
 			continue
+		if grip_kind == "two_hand":
+			var held_both := _two_hand(skeleton, wanted, hand)
+			if held_both != null:
+				item.sockets[hand] = held_both
+				item.held[hand] = wanted + grip_kind
+			continue
 		if grip_kind == "stand":
 			var carried := _stand(skeleton, wanted, hand)
 			if carried != null:
@@ -265,6 +273,23 @@ func _float(skeleton: Skeleton3D, wanted: String, hand: String, reading: bool) -
 	hold.item = scene.instantiate()
 	hold.add_child(hold.item)
 	skeleton.add_child(hold)
+	return hold
+
+
+## A staff or polearm in both hands (sent for the right hand), on a rig with both arms' bones.
+func _two_hand(skeleton: Skeleton3D, wanted: String, hand: String) -> Node3D:
+	if hand != "right":
+		return null
+	var hold := TwoHandHold.new()
+	hold.name = "HeldTwoHanded"
+	var scene: Variant = load(wanted)
+	if not hold.setup(skeleton) or not scene is PackedScene:
+		hold.free()
+		return null
+	hold.item = scene.instantiate()
+	hold.add_child(hold.item)
+	skeleton.add_child(hold)
+	_hide_blade(skeleton, hold)
 	return hold
 
 
