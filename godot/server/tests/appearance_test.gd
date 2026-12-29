@@ -73,8 +73,11 @@ func join(rig: Rig, peer_id: int, look: Variant = null) -> Variant:
 	return rig.looks.realtime_join(peer_id, "", {"op": "join", "look": look})
 
 
-func wear(rig: Rig, slot: String, model := 0, rarity := 0, kind := "") -> void:
-	rig.items.add_gear(1, Gear.make(slot, model, rarity, 10, RandomNumberGenerator.new(), [], kind))
+func wear(rig: Rig, slot: String, model := 0, rarity := 0, kind := "", style := 0) -> void:
+	var gear := Gear.make(slot, model, rarity, 10, RandomNumberGenerator.new(), [], kind)
+	if style > 0:
+		gear["style"] = style
+	rig.items.add_gear(1, gear)
 	var bag: Array = rig.items.bag_of(1)["slots"]
 	check(rig.equipment.equip(1, bag.size() - 1) == "", "wears " + slot)
 
@@ -130,6 +133,8 @@ func test_worn() -> void:
 	wear(rig, "chassis", 1, 3)
 	check(rig.realtime.ops(2, "look").size() == before + 1, "wearing a piece tells others once")
 	check(rig.realtime.last(2, "look")["look"]["gear"] == {"chassis": [1, 3]}, "with its model and rarity and nothing else")
+	wear(rig, "head", 2, 1, "", 5)
+	check(rig.realtime.last(2, "look")["look"]["gear"] == {"chassis": [1, 3], "head": [2, 1, 5]}, "a later armour style is sent after the rarity; the first style is not")
 	wear(rig, "cape", 0, 4)
 	check(rig.realtime.last(2, "look")["look"]["cape"] == [0, 4], "a cape has its own slot and shows")
 	wear(rig, "weapon", 0, 0, "sword")
@@ -138,7 +143,7 @@ func test_worn() -> void:
 	before = rig.realtime.ops(2, "look").size()
 	wear(rig, "module", 0, 2)
 	check(rig.realtime.ops(2, "look").size() == before, "an amulet cannot be seen, so nobody is told")
-	check(rig.equipment.unequip(1, "chassis") == "", "takes it off")
+	check(rig.equipment.unequip(1, "chassis") == "" and rig.equipment.unequip(1, "head") == "", "takes them off")
 	check(rig.looks.look_of(1)["gear"] == {}, "and it stops showing")
 	rig.equipment.strip(1)
 	check(not rig.looks.look_of(1).has("cape") and rig.looks.look_of(1)["hold"] == {}, "losing everything (a death bag) shows too")

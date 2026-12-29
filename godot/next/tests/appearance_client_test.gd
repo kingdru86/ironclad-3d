@@ -219,6 +219,13 @@ func test_gear() -> void:
 	for row in [["chest", 1, "leather01_chest.glb"], ["chest", 2, "cloth01_chest.glb"], ["chest", 4, "dress01_chest.glb"], ["head", 7, "hat01_head.glb"], ["head", 8, "cap01_head.glb"]]:
 		check(GearPart.model_for(row[0], row[1], "female").ends_with(row[2]), "style %d dresses the %s in %s" % [row[1], row[0], row[2]])
 	check(GearPart.model_for("no_such_piece", 0, "male") == "", "a piece with no file shows the plain body")
+	for family: int in GearPart.FAMILIES:
+		for style: int in range(1, GearPart.FAMILY_STYLES):
+			for piece: String in GearPart.PIECES.values():
+				var styled := GearPart.model_for(piece, family, "male", style)
+				var want := "%s%02d_%s" % [str(GearPart.STYLES[family]).trim_suffix("01"), style + 1, piece]
+				check(styled.get_file().begins_with(want), "style %d of %s has its %s (%s)" % [style, GearPart.STYLES[family], piece, styled.get_file()])
+	check(GearPart.model_for("chest", 4, "male", 3).ends_with("dress01_chest.glb") and GearPart.model_for("chest", 0, "male", 40).ends_with("plate08_chest.glb"), "townsfolk clothes have no later styles; too big a style is the last one")
 	for piece: String in GearPart.PIECES.values():
 		var path := GearPart.model_for(piece, 0, "female")
 		check(not rig.parent.wardrobe.source(path).is_empty(), "%s is usable" % path.get_file())

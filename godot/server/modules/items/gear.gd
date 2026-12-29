@@ -118,6 +118,16 @@ const AFFIXES := {
 	"mobility": ["Movement Speed", "speed", 8, "", ["legs", "drive", "cape"]],
 	"repairBoost": ["Healing Bonus", "heal", 8, "%", ["chassis", "offhand", "module"]],
 }
+## Armour comes in styles: 0 is each family's first look, 1-7 the named sets below (plate,
+## leather, cloth; the model number picks the family). A style changes only how the piece looks;
+## stats come from the family. Drops pick one of the STYLES at random.
+const STYLES := 8
+const ARMOUR := ["head", "chassis", "shoulders", "arms", "hands", "legs", "drive"]
+const SET_NAMES := [
+	["Wyrmguard", "Dawnwing", "Glacier", "Dreadhorn", "Praetorian", "Jadeguard", "Star Regent"],
+	["Wayfinder", "Red Fox", "Night Raven", "Snow Lynx", "Dune Runner", "Corsair", "Wild Hunt"],
+	["Ember Sage", "Lotus Keeper", "Frost Oracle", "High Scholar", "Stormcaller", "Moon Seer", "Solar Hierophant"],
+]
 ## Base value at the top of the curve, per slot and model (weapon damage, otherwise armour).
 const BASE_ANCHORS := {
 	"weapon": [130, 320, 90], "head": [90, 120, 75], "chassis": [260, 180, 360], "shoulders": [80, 60, 70],
@@ -186,7 +196,11 @@ static func roll(tier: String, killer_level: int, rng: RandomNumberGenerator, cl
 	var slot := roll_slot(tier, rng)
 	var rarity := roll_rarity(tier, rng)
 	var level := clampi(killer_level + rng.randi_range(-ITEM_LEVEL_SPREAD, ITEM_LEVEL_SPREAD), 1, ITEM_LEVEL_MAX)
-	return make(slot, rng.randi_range(0, 2), rarity, level, rng, classes, roll_kind(slot, killer_class, rng))
+	var gear := make(slot, rng.randi_range(0, 2), rarity, level, rng, classes, roll_kind(slot, killer_class, rng))
+	if ARMOUR.has(slot):
+		gear["style"] = rng.randi_range(0, STYLES - 1)
+		gear["name"] = name_of(gear)
+	return gear
 
 
 ## A weapon or off-hand kind for a drop: usually one the killer's class can use.
@@ -272,6 +286,9 @@ static func clean(raw: Variant) -> Dictionary:
 		for affix: Variant in raw["affixes"]:
 			if affix is Dictionary and AFFIXES.has(str(affix.get("type", ""))) and gear["affixes"].size() < 6:
 				gear["affixes"].append({"type": str(affix["type"]), "value": clampf(_num(affix.get("value"), 0.0), 0.0, 100000.0)})
+	var style := clampi(int(_num(raw.get("style"), 0)), 0, STYLES - 1)
+	if style > 0 and ARMOUR.has(slot):
+		gear["style"] = style
 	for key: String in ["kind", "class", "trait"]:
 		if raw.get(key) is String and not str(raw[key]).is_empty():
 			gear[key] = str(raw[key]).substr(0, 32)
@@ -285,7 +302,8 @@ static func clean(raw: Variant) -> Dictionary:
 	return gear
 
 
-## An item's name: its rarity's prefix and what it is ("Crimson Greataxe", "Azure Breastplate").
+## An item's name: its rarity's prefix, its armour set if it has one, and what it is
+## ("Crimson Greataxe", "Azure Breastplate", "Azure Night Raven Breastplate").
 ## Always rebuilt from the tables, so gear saved under the original's robot names reads medieval.
 static func name_of(gear: Dictionary) -> String:
 	var prefix: String = RARITIES[clampi(int(gear.get("rarity", 0)), 0, 4)]["prefix"]
@@ -295,6 +313,10 @@ static func name_of(gear: Dictionary) -> String:
 		return "%s %s" % [prefix, WEAPONS[kind]["name"]]
 	if slot == "offhand" and OFFHANDS.has(kind):
 		return "%s %s" % [prefix, OFFHANDS[kind]["name"]]
+	var style := int(gear.get("style", 0))
+	if style > 0:
+		var family: Array = SET_NAMES[clampi(int(gear.get("model", 0)), 0, 2)]
+		return "%s %s %s" % [prefix, family[clampi(style, 1, STYLES - 1) - 1], PIECE.get(slot, "Gear")]
 	return "%s %s" % [prefix, PIECE.get(slot, "Gear")]
 
 
