@@ -6,8 +6,9 @@ extends "res://modules/appearance/part.gd"
 ## body there, and a style with no file for a piece borrows the first style's.
 ## Uncommon and better gear has its gold trim in the rarity's colour.
 
-## Item model number -> style.
-const STYLES := ["plate01", "leather01", "cloth01"]
+## Item model number -> style. Drops use 0-2 (plate, leather, cloth); 3-8 are townsfolk clothes
+## (apron, dress, robe, vest, straw hat, soft cap) for looks the server gives, such as villagers.
+const STYLES := ["plate01", "leather01", "cloth01", "apron01", "dress01", "robe01", "vest01", "hat01", "cap01"]
 const PIECES := {"head": "head", "shoulders": "shoulders", "chassis": "chest", "arms": "arms", "hands": "hands", "legs": "legs", "drive": "boots"}
 const MODEL := "res://modules/appearance/gear/models/%s_%s%s.glb"
 ## The flat gold the trim is painted in, and what it becomes by rarity (Common keeps it).

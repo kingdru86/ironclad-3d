@@ -216,6 +216,13 @@ func _side_of(gate: Vector3) -> String:
 	return "south" if offset.y > 0.0 else "north"
 
 
+## Hook for the parent: where the camps are, sent with "ready" so the client can draw them
+## (tents, fire, palisade): [{"id", "name", "p": [x, z]}].
+func combat_ready_fields(_fighter: Dictionary) -> Dictionary:
+	return {"camps": camps.map(func(camp): return {"id": camp["id"], "name": camp["name"],
+			"p": [camp["center"].x, camp["center"].z]})}
+
+
 ## Hook for the parent: a fallen raider leaves the raid (it comes back at camp, not at the gate).
 func combat_monster_killed(mob: Dictionary) -> void:
 	if str(mob.get("owner", "")) == _id:
