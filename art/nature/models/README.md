@@ -12,7 +12,7 @@ The oak follows Foundry West's default 7.8 m height and 6.8 m width. Depth is 6.
 
 ## 02 · Pine
 
-The pine matches Foundry West's 12.8 m height and 5.3 m width. Depth is 5.25 m. The origin is at the trunk base on the ground plane. Units are metres with Y up and +Z front. The trunk uses bark_06 and the crown uses both long and short needle sprays.
+The pine matches Foundry West's 12.8 m height and 5.3 m width. Depth is 5.25 m. The origin is at the trunk base on the ground plane. Units are metres with Y up and +Z front. The trunk uses bark_06 and the crown uses both long and short needle sprays. Low, outward-sweeping boughs cover the trunk to the root flare in all three meshes.
 
 | Static model | Triangles |
 | --- | ---: |
