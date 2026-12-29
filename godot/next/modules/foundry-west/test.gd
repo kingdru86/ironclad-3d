@@ -38,9 +38,15 @@ func verify():
 	check_light(app.world_root.get_node("Daylight"))
 	check(app.world_root.get_meta("flora_forms")==600,"ten forms for each of 60 plants")
 	var models := {}
+	var village_material: ShaderMaterial
 	for node in app.world_root.find_children("*", "Node3D", true, false):
 		if node.has_meta("village_model"):
+			for part in node.find_children("*", "MeshInstance3D", true, false):
+				if village_material == null:
+					village_material = part.material_override
+				check(part.material_override == village_material, "buildings share the village material")
 			models[node.get_meta("village_model")] = models.get(node.get_meta("village_model"), 0) + 1
+	check(village_material != null and village_material.shader == preload("res://materials/ember_surface.gdshader") and village_material.get_shader_parameter("paint") == preload("res://modules/foundry-west/buildings/village_atlas.png"), "Ember uses the village atlas")
 	check(models.size() == 9 and models["house_01"] == 3 and models["windmill_01"] == 2, "every village model is placed (%s)" % models)
 	# The device's own detail level (Auto) must not change what these checks expect: with the
 	# performance guard off the world is drawn at High, and only these checks change the level.
@@ -315,10 +321,12 @@ func check_materials():
 	var boards := 0
 	for piece in door.hinge.get_children():
 		var mat = piece.material_override
-		if mat is ShaderMaterial:
+		if mat is ShaderMaterial and mat.shader == preload("res://modules/foundry-west/door.gdshader"):
 			boards += 1
 			check(mat.get_shader_parameter("grain")==grain,"door reuses world grain")
 			check(mat.get_shader_parameter("extent")==Vector2(piece.mesh.size.x,piece.mesh.size.y),"board grain scale")
+		else:
+			check(mat is ShaderMaterial and mat.shader == preload("res://materials/ember_surface.gdshader"), "door fittings use Ember")
 	check(boards==9,"seven boards and two braces")
 	room.free()
 

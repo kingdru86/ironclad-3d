@@ -56,3 +56,7 @@ Creation is a run of pages (see `scripts/screens/character_screens.gd`). Appeara
 `CREATION_PAGES` (`character.page.20_body` BODY & SKIN, `character.page.30_hair` HAIR). A part's
 `option()` names its page with `"page"` (body when it has none); a page no switched-on part offers
 anything for is left out. MENU > LOOK in game still shows every choice on one panel.
+
+### Ember lighting · 0.1.9
+
+Both detail levels and the picker use the wardrobe's shared cel material. UV2.x marks the original hair triangles before recoloring. Apparel uses soft highlights and capes share the shader. The wardrobe already supplies sRGB colors. Point lights attenuate separately from the directional shadow tint. Based on FancifulCrow's CC0 Stylized Character Shader (https://fancifulcrow.itch.io/animecharactershader). This variant uses the live vertex-painted models. The separate Phase 12 study uses textured materials.

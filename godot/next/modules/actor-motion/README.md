@@ -45,3 +45,5 @@ whatever the arm is doing (stand_hold.gd).
 in front of the hip, the left hand 42 cm higher up the shaft, the shaft slanting up across the
 body. Both arms are bent onto it with a two-bone reach after each animation step, so walking never
 tips it (two_hand_hold.gd). It replaces the arms' own animation while held.
+
+Painted actors and held equipment use Ember lighting.

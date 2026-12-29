@@ -32,7 +32,7 @@ const SHOULDER_CAP := 0.6
 var _sources := {}
 ## Recipe text -> ArrayMesh, oldest first.
 var _finished := {}
-var _paint: StandardMaterial3D
+var _paint: ShaderMaterial
 
 
 ## The finished mesh for a recipe on the body model at `path`, or null when that model is unusable.
@@ -164,10 +164,17 @@ static func _start(body: Dictionary, hide: Array) -> Array:
 	out.resize(Mesh.ARRAY_MAX)
 	for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
 		out[kind] = from[kind].duplicate()
+	# Keep the highlight mask independent of the chosen hair color.
+	var mask := PackedVector2Array()
+	mask.resize(out[Mesh.ARRAY_VERTEX].size())
+	out[Mesh.ARRAY_TEX_UV2] = mask
 	var index: PackedInt32Array = from[Mesh.ARRAY_INDEX]
 	var kept := PackedInt32Array()
 	var regions: PackedStringArray = body["regions"]
 	for triangle in regions.size():
+		if regions[triangle] == "hair":
+			for corner in 3:
+				out[Mesh.ARRAY_TEX_UV2][index[triangle * 3 + corner]] = Vector2.RIGHT
 		if not hide.has(regions[triangle]):
 			kept.append_array(index.slice(triangle * 3, triangle * 3 + 3))
 	out[Mesh.ARRAY_INDEX] = kept
@@ -185,6 +192,7 @@ static func _append(out: Array, body: Dictionary, piece: Dictionary, swaps: Dict
 	var first: int = out[Mesh.ARRAY_VERTEX].size()
 	for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_WEIGHTS]:
 		out[kind].append_array(from[kind])
+	out[Mesh.ARRAY_TEX_UV2].resize(out[Mesh.ARRAY_VERTEX].size())
 	_recolor(out[Mesh.ARRAY_COLOR], first, swaps)
 	for bone: int in from[Mesh.ARRAY_BONES]:
 		out[Mesh.ARRAY_BONES].append(renumber[bone])
@@ -205,11 +213,8 @@ static func _same(a: Color, b: Color) -> bool:
 
 
 ## The one material every dressed character shares.
-func material() -> StandardMaterial3D:
+func material() -> ShaderMaterial:
 	if _paint == null:
-		_paint = StandardMaterial3D.new()
-		_paint.vertex_color_use_as_albedo = true
-		_paint.vertex_color_is_srgb = true
-		_paint.roughness = 0.85
-		_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_paint = ShaderMaterial.new()
+		_paint.shader = preload("res://modules/appearance/ember.gdshader")
 	return _paint

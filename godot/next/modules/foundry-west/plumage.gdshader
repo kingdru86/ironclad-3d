@@ -29,3 +29,5 @@ void fragment() {
 	RIM = 0.19;
 	RIM_TINT = 0.88;
 }
+
+#include "res://materials/ember_light.gdshaderinc"

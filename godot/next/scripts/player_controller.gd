@@ -1,6 +1,8 @@
 class_name PlayerController
 extends CharacterBody3D
 
+const Ember = preload("res://materials/ember.gd")
+
 ## Core third-person movement contract. It owns the collision capsule, a
 ## placeholder visual model, camera-relative walking/sprinting, jumping, gravity,
 ## world bounds and fall recovery. It knows nothing about combat, UI or the
@@ -183,13 +185,6 @@ static func _add_part(parent:Node3D, mesh:Mesh, pos:Vector3, color:Color, emissi
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.position = pos
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.8
-	if emissive:
-		material.emission_enabled = true
-		material.emission = color
-		material.emission_energy_multiplier = 0.4
-	instance.material_override = material
+	instance.material_override = Ember.solid(color, 0.4 if emissive else 0.0)
 	parent.add_child(instance)
 	return instance

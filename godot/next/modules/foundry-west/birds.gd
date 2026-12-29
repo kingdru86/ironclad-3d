@@ -1,4 +1,6 @@
 extends Node3D
+
+const Ember = preload("res://materials/ember.gd")
 ## Occasional flocks flying overhead: one flock at a time, no physics bodies.
 const MeshKit = preload("res://modules/foundry-west/animal_mesh.gd")
 ## Occasional overhead flights. One flock active at a time, no physics bodies.
@@ -75,9 +77,7 @@ static func model(id: int, form: int, close := false) -> MeshInstance3D:
 	var body := SurfaceTool.new()
 	body.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bird := MeshInstance3D.new()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := Ember.surface(Color.WHITE, null, true)
 	bird.material_override = mat
 	bird.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	bird.set_meta("length",length)

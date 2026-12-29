@@ -50,3 +50,6 @@ void fragment() {
 	BACKLIGHT = 0.16*ALBEDO;
 	ROUGHNESS = 0.86-0.12*seed;
 }
+
+#define EMBER_MATTE
+#include "res://materials/ember_light.gdshaderinc"

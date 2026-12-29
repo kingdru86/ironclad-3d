@@ -1,1 +1,1 @@
-{"id":"camps","version":"0.1.0","core_api_min":1,"core_api_max":1,"dependencies":["core-world","combat"],"capabilities":["camp_scenery"],"client_entrypoint":"res://modules/camps/provider.gd","server_entrypoint":"","migration_namespace":"camps","remote":{"combat-camps":"^0.1.0"}}
+{"id":"camps","version":"0.1.1","core_api_min":1,"core_api_max":1,"dependencies":["core-world","combat"],"capabilities":["camp_scenery"],"client_entrypoint":"res://modules/camps/provider.gd","server_entrypoint":"","migration_namespace":"camps","remote":{"combat-camps":"^0.1.0"}}

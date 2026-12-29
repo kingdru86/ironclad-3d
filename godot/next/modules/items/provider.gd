@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Ember = preload("res://materials/ember.gd")
 ## Items, client side. Keeps the newest copy of the player's bag that the server sent and tells
 ## the rest of the game about it. The server owns the bag; this module only asks to use or discard.
 ##
@@ -469,16 +471,13 @@ static func _sack() -> Node3D:
 	if ResourceLoader.exists(LOOT_SACK):
 		var scene: Variant = load(LOOT_SACK)
 		if scene is PackedScene:
-			return scene.instantiate()
+			return Ember.imported(scene.instantiate())
 	var sack := MeshInstance3D.new()
 	var shape := SphereMesh.new()
 	shape.radius = 0.38
 	shape.height = 0.45
 	sack.mesh = shape
-	var cloth := StandardMaterial3D.new()
-	cloth.albedo_color = Color("#3b2f26")
-	cloth.roughness = 0.95
-	sack.material_override = cloth
+	sack.material_override = Ember.solid(Color("#3b2f26"))
 	sack.position.y = 0.2
 	return sack
 

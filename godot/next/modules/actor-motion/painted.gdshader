@@ -7,3 +7,5 @@ void fragment() {
 	METALLIC = 0.18;
 	ROUGHNESS = 0.55;
 }
+
+#include "res://materials/ember_light.gdshaderinc"

@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Ember = preload("res://materials/ember.gd")
 ## Actor motion (client): gives every actor in the "actor_visuals" group its rigged, animated model,
 ## drives its walk, run, jump and attack clips from movement and combat events, and puts what it
 ## holds in its hands (actor.hold, actor.body).
@@ -270,7 +272,7 @@ func _float(skeleton: Skeleton3D, wanted: String, hand: String, reading: bool) -
 		hold.free()
 		return null
 	hold.reading = reading
-	hold.item = scene.instantiate()
+	hold.item = Ember.imported(scene.instantiate())
 	hold.add_child(hold.item)
 	skeleton.add_child(hold)
 	return hold
@@ -286,7 +288,7 @@ func _two_hand(skeleton: Skeleton3D, wanted: String, hand: String) -> Node3D:
 	if not hold.setup(skeleton) or not scene is PackedScene:
 		hold.free()
 		return null
-	hold.item = scene.instantiate()
+	hold.item = Ember.imported(scene.instantiate())
 	hold.add_child(hold.item)
 	skeleton.add_child(hold)
 	_hide_blade(skeleton, hold)
@@ -301,7 +303,7 @@ func _stand(skeleton: Skeleton3D, wanted: String, hand: String) -> Node3D:
 	if not hold.setup(skeleton, "R" if hand == "right" else "L") or not scene is PackedScene:
 		hold.free()
 		return null
-	hold.item = scene.instantiate()
+	hold.item = Ember.imported(scene.instantiate())
 	hold.add_child(hold.item)
 	skeleton.add_child(hold)
 	if hand == "right":
@@ -314,7 +316,7 @@ func _socket(skeleton: Skeleton3D, wanted: String, hand: String, bone: int, grip
 	var scene: Variant = load(wanted)
 	if not scene is PackedScene:
 		return null
-	var held: Node3D = scene.instantiate()
+	var held := Ember.imported(scene.instantiate())
 	var socket := BoneAttachment3D.new()
 	socket.name = "HeldItem" if hand == "right" else "HeldItemLeft"
 	socket.bone_name = HANDS[hand][0]

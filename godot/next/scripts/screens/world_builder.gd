@@ -1,18 +1,13 @@
 extends "res://scripts/screens/screen_base.gd"
+
+const Ember = preload("res://materials/ember.gd")
 ## Builds the 3D city and the player. Pure scene construction; no account or network logic.
 
 const WorldConfigType = preload("res://scripts/world_config.gd")
 
 
 func mat(color:Color, emission := false):
-	var material = StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.8
-	if emission:
-		material.emission_enabled = true
-		material.emission = color
-		material.emission_energy_multiplier = 0.4
-	return material
+	return Ember.solid(color, 0.4 if emission else 0.0)
 
 
 func solid_cube(pos:Vector3, size:Vector3, color:Color):

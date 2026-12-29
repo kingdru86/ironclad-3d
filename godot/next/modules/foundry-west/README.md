@@ -430,3 +430,5 @@ The bay horse uses a 75-joint skeleton with a short walking circuit, grazing, pa
   10 sides.
 - Phones use one shadow pass (orthogonal) to 34 m; computers keep two splits to 48 m.
 In the spawn view this took the scene from about 451k to 232k triangles and 339 to 259 draw calls.
+
+Village buildings share the Ember atlas material. District surfaces, roads, animals, plants and water use the same lighting while retaining their surface effects.

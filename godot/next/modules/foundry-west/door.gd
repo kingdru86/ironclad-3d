@@ -1,4 +1,6 @@
 extends Area3D
+
+const Ember = preload("res://materials/ember.gd")
 ## Local visual doors. Occupants hold them open until the last player leaves.
 var hinge := Node3D.new()
 var swing: Tween
@@ -44,10 +46,8 @@ func _piece(center: Vector3, size: Vector3, colour: Color, timber := false):
 		wood.set_shader_parameter("seed",center.x*2.0+center.y+fposmod(position.x,7.0))
 		part.material_override = wood
 	else:
-		var metal := StandardMaterial3D.new()
-		metal.albedo_color = colour
-		metal.metallic = 0.62
-		metal.roughness = 0.38
+		var metal := Ember.solid(colour, 0.0, 0.38)
+		metal.set_shader_parameter("metal", 0.62)
 		part.material_override = metal
 	part.position = center
 	part.visibility_range_end = 76

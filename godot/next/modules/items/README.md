@@ -33,3 +33,4 @@ code change:
   Staves, glaives, bows, crossbows and quivers are held upright (actor.hold `grip: "upright"`);
   everything else points ahead like the sword.
 
+Loot sacks use Ember lighting. Pickup and grave markers retain their glow.

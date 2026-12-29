@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Ember = preload("res://materials/ember.gd")
 ## The village's modelled buildings and its textured streets.
 ##
 ## Every model in buildings/ shares village_atlas.png, stands on its floor at the origin and faces
@@ -43,6 +45,10 @@ static func footprint(model: String, at: Vector3, facing: String) -> Rect2:
 ## smithy's forge is walk-up). Returns the model's node.
 static func place(g: Geometry, model: String, at: Vector3, facing: String, open_front := false) -> Node3D:
 	var node: Node3D = (load(FOLDER + model + ".glb") as PackedScene).instantiate()
+	if not _surfaces.has("village_atlas"):
+		_surfaces["village_atlas"] = Ember.surface(Color.WHITE, preload("res://modules/foundry-west/buildings/village_atlas.png"))
+	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = _surfaces["village_atlas"]
 	node.position = at
 	node.rotation.y = FACING[facing]
 	node.set_meta("village_model", model)
@@ -80,7 +86,7 @@ static func lane(g: Geometry, from: Vector2, to: Vector2, width := LANE_M) -> vo
 	var length := along.length()
 	var strip := _strip(g, Vector3((from.x + to.x) / 2, 0.008, (from.y + to.y) / 2), Vector2(width, length), _surface("path_edge", false), atan2(along.x, along.y))
 	strip.material_override = strip.material_override.duplicate()
-	(strip.material_override as StandardMaterial3D).uv1_scale = Vector3(1, length / width, 1)
+	(strip.material_override as ShaderMaterial).set_shader_parameter("uv_scale", Vector2(1, length / width))
 
 
 static func _strip(g: Geometry, at: Vector3, size: Vector2, material: Material, turn: float) -> MeshInstance3D:
@@ -97,17 +103,12 @@ static func _strip(g: Geometry, at: Vector3, size: Vector2, material: Material, 
 
 
 ## One shared material per texture: world-tiled for streets, tile-across for lanes.
-static func _surface(texture: String, world: bool) -> StandardMaterial3D:
+static func _surface(texture: String, world: bool) -> ShaderMaterial:
 	if _surfaces.has(texture):
 		return _surfaces[texture]
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load(FOLDER + texture + ".png")
-	mat.roughness = 0.95
-	mat.albedo_color = TINTS.get(texture, Color.WHITE)
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var mat := Ember.surface(TINTS.get(texture, Color.WHITE), load(FOLDER + texture + ".png"))
 	if world:
-		mat.uv1_triplanar = true
-		mat.uv1_world_triplanar = true
-		mat.uv1_scale = Vector3.ONE / TILE_M
+		mat.set_shader_parameter("world_tile", true)
+		mat.set_shader_parameter("uv_scale", Vector2.ONE / TILE_M)
 	_surfaces[texture] = mat
 	return mat

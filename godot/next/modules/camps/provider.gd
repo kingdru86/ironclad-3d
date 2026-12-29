@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Ember = preload("res://materials/ember.gd")
 ## Camps (client): draws the bandit camps the server's combat-camps part reports with combat's
 ## "ready" message (event "combat.ready", field "camps": [{"id", "name", "p": [x, z]}]).
 ##
@@ -117,7 +119,7 @@ static func _place(camp: Node3D, prop: String, at: Vector3, yaw: float) -> Node3
 	node.rotation.y = yaw
 	for mesh: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
 		mesh.visibility_range_end = DRAW_M
-	camp.add_child(node)
+	camp.add_child(Ember.imported(node))
 	return node
 
 
