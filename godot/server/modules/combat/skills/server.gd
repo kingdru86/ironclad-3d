@@ -18,6 +18,9 @@ extends RefCounted
 ## They are added when stats are built, so add this part after combat-attributes.
 ## Shock Burst's statuses, and the purges, only happen while combat-statuses is running.
 ##
+## Before a cast, any part with `skill_refusal(peer_id, fighter, skill) -> String` may refuse it
+## (combat-spellbook: a spell not learned yet, or not for this class).
+##
 ## Switched off, there are no skills or passives.
 
 const SKILLS := {
@@ -146,6 +149,12 @@ func combat_message(peer_id: int, fighter: Dictionary, message: Dictionary, now_
 		return "cooldown"
 	if skill in SPELLS and not str(fighter.get("class", "")) in _class_spells.get(skill, []):
 		return "class"
+	# Other parts may refuse a skill (the spellbook: not learned, or not for this class).
+	for part: Object in _core.get("parts").values():
+		if part != self and part.has_method("skill_refusal"):
+			var refusal: String = part.call("skill_refusal", peer_id, fighter, skill)
+			if not refusal.is_empty():
+				return refusal
 	var mob: Dictionary = {}
 	if skill in ["shock_burst", "thunder"]:
 		var aimed: Variant = _core.call("aim", peer_id, message.get("target"), THUNDER_REACH if skill == "thunder" else -1.0)

@@ -421,7 +421,8 @@
       }
     },
     "services": [
-      "cleanse"
+      "cleanse",
+      "teach"
     ],
     "lines": [
       {

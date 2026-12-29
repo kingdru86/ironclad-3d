@@ -11,7 +11,12 @@ extends RefCounted
 ## for life; drinking again restarts the time. A new player starts full; a dead player neither
 ## regenerates nor can use a Cell. Clients are told the maximum when they join.
 ##
-## Switched off, swings cost nothing.
+## MP is for spells: with `swings_cost_mana` false (the default) basic attacks are free, and
+## regeneration is multiplied by `regen_scale` (0.15 by default: 3 a second, plus 0.03 a Willpower
+## point), so a few casts empty it. With `swings_cost_mana` true and `regen_scale` 1 it behaves
+## as the original IRONCLAD energy did.
+##
+## Switched off, swings and spells cost nothing.
 
 const BASE_MAX: float = 100.0
 const BASE_REGEN: float = 20.0
@@ -22,6 +27,8 @@ const POTION_ENERGY: float = 60.0
 const POTION_PER_SECOND: float = 0.4
 const POTION_SECONDS: float = 10.0
 
+var swings_cost_mana := false
+var regen_scale := 0.15
 var _core: Object
 var _id: String = ""
 var _last_ms: int = 0
@@ -31,6 +38,11 @@ func module_start(context: Dictionary) -> Variant:
 	_core = context["services"].get_service("combat.core")
 	if _core == null:
 		return "the combat module is not running"
+	var config: Dictionary = context.get("config", {})
+	swings_cost_mana = config.get("swings_cost_mana", swings_cost_mana) == true
+	var scale: Variant = config.get("regen_scale", regen_scale)
+	if typeof(scale) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(scale)):
+		regen_scale = clampf(float(scale), 0.0, 10.0)
 	_id = str(context["id"])
 	_core.call("add_part", _id, self)
 	return true
@@ -89,8 +101,10 @@ func combat_snapshot_me(fighter: Dictionary) -> Dictionary:
 	return {"en": int(floor(float(fighter.get("energy", 0.0)))), "enmax": int(max_of(fighter["stats"]))}
 
 
-## Hook for the parent: spends the cost of a swing, or refuses it.
+## Hook for the parent: spends the cost of a swing, or refuses it (free unless swings cost mana).
 func combat_before_attack(_peer_id: int, fighter: Dictionary) -> String:
+	if not swings_cost_mana:
+		return ""
 	var cost: float = cost_of(fighter["stats"])
 	var energy: float = float(fighter.get("energy", 0.0))
 	if energy < cost:
@@ -113,7 +127,7 @@ func combat_tick(now_ms: int) -> void:
 			continue
 		var stats: Dictionary = fighter["stats"]
 		var rate: float = clampf(float(stats.get("regen", BASE_REGEN)), 0.0, MAX_ENERGY)
-		rate *= clampf(1.0 + float(stats.get("resource_generation", 0.0)), 0.0, 10.0)
+		rate *= clampf(1.0 + float(stats.get("resource_generation", 0.0)), 0.0, 10.0) * regen_scale
 		fighter["energy"] = minf(float(fighter.get("energy", 0.0)) + rate * seconds, max_of(stats))
 		var left: float = float(fighter.get("potion_left", 0.0))
 		if left > 0.0:

@@ -34,6 +34,10 @@ const REASONS := {
 	"vault_full": "Your vault is full.",
 	"slot": "That is not in your bag any more.",
 	"unsellable": "They won't buy that.",
+	"class": "That spell is not for your class.",
+	"level": "You need a higher level for that spell.",
+	"known": "You already know that spell.",
+	"spell": "There is no such spell.",
 	"unavailable": "That is not available right now.",
 }
 
@@ -296,12 +300,25 @@ func _show_talk() -> void:
 			{"op": "buy", "npc": npc, "item": str(row.get("id", ""))}))
 	_section(body, "THEY WILL BUY", talk.get("offers"), func(row): return _row(_priced(row), "SELL",
 			{"op": "sell", "npc": npc, "slot": int(row.get("slot", -1))}))
+	if talk.get("spells") is Array:
+		_section(body, "SPELLS", talk["spells"], func(row): return _spell_row(row, npc), "There is nothing I can teach your class yet.")
 	if talk.get("vault") is Array:
 		_section(body, "YOUR VAULT", talk["vault"], func(row): return _row(str(row.get("name", "")), "TAKE",
 				{"op": "retrieve", "npc": npc, "index": int(row.get("index", -1))}), "Nothing stored yet.")
 		_section(body, "STORE FROM YOUR BAG", talk.get("bag"), func(row): return _row(str(row.get("name", "")), "STORE",
 				{"op": "store", "npc": npc, "slot": int(row.get("slot", -1))}), "Your bag is empty.")
 	_refresh_gold()
+
+
+## A spell the Elder teaches: LEARN, or a note when it is already known.
+func _spell_row(row: Dictionary, npc: String) -> HBoxContainer:
+	var price := int(row.get("gold", 0))
+	var text := "%s  (Lv %d)  —  %s" % [str(row.get("name", "")), int(row.get("level", 1)), "free" if price == 0 else "%d gold" % price]
+	if row.get("known", false):
+		var learned := HBoxContainer.new()
+		learned.add_child(_label(text + "   ✓ learned", "text"))
+		return learned
+	return _row(text, "LEARN", {"op": "learn", "npc": npc, "spell": str(row.get("id", ""))})
 
 
 static func _priced(row: Dictionary) -> String:

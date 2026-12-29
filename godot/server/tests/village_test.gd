@@ -92,6 +92,12 @@ func _init() -> void:
 	village.now_override = 6000
 	village.realtime_message(1, "user1", {"op": "cleanse", "npc": "elder"})
 	check(not combat.fighters[1]["stats"].has("burning") and realtime.last(1, "done").get("text", "").contains("lifted"), "the Elder cleanses afflictions")
+	village.now_override = 6500
+	village.realtime_message(1, "user1", {"op": "talk", "npc": "elder"})
+	check("teach" in realtime.last(1, "talk").get("services", []) and realtime.last(1, "talk").get("spells") == [], "the Elder teaches spells (none here without the spellbook)")
+	village.now_override = 6700
+	village.realtime_message(1, "user1", {"op": "learn", "npc": "elder", "spell": "thunder"})
+	check(realtime.last(1, "denied").get("reason") == "unavailable", "without the spellbook there is nothing to learn")
 	village.now_override = 7000
 	village.realtime_message(1, "user1", {"op": "rest", "npc": "elder"})
 	check(realtime.last(1, "denied").get("reason") == "service", "only the innkeeper offers rest")

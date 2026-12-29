@@ -1024,6 +1024,9 @@ func test_energy() -> void:
 	var realtime := FakeRealtime.new()
 	var config := parts_config()
 	config["regen_per_second"] = 0.0
+	# The original IRONCLAD energy: swings cost it and it refills at full speed.
+	config["swings_cost_mana"] = true
+	config["regen_scale"] = 1.0
 	var combat := start_module(world, realtime, config, ["classes", "energy"])
 	join(world, combat, 1, "Warrior")
 	var fighter: Dictionary = combat.fighters[1]
@@ -1086,6 +1089,30 @@ func test_energy() -> void:
 
 
 ## Statuses: timers, refresh, damage over time and kill credit, purging, and each status's effect.
+	test_energy_for_spells()
+
+
+## The game's MP: basic attacks are free and it refills slowly, so spells drain it.
+func test_energy_for_spells() -> void:
+	var world := FakeWorld.new()
+	var realtime := FakeRealtime.new()
+	var config := parts_config()
+	config["regen_per_second"] = 0.0
+	var combat := start_module(world, realtime, config, ["classes", "energy"])
+	join(world, combat, 1, "Warrior")
+	var fighter: Dictionary = combat.fighters[1]
+	var energy: Object = parts["energy"]
+	check(not energy.swings_cost_mana and is_equal_approx(energy.regen_scale, 0.15), "by default swings are free and MP refills slowly")
+	var raider: Dictionary = combat.mobs[0]
+	raider["hp"] = 1000000.0
+	raider["p"] = world.places[1] + Vector3(1, 0, 0)
+	check(combat.attack(1, raider["id"], 1000) == "" and fighter["energy"] == 100.0, "a basic attack spends no MP")
+	fighter["energy"] = 0.0
+	energy.combat_tick(20000)
+	energy.combat_tick(21000)
+	check(is_equal_approx(fighter["energy"], float(fighter["stats"].get("regen", 20.0)) * 0.15), "MP refills at 15% of the old speed (3 a second at base)")
+	combat.module_stop({})
+
 func test_statuses() -> void:
 	var afflicted := {}
 	check(Statuses.apply(afflicted, "burning", 0.0, 10.0, 7) and afflicted["burning"] == 4.0 and afflicted["status_dot"]["burning"] == 10.0, "a status lasts its usual time, burning 4 seconds")
