@@ -39,3 +39,19 @@ Bark textures by FreeStylized.com. See LICENSE-FreeStylized.txt. Leaf art from I
 ## Review
 
 Godot 4.7.2 renders in previews use the Ember light function with an alpha cutout override. The village shots stage each tree beside Hearthstone Inn for scale. This does not change the map. The GLBs use glTF PBR for portability. No runtime placement, LOD switching, collision or wind code is included.
+
+## Pine variants
+
+The five trees appear in reference order from left to right. Dimensions are in metres. Clearance is the maximum horizontal distance from the trunk to a mesh vertex across all three detail levels, rounded up.
+
+| Model | Form | Height | Crown width | Diameter at 1.3 m | Clearance |
+| --- | --- | ---: | ---: | ---: | ---: |
+| pine_02 | Snow on open tiers | 18 | 14 | 0.64 | 7.4 |
+| pine_03 | Young pine | 12 | 8 | 0.38 | 4.5 |
+| pine_04 | Dense evergreen | 18 | 12.6 | 0.60 | 6.8 |
+| pine_05 | Narrow, low skirt | 15 | 10 | 0.48 | 5.4 |
+| pine_06 | Wide, upswept tips | 18 | 13 | 0.62 | 7.3 |
+
+Choose one GLB per instance. The near, medium and far meshes have 4,000, 1,500 and 500 triangles respectively. The origin is at ground level with Y up and +Z front. Keep nature_atlas.png and nature_normal.png beside the models. All variants use the shared nature material with vertex colours and two-sided alpha cutouts. Snow is static geometry sampling a white point in the atlas at pixel (1264, 720). Preserve that sample if repacking.
+
+Godot previews use the Ember lighting override. The far and medium previews show reduced meshes at full size to make differences visible. Placement and automatic detail switching are outside this art pack.
