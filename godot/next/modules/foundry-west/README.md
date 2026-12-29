@@ -1,4 +1,4 @@
-# Foundry West 1.22.0
+# Foundry West 1.22.1
 
 Optional client exploration module for the two central row sectors of Sharktooth Island.
 Install the directory and list its manifest in modules/modules.json after core-world.
@@ -13,6 +13,12 @@ session. Parent generated objects to root and return a Rect2 of local X/Z
 movement bounds. Optional build_map(hud, player, status) mounts a survey on
 each entry to play. HUD children are discarded with the game screen.
 Change providers at restart, not mid-session.
+
+## The outskirts
+
+The whole city map (250 m either way) is meadow, inside the village barricades too, with a 6 m
+dirt road (road_dirt texture) out of the north and south gates to the map's edge. (Before 1.22.1 the land between the
+barricades and the map edge had no ground, so the world's blue base showed through.)
 
 ## Graphics detail
 
@@ -34,16 +40,24 @@ level.
 ## Exploring
 
 Spawn at the village plaza in Foundry City. The village (`village.gd`) is a compact
-hub-and-spoke settlement 84 m square inside spiked wooden barricades (crossed sharpened logs
-on a rail, with an unseen wall the same height), with gates north and south. A well and
-notice board mark the plaza; the Hearthstone Inn (west, nearest the main gate), the Smithy
-(east, forge and anvil outdoors), the General Store (south-west, market stall) and the raised
-Shrine of Dawn (north-east) face it, with six doorless background houses in the corners and a
-windmill outside the west barricade. Any two hubs are under 15 s apart at a run. Leave by the
+settlement 84 m square inside a palisade of close-set sharpened stakes, braced outside by crossed
+sharpened logs on a rail (with an unseen wall the same height), with gates north and south. A cobbled street runs gate to gate
+through the square plaza, with the well and notice board at its centre; a cross street passes
+the Hearthstone Inn (west) and the walk-up Smithy (east, anvil on its open floor). Grass-edged
+lanes lead north to the Shrine of Dawn and west to the General Store. Eight houses fill the
+corners facing the nearest street, and a windmill turns outside the west barricade.
+
+The buildings are models in `buildings/` (`buildings.gd` places them): inn, smithy, store,
+shrine, three houses, well and windmill, all sharing `village_atlas.png` (keep it beside the
+GLBs). Each stands on its floor facing +Z and is turned to face its street; unseen walls sit
+0.6 m inside the footprint for the eaves, and the smithy has none across its open front. The
+windmill's `Blades` node turns round its axle. Streets use `road_cobble` / `road_dirt` tiled by
+world position (4 m a tile, so overlapping streets meet without a seam); lanes use `path_edge`,
+one tile across 5 m, repeating along the lane. The models' doors are part of the walls, so the
+inn and store are no longer walk-in (before 1.23.0 they had procedural, furnished interiors). Any two hubs are under 15 s apart at a run. Leave by the
 south gate and head west along the road; cross into sector_2_3 at x < -250 and turn north at
 x = -500 to enter the mill. North is negative local Z. The circular map stays north up. The
-open meadow round the village (to 134 m) holds scattered trees and the monster camps. The
-inn and store interiors use procedural furnishing.  The cellar
+open meadow round the village (to 134 m) holds scattered trees and the monster camps. The cellar
 dungeon, gameplay services and server enforcement of safe areas are pending.
 
 Both adjacent sectors stay loaded. Static geometry uses district batches,

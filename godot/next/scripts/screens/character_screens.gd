@@ -5,6 +5,15 @@ extends "res://scripts/screens/screen_base.gd"
 ## Deleting asks for the character's name typed out first, since it cannot be undone.
 ## Each character is made for one game version (Eternal, Seasonal or Blitz); Seasonal and Blitz
 ## characters move to Eternal when their round ends.
+##
+## Creating is a run of pages with BACK / NEXT, so new choices never crowd one screen. The core's
+## own pages are the class and game version (first) and the name (always last). Any module can add
+## a page by registering the UI slot "character.page.<order>_<id>" (pages run in <order>; the core's
+## are 10 and 99), built with {"picked": the look being made, "details": Dictionary}. A page is a
+## Control; its meta "page_title" names it, and an optional meta "check" Callable returning an
+## error ("" when fine) stops NEXT until it is answered. What a page writes into "details" is sent
+## with the new character (beside "look" and "level", which it cannot replace); the server checks
+## it. A module may also register "character.preview", a Control shown beside every page.
 
 const CLASSES := ["Warrior", "Trojan", "Archer", "Sorcerer", "Paladin", "Cleric"]
 const MAX_CHARACTERS := 5
@@ -18,6 +27,9 @@ const WORLDS := [["Eternal", "Permanent progression that never resets."],
 ## What happens when a Seasonal or Blitz round ends.
 const ROUND_END_NOTE := "When it ends, the character moves to Eternal with everything it earned."
 const PATH := "/v1/characters"
+const PAGE_SLOT := "character.page."
+## Every page gets the same room, so the window keeps its size from page to page.
+const PAGE_SIZE := Vector2(470, 330)
 const DELETE_PATH := "/v1/characters/delete"
 
 ## The account's characters as the server last listed them.
@@ -28,6 +40,16 @@ var picked_class := "Warrior"
 var picked_world := "Eternal"
 ## What was picked for how the character looks (body, skin, hair), filled in by the module that offers it.
 var picked_look: Dictionary = {}
+## Anything else module pages picked (race, birthdate, …), sent with the new character.
+var details: Dictionary = {}
+## The create form's pages in order: {"title", "node": Control}, and the one showing.
+var pages: Array = []
+var page := 0
+var page_title: Label
+var dots: Label
+var summary: Label
+var back_button: Button
+var next_button: Button
 var world_note: Label
 var name_field: LineEdit
 var message: Label
@@ -45,19 +67,57 @@ func show_select() -> void:
 	_add_back()
 
 
-## The create form: a name and one of the classes.
+## The create form: the class and game version, any pages modules add, then the name.
 func show_create() -> void:
 	_open("CREATE YOUR CHARACTER", "%d of %d character slots used" % [roster.size(), MAX_CHARACTERS])
-	# How the character looks has nothing to do with its class; an optional module offers the choices.
 	picked_look = {}
-	var look_picker: Variant = app.module_manager.build_ui("character.look", {"picked": picked_look})
-	var beside: bool = look_picker is Control
-	if beside:
-		_open_columns(look_picker)
-	name_field = add_field("Character name")
-	name_field.max_length = NAME_LIMIT
+	details = {}
+	page_title = Label.new()
+	page_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page_title.add_theme_font_size_override("font_size", 17)
+	page_title.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	content.add_child(page_title)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	content.add_child(row)
+	var preview: Variant = app.module_manager.build_ui("character.preview", {"picked": picked_look})
+	if preview is Control:
+		row.add_child(preview)
+	var holder := VBoxContainer.new()
+	holder.custom_minimum_size = PAGE_SIZE
+	row.add_child(holder)
+	pages = []
+	for entry: Array in _page_list():
+		entry[2].size_flags_vertical = Control.SIZE_EXPAND_FILL
+		holder.add_child(entry[2])
+		pages.append({"title": entry[1], "node": entry[2]})
+	message = add_message_label()
+	_add_steps()
+	_turn(0)
+
+
+## [order, title, Control] for every page, sorted: the core's two and each module's.
+func _page_list() -> Array:
+	var found: Array = [["10_class", "CLASS & VERSION", _class_page()]]
+	var context := {"picked": picked_look, "details": details}
+	for slot: String in app.module_manager.ui_slots(PAGE_SLOT):
+		var node: Variant = app.module_manager.build_ui(slot, context)
+		if node is Control:
+			var order := slot.trim_prefix(PAGE_SLOT)
+			found.append([order, str(node.get_meta("page_title", order.get_slice("_", 1).to_upper())), node])
+	found.append(["99_name", "NAME", _name_page()])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return found
+
+
+func _class_page() -> VBoxContainer:
+	var page_box := VBoxContainer.new()
+	page_box.add_theme_constant_override("separation", 10)
+	var keep := content
+	content = page_box
 	var grid := GridContainer.new()
-	grid.columns = 2 if beside else 3
+	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	content.add_child(grid)
@@ -84,21 +144,89 @@ func show_create() -> void:
 		version.toggle_mode = true
 		version.button_group = version_group
 		version.button_pressed = world[0] == picked_world
-		version.custom_minimum_size = Vector2(125 if beside else 190, 48)
+		version.custom_minimum_size = Vector2(125, 48)
 		version.pressed.connect(func(): picked_world = world[0]; _show_world_note())
 		versions.add_child(version)
 	world_note = add_message_label()
 	_show_world_note()
-	message = add_message_label()
+	content = keep
+	return page_box
+
+
+func _name_page() -> VBoxContainer:
+	var page_box := VBoxContainer.new()
+	page_box.add_theme_constant_override("separation", 12)
+	var keep := content
+	content = page_box
+	name_field = add_field("Character name")
+	name_field.max_length = NAME_LIMIT
+	name_field.text_submitted.connect(func(_text): create())
+	summary = add_message_label()
+	content = keep
+	return page_box
+
+
+## BACK, the page dots and NEXT; on the last page CREATE AND PLAY takes NEXT's place.
+func _add_steps() -> void:
+	var steps := HBoxContainer.new()
+	steps.alignment = BoxContainer.ALIGNMENT_CENTER
+	steps.add_theme_constant_override("separation", 18)
+	content.add_child(steps)
+	back_button = Button.new()
+	back_button.custom_minimum_size = Vector2(170, 52)
+	back_button.pressed.connect(func(): _turn(page - 1) if page > 0 else _leave())
+	steps.add_child(back_button)
+	dots = Label.new()
+	dots.add_theme_font_size_override("font_size", 18)
+	dots.add_theme_color_override("font_color", appearance.color_for("#ffe2a0"))
+	steps.add_child(dots)
+	next_button = Button.new()
+	next_button.text = "NEXT"
+	next_button.custom_minimum_size = Vector2(170, 52)
+	next_button.pressed.connect(_next)
+	steps.add_child(next_button)
 	create_button = Button.new()
 	create_button.text = "CREATE AND PLAY"
-	create_button.custom_minimum_size = Vector2(0, 52)
+	create_button.custom_minimum_size = Vector2(230, 52)
 	create_button.pressed.connect(create)
-	content.add_child(create_button)
-	if roster.is_empty():
-		_add_back()
+	steps.add_child(create_button)
+
+
+## Shows page `to`, with its title, the dots and the right buttons.
+func _turn(to: int) -> void:
+	page = clampi(to, 0, pages.size() - 1)
+	for i in pages.size():
+		pages[i]["node"].visible = i == page
+	var last := page == pages.size() - 1
+	page_title.text = "STEP %d OF %d  ·  %s" % [page + 1, pages.size(), pages[page]["title"]]
+	dots.text = " ".join(range(pages.size()).map(func(i: int) -> String: return "●" if i == page else "○"))
+	back_button.text = "BACK" if page > 0 else ("CHARACTERS" if not roster.is_empty() else ("MENU" if app.solo_mode() else "SIGN OUT"))
+	next_button.visible = not last
+	create_button.visible = last
+	message.text = ""
+	summary.text = "%s  ·  %s" % [picked_class, picked_world]
+	if last:
+		name_field.grab_focus.call_deferred()
+
+
+## On to the next page, unless this one says something still needs answering.
+func _next() -> void:
+	var check: Variant = pages[page]["node"].get_meta("check", null)
+	if check is Callable:
+		var problem := str(check.call())
+		if not problem.is_empty():
+			message.text = problem
+			return
+	_turn(page + 1)
+
+
+func _leave() -> void:
+	if not roster.is_empty():
+		show_select()
+	elif app.solo_mode():
+		app.show_title()
 	else:
-		add_button("BACK TO CHARACTERS", show_select)
+		app.sign_out()
 
 
 func create() -> void:
@@ -111,7 +239,11 @@ func create() -> void:
 		return
 	create_button.disabled = true
 	message.text = "Creating %s…" % name
-	_ask("create", {"name": name, "class": picked_class, "world": picked_world, "payload": {"level": 1, "look": picked_look}}, HTTPClient.METHOD_POST)
+	var payload := {"level": 1, "look": picked_look}
+	for key: String in details:
+		if not payload.has(key):
+			payload[key] = details[key]
+	_ask("create", {"name": name, "class": picked_class, "world": picked_world, "payload": payload}, HTTPClient.METHOD_POST)
 
 
 ## What the picked version is and, for Seasonal and Blitz, what happens when its round ends.
@@ -250,20 +382,6 @@ func _open(title: String, subtitle: String) -> void:
 	panel.add_child(content)
 	add_title(title, 25, appearance.color_for("#ffe2a0"))
 	add_title(subtitle, 14, appearance.color_for("#c6d5dc"))
-
-
-## Puts the look picker on the left and everything added after it on the right, so the form fits a phone.
-func _open_columns(left: Control) -> void:
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 24)
-	content.add_child(columns)
-	left.custom_minimum_size.x = 500
-	columns.add_child(left)
-	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 400
-	right.add_theme_constant_override("separation", 10)
-	columns.add_child(right)
-	content = right
 
 
 func _ask(kind: String, body: Dictionary, method: int, path := PATH) -> void:

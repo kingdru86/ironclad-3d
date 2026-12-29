@@ -104,10 +104,14 @@ func header_path() -> String:
 	var corrected="res://modules/zodiac-themes/artwork/"+d.id+".png"
 	return corrected if ResourceLoader.exists(corrected) else d.header_art
 
-## The slim 1280 x 120 version of the chosen header (from the zodiac art pack), or "" if none.
+## The chosen header as a strip across the top of the community: the 1600 x 300 panorama in
+## assets/headers when there is one, else the older slim strip from the zodiac art pack, or "".
 func strip_path() -> String:
-	var strip="res://modules/zodiac-themes/artwork/strips/"+str(header_definition().id)+".png"
-	return strip if ResourceLoader.exists(strip) else ""
+	var id:=str(header_definition().id)
+	for strip in ["res://assets/headers/"+id+".webp","res://modules/zodiac-themes/artwork/strips/"+id+".png"]:
+		if ResourceLoader.exists(strip):
+			return strip
+	return ""
 
 static func luminance(color:Color) -> float:
 	var value=0.0

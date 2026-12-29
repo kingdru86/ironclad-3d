@@ -27,3 +27,7 @@ pilots.json
 ironclad_session.json
 .DS_Store
 /godot/next/localworld/
+
+# Textures Godot extracts from imported models (regenerated on import)
+godot/next/modules/**/*_0.png
+godot/next/modules/**/*_0.png.import

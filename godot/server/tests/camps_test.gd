@@ -82,6 +82,8 @@ func _initialize() -> void:
 	var bandit: Dictionary = camps.camps[0]["members"][1]
 	check(int(bandit["kind"]["level"]) > 10, "camp bandits are scaled by distance too (level %d)" % int(bandit["kind"]["level"]))
 	check(camps.next_raid_ms >= 20 * 60000, "the first raid waits at least 20 minutes")
+	var listed: Array = camps.combat_ready_fields({}).get("camps", [])
+	check(listed.size() == 3 and listed[0]["id"] == "crows_rest" and listed[0]["p"] == [215.0, -215.0], "each player is told where the camps are")
 	var bad := Camps.new()
 	var broken := config.duplicate(true)
 	broken["gates"] = []
