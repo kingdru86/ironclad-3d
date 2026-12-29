@@ -21,7 +21,7 @@ void fragment() {
 	float patch_value = texture(variation, metres * 0.012).r;
 	vec3 lawn = texture(albedo_tile, uv).rgb;
 	if (use_patch) {
-		float flowers = smoothstep(0.48, 0.72, patch_value + 0.18 * (texture(variation, metres * 0.05).r - 0.5));
+		float flowers = 0.55 * smoothstep(0.6, 0.85, patch_value + 0.22 * (texture(variation, metres * 0.07).r - 0.5));
 		lawn = mix(lawn, texture(albedo_patch, uv * 0.83 + 0.31).rgb, flowers);
 	}
 	ALBEDO = lawn * mix(tile_gain.x, tile_gain.y, patch_value);

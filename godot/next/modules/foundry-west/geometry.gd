@@ -127,7 +127,7 @@ func _trunk() -> ArrayMesh:
 # Index the shared detail masks separately from the 15 species meshes.
 ## The painted lawn repeats every this many metres, at this brightness (low, high) by patch.
 const TURF_TILE_M := 3.0
-const TURF_GAIN := Vector2(0.86, 1.04)
+const TURF_GAIN := Vector2(0.5, 0.64)
 const BARK_FAMILIES := 5
 const LEAF_FAMILY := [0,1,2,3,4, 2,2,0,1,0, 2,4,3,3,4]
 
