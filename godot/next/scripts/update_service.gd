@@ -24,7 +24,7 @@ signal mandatory_update(version:String, apk_url:String)
 signal progress_changed(fraction:float)
 
 ## The content version built into this executable.
-const CURRENT_VERSION := "0.3.3"
+const CURRENT_VERSION := "0.4.31"
 ## Used when the project setting `ironclad/update_manifest_url` is missing, so an app built
 ## without it can still find updates.
 const DEFAULT_MANIFEST_URL := "https://github.com/kingdru86/ironclad-3d/releases/download/dev-latest/update.json"

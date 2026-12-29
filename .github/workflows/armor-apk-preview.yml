@@ -1,0 +1,56 @@
+name: Ironclad armor APK preview
+on:
+  push:
+    branches: [build/android-preview-9b19124]
+    paths: ['.github/workflows/armor-apk-preview.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          export-templates: true
+      - name: Build isolated Android preview
+        run: |
+          set -eu
+          mkdir -p "$HOME/.config/godot"
+          for name in editor_settings-4.tres editor_settings-4.7.tres; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/$name"
+          done
+          sh tools/import_project.sh
+          for test in appearance_client items_client single_player; do
+            godot --headless --path godot/next -s "res://tests/${test}_test.gd"
+          done
+          godot --headless --path godot/next --export-release Android "$RUNNER_TEMP/build.apk"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          apk=Ironclad-0.4.31-preview.apk
+          umask 077
+          openssl rand -hex 32 > "$RUNNER_TEMP/preview.pass"
+          keytool -genkeypair -alias preview -keyalg RSA -keysize 3072 -validity 10000 -keystore "$RUNNER_TEMP/preview.p12" -storepass:file "$RUNNER_TEMP/preview.pass" -dname "CN=Ironclad Android Preview"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/preview.p12" --ks-pass "file:$RUNNER_TEMP/preview.pass" --v4-signing-enabled false --out "$apk" "$RUNNER_TEMP/build.apk"
+          "$tools/apksigner" verify "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          unzip -tq "$apk"
+          test "$(unzip -Z1 "$apk" | grep -Ec 'gear/models/(plate|cloth|leather)0[2-8]_.*glb.import$')" = 147
+          sha256sum "$apk"
+      - name: Publish only the armor preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-preview-0.4.31-9b19124
+        run: |
+          set -eu
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" Ironclad-0.4.31-preview.apk
+          gh release edit "$TAG" --draft=false --prerelease --latest=false --target "$GITHUB_SHA"
