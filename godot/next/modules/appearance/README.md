@@ -4,7 +4,7 @@ Draws every player as the look the server gives. A look belongs to the character
 
 | Module | Does | Switched off |
 |---|---|---|
-| `appearance` (parent) | the bodies, MENU > LOOK, the picker on the creation screen | everyone is the usual figure |
+| `appearance` (parent) | the bodies, MENU > LOOK, the character preview and the BODY & SKIN and HAIR creation pages | everyone is the usual figure; creation has only its own pages |
 | `appearance-skin` | skin tones | the painted skin |
 | `appearance-hair` | hair colours | the painted hair |
 | `appearance-gear` | worn armour, and what each hand holds | the bare body, empty hands |
@@ -48,3 +48,11 @@ cut the upper arm away.
 
 `appearance.dress {key, look, like}` dresses another module's stand-in (the profile showcase)
 in a look; an empty look borrows the look already shown for `like` ("local" is your character).
+
+## Character creation
+
+Creation is a run of pages (see `scripts/screens/character_screens.gd`). Appearance adds
+`character.preview`, the turning figure shown beside every page, and one page for each entry of
+`CREATION_PAGES` (`character.page.20_body` BODY & SKIN, `character.page.30_hair` HAIR). A part's
+`option()` names its page with `"page"` (body when it has none); a page no switched-on part offers
+anything for is left out. MENU > LOOK in game still shows every choice on one panel.

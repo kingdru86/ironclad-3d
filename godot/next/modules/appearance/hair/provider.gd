@@ -11,7 +11,7 @@ func part_id() -> String:
 
 
 func option() -> Dictionary:
-	return {"key": "hair", "title": "HAIR COLOR", "default": "navy",
+	return {"key": "hair", "title": "HAIR COLOR", "page": "hair", "default": "navy",
 		"choices": COLORS.keys().map(func(id): return [id, str(id).capitalize(), Color(COLORS[id])])}
 
 

@@ -52,6 +52,16 @@ func _init() -> void:
 	check(stored.begins_with("pbkdf2-sha256$1000$") and solo_server.ctx.passwords.rounds == 1000, "the device-only world uses light password work")
 	var screens = app.character_screens
 	check(await wait_until(func(): return is_instance_valid(screens.create_button) and screens.create_button.is_inside_tree()), "a new account goes straight to creating a character")
+	check(screens.pages.map(func(p: Dictionary) -> String: return p["title"]) == ["CLASS & VERSION", "BODY & SKIN", "HAIR", "NAME"], "creation is four pages: class, body and skin, hair, then the name")
+	check(screens.page == 0 and screens.pages[0]["node"].visible and not screens.pages[3]["node"].visible and screens.next_button.visible and not screens.create_button.visible, "it opens on the first page with NEXT and no CREATE yet")
+	check(screens.page_title.text.begins_with("STEP 1 OF 4") and app.ui.find_child("LookPicker", true, false) != null, "the step shows, with the character preview")
+	for i in 3:
+		screens.next_button.pressed.emit()
+	check(screens.page == 3 and screens.pages[3]["node"].visible and not screens.pages[0]["node"].visible and screens.create_button.visible and not screens.next_button.visible, "NEXT walks to the name page, where CREATE AND PLAY takes NEXT's place")
+	screens.back_button.pressed.emit()
+	check(screens.page == 2 and screens.back_button.text == "BACK", "BACK goes a page back")
+	screens._turn(0)
+	check(screens.back_button.text == "MENU", "and on the first page leaves creation")
 	screens.name_field.text = "Hero"
 	screens.picked_class = "Sorcerer"
 	check(app.ui.find_children("World_*", "Button", true, false).size() == 3, "creation offers Eternal, Seasonal and Blitz")

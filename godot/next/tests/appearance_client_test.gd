@@ -301,16 +301,24 @@ func test_cape() -> void:
 func test_picker() -> void:
 	var rig := start()
 	var picked := {}
-	var picker: Control = rig.manager.slots["character.look"].call({"picked": picked})
-	root.add_child(picker)
+	var preview: Control = rig.manager.slots["character.preview"].call({"picked": picked})
+	var body_page: Control = rig.manager.slots["character.page.20_body"].call({"picked": picked})
+	var hair_page: Control = rig.manager.slots["character.page.30_hair"].call({"picked": picked})
+	for node: Control in [preview, body_page, hair_page]:
+		root.add_child(node)
 	await process_frame
-	check(picker.find_child("Pick_body", true, false) != null and picker.find_child("Pick_skin", true, false).get_child_count() == Skin3.TONES.size(), "offers bodies and skin tones")
-	picker.find_child("Pick_body", true, false).get_node("female").pressed.emit()
-	picker.find_child("Pick_hair", true, false).get_node("white").pressed.emit()
+	check(preview.find_child("Pick_*", true, false) == null and preview.figure != null, "the preview is only the figure")
+	check(body_page.get_meta("page_title") == "BODY & SKIN" and hair_page.get_meta("page_title") == "HAIR", "each look page has its title")
+	check(body_page.find_child("Pick_body", true, false) != null and body_page.find_child("Pick_skin", true, false).get_child_count() == Skin3.TONES.size() and body_page.find_child("Pick_hair", true, false) == null, "body and skin tones on one page")
+	check(hair_page.find_child("Pick_hair", true, false) != null and hair_page.find_child("Pick_body", true, false) == null, "hair on its own page")
+	body_page.find_child("Pick_body", true, false).get_node("female").pressed.emit()
+	hair_page.find_child("Pick_hair", true, false).get_node("white").pressed.emit()
 	check(picked == {"body": "female", "hair": "white"}, "picks are written down")
-	check(has_color(skeleton(picker.figure).get_node("Look1").mesh, Color(Hair.COLORS["white"])), "and the figure shows them at once")
+	await process_frame
+	check(has_color(skeleton(preview.figure).get_node("Look1").mesh, Color(Hair.COLORS["white"])), "and the preview shows picks made on any page")
 	var server: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localworld/modules/appearance/skin/manifest.json"))
 	check(server["config"]["defaults"]["values"] == Skin3.TONES.keys(), "skin tones match the server's list")
 	server = JSON.parse_string(FileAccess.get_file_as_string("res://localworld/modules/appearance/hair/manifest.json"))
 	check(server["config"]["defaults"]["values"] == Hair.COLORS.keys(), "hair colours match the server's list")
-	picker.free()
+	for node: Control in [preview, body_page, hair_page]:
+		node.free()

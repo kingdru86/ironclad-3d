@@ -14,8 +14,12 @@ extends RefCounted
 ##   attach(model, look)           add or remove something of its own on a finished model
 ##   shown(key, look)              a look arrived or changed (look is {} when that player left)
 ##
-## UI slots: "character.look" builds the picker for the creation screen, given {"picked": Dictionary}
-## to write into; "hud.menu.appearance" is MENU > LOOK. Switched off, everyone is the usual figure.
+## An option may name its creation page ("page": one of CREATION_PAGES; "body" when it has none).
+##
+## UI slots: "character.preview" is the turning figure beside every creation page, and
+## "character.page.<order>_<page>" the choices for each of CREATION_PAGES, all given
+## {"picked": Dictionary} to write into; "hud.menu.appearance" is MENU > LOOK. Switched off,
+## character creation has no look pages and everyone is the usual figure.
 
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
 const HudLayout := preload("res://scripts/screens/hud_layout.gd")
@@ -27,6 +31,8 @@ const BODY_PATH := "res://modules/appearance/bodies/%s_lod%d.glb"
 ## Beyond this many metres the lighter body is drawn.
 const FAR_M := 18.0
 const PANEL_SIZE := Vector2(620, 540)
+## Character creation pages for the choices: page -> [order among the creation pages, title].
+const CREATION_PAGES := {"body": ["20", "BODY & SKIN"], "hair": ["30", "HAIR"]}
 
 ## Town guards wear the full plate set with red (Legendary) trim and carry a sword.
 const GUARD_LOOK := {"body": "male", "gear": {"head": [0, 3], "shoulders": [0, 3], "chassis": [0, 3], "arms": [0, 3],
@@ -61,9 +67,20 @@ func module_enable(manager) -> bool:
 	if manager != null:
 		_events = manager.event_bus
 		_events.published.connect(_on_event)
-		manager.register_ui("appearance", "character.look", func(context): return Picker.new(self, context.get("picked", {})))
+		manager.register_ui("appearance", "character.preview", func(context): return Picker.new(self, context.get("picked", {}), null, []))
+		for page: String in CREATION_PAGES:
+			manager.register_ui("appearance", "character.page.%s_%s" % [CREATION_PAGES[page][0], page], func(context): return _creation_page(page, context))
 		manager.register_ui("appearance", "hud.menu.appearance", func(_context): return {"title": "LOOK", "open": open_panel})
 	return true
+
+
+## The choices for one creation page, or null when no switched-on part offers any.
+func _creation_page(page: String, context: Dictionary) -> Variant:
+	if not options().any(func(option: Dictionary) -> bool: return Picker.page_of(option) == page):
+		return null
+	var choices := Picker.new(self, context.get("picked", {}), null, [page], false)
+	choices.set_meta("page_title", CREATION_PAGES[page][1])
+	return choices
 
 
 func module_disable(_manager) -> bool:
@@ -131,7 +148,7 @@ func _changed_parts() -> void:
 
 ## Everything there is to pick, the body first.
 func options() -> Array:
-	var list: Array = [{"key": "body", "title": "BODY", "choices": BODIES.keys().map(func(id): return [id, BODIES[id], null])}]
+	var list: Array = [{"key": "body", "title": "BODY", "page": "body", "choices": BODIES.keys().map(func(id): return [id, BODIES[id], null])}]
 	for part: Object in parts.values():
 		if part.has_method("option"):
 			list.append(part.option())
