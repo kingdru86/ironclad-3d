@@ -55,3 +55,17 @@ The five trees appear in reference order from left to right. Dimensions are in m
 Choose one GLB per instance. The near, medium and far meshes have 4,000, 1,500 and 500 triangles respectively. The origin is at ground level with Y up and +Z front. Keep nature_atlas.png and nature_normal.png beside the models. All variants use the shared nature material with vertex colours and two-sided alpha cutouts. Snow is static geometry sampling a white point in the atlas at pixel (1264, 720). Preserve that sample if repacking.
 
 Godot previews use the Ember lighting override. The far and medium previews show reduced meshes at full size to make differences visible. Placement and automatic detail switching are outside this art pack.
+
+## Birches
+
+Three models in metres, Y up and +Z front. Each origin sits at the centre of the base. Width is the X extent. [The comparison](previews/birches_front.png) shows the trees at the same scale. Individual previews frame each tree separately.
+
+| ID | Study | Height | Width | Near wood triangles | Near foliage triangles |
+| --- | --- | ---: | ---: | ---: | ---: |
+| birch_04 | River birch, three stems in summer | 18 m | 11 m | 1,600 | 2,400 |
+| birch_05 | Black birch in autumn | 18 m | 11.6 m | 1,300 | 2,700 |
+| birch_06 | Parkland Pillar white birch in autumn | 12 m | 2.5 m | 1,100 | 2,900 |
+
+The river birch follows the supplied dimensions. The other two sizes are estimates. Each tree has three independent GLBs. Choose near (4,000 triangles), medium (1,500), or far (500). The far crowns are simplified for distance.
+
+Keep nature_atlas_b.png (2048 square) and nature_normal_b.png (1024 square, OpenGL) beside the GLBs. All three use the same atlas as the silver birch study. Bark uses FreeStylized.com bark_09 and bark_10. Retain the included licence. Seasonal colours are stored as vertex colours. Preserve vertex colour multiplication, double-sided rendering and a 0.43 alpha cutoff. The previews use the Ember light function in Godot 4.7.2. No runtime seasonal changes, wind, detail switching or map edits are included.
