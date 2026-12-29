@@ -6,21 +6,32 @@ uniform sampler2D albedo_tile : source_color, repeat_enable, filter_linear_mipma
 uniform sampler2D normal_tile : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D roughness_tile : repeat_enable, filter_linear_mipmap;
 uniform sampler2D variation : repeat_enable, filter_linear_mipmap;
+// A second lawn texture blended in by the patch noise, so the meadow never shows one tile repeating.
+uniform sampler2D albedo_patch : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform bool use_patch = false;
+// One tile covers this many metres; its brightness runs between these two by patch.
+uniform float tile_m = 2.0;
+uniform vec2 tile_gain = vec2(0.36, 0.58);
 varying vec2 metres;
 void vertex() {
 	metres = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 void fragment() {
-	vec2 uv = metres * 0.5;
+	vec2 uv = metres / tile_m;
 	float patch_value = texture(variation, metres * 0.012).r;
-	ALBEDO = texture(albedo_tile, uv).rgb * mix(0.36, 0.58, patch_value);
+	vec3 lawn = texture(albedo_tile, uv).rgb;
+	if (use_patch) {
+		float flowers = smoothstep(0.48, 0.72, patch_value + 0.18 * (texture(variation, metres * 0.05).r - 0.5));
+		lawn = mix(lawn, texture(albedo_patch, uv * 0.83 + 0.31).rgb, flowers);
+	}
+	ALBEDO = lawn * mix(tile_gain.x, tile_gain.y, patch_value);
 	ROUGHNESS = texture(roughness_tile, uv).r;
 	// A rotated, finer sample breaks repetition in the two-metre lawn.
 	float nearby = 1.0-smoothstep(3.0,15.0,length(VERTEX));
 	vec3 thatch = texture(albedo_tile,vec2(-uv.y,uv.x)*2.37+0.24).rgb;
 	float bleached = smoothstep(0.35,0.70,patch_value+0.25*(thatch.g-thatch.r));
 	ALBEDO *= mix(vec3(0.83,1.01,0.92),vec3(1.16,0.98,0.86),bleached);
-	ALBEDO = mix(ALBEDO,thatch*0.48,0.24*nearby);
+	ALBEDO = mix(ALBEDO,thatch*tile_gain.x*1.33,0.24*nearby);
 	// Project world +X and -Z into view space for the OpenGL +Y detail normal.
 	vec2 slope = texture(normal_tile, uv).rg * 2.0 - 1.0;
 	vec3 detail = mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, -slope.y);

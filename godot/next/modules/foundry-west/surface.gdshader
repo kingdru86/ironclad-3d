@@ -4,6 +4,21 @@ render_mode cull_disabled;
 #include "res://modules/foundry-west/timber.gdshaderinc"
 uniform sampler2D canopy : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+// Painted bark per tree family (0 oak, 1 maple, 2 birch, 3 conifer, 4 the fifth) and its height
+// for relief; without them the bark is drawn from the grain noise as before.
+uniform bool use_bark_tiles = false;
+uniform sampler2D bark0 : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D bark1 : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D bark2 : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D bark3 : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D bark4 : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D bark0_relief : repeat_enable, filter_linear_mipmap;
+uniform sampler2D bark1_relief : repeat_enable, filter_linear_mipmap;
+uniform sampler2D bark2_relief : repeat_enable, filter_linear_mipmap;
+uniform sampler2D bark3_relief : repeat_enable, filter_linear_mipmap;
+uniform sampler2D bark4_relief : repeat_enable, filter_linear_mipmap;
+// The bark texture's height up the trunk for one turn round it.
+const float BARK_ASPECT = 3.0;
 varying vec3 world;
 varying vec3 axis;
 varying flat float surface;
@@ -138,6 +153,21 @@ void fragment() {
 		float form = mod(tree_form - 1.0, 5.0) + 5.0 * floor((tree_form - 1.0) / 25.0);
 		vec2 bark = vec2(UV.x + form * 0.193, UV.y * (0.7 + form * 0.073));
 		bool birch = species == 2.0;
+		if (use_bark_tiles) {
+			// Explicit derivatives: the family differs per tree, so each sample sits in a branch.
+			vec2 at = vec2(UV.x * 2.0 + form * 0.193, UV.y * BARK_ASPECT * (0.8 + form * 0.07));
+			vec2 ddx = dFdx(at);
+			vec2 ddy = dFdy(at);
+			vec3 painted;
+			float height;
+			if (species < 0.5) { painted = textureGrad(bark0, at, ddx, ddy).rgb; height = textureGrad(bark0_relief, at, ddx, ddy).r; }
+			else if (species < 1.5) { painted = textureGrad(bark1, at, ddx, ddy).rgb; height = textureGrad(bark1_relief, at, ddx, ddy).r; }
+			else if (species < 2.5) { painted = textureGrad(bark2, at, ddx, ddy).rgb; height = textureGrad(bark2_relief, at, ddx, ddy).r; }
+			else if (species < 3.5) { painted = textureGrad(bark3, at, ddx, ddy).rgb; height = textureGrad(bark3_relief, at, ddx, ddy).r; }
+			else { painted = textureGrad(bark4, at, ddx, ddy).rgb; height = textureGrad(bark4_relief, at, ddx, ddy).r; }
+			base = painted * (0.92 + 0.08 * fleck);
+			bump = 0.012 * (height - 0.5);
+		} else {
 		float growth = texture(grain, bark).r;
 		// Warp grain around a knot, taking the short way around the UV seam.
 		vec2 knot = fract(bark * vec2(1.0, 2.0) + vec2(0.22, 0.47)) - 0.5;
@@ -168,6 +198,7 @@ void fragment() {
 			float lenticel = smoothstep(0.67, 0.8, texture(grain, bark * vec2(1.0, 13.0)).r);
 			base *= 0.83 - 0.53 * lenticel;
 			bump = bump * 0.35 - 0.002 * lenticel;
+		}
 		}
 	} else if (surface < 1.5 || surface > 9.5) {
 		int style = int(tree_form);

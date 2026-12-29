@@ -29,9 +29,19 @@ func _init(parent: Node3D):
 	turf.shader = preload("res://modules/foundry-west/grass/turf.gdshader")
 	turf.set_shader_parameter("fields", Vector4(FIELDS[0],FIELDS[1],FIELDS[2],FIELDS[3]))
 	turf.set_shader_parameter("variation", material.get_shader_parameter("grain"))
-	turf.set_shader_parameter("albedo_tile", preload("res://modules/foundry-west/grass/1024_albedo.png"))
-	turf.set_shader_parameter("normal_tile", preload("res://modules/foundry-west/grass/1024_normal.png"))
-	turf.set_shader_parameter("roughness_tile", preload("res://modules/foundry-west/grass/1024_roughness.png"))
+	# Hand-painted lawn (FreeStylized grass_07, with grass_02 patches; see textures/).
+	turf.set_shader_parameter("albedo_tile", preload("res://modules/foundry-west/textures/meadow_albedo.png"))
+	turf.set_shader_parameter("normal_tile", preload("res://modules/foundry-west/textures/meadow_normal.png"))
+	turf.set_shader_parameter("roughness_tile", preload("res://modules/foundry-west/textures/meadow_roughness.png"))
+	turf.set_shader_parameter("albedo_patch", preload("res://modules/foundry-west/textures/meadow_patch_albedo.png"))
+	turf.set_shader_parameter("use_patch", true)
+	turf.set_shader_parameter("tile_m", TURF_TILE_M)
+	turf.set_shader_parameter("tile_gain", TURF_GAIN)
+	# One painted bark per tree family (oak, maple, birch, conifer, the fifth).
+	for family in BARK_FAMILIES:
+		material.set_shader_parameter("bark%d" % family, load("res://modules/foundry-west/textures/bark%d_albedo.png" % family))
+		material.set_shader_parameter("bark%d_relief" % family, load("res://modules/foundry-west/textures/bark%d_height.png" % family))
+	material.set_shader_parameter("use_bark_tiles", true)
 	plants.shader = preload("res://modules/foundry-west/crops.gdshader")
 	plants.set_shader_parameter("grain",material.get_shader_parameter("grain"))
 	for crop in preload("res://modules/foundry-west/crops.gd").PLANTS:
@@ -115,6 +125,10 @@ func _trunk() -> ArrayMesh:
 	return mesh.commit()
 
 # Index the shared detail masks separately from the 15 species meshes.
+## The painted lawn repeats every this many metres, at this brightness (low, high) by patch.
+const TURF_TILE_M := 3.0
+const TURF_GAIN := Vector2(0.86, 1.04)
+const BARK_FAMILIES := 5
 const LEAF_FAMILY := [0,1,2,3,4, 2,2,0,1,0, 2,4,3,3,4]
 
 static func tree_species(code: int) -> int:
