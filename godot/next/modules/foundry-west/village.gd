@@ -17,6 +17,9 @@ const HALF := 42.0
 const GATE_M := 8.0
 ## One spiked frame every this many metres along the barricade.
 const FRAME_M := 2.4
+## The palisade's stakes: each this wide, set side by side just inside the crossed frames.
+const STAKE_M := 0.3
+const PALISADE_INSET := 0.35
 ## How far each crossed log leans from upright: sideways metres per metre up (0.45 is about 24°).
 const SPLAY := 0.45
 const OAK := Color("6b4a33")
@@ -116,8 +119,9 @@ static func _lamp(g: Geometry, p: Vector3) -> void:
 	g.part(p + Vector3.UP * 4.5, Vector3(0.8, 0.32, 0.8), TIMBER, "pine")
 
 
-## Spiked barricades: frames of two sharpened logs crossed in an X through a log rail, set every
-## FRAME_M round the village and pointing mostly up, with gaps for the north and south gates.
+## Spiked barricades: a palisade of close-set upright stakes, braced on the outside by frames of
+## two sharpened logs crossed in an X through a log rail, set every FRAME_M round the village and
+## pointing mostly up, with gaps for the north and south gates.
 ## An unseen wall the height of the frames keeps players and monsters to the gates.
 static func _barricades(g: Geometry) -> void:
 	for side: int in [-1, 1]:
@@ -131,6 +135,7 @@ static func _barricades(g: Geometry) -> void:
 				var middle := axis * (start + finish) / 2.0 + outward * HALF
 				g.part(middle + Vector3.UP * 0.95, Vector3(0.3, length, 0.3), OAK, "round", Geometry.Surface.BARK, Basis(Quaternion(Vector3.UP, axis)))
 				g.blocker(middle + Vector3.UP * 1.1, axis.abs() * length + outward.abs() * 1.6 + Vector3.UP * 2.2)
+				_palisade(g, axis, start, finish, middle - outward * PALISADE_INSET)
 				var frames := maxi(int(length / FRAME_M), 1)
 				for i in frames + 1:
 					var at: Vector3 = axis * (start + length * i / frames) + outward * HALF
@@ -145,6 +150,20 @@ static func _barricades(g: Geometry) -> void:
 			g.solid(Vector3(x, 1.9, z), Vector3(0.5, 3.8, 0.5), OAK, Geometry.Surface.STAVE)
 			g.part(Vector3(x, 4.0, z), Vector3(0.5, 0.6, 0.5), Color("c9a676"), "pine", Geometry.Surface.WOOD)
 		g.part(Vector3(0, 3.5, z), Vector3(0.36, GATE_M + 1.4, 0.36), OAK, "round", Geometry.Surface.BARK, Basis(Quaternion(Vector3.UP, Vector3.RIGHT)))
+
+
+## A close-set wall of upright sharpened stakes from `start` to `finish` along `axis`, standing
+## on `line` (a point on the wall's line): tall enough that no one sees over it, with only the
+## slivers between round logs to see through. Heights vary a little, stake to stake.
+static func _palisade(g: Geometry, axis: Vector3, start: float, finish: float, line: Vector3) -> void:
+	var across := line - axis * axis.dot(line)
+	var count := int((finish - start) / STAKE_M)
+	for i in count:
+		var along := start + (i + 0.5) * (finish - start) / count
+		var height := 2.45 + 0.25 * sin(along * 2.3) * cos(along * 0.7)
+		var base := across + axis * along
+		g.part(base + Vector3.UP * height / 2, Vector3(STAKE_M, height, STAKE_M), OAK.lerp(SPIKE, 0.5 + 0.5 * sin(along * 3.1)), "round", Geometry.Surface.BARK)
+		g.part(base + Vector3.UP * (height + 0.2), Vector3(STAKE_M, 0.4, STAKE_M), Color("c9a676"), "pine", Geometry.Surface.WOOD)
 
 
 ## The stretches of barricade along one side: [start, end] along the side, leaving the gate gap

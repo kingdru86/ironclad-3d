@@ -40,8 +40,8 @@ level.
 ## Exploring
 
 Spawn at the village plaza in Foundry City. The village (`village.gd`) is a compact
-settlement 84 m square inside spiked wooden barricades (crossed sharpened logs on a rail, with
-an unseen wall the same height), with gates north and south. A cobbled street runs gate to gate
+settlement 84 m square inside a palisade of close-set sharpened stakes, braced outside by crossed
+sharpened logs on a rail (with an unseen wall the same height), with gates north and south. A cobbled street runs gate to gate
 through the square plaza, with the well and notice board at its centre; a cross street passes
 the Hearthstone Inn (west) and the walk-up Smithy (east, anvil on its open floor). Grass-edged
 lanes lead north to the Shrine of Dawn and west to the General Store. Eight houses fill the
