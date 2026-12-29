@@ -8,6 +8,7 @@ const Parent := preload("res://modules/appearance/provider.gd")
 const Wardrobe := preload("res://modules/appearance/wardrobe.gd")
 const Skin3 := preload("res://modules/appearance/skin/provider.gd")
 const Hair := preload("res://modules/appearance/hair/provider.gd")
+const SkinPart := preload("res://modules/appearance/skin/provider.gd")
 const GearPart := preload("res://modules/appearance/gear/provider.gd")
 const Cape := preload("res://modules/appearance/cape/provider.gd")
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
@@ -217,6 +218,8 @@ func test_gear() -> void:
 	check(GearPart.grip_for("orb") == "float" and GearPart.grip_for("tome") == "float_read" and GearPart.grip_for("staff") == "upright" and GearPart.grip_for("sword") == "", "orbs and tomes float, staves stand, blades point ahead")
 	check(GearPart.model_for("chest", 2, "male").ends_with("plate01_chest.glb"), "a style with no file borrows the first one")
 	check(GearPart.model_for("no_such_piece", 0, "male") == "", "a piece with no file shows the plain body")
+	# Same ids and order as the server's appearance-skin config.
+	check(SkinPart.TONES.keys() == ["porcelain", "fair", "warm", "olive", "tan", "bronze", "chestnut", "brown", "deep", "ebony"], "ten skin tones, lightest to deepest")
 	for piece: String in GearPart.PIECES.values():
 		var path := GearPart.model_for(piece, 0, "female")
 		check(not rig.parent.wardrobe.source(path).is_empty(), "%s is usable" % path.get_file())

@@ -96,6 +96,9 @@ func test_picks() -> void:
 	check(rig.looks.look_of(1)["body"] == "female", "a saved look wins over whatever a client sends when joining")
 	rig.looks.realtime_message(1, "", {"op": "choose", "look": {"hair": "red"}})
 	check(rig.looks.look_of(1)["hair"] == "red" and rig.looks.look_of(1)["skin"] == "deep", "changing one thing keeps the rest")
+	for tone: String in ["olive", "chestnut", "porcelain", "ebony"]:
+		var fresh := start()
+		check(join(fresh, 1, {"skin": tone}) == true and fresh.looks.look_of(1)["skin"] == tone, "the %s skin tone can be picked" % tone)
 	check(rig.realtime.last(2, "look")["look"]["hair"] == "red" and rig.store.docs["look_p_one"]["hair"] == "red", "the change is shown and saved")
 	rig.looks.realtime_message(1, "", {"op": "choose", "look": {"hair": "black"}})
 	check(rig.looks.look_of(1)["hair"] == "red", "changes sent too fast are ignored")
