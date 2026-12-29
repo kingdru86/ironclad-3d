@@ -13,7 +13,6 @@ const Timber := Color("4c3530")
 const Stone := Color("737580")
 const Chunk := SectorIndex.CHUNK_SIZE_M
 var footprints := []
-var plans := []
 var wildlife: Node3D
 
 ## The island maps (column, row) this module builds itself: Foundry City and the mill farmland
@@ -22,7 +21,6 @@ func built_maps() -> Array:
 	return [Vector2i(3, 3), Vector2i(2, 3)]
 
 func build_environment(parent: Node3D, env: Environment) -> Rect2:
-	plans.clear()
 	var g := Geometry.new(parent)
 	g.shapes["wheat"] = Detail.wheat_mesh()
 	var land := Rect2(-1.5 * Chunk, -0.5 * Chunk, 2 * Chunk, Chunk)
@@ -83,7 +81,7 @@ func build_map(hud: Control, player: CharacterBody3D, status: Label):
 	hud.add_child(map)
 
 func _city(g: Geometry):
-	plans.append_array(Village.build(g, _house))
+	Village.build(g)
 
 func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := "", layout := {}):
 	var w := size.x
@@ -151,7 +149,7 @@ func _house(g: Geometry, p: Vector3, size: Vector3, open: bool, title := "", lay
 func _farms(g: Geometry):
 	_house(g, Vector3(-500, 0, -30), WorldConfig.BUILDING_DIMENSIONS.lumber_mill, true, "Old Mill Cellar")
 	_house(g, Vector3(-500, 0, 30), WorldConfig.BUILDING_DIMENSIONS.barn_silo, true, "Granary")
-	Village._windmill(g, Vector3(-512, 0, -28))
+	Village.windmill(g, Vector3(-512, 0, -28))
 	for x in Geometry.FIELDS:
 		for side in [-1, 1]:
 			Detail.field(g, x, side)
