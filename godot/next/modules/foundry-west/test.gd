@@ -47,7 +47,7 @@ func verify():
 				check(part.material_override == village_material, "buildings share the village material")
 			models[node.get_meta("village_model")] = models.get(node.get_meta("village_model"), 0) + 1
 	check(village_material != null and village_material.shader == preload("res://materials/ember_surface.gdshader") and village_material.get_shader_parameter("paint") == preload("res://modules/foundry-west/buildings/village_atlas.png"), "Ember uses the village atlas")
-	check(models.size() == 9 and models["house_01"] == 3 and models["windmill_01"] == 2, "every village model is placed (%s)" % models)
+	check(models.size() == 9 and models["house_01"] == 4 and models["windmill_01"] == 2, "every village model is placed (%s)" % models)
 	# The device's own detail level (Auto) must not change what these checks expect: with the
 	# performance guard off the world is drawn at High, and only these checks change the level.
 	check(app.module_manager.disable("performance-guard") and not Engine.has_meta("graphics_detail"), "with the guard off no detail level is set")
@@ -111,7 +111,7 @@ func verify():
 		for vertex in map.disc:
 			check(is_equal_approx(vertex.distance_to(map.CENTER), map.RADIUS), "rim is circular")
 	check(player.bounds.size == Vector2(998, 498), "two sectors with safety margin")
-	check(app.world_builder.environment_provider.footprints.size() == 17, "the village's 12 buildings, well and windmill, and the farms' three")
+	check(app.world_builder.environment_provider.footprints.size() == 19, "the village's 14 buildings, well and windmill, and the farms' three")
 	check_village(app, player)
 	player.use_input_actions = false
 	player.sprint_input = true
@@ -123,7 +123,7 @@ func verify():
 			check(app.status.text.contains("outskirts"), "the fields west of the village are the outskirts")
 	check(player.position.x < -260 and player.is_on_floor(), "continuous traversal across sector seam")
 	check(app.status.text.contains("Farmland"), "western region on HUD")
-	player.teleport(Vector3(-WorldConfig.SAFE_CITY_HALF_M + 10, 0.05, 24))
+	player.teleport(Vector3(-WorldConfig.SAFE_CITY_HALF_M + 10, 0.05, -17.5))
 	for tick in 150:
 		await physics_frame
 	check(player.position.x > 0.6 - WorldConfig.SAFE_CITY_HALF_M and player.position.x < 1.6 - WorldConfig.SAFE_CITY_HALF_M, "the spiked barricade stops a player (%.2f)" % player.position.x)

@@ -69,7 +69,7 @@ func _init() -> void:
 	village.now_override = 1000
 	village.realtime_message(1, "user1", {"op": "talk", "npc": "innkeeper"})
 	check(realtime.last(1, "denied").get("reason") == "far", "you must stand near someone to talk")
-	world.where[1] = Vector3(-24, 0, -1)
+	world.where[1] = Vector3(-18.2, 0, 0)
 	village.now_override = 2000
 	village.realtime_message(1, "user1", {"op": "talk", "npc": "innkeeper"})
 	var first: Dictionary = realtime.last(1, "talk")
@@ -88,7 +88,7 @@ func _init() -> void:
 	village.now_override = 5000
 	village.realtime_message(1, "user1", {"op": "rest", "npc": "innkeeper"})
 	check(float(combat.fighters[1]["hp"]) == 200.0 and combat.parts["combat-energy"].restored > 0.0 and realtime.last(1, "done").get("text", "").contains("restored"), "resting at the inn restores life and MP")
-	world.where[1] = Vector3(14, 0, -25)
+	world.where[1] = Vector3(11, 0, -16)
 	village.now_override = 6000
 	village.realtime_message(1, "user1", {"op": "cleanse", "npc": "elder"})
 	check(not combat.fighters[1]["stats"].has("burning") and realtime.last(1, "done").get("text", "").contains("lifted"), "the Elder cleanses afflictions")
@@ -103,7 +103,7 @@ func _init() -> void:
 	check(realtime.last(1, "denied").get("reason") == "service", "only the innkeeper offers rest")
 
 	# Buying and selling at the smithy.
-	world.where[1] = Vector3(18, 0, -1)
+	world.where[1] = Vector3(13.5, 0, 1)
 	village.now_override = 8000
 	village.realtime_message(1, "user1", {"op": "buy", "npc": "blacksmith", "item": "bow_1"})
 	check(realtime.last(1, "denied").get("reason") == "gold", "no gold, no bow")
@@ -119,7 +119,7 @@ func _init() -> void:
 	var bow_slot: int = items.bag_of(1)["slots"].find(gear[0])
 	village.realtime_message(1, "user1", {"op": "sell", "npc": "blacksmith", "slot": bow_slot})
 	check(items.gold_of(1) == 55 + 7 and items.bag_of(1)["slots"].filter(func(s): return s.has("gear")).is_empty(), "selling it back pays 7 gold (5 + 2 a level)")
-	world.where[1] = Vector3(-18, 0, 15)
+	world.where[1] = Vector3(-13.7, 0, 11)
 	village.now_override = 11000
 	village.realtime_message(1, "user1", {"op": "buy", "npc": "merchant", "item": "heal_potion_5"})
 	check(items.count_of(1, "heal_potion") == 0 and items.gold_of(1) == 62 and realtime.last(1, "denied").get("reason") == "gold", "62 gold is not enough for five potions at 70")
@@ -129,7 +129,7 @@ func _init() -> void:
 	check(items.count_of(1, "heal_potion") >= 5, "five heal potions bought")
 
 	# The vault: store, retrieve, kept per account and version.
-	world.where[1] = Vector3(-24, 0, -1)
+	world.where[1] = Vector3(-18.2, 0, 0)
 	var before := items.count_of(1, "heal_potion")
 	var potion_slot := -1
 	for index in items.bag_of(1)["slots"].size():
