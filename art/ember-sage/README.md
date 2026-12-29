@@ -23,4 +23,4 @@ This is an isolated art study. The current wardrobe combines vertex colors and g
 
 The 26 GLBs passed Khronos validation. Joint names, hierarchy and inverse bind matrices were checked against both LOD1 reference bodies. Godot 4.7.2 imported both assemblies at both detail levels. Each of the nine clips was sampled at five times per assembly and each clothing mesh passed the trim check. This does not cover every pose for clipping, automatic LOD switching or device performance.
 
-The preview sheets use the exported meshes in Blender in the rest pose. Head studies omit the hat.
+The preview sheets use the exported meshes in Blender in the rest pose. Head studies omit the hat and show front, three-quarter and profile views. The revised face geometry uses a broader male jaw and a narrower female chin, with shaped cheeks, eye sockets and nose bridges at both detail levels.
