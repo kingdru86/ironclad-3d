@@ -28,6 +28,11 @@ are left out because Godot uses the OpenGL ones.
 - **Brick and stone** `bricks_wall_07`–`17`, `stone_bricks_wall_03`, `05`–`07`,
   `white_bricks_wall_01`, `roots_bricks_wall_01` (brick overgrown with roots).
 - **Wood** `wood_planks_07`, `12`–`26`, `wood_planks_with_sand_01`: floors, walls, docks, crates.
+- **Rock and cliff** `cliff_rocks_03`–`09`, `desert_rocks_01`, `lava_rocks_01`, `rocks_with_water_01`
+  (stream beds), `ground_stones_02`, `ground_with_rocks_02`–`03`.
+- **Sand** `sand_01`–`04`: beaches, shores, desert.
+
+Models from the same site are in `art/models/freestylized/` (trees, bushes, plants, rocks).
 
 ## Using them
 
