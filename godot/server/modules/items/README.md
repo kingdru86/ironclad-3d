@@ -43,6 +43,15 @@ armour, item level = killer level +-7, 2% class-bound, 0.1% hidden weapon traits
 runs to 140 (the original capped at 70). Stored in a bag slot as `{"id":"gear","gear":{...}}`; it
 never stacks. It is worn through the `items-equipment` part.
 
+Armour (head, chest, shoulders, arms, hands, legs, boots) also has a `style`, rolled 0-7 on every
+drop: 0 is the family's first look, 1-7 the named sets (plate: Wyrmguard, Dawnwing, Glacier,
+Dreadhorn, Praetorian, Jadeguard, Star Regent; leather: Wayfinder, Red Fox, Night Raven, Snow Lynx,
+Dune Runner, Corsair, Wild Hunt; cloth: Ember Sage, Lotus Keeper, Frost Oracle, High Scholar,
+Stormcaller, Moon Seer, Solar Hierophant). It changes only the look and the name ("Azure Night Raven
+Breastplate"); stats come from the family (`model`). Saved gear without a style is style 0, and
+appearance-gear sends a style in the look only when it is above 0, so older clients still draw
+everything else.
+
 Weapons are 14 medieval kinds. One-handed (1x damage, the off-hand stays free): sword, axe, mace,
 dagger, rapier, claws, wand. Two-handed (2x damage, both hands): greatsword, greataxe, warhammer,
 glaive, longbow, crossbow, staff. The off-hand holds a shield, orb, tome or quiver. Any class may use
