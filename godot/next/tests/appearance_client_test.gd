@@ -8,6 +8,7 @@ const Parent := preload("res://modules/appearance/provider.gd")
 const Wardrobe := preload("res://modules/appearance/wardrobe.gd")
 const Skin3 := preload("res://modules/appearance/skin/provider.gd")
 const Hair := preload("res://modules/appearance/hair/provider.gd")
+const SkinPart := preload("res://modules/appearance/skin/provider.gd")
 const GearPart := preload("res://modules/appearance/gear/provider.gd")
 const Cape := preload("res://modules/appearance/cape/provider.gd")
 const ScreenIds := preload("res://scripts/screens/screen_ids.gd")
@@ -226,6 +227,8 @@ func test_gear() -> void:
 				var want := "%s%02d_%s" % [str(GearPart.STYLES[family]).trim_suffix("01"), style + 1, piece]
 				check(styled.get_file().begins_with(want), "style %d of %s has its %s (%s)" % [style, GearPart.STYLES[family], piece, styled.get_file()])
 	check(GearPart.model_for("chest", 4, "male", 3).ends_with("dress01_chest.glb") and GearPart.model_for("chest", 0, "male", 40).ends_with("plate08_chest.glb"), "townsfolk clothes have no later styles; too big a style is the last one")
+	# Same ids and order as the server's appearance-skin config.
+	check(SkinPart.TONES.keys() == ["porcelain", "fair", "warm", "olive", "tan", "bronze", "chestnut", "brown", "deep", "ebony"], "ten skin tones, lightest to deepest")
 	for piece: String in GearPart.PIECES.values():
 		var path := GearPart.model_for(piece, 0, "female")
 		check(not rig.parent.wardrobe.source(path).is_empty(), "%s is usable" % path.get_file())

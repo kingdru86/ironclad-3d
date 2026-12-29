@@ -5,7 +5,7 @@ Draws every player as the look the server gives. A look belongs to the character
 | Module | Does | Switched off |
 |---|---|---|
 | `appearance` (parent) | the bodies, MENU > LOOK, the character preview and the BODY & SKIN and HAIR creation pages | everyone is the usual figure; creation has only its own pages |
-| `appearance-skin` | skin tones | the painted skin |
+| `appearance-skin` | 10 skin tones, lightest to deepest (porcelain, fair, warm, olive, tan, bronze, chestnut, brown, deep, ebony) | the painted skin |
 | `appearance-hair` | hair colours | the painted hair |
 | `appearance-gear` | worn armour, and what each hand holds | the bare body, empty hands |
 | `appearance-cape` | the worn cape and its swing | no cape |
