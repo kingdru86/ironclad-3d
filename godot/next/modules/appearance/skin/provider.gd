@@ -1,9 +1,9 @@
 extends "res://modules/appearance/part.gd"
 ## Skin tones. The ids are the server's; the colours are only here.
 
-## Lightest to deepest, the order the picker shows them in.
-const TONES := {"porcelain": "f6dcc6", "fair": "eac09c", "warm": "d99f73", "olive": "c39a6b", "tan": "b9784c",
-	"bronze": "a0623a", "chestnut": "8e5533", "brown": "7f4a2b", "deep": "5e3520", "ebony": "3f2417"}
+## Lightest to deepest, the order the picker shows them in (the Ember Sage tone sheet, 01-10).
+const TONES := {"porcelain": "fce3d9", "fair": "ffcfac", "warm": "e8bb98", "olive": "d8a286", "tan": "c79060",
+	"bronze": "b47958", "chestnut": "985c46", "brown": "794936", "deep": "5d372d", "ebony": "40272a"}
 const Wardrobe := preload("res://modules/appearance/wardrobe.gd")
 
 
