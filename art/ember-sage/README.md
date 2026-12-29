@@ -4,8 +4,8 @@ Open **near/ember_sage_male.glb** or **near/ember_sage_female.glb** for the comp
 
 | Dressed character | Hair | Near triangles | LOD triangles |
 | --- | --- | ---: | ---: |
-| Male | Spark | 19,836 | 5,540 |
-| Female | Tide | 20,496 | 5,736 |
+| Male | Spark | 26,958 | 5,540 |
+| Female | Tide | 28,390 | 5,736 |
 
 Each assembled file contains the visible head and neck, one hair mesh and seven outfit meshes on one shared skin. Covered body geometry is omitted. The standalone body files contain the complete base in a fitted underlayer. For modular use, hide the covered regions before equipping the matching outfit. Both hairstyles work with the same head joint.
 
