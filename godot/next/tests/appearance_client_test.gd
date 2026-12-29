@@ -145,6 +145,10 @@ func test_wardrobe() -> void:
 		check(body["regions"].has(region), "the body has a %s region" % region)
 	var plain := wardrobe.mesh_for(MALE, {"body": "male"})
 	check(triangles(plain) == body["regions"].size() and has_color(plain, Wardrobe.SKIN), "the plain body is whole and in its own colours")
+	check(plain.surface_get_material(0) is ShaderMaterial and plain.surface_get_material(0).shader == preload("res://modules/appearance/ember.gdshader"), "the wardrobe uses Ember lighting")
+	var dyed := wardrobe.mesh_for(MALE, {"swaps": {Wardrobe.HAIR: Color.WHITE}})
+	var mask: PackedVector2Array = plain.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	check(mask.has(Vector2.RIGHT) and mask.has(Vector2.ZERO) and mask == dyed.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2], "hair highlights survive dye swaps")
 	var tan := wardrobe.mesh_for(MALE, {"body": "male", "swaps": {Wardrobe.SKIN: Color("ff0000")}})
 	check(has_color(tan, Color("ff0000")) and not has_color(tan, Wardrobe.SKIN) and has_color(tan, Wardrobe.HAIR), "a colour swap changes only that colour")
 	check(has_color(wardrobe.mesh_for(MALE, {"body": "male"}), Wardrobe.SKIN), "and never the shared original")
@@ -158,6 +162,7 @@ func test_wardrobe() -> void:
 	var started := Time.get_ticks_usec()
 	var booted := wardrobe.mesh_for(MALE, recipe)
 	print("built in %.1f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
+	check(booted.surface_get_material(0) == plain.surface_get_material(0) and booted.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2][-1] == Vector2.ZERO, "added equipment shares lighting without hair highlights")
 	var hidden: int = Array(body["regions"]).count("drive")
 	var piece: int = wardrobe.source(recipe["pieces"][0]["path"])["arrays"][Mesh.ARRAY_INDEX].size() / 3
 	check(booted.get_surface_count() == 1 and triangles(booted) == triangles(plain) - hidden + piece, "boots replace the feet in one mesh")
