@@ -17,6 +17,8 @@ const HALF := 42.0
 const GATE_M := 8.0
 ## One spiked frame every this many metres along the barricade.
 const FRAME_M := 2.4
+## How far each crossed log leans from upright: sideways metres per metre up (0.45 is about 24°).
+const SPLAY := 0.45
 const OAK := Color("6b4a33")
 const SPIKE := Color("8a6a4a")
 const STONE := Color("737580")
@@ -115,7 +117,7 @@ static func _lamp(g: Geometry, p: Vector3) -> void:
 
 
 ## Spiked barricades: frames of two sharpened logs crossed in an X through a log rail, set every
-## FRAME_M round the village and pointing out and up, with gaps for the north and south gates.
+## FRAME_M round the village and pointing mostly up, with gaps for the north and south gates.
 ## An unseen wall the height of the frames keeps players and monsters to the gates.
 static func _barricades(g: Geometry) -> void:
 	for side: int in [-1, 1]:
@@ -134,7 +136,7 @@ static func _barricades(g: Geometry) -> void:
 					var at: Vector3 = axis * (start + length * i / frames) + outward * HALF
 					var lean := 0.04 * sin(at.x * 1.7 + at.z * 0.9)
 					for tilt: float in [1.0, -1.0]:
-						var dir := (Vector3.UP + outward * tilt * (1.0 + lean)).normalized()
+						var dir := (Vector3.UP + outward * tilt * (SPLAY + lean)).normalized()
 						var log_basis := Basis(Quaternion(Vector3.UP, dir))
 						g.part(at + Vector3.UP * 0.95, Vector3(0.24, 2.9, 0.24), SPIKE, "round", Geometry.Surface.BARK, log_basis)
 						g.part(at + Vector3.UP * 0.95 + dir * 1.6, Vector3(0.24, 0.42, 0.24), Color("c9a676"), "pine", Geometry.Surface.WOOD, log_basis)
