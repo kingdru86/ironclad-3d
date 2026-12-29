@@ -3,6 +3,8 @@ extends Control
 var Regular=preload("fonts/DejaVuSans.ttf")
 var Bold=preload("fonts/DejaVuSans-Bold.ttf")
 const FriendsRail=preload("friends_rail.gd")
+## The header strip never takes more than this share of the screen's height.
+const STRIP_MAX_SHARE:=0.22
 
 var context:Dictionary
 var center:=VBoxContainer.new()
@@ -259,14 +261,29 @@ func _header_strip() -> bool:
 	var strip=TextureRect.new()
 	strip.name="HeaderStrip"
 	strip.texture=load(path)
-	strip.expand_mode=TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL
+	# The whole picture at its own shape across the column, but never taller than
+	# STRIP_MAX_SHARE of the screen (short phone screens): then it is drawn narrower and
+	# centred, still whole, never cropped or stretched.
+	strip.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	strip.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	strip.resized.connect(func(): _fit_strip(strip))
 	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	strip.mouse_filter=Control.MOUSE_FILTER_STOP
 	strip.tooltip_text="Header art · change it in Settings"
 	strip.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT: go("SETTINGS"))
 	page.add_child(strip)
 	return true
+
+
+## Sets the strip's height from its width and the picture's shape, capped by the screen height.
+static func _fit_strip(strip:TextureRect) -> void:
+	if strip.texture==null or strip.texture.get_width()<=0:
+		return
+	var shape:float=float(strip.texture.get_height())/float(strip.texture.get_width())
+	var most:float=strip.get_viewport_rect().size.y*STRIP_MAX_SHARE
+	var tall:=floorf(minf(strip.size.x*shape,most))
+	if absf(strip.custom_minimum_size.y-tall)>=1.0:
+		strip.custom_minimum_size.y=tall
 
 
 ## The chosen zodiac header, the whole picture across the column at its own shape (never

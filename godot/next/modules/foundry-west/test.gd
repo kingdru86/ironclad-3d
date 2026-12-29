@@ -37,8 +37,11 @@ func verify():
 	check_wildlife(app.world_root.get_node("Wildlife"),player)
 	check_light(app.world_root.get_node("Daylight"))
 	check(app.world_root.get_meta("flora_forms")==600,"ten forms for each of 60 plants")
-	var plans = app.world_builder.environment_provider.plans
-	check(plans.size()==2,"the inn and the store are furnished inside")
+	var models := {}
+	for node in app.world_root.find_children("*", "Node3D", true, false):
+		if node.has_meta("village_model"):
+			models[node.get_meta("village_model")] = models.get(node.get_meta("village_model"), 0) + 1
+	check(models.size() == 9 and models["house_01"] == 3 and models["windmill_01"] == 2, "every village model is placed (%s)" % models)
 	# The device's own detail level (Auto) must not change what these checks expect: with the
 	# performance guard off the world is drawn at High, and only these checks change the level.
 	check(app.module_manager.disable("performance-guard") and not Engine.has_meta("graphics_detail"), "with the guard off no detail level is set")
@@ -102,7 +105,7 @@ func verify():
 		for vertex in map.disc:
 			check(is_equal_approx(vertex.distance_to(map.CENTER), map.RADIUS), "rim is circular")
 	check(player.bounds.size == Vector2(998, 498), "two sectors with safety margin")
-	check(app.world_builder.environment_provider.footprints.size() == 13, "the village's 11 buildings and the two farm buildings")
+	check(app.world_builder.environment_provider.footprints.size() == 17, "the village's 12 buildings, well and windmill, and the farms' three")
 	check_village(app, player)
 	player.use_input_actions = false
 	player.sprint_input = true
@@ -361,9 +364,10 @@ func check_stockyard(app, space: PhysicsDirectSpaceState3D):
 	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(gate,gate+Vector3.BACK*2,1)).is_empty(),"solid paddock fence")
 
 ## The village: every building clear of the plaza, roads and its neighbours, everything inside
-## the barricades, the open buildings' doorways clear, the gates open and the walls solid.
+## the barricades, every hub's front clear and its walls solid, the gates open and the walls solid.
 func check_village(app, player) -> void:
 	const Village = preload("res://modules/foundry-west/village.gd")
+	const Buildings = preload("res://modules/foundry-west/buildings.gd")
 	check(Village.HALF == WorldConfig.SAFE_CITY_HALF_M, "the barricade is the edge of the safe zone")
 	var rooms: Array = Village.footprints()
 	for i in rooms.size():
@@ -374,17 +378,17 @@ func check_village(app, player) -> void:
 		for j in i:
 			check(not room.grow(1.5).intersects(rooms[j]), "buildings %d and %d keep apart" % [i, j])
 	var farthest := 0.0
-	for a: Vector3 in [Village.PLAN["inn"]["at"], Village.PLAN["smithy"]["at"], Village.PLAN["store"]["at"], Village.SHRINE]:
-		for b: Vector3 in [Village.PLAN["inn"]["at"], Village.PLAN["smithy"]["at"], Village.PLAN["store"]["at"], Village.SHRINE]:
-			farthest = maxf(farthest, a.distance_to(b))
+	for a: String in Village.PLAN:
+		for b: String in Village.PLAN:
+			farthest = maxf(farthest, Village.PLAN[a]["at"].distance_to(Village.PLAN[b]["at"]))
 	check(farthest / 6.0 < 15.0, "any two hubs are under 15 seconds apart at a run (%.0f m)" % farthest)
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
 	for id: String in Village.PLAN:
 		var at: Vector3 = Village.PLAN[id]["at"]
-		var size: Vector3 = Village.PLAN[id]["size"]
-		var front := 1.0 if at.z < 0 else -1.0
-		var door := at + Vector3(0, 1.3, front * size.z / 2)
-		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(door + Vector3.BACK * front * 3, door - Vector3.BACK * front * 3, 1)).is_empty(), id + " doorway is open")
+		var front := Vector3.BACK.rotated(Vector3.UP, Buildings.FACING[Village.PLAN[id]["facing"]])
+		var door: Vector3 = at + Vector3.UP * 1.3 + front * (Buildings.SIZES[Village.PLAN[id]["model"]].y / 2)
+		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(door + front * 4, door + front * 0.2, 1)).is_empty(), id + " can be walked up to from the street")
+		check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(door - front * 20, at + Vector3.UP * 1.3, 1)).is_empty(), id + " has solid walls")
 	for z: float in [-Village.HALF, Village.HALF]:
 		var through := Vector3(0, 1.0, z)
 		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(through + Vector3.BACK * 3, through - Vector3.BACK * 3, 1)).is_empty(), "the gate at z %d is open" % z)

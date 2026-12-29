@@ -142,6 +142,8 @@ func _message(message: Dictionary) -> void:
 	match message.get("op", ""):
 		"ready":
 			ready_info = message
+			if _events != null:
+				_events.publish("combat.ready", message.duplicate(true))
 			_draw_safe_border(message.get("safe"))
 			max_hp = int(message.get("life", 0))
 			hp = max_hp

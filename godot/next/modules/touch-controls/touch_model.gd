@@ -8,8 +8,8 @@ const DEADZONE := 0.15
 const SKILL_SLOTS := ["shock_burst", "repair_pulse", "phase_drive"]
 ## Each class's own spell, in slot 4 after the shared skills.
 const CLASS_SPELLS := {"Sorcerer": "thunder", "Cleric": "heal"}
-## Spells without their own icon yet borrow one.
-const ICON_STAND_INS := {"thunder": "shock_burst", "heal": "repair_pulse"}
+## Spells without their own icon yet borrow one (every spell has its own now).
+const ICON_STAND_INS := {}
 
 
 ## The skills on hotbar slots 1, 2, 3 (and 4 for a class with its own spell).

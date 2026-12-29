@@ -215,8 +215,17 @@ func test_gear() -> void:
 	rig.parent.app_tick(0.1, rig.app)
 	check(triangles(rack.get_node("Look1").mesh) == bare and str(bus.last("actor.hold", "local", "right")["model"]).ends_with("bow.glb") and bus.last("actor.hold", "local", "right")["grip"] == "stand" and bus.last("actor.hold", "local", "left")["model"] == "", "armour taken off; the bow is carried upright and the off-hand is empty")
 	check(GearPart.grip_for("orb") == "float" and GearPart.grip_for("tome") == "float_read" and GearPart.grip_for("staff") == "two_hand" and GearPart.grip_for("crossbow") == "upright" and GearPart.grip_for("sword") == "", "orbs and tomes float, staves are held in both hands, blades point ahead")
-	check(GearPart.model_for("chest", 2, "male").ends_with("plate01_chest.glb"), "a style with no file borrows the first one")
+	check(GearPart.model_for("legs", 3, "male").ends_with("plate01_legs.glb"), "a style with no file for a piece borrows the first one")
+	for row in [["chest", 1, "leather01_chest.glb"], ["chest", 2, "cloth01_chest.glb"], ["chest", 4, "dress01_chest.glb"], ["head", 7, "hat01_head.glb"], ["head", 8, "cap01_head.glb"]]:
+		check(GearPart.model_for(row[0], row[1], "female").ends_with(row[2]), "style %d dresses the %s in %s" % [row[1], row[0], row[2]])
 	check(GearPart.model_for("no_such_piece", 0, "male") == "", "a piece with no file shows the plain body")
+	for family: int in GearPart.FAMILIES:
+		for style: int in range(1, GearPart.FAMILY_STYLES):
+			for piece: String in GearPart.PIECES.values():
+				var styled := GearPart.model_for(piece, family, "male", style)
+				var want := "%s%02d_%s" % [str(GearPart.STYLES[family]).trim_suffix("01"), style + 1, piece]
+				check(styled.get_file().begins_with(want), "style %d of %s has its %s (%s)" % [style, GearPart.STYLES[family], piece, styled.get_file()])
+	check(GearPart.model_for("chest", 4, "male", 3).ends_with("dress01_chest.glb") and GearPart.model_for("chest", 0, "male", 40).ends_with("plate08_chest.glb"), "townsfolk clothes have no later styles; too big a style is the last one")
 	for piece: String in GearPart.PIECES.values():
 		var path := GearPart.model_for(piece, 0, "female")
 		check(not rig.parent.wardrobe.source(path).is_empty(), "%s is usable" % path.get_file())

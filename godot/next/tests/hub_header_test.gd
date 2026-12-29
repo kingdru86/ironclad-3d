@@ -30,10 +30,13 @@ func verify() -> void:
 	await process_frame
 	var shell: Node = app.ui.find_child("CommunityShell", false, false)
 	var strip: TextureRect = shell.find_child("HeaderStrip", true, false)
-	check(strip != null and strip.texture.get_width() == 2560 and strip.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED and strip.expand_mode == TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL, "the zodiac header strip is pinned at the top, whole")
+	check(strip != null and strip.texture.get_width() == 1600 and strip.texture.get_height() == 300 and strip.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED, "the zodiac panorama (1600 x 300) is pinned at the top, whole")
 	check(shell.find_child("HeaderBanner", true, false) == null, "with a strip, Home shows no second banner")
 	await process_frame
-	check(absf(strip.size.y - strip.size.x * 240.0 / 2560.0) <= 1.5, "the strip keeps its shape (%.0f x %.0f)" % [strip.size.x, strip.size.y])
+	await process_frame
+	var cap: float = strip.get_viewport_rect().size.y * shell.STRIP_MAX_SHARE
+	check(absf(strip.size.y - minf(strip.size.x * 300.0 / 1600.0, cap)) <= 1.5, "the strip keeps its shape, capped on short screens (%.0f x %.0f)" % [strip.size.x, strip.size.y])
+	check(strip.size.y <= cap + 1.0, "and never takes more than about a fifth of the screen height")
 	# A header with no strip falls back to the whole banner on Home.
 	var strips_of: Callable = func(): return app.appearance.strip_path()
 	app.appearance.select_header("theme")
