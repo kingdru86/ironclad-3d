@@ -84,3 +84,17 @@ Dimensions are in metres. Trunk diameter equals cross-section perimeter divided 
 Y up, +Z front, origin at soil level. Use one GLB per instance. Near, medium and far contain 4,000, 1,500 and 500 triangles. The far meshes use fewer, larger sprays. Retain vertex colours, double-sided alpha cutouts and the 0.43 cutoff. Keep nature_atlas.png and nature_normal.png beside the GLBs. These are the existing shared nature maps. Bark by FreeStylized.com. Retain the supplied licence.
 
 Static art only. No gameplay changes, wind controller or automatic detail switching included.
+
+## Thyme and yard shrubs
+
+The [Godot comparison](previews/shrubs_front.png) shows five plants in the order below. Dimensions are in metres. Each model has a centre base origin, Y up and +Z front.
+
+| Asset | Form | Width × height × depth | Near / medium / far triangles |
+| --- | --- | --- | --- |
+| thyme_01 | Spreading thyme | 0.56 × 0.245 × 0.49 | 4000 / 1499 / 500 |
+| bush_01 | Rounded fine foliage | 1.02 × 0.84 × 0.99 | 3998 / 1500 / 500 |
+| bush_02 | Broadleaf | 1.16 × 1.00 × 1.04 | 3998 / 1500 / 500 |
+| bush_03 | Upright tapered shrub | 0.98 × 1.34 × 0.93 | 4000 / 1500 / 500 |
+| bush_04 | Pink flowering shrub | 1.23 × 1.13 × 1.16 | 3952 / 1462 / 478 |
+
+Choose one mesh per instance. Keep nature_atlas.png and nature_normal.png beside the GLBs. Use vertex colours and two-sided alpha cutouts. Godot previews use Ember lighting. The models are static art with no automatic placement or gameplay changes. Bark from FreeStylized.com. Retain the supplied licence.
