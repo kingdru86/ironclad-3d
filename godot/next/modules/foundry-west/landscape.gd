@@ -36,8 +36,10 @@ func plant(g: Geometry):
 		_grove(g, side, 28, -744, -264, 156, 193, false)
 		_grove(g, side, 123, -744, -264, 157, 246, true)
 
-## The city's own map (CITY_HALF_M either way of the village) is open meadow up to the village
-## barricades, with a dirt road out of the north and south gates to the map's edge.
+## The city's own map (CITY_HALF_M either way of the village) is open meadow, inside the village
+## barricades as well, with a dirt road out of the north and south gates to the map's edge.
+const Buildings = preload("res://modules/foundry-west/buildings.gd")
+const Village = preload("res://modules/foundry-west/village.gd")
 const CITY_HALF_M := 250.0
 const ROAD_M := 6.0
 func _outskirts(g: Geometry):
@@ -48,8 +50,14 @@ func _outskirts(g: Geometry):
 		_meadow(g, Vector3(0, 0, side * (edge + depth / 2)), Vector2(CITY_HALF_M * 2, depth), 0.045)
 		_meadow(g, Vector3(side * (edge + depth / 2), 0, 0), Vector2(depth, edge * 2), 0.045)
 		var road := Rect2(-ROAD_M / 2, edge if side > 0 else -CITY_HALF_M, ROAD_M, depth)
-		g.part(Vector3(0, -0.01, side * (edge + depth / 2)), Vector3(ROAD_M, 0.1, depth), Color("8c7d63"), "box", Surface.DIRT)
+		Buildings.street(g, Vector2(0, side * (edge + depth / 2)), Vector2(ROAD_M, depth), "road_dirt")
 		grass.excluded.append(road.grow(0.5))
+	# Inside the barricades too, with the village's streets and lanes kept clear of grass.
+	_meadow(g, Vector3.ZERO, Vector2(edge * 2, edge * 2), 0.045)
+	for street: Array in Village.STREETS:
+		grass.excluded.append(Rect2(street[0] - street[1] / 2, street[1]).grow(0.5))
+	for lane: Array in Village.LANES:
+		grass.excluded.append(Rect2(lane[0], Vector2.ZERO).expand(lane[1]).grow(Buildings.LANE_M / 2))
 
 ## Meadow trees in the open fields round the village: outside its barricades (with room to walk
 ## round them), inside MEADOW_HALF_M, 4 m clear of every building and off the roads.
