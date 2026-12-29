@@ -1,14 +1,14 @@
 extends SkeletonModifier3D
-## Holds a bow the way an archer carries one: gripped at its middle in the closed hand and standing
-## straight up beside the body, string toward the body, whatever the arm is doing. After each
-## animation step the bow is placed at the palm and turned upright in the rig's own directions
-## (shoulders, head and hips), so swinging arms never tip it over. One missing bone and it does
-## nothing.
+## Carries a long item standing straight up in the closed hand, the way an archer walks with a bow
+## or a mage with a staff: gripped at the file's origin beside the body, whatever the arm is doing.
+## After each animation step the item is placed at the palm and turned upright in the rig's own
+## directions (shoulders, head and hips), so swinging arms never tip it over. A bow's string (+Z in
+## its file) faces the body. One missing bone and it does nothing.
 
-## How far the bow leans forward at the top (radians), so it reads as carried, not planted.
+## How far the item leans forward at the top (radians), so it reads as carried, not planted.
 const LEAN := 0.12
 
-## The bow: its grip at the file's origin, limbs along +Y, the string side toward +Z.
+## The item: its grip at the file's origin, its length along +Y, its back side toward +Z.
 var item: Node3D
 var _hand := -1
 var _middle := -1

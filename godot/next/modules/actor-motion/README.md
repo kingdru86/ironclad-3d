@@ -31,13 +31,17 @@ Disable restores the original meshes and disconnects the handler.
 From godot/next after import, run Godot with --headless --script modules/actor-motion/test.gd. It checks all four local and replicated slots, skeleton counts, clips, combat cues, movement transitions and disable/re-enable behavior.
 
 `actor.hold` takes an optional `grip`: `"upright"` turns the held model a quarter turn to stand up
-(staves, polearms, crossbows, quivers); omitted, it points ahead like the sword.
+(crossbows, quivers); omitted, it points ahead like the sword.
 `"float"` (orbs) and `"float_read"` (tomes) are for the left hand: the arm reaches out in front with
 the palm up and the fingers open, and the item floats about 16 cm above the palm, bobbing gently.
 An orb turns slowly; a tome tips back toward the caster like an open page. This needs the rig's
 LArm, LElbow, LHand and finger bones (any rig without them holds nothing there), and it works the
 same for the local player, other players and townsfolk. Senders prefer `<kind>_float.glb` (a bare
 orb, an open tome) when it exists.
-`"bow"` carries a bow in either hand the way an archer walks with one: gripped at its middle in the
-closed hand, standing straight up beside the body with the string toward it and a slight forward
-lean, whatever the arm is doing (bow_hold.gd).
+`"stand"` carries a bow in either hand the way an archer walks with one: gripped in the closed
+hand, standing straight up beside the body with a slight forward lean, string toward the body,
+whatever the arm is doing (stand_hold.gd).
+`"two_hand"` (sent for the right hand) holds a staff or glaive with both hands: the right hand low
+in front of the hip, the left hand 42 cm higher up the shaft, the shaft slanting up across the
+body. Both arms are bent onto it with a two-bone reach after each animation step, so walking never
+tips it (two_hand_hold.gd). It replaces the arms' own animation while held.

@@ -213,8 +213,8 @@ func test_gear() -> void:
 	check(str(bus.last("actor.hold", "local", "left")["model"]).ends_with("dagger.glb") and str(bus.last("actor.hold", "local", "right")["model"]) == GearPart.BLADE, "one weapon in each hand, each with its own model")
 	rig.world.handler.call({"op": "look", "id": 1, "look": {"gear": {}, "hold": {"main": "bow"}}})
 	rig.parent.app_tick(0.1, rig.app)
-	check(triangles(rack.get_node("Look1").mesh) == bare and str(bus.last("actor.hold", "local", "right")["model"]).ends_with("bow.glb") and bus.last("actor.hold", "local", "right")["grip"] == "bow" and bus.last("actor.hold", "local", "left")["model"] == "", "armour taken off; the bow is carried upright and the off-hand is empty")
-	check(GearPart.grip_for("orb") == "float" and GearPart.grip_for("tome") == "float_read" and GearPart.grip_for("staff") == "upright" and GearPart.grip_for("sword") == "", "orbs and tomes float, staves stand, blades point ahead")
+	check(triangles(rack.get_node("Look1").mesh) == bare and str(bus.last("actor.hold", "local", "right")["model"]).ends_with("bow.glb") and bus.last("actor.hold", "local", "right")["grip"] == "stand" and bus.last("actor.hold", "local", "left")["model"] == "", "armour taken off; the bow is carried upright and the off-hand is empty")
+	check(GearPart.grip_for("orb") == "float" and GearPart.grip_for("tome") == "float_read" and GearPart.grip_for("staff") == "two_hand" and GearPart.grip_for("crossbow") == "upright" and GearPart.grip_for("sword") == "", "orbs and tomes float, staves are held in both hands, blades point ahead")
 	check(GearPart.model_for("legs", 3, "male").ends_with("plate01_legs.glb"), "a style with no file for a piece borrows the first one")
 	for row in [["chest", 1, "leather01_chest.glb"], ["chest", 2, "cloth01_chest.glb"], ["chest", 4, "dress01_chest.glb"], ["head", 7, "hat01_head.glb"], ["head", 8, "cap01_head.glb"]]:
 		check(GearPart.model_for(row[0], row[1], "female").ends_with(row[2]), "style %d dresses the %s in %s" % [row[1], row[0], row[2]])

@@ -107,9 +107,9 @@ func _verify() -> void:
 	await process_frame
 	check(rig.get_node_or_null("FloatingItem") == null, "letting go removes the floating item")
 	# A bow: carried standing straight up at the palm, whatever the arm does, string to the body.
-	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":"res://modules/items/models/bow.glb", "grip":"bow"})
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":"res://modules/items/models/bow.glb", "grip":"stand"})
 	var carried = local.sockets.get("right")
-	check(carried is SkeletonModifier3D and is_instance_valid(carried.item), "a bow grip carries the bow in the right hand")
+	check(carried is SkeletonModifier3D and is_instance_valid(carried.item), "a stand grip carries the bow in the right hand")
 	await process_frame
 	await process_frame
 	var limbs: Vector3 = carried.item.transform.basis.y.normalized()
@@ -120,7 +120,25 @@ func _verify() -> void:
 	check(rig.get_node_or_null("HideBuiltInBlade") != null, "and the rig's own blade is hidden while it is held")
 	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":""})
 	await process_frame
-	check(rig.get_node_or_null("CarriedBow") == null, "letting go removes the bow")
+	check(rig.get_node_or_null("Carried") == null, "letting go removes the bow")
+	# A staff: held in both hands, the shaft slanting up across the body.
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":"res://modules/items/models/staff.glb", "grip":"two_hand"})
+	var both = local.sockets.get("right")
+	check(both is SkeletonModifier3D and is_instance_valid(both.item), "a two_hand grip holds the staff")
+	await process_frame
+	await process_frame
+	var right_hand: Vector3 = both.hands[0]
+	var left_hand: Vector3 = both.hands[1]
+	var shaft_at: Vector3 = both.item.position
+	var shaft: Vector3 = both.item.transform.basis.y.normalized()
+	var off_shaft := func(p: Vector3) -> float: return ((p - shaft_at) - shaft * (p - shaft_at).dot(shaft)).length()
+	check(off_shaft.call(right_hand) < 0.12 and off_shaft.call(left_hand) < 0.12, "both hands are on the shaft (%.2f, %.2f m off)" % [off_shaft.call(right_hand), off_shaft.call(left_hand)])
+	check(left_hand.y > right_hand.y, "the left hand holds higher up")
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"left", "model":"res://modules/items/models/staff.glb", "grip":"two_hand"})
+	check(not local.held.has("left"), "a two-handed hold is sent for the right hand only")
+	manager.event_bus.publish("actor.hold", {"key":"local", "hand":"right", "model":""})
+	await process_frame
+	check(rig.get_node_or_null("HeldTwoHanded") == null, "letting go removes it")
 	# actor.body: another model for one actor; what it holds carries over, and the left hand works on a rig that has the bone.
 	var built := []
 	manager.event_bus.published.connect(func(topic, message): if topic == "actor.built": built.append(message))
