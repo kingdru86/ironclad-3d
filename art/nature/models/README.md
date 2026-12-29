@@ -69,3 +69,18 @@ Three models in metres, Y up and +Z front. Each origin sits at the centre of the
 The river birch follows the supplied dimensions. The other two sizes are estimates. Each tree has three independent GLBs. Choose near (4,000 triangles), medium (1,500), or far (500). The far crowns are simplified for distance.
 
 Keep nature_atlas_b.png (2048 square) and nature_normal_b.png (1024 square, OpenGL) beside the GLBs. All three use the same atlas as the silver birch study. Bark uses FreeStylized.com bark_09 and bark_10. Retain the included licence. Seasonal colours are stored as vertex colours. Preserve vertex colour multiplication, double-sided rendering and a 0.43 alpha cutoff. The previews use the Ember light function in Godot 4.7.2. No runtime seasonal changes, wind, detail switching or map edits are included.
+
+## Mature weeping willows
+
+Godot 4.7.2 review with Ember lighting. In the [comparison](previews/willows_front.png), the left tree is willow_01 and the right tree is willow_02. The studio renders use the same scale.
+
+| Model | Form | Height | Width | Depth | DBH | Trunk at soil | Placement radius |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| willow_01 | Babylon | 10.5 | 14 | 13.5 | 1.08 | 1.512 | 7.7 |
+| willow_02 | Golden | 15 | 12.5 | 12 | 1.04 | 1.456 | 6.8 |
+
+Dimensions are in metres. Trunk diameter equals cross-section perimeter divided by π, excluding surface roots. DBH is taken at 1.3 m. Both trunks widen by 40% at the ground. Placement radii include all detail levels. Both crowns exceed the original village footprint. The foliage hangs unevenly, with some sprays reaching close to the ground.
+
+Y up, +Z front, origin at soil level. Use one GLB per instance. Near, medium and far contain 4,000, 1,500 and 500 triangles. The far meshes use fewer, larger sprays. Retain vertex colours, double-sided alpha cutouts and the 0.43 cutoff. Keep nature_atlas.png and nature_normal.png beside the GLBs. These are the existing shared nature maps. Bark by FreeStylized.com. Retain the supplied licence.
+
+Static art only. No gameplay changes, wind controller or automatic detail switching included.
