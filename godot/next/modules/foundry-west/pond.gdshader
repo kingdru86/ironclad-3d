@@ -49,6 +49,8 @@ void fragment(){
 
 // The displaced height controls exposure. Only sunlit facets facing
 // the eye glint, with a broader sheen on the sides of the ripples.
+#define EMBER_WATER
+#include "res://materials/ember_light.gdshaderinc"
 void light() {
 	float facing = max(dot(NORMAL,LIGHT),0.0);
 	vec3 halfway = normalize(LIGHT+VIEW);
@@ -56,6 +58,7 @@ void light() {
 	float peak = smoothstep(-0.006,0.046,rise);
 	float sheen = pow(alignment,34.0)*0.055;
 	float sparkle = pow(alignment,455.0)*1.48;
-	DIFFUSE_LIGHT += LIGHT_COLOR*ATTENUATION*facing/PI;
+	ember_light(NORMAL, LIGHT, VIEW, LIGHT_COLOR, ATTENUATION, LIGHT_IS_DIRECTIONAL,
+			ALBEDO, ROUGHNESS, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 	SPECULAR_LIGHT += LIGHT_COLOR*ATTENUATION*facing*(sheen+sparkle)*(0.028+peak);
 }

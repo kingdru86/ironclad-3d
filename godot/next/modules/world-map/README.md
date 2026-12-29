@@ -20,3 +20,5 @@ A label left of the minimap names the region and its danger, rising from Foundry
 **Outskirts**, **Wilds**, **Deep wilds** (the server's world-map module decides gameplay with it).
 Switched off, the island and the label are removed and the old walkable area returns.
 Tests: `tests/world_map_client_test.gd`.
+
+The island, distant trees and sea use Ember lighting.

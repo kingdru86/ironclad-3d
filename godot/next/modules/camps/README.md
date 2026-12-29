@@ -25,3 +25,5 @@ Removes every camp. Nothing is stored.
 
 ## Tests
 `tests/camps_client_test.gd`.
+
+Camp meshes use Ember lighting with banner tints intact. The animated flame remains unshaded.

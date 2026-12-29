@@ -59,3 +59,5 @@ void fragment() {
 	RIM = sheen*(1.0-gloss)*(1.0-face*0.45);
 	RIM_TINT = 0.84;
 }
+
+#include "res://materials/ember_light.gdshaderinc"

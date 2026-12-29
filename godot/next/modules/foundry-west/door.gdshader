@@ -18,3 +18,5 @@ void fragment() {
 	float det = dot(dFdx(VERTEX),u);
 	NORMAL = normalize(NORMAL-sign(det)*(dFdx(relief)*u+dFdy(relief)*v)/max(abs(det),0.0000001));
 }
+
+#include "res://materials/ember_light.gdshaderinc"

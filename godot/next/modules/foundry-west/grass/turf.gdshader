@@ -66,3 +66,6 @@ void fragment() {
 	}
 	NORMAL = normalize(NORMAL + 0.72 * (detail - NORMAL * dot(detail, NORMAL)));
 }
+
+#define EMBER_MATTE
+#include "res://materials/ember_light.gdshaderinc"

@@ -31,3 +31,5 @@ Snapshots are also published on the event bus as `combat.snapshot` (`me` and the
 
 Tap (phone) or left-click (PC) on a monster to target it and start fighting; the fight goes on
 until it dies, you press Esc or pick another. Town guards are never targeted.
+
+Creatures use Ember lighting. Target indicators and attack effects retain their own glow.

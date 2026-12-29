@@ -253,3 +253,5 @@ void fragment() {
 	ALBEDO = base;
 	ROUGHNESS = clamp(rough,0.12,1.0);
 }
+
+#include "res://materials/ember_light.gdshaderinc"

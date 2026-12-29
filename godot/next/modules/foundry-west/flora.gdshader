@@ -27,3 +27,6 @@ void fragment(){
 	BACKLIGHT = 0.19*ALBEDO;
 	ROUGHNESS = 0.78-0.16*vein;
 }
+
+#define EMBER_MATTE
+#include "res://materials/ember_light.gdshaderinc"

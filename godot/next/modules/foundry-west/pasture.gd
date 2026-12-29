@@ -1,4 +1,6 @@
 extends Node3D
+
+const Ember = preload("res://materials/ember.gd")
 ## Farm animals on short walking circuits inside their pasture fence (local scenery only).
 const MeshKit = preload("res://modules/foundry-west/animal_mesh.gd")
 ## Local ambient stock. Short walking circuits keep the horse clear of the fence.
@@ -90,7 +92,7 @@ func _animal(kind: String, spec: Array):
 		mount = pivot
 		mount.rotation.y += PI * 0.5
 		var rig = preload("res://modules/foundry-west/BayHorse.glb").instantiate()
-		mount.add_child(rig)
+		mount.add_child(Ember.imported(rig))
 		motion = rig.get_node("AnimationPlayer")
 		motion.get_animation("Walk").loop_mode = Animation.LOOP_LINEAR
 		motion.play("Idle")

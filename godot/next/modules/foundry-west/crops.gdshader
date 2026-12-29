@@ -124,3 +124,6 @@ void fragment() {
 	NORMAL = fibre_normal(VERTEX,NORMAL,relief);
 	SPECULAR = mix(0.18,0.44,1.0-smoothstep(0.41,0.76,ROUGHNESS));
 }
+
+#define EMBER_MATTE
+#include "res://materials/ember_light.gdshaderinc"

@@ -1,4 +1,6 @@
 extends Node3D
+
+const Ember = preload("res://materials/ember.gd")
 ## A monster as the server reports it: a simple placeholder body by kind, its name and a
 ## life bar above it, gliding toward the newest reported position and standing on the
 ## ground under it. Selected monsters show a ring and a gold name.
@@ -110,6 +112,7 @@ func _ground_under(where: Vector3) -> Variant:
 func _build_body(kind_id: String) -> void:
 	if kind_id == "carrion" and ResourceLoader.exists("res://modules/combat/carrion.glb"):
 		var model := (load("res://modules/combat/carrion.glb") as PackedScene).instantiate()
+		Ember.imported(model)
 		_body.add_child(model)
 		_anim = model.get_node("AnimationPlayer")
 		_rig = model.get_node("Carrion/Skeleton3D")
@@ -149,15 +152,8 @@ func _part(mesh: Mesh, size: Vector3, at: Vector3, color: Color, glow := false) 
 	_body.add_child(part)
 
 
-static func _material(color: Color, glow: bool) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.85
-	if glow:
-		material.emission_enabled = true
-		material.emission = color
-		material.emission_energy_multiplier = 1.2
-	return material
+static func _material(color: Color, glow: bool) -> ShaderMaterial:
+	return Ember.solid(color, 1.2 if glow else 0.0)
 
 
 func sync_motion(row: Dictionary, focus: Variant, facing: Variant) -> void:

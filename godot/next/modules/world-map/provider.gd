@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Ember = preload("res://materials/ember.gd")
 ## World map (client). Fills Sharktooth Island around Foundry City: the island is 7 x 7 maps of
 ## 500 m, and this module streams the 3 x 3 around the player (one map built per frame), with
 ## ground collision, trees, the sea, and the walkable area widened to the whole island.
@@ -146,11 +148,8 @@ func _setup() -> void:
 	plane.size = Vector2.ONE * (Land.HALF_ISLAND * 2.0 + 2000.0)
 	sea.mesh = plane
 	sea.position.y = Land.SEA_LEVEL
-	var water := StandardMaterial3D.new()
-	water.albedo_color = Color(0.06, 0.18, 0.24, 0.9)
-	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water.roughness = 0.15
-	water.metallic = 0.2
+	var water := ShaderMaterial.new()
+	water.shader = preload("res://modules/world-map/sea.gdshader")
 	sea.material_override = water
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_root.add_child(sea)
@@ -235,17 +234,13 @@ func _tree_part(part: String, pine: bool) -> Mesh:
 	return shifted
 
 
-func _material(kind: String) -> StandardMaterial3D:
+func _material(kind: String) -> ShaderMaterial:
 	if not _materials.has(kind):
-		var material := StandardMaterial3D.new()
-		material.roughness = 0.95
+		var material := Ember.surface(Color.WHITE)
 		match kind:
 			"ground":
-				# The region colours, toned down for daylight and broken up by a soft noise so
-				# the ground is not a flat sheet of colour.
-				material.vertex_color_use_as_albedo = true
-				material.vertex_color_is_srgb = true
-				material.albedo_color = Color(0.62, 0.62, 0.6)
+				material.set_shader_parameter("vertex_paint", true)
+				material.set_shader_parameter("tint", Color(0.62, 0.62, 0.6))
 				var grain := FastNoiseLite.new()
 				grain.frequency = 0.035
 				grain.fractal_octaves = 3
@@ -258,15 +253,16 @@ func _material(kind: String) -> StandardMaterial3D:
 				texture.seamless = true
 				texture.noise = grain
 				texture.color_ramp = ramp
-				material.albedo_texture = texture
-				material.uv1_triplanar = true
-				material.uv1_scale = Vector3.ONE * 0.06
+				material.set_shader_parameter("paint", texture)
+				material.set_shader_parameter("textured", true)
+				material.set_shader_parameter("world_tile", true)
+				material.set_shader_parameter("uv_scale", Vector2.ONE * 0.06)
 			"trunk":
-				material.albedo_color = Color("5a4030")
+				material.set_shader_parameter("tint", Color("5a4030"))
 			"pine":
-				material.albedo_color = Color("2f4a2a")
+				material.set_shader_parameter("tint", Color("2f4a2a"))
 			"leaves":
-				material.albedo_color = Color("4d6b2e")
+				material.set_shader_parameter("tint", Color("4d6b2e"))
 		_materials[kind] = material
 	return _materials[kind]
 
