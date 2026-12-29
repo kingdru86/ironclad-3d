@@ -499,6 +499,20 @@ func test_gear() -> void:
 	check(low == 53 and high == 67, "item level is the killer's level +-7: %d..%d" % [low, high])
 	check(bound > 300 and bound < 500, "about 2%% of drops are class-bound: %d of 20000" % bound)
 	check(Gear.roll("regular", 1, seeded(2))["level"] >= 1 and Gear.roll("world", 140, seeded(2))["level"] <= 140, "item level stays within 1..140")
+	# Armour styles: rolled on armour drops, kept on saved armour, shown in the name.
+	var styles := {}
+	var styled_rng := seeded(21)
+	for i in 3000:
+		var drop := Gear.roll("regular", 30, styled_rng)
+		if Gear.ARMOUR.has(drop["slot"]):
+			styles[int(drop["style"])] = true
+		else:
+			check(not drop.has("style"), "only armour has a style")
+	check(styles.size() == Gear.STYLES, "armour drops come in all %d styles" % Gear.STYLES)
+	var raven := Gear.clean({"slot": "chassis", "model": 1, "rarity": 2, "style": 3})
+	check(raven["style"] == 3 and raven["name"] == "Azure Night Raven Breastplate", "a saved style is kept and names its set: %s" % raven["name"])
+	check(not Gear.clean({"slot": "head", "style": 0}).has("style") and Gear.clean({"slot": "head", "style": 99})["style"] == 7 and not Gear.clean({"slot": "weapon", "style": 3}).has("style"), "style 0 is left out, too big is clamped, weapons have none")
+	check(Gear.clean({"slot": "legs", "model": 2, "style": 7})["name"].ends_with("Solar Hierophant Greaves"), "the last cloth set is named")
 	# Cleaning saved gear.
 	check(Gear.clean({"slot": "nowhere"}).is_empty() and Gear.clean("x").is_empty(), "gear for an unknown slot is refused")
 	var dirty := Gear.clean({"slot": "head", "rarity": 99, "level": -4, "base": 1e12, "affixes": [{"type": "life", "value": 50}, {"type": "made_up", "value": 9}, "junk"], "evil": 1})

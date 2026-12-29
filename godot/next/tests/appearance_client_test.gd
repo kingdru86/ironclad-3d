@@ -215,8 +215,17 @@ func test_gear() -> void:
 	rig.parent.app_tick(0.1, rig.app)
 	check(triangles(rack.get_node("Look1").mesh) == bare and str(bus.last("actor.hold", "local", "right")["model"]).ends_with("bow.glb") and bus.last("actor.hold", "local", "right")["grip"] == "bow" and bus.last("actor.hold", "local", "left")["model"] == "", "armour taken off; the bow is carried upright and the off-hand is empty")
 	check(GearPart.grip_for("orb") == "float" and GearPart.grip_for("tome") == "float_read" and GearPart.grip_for("staff") == "upright" and GearPart.grip_for("sword") == "", "orbs and tomes float, staves stand, blades point ahead")
-	check(GearPart.model_for("chest", 2, "male").ends_with("plate01_chest.glb"), "a style with no file borrows the first one")
+	check(GearPart.model_for("legs", 3, "male").ends_with("plate01_legs.glb"), "a style with no file for a piece borrows the first one")
+	for row in [["chest", 1, "leather01_chest.glb"], ["chest", 2, "cloth01_chest.glb"], ["chest", 4, "dress01_chest.glb"], ["head", 7, "hat01_head.glb"], ["head", 8, "cap01_head.glb"]]:
+		check(GearPart.model_for(row[0], row[1], "female").ends_with(row[2]), "style %d dresses the %s in %s" % [row[1], row[0], row[2]])
 	check(GearPart.model_for("no_such_piece", 0, "male") == "", "a piece with no file shows the plain body")
+	for family: int in GearPart.FAMILIES:
+		for style: int in range(1, GearPart.FAMILY_STYLES):
+			for piece: String in GearPart.PIECES.values():
+				var styled := GearPart.model_for(piece, family, "male", style)
+				var want := "%s%02d_%s" % [str(GearPart.STYLES[family]).trim_suffix("01"), style + 1, piece]
+				check(styled.get_file().begins_with(want), "style %d of %s has its %s (%s)" % [style, GearPart.STYLES[family], piece, styled.get_file()])
+	check(GearPart.model_for("chest", 4, "male", 3).ends_with("dress01_chest.glb") and GearPart.model_for("chest", 0, "male", 40).ends_with("plate08_chest.glb"), "townsfolk clothes have no later styles; too big a style is the last one")
 	for piece: String in GearPart.PIECES.values():
 		var path := GearPart.model_for(piece, 0, "female")
 		check(not rig.parent.wardrobe.source(path).is_empty(), "%s is usable" % path.get_file())
@@ -292,16 +301,24 @@ func test_cape() -> void:
 func test_picker() -> void:
 	var rig := start()
 	var picked := {}
-	var picker: Control = rig.manager.slots["character.look"].call({"picked": picked})
-	root.add_child(picker)
+	var preview: Control = rig.manager.slots["character.preview"].call({"picked": picked})
+	var body_page: Control = rig.manager.slots["character.page.20_body"].call({"picked": picked})
+	var hair_page: Control = rig.manager.slots["character.page.30_hair"].call({"picked": picked})
+	for node: Control in [preview, body_page, hair_page]:
+		root.add_child(node)
 	await process_frame
-	check(picker.find_child("Pick_body", true, false) != null and picker.find_child("Pick_skin", true, false).get_child_count() == Skin3.TONES.size(), "offers bodies and skin tones")
-	picker.find_child("Pick_body", true, false).get_node("female").pressed.emit()
-	picker.find_child("Pick_hair", true, false).get_node("white").pressed.emit()
+	check(preview.find_child("Pick_*", true, false) == null and preview.figure != null, "the preview is only the figure")
+	check(body_page.get_meta("page_title") == "BODY & SKIN" and hair_page.get_meta("page_title") == "HAIR", "each look page has its title")
+	check(body_page.find_child("Pick_body", true, false) != null and body_page.find_child("Pick_skin", true, false).get_child_count() == Skin3.TONES.size() and body_page.find_child("Pick_hair", true, false) == null, "body and skin tones on one page")
+	check(hair_page.find_child("Pick_hair", true, false) != null and hair_page.find_child("Pick_body", true, false) == null, "hair on its own page")
+	body_page.find_child("Pick_body", true, false).get_node("female").pressed.emit()
+	hair_page.find_child("Pick_hair", true, false).get_node("white").pressed.emit()
 	check(picked == {"body": "female", "hair": "white"}, "picks are written down")
-	check(has_color(skeleton(picker.figure).get_node("Look1").mesh, Color(Hair.COLORS["white"])), "and the figure shows them at once")
+	await process_frame
+	check(has_color(skeleton(preview.figure).get_node("Look1").mesh, Color(Hair.COLORS["white"])), "and the preview shows picks made on any page")
 	var server: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localworld/modules/appearance/skin/manifest.json"))
 	check(server["config"]["defaults"]["values"] == Skin3.TONES.keys(), "skin tones match the server's list")
 	server = JSON.parse_string(FileAccess.get_file_as_string("res://localworld/modules/appearance/hair/manifest.json"))
 	check(server["config"]["defaults"]["values"] == Hair.COLORS.keys(), "hair colours match the server's list")
-	picker.free()
+	for node: Control in [preview, body_page, hair_page]:
+		node.free()

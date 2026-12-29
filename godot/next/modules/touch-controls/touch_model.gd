@@ -6,8 +6,8 @@ const STICK_RADIUS := 80.0
 const DEADZONE := 0.15
 ## Every spell in hotbar order: a character's slots hold the ones it has learned, in this order.
 const SKILL_ORDER := ["thunder", "heal", "shock_burst", "repair_pulse", "phase_drive"]
-## Spells without their own icon yet borrow one.
-const ICON_STAND_INS := {"thunder": "shock_burst", "heal": "repair_pulse"}
+## Spells without their own icon yet borrow one (every spell has its own now).
+const ICON_STAND_INS := {}
 
 
 ## The skills on hotbar slots 1, 2, 3...: the spells `known` holds, in SKILL_ORDER (any others
