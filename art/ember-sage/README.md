@@ -7,6 +7,8 @@ Open **near/ember_sage_male.glb** or **near/ember_sage_female.glb** for the comp
 | Male | Spark | 26,958 | 5,540 |
 | Female | Tide | 28,390 | 5,736 |
 
+The female body measures **1.68 m** from sole to crown in both detail levels, excluding hair and headwear. The unchanged male body measures 1.817 m. The female body and dressed files apply a uniform scale of 1.68 / 1.817 (about 0.924601) above the shared rig at the FemaleHeight node. When assembling from parts, use that scale once on the character root. Clothing and hair remain in shared bind space. The test does not change gameplay collision or reach.
+
 Each assembled file contains the visible head and neck, one hair mesh and seven outfit meshes on one shared skin. Covered body geometry is omitted. The standalone body files contain the complete base in a fitted underlayer. For modular use, hide the covered regions before equipping the matching outfit. Both hairstyles work with the same head joint.
 
 Each detail folder includes both bodies, hair_spark, hair_tide and the cloth02 head, shoulders, chest, arms, hands, legs and boots as standalone GLBs. The assemblies also carry the original Idle, Walk, Run, Jump, Fall, Land, Attack, Hurt and Down clips.
