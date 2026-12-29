@@ -1,6 +1,9 @@
 extends HBoxContainer
 ## The look picker: the figure on the left, turning slowly, and a row of choices for everything that
 ## can be picked. What is picked is written into the dictionary it was given.
+## `pages` keeps only the choices for those pages (an option's "page", "body" when it has none), so
+## character creation can spread them over its pages; [] leaves only the figure, for its preview,
+## and `figure` false leaves only the choices. The figure follows `picked` whoever changes it.
 
 const TURN_SPEED := 0.5
 const FIGURE_SIZE := Vector2i(220, 300)
@@ -12,28 +15,44 @@ var _parent
 var _style
 var _stage: Node3D
 var _body := ""
+var _seen := 0
 
 
 ## `style` is the in-game look, when the picker is shown in game.
-func _init(parent, choice: Dictionary, style = null) -> void:
+func _init(parent, choice: Dictionary, style = null, pages = null, with_figure := true) -> void:
 	_parent = parent
 	picked = choice
 	_style = style
 	name = "LookPicker"
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	add_theme_constant_override("separation", 16)
-	add_child(_build_stage())
+	if with_figure:
+		add_child(_build_stage())
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 6)
-	add_child(column)
 	for option: Dictionary in parent.options():
-		_add_option(column, option)
-	_redraw()
+		if pages == null or (pages as Array).has(page_of(option)):
+			_add_option(column, option)
+	if column.get_child_count() > 0:
+		add_child(column)
+	else:
+		column.free()
+	if with_figure:
+		_redraw()
+
+
+## Which page of character creation an option belongs on.
+static func page_of(option: Dictionary) -> String:
+	return str(option.get("page", "body"))
 
 
 func _process(delta: float) -> void:
+	if _stage == null:
+		return
+	if picked.hash() != _seen:
+		_redraw()
 	if is_instance_valid(figure):
 		figure.rotation.y += TURN_SPEED * delta
 
@@ -71,7 +90,8 @@ func _add_option(column: VBoxContainer, option: Dictionary) -> void:
 				_style.button(button)
 		button.pressed.connect(func():
 			picked[option["key"]] = choice[0]
-			_redraw())
+			if _stage != null:
+				_redraw())
 		row.add_child(button)
 
 
@@ -118,6 +138,7 @@ func _build_stage() -> SubViewportContainer:
 
 ## Stands the figure up in what is picked; a different body is a different model.
 func _redraw() -> void:
+	_seen = picked.hash()
 	var body: String = _parent.body_of(picked)
 	if body != _body:
 		var turned := 0.0
