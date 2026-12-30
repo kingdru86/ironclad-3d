@@ -1360,6 +1360,9 @@ func test_skills() -> void:
 	check(denied.size() == 1 and denied[0]["msg"]["reason"] == "skill", "a refused skill is reported to the client")
 	combat.realtime_message(1, "p1", skill_message("repair_pulse"))
 	check(combat.get("_realtime").ops(1, "skill").size() == 1, "a skill that worked is reported to the client")
+	var casts: Array = combat.get("_realtime").ops(1, "cast")
+	check(casts.size() == 1 and casts[0]["msg"]["id"] == "repair_pulse" and casts[0]["msg"]["src"] == "p1" and casts[0]["msg"]["dst"] == "p1" and casts[0]["msg"]["level"] == 1,
+		"a skill that worked is shown to everyone nearby: who cast what, at whom, at which level")
 	combat.realtime_message(1, "p1", {"op": "sheet"})
 	var sheets: Array = combat.get("_realtime").ops(1, "sheet")
 	check(sheets.size() == 1 and sheets[0]["msg"]["stats"]["life"] == combat.fighters[1]["stats"]["life"] and sheets[0]["msg"]["stats"]["damage"].size() == 2 and sheets[0]["msg"]["level"] == combat.fighters[1]["level"], "a sheet request returns the class, level and the numeric stats")

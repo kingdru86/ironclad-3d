@@ -284,6 +284,14 @@ func send(peer_id: int, message: Dictionary) -> void:
 	_realtime.send(peer_id, CHANNEL, message)
 
 
+## Sends a reliable message on the combat channel to every player near `peer_id`, them included.
+## For parts: something others should see happen there.
+func broadcast_from(peer_id: int, message: Dictionary) -> void:
+	var where: Variant = _world.position_of(peer_id)
+	if where != null:
+		_broadcast_near(where, message)
+
+
 ## Forgets a fighter without running the leaving hooks. For combat-progression, when the same
 ## character rejoins under a new peer id before the old one is dropped.
 func forget_fighter(peer_id: int) -> void:

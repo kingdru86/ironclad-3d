@@ -1,8 +1,12 @@
-# Effects 0.2.0
+# Effects 0.3.0
 
-Optional visual module: the effects drawn when a skill is used. It is a library with no entrypoint
-of its own: a skill module adds one of these nodes to the world when the server confirms the skill,
-and the node frees itself when it has faded. Effects change nothing in play: no damage, no status,
+Optional visual module: the effects drawn when a skill is used. Its client part (`provider.gd`)
+listens for `combat.cast_seen`, which the combat module publishes when the server reports a cast
+near the player ({"op": "cast", "id", "src", "dst", "level"}, sent to every player nearby), and adds
+the effect for that skill and level to the world; the effect frees itself when it has faded. The
+caster's own casts follow their character; other players' casts play where they stand. Older skills
+borrow a newer one's effect (Shock Burst as Chain Lightning, Repair Pulse as Heal, Phase Drive as
+Bloodlust). A new skill shows its effect as soon as its id matches a script or recipe here. Effects change nothing in play: no damage, no status,
 no collision. Without this module skills still work; they just show nothing. Every part is drawn
 from code and shaders, so the module carries no art. No server part, persistence or migrations.
 

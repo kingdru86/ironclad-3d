@@ -158,6 +158,8 @@ func _message(message: Dictionary) -> void:
 			_show_hit(message)
 		"skill":
 			_show_cast(message)
+		"cast":
+			_publish_cast(message)
 		"sheet":
 			# Gear changes reach and swing speed (a weapon in hand, or bare fists).
 			var stats: Variant = message.get("stats")
@@ -284,6 +286,22 @@ func _show_cast(message: Dictionary) -> void:
 	var healed := int(message.get("healed", 0))
 	var text := "%s  +%d" % [name, healed] if healed > 0 else name
 	_float_text(_app.player.global_position + Vector3(0, 0.6, 0), text, Color("#8fe3ff"), 30, 1.8)
+
+
+## Tells display modules (the effects) that a skill was cast near the player:
+## "combat.cast_seen" {"id", "level", "src", "dst", "from", "to"}, where `from` and `to` are the
+## caster's and target's feet, and "caster" is the player's own node when they cast it.
+func _publish_cast(message: Dictionary) -> void:
+	var src := str(message.get("src", ""))
+	var dst := str(message.get("dst", src))
+	var from: Variant = _position_of(src)
+	var to: Variant = _position_of(dst)
+	if _events == null or from == null or to == null:
+		return
+	var seen := {"id": str(message.get("id", "")), "level": int(message.get("level", 1)), "src": src, "dst": dst, "from": from, "to": to}
+	if src == "p%d" % _world.my_id():
+		seen["caster"] = _app.player
+	_events.publish("combat.cast_seen", seen)
 
 
 func _show_hit(message: Dictionary) -> void:
