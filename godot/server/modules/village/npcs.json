@@ -3,8 +3,8 @@
     "name": "Marta the Innkeeper",
     "role": "Innkeeper",
     "at": [
-      -24.0,
-      -3.0
+      -18.2,
+      -2.0
     ],
     "facing": 180.0,
     "look": {
@@ -60,8 +60,8 @@
     "name": "Bram",
     "role": "Patron",
     "at": [
-      -27.5,
-      -4.2
+      -21.7,
+      -3.0
     ],
     "facing": 180.0,
     "look": {
@@ -104,8 +104,8 @@
     "name": "Lysa",
     "role": "Patron",
     "at": [
-      -20.5,
-      -4.2
+      -14.7,
+      -3.0
     ],
     "facing": 180.0,
     "look": {
@@ -146,8 +146,8 @@
     "name": "Garrick the Smith",
     "role": "Blacksmith",
     "at": [
-      17.5,
-      -1.6
+      13.1,
+      0.6
     ],
     "facing": 180.0,
     "look": {
@@ -322,8 +322,8 @@
     "name": "Pell the Merchant",
     "role": "Merchant",
     "at": [
-      -18.0,
-      18.0
+      -13.7,
+      12.2
     ],
     "facing": 0.0,
     "look": {
@@ -398,8 +398,8 @@
     "name": "Elder Wenna",
     "role": "Village Elder",
     "at": [
-      14.0,
-      -26.6
+      11.0,
+      -17.1
     ],
     "facing": 180.0,
     "look": {
@@ -491,7 +491,7 @@
     "name": "Old Tomas",
     "role": "Farmer",
     "at": [
-      -55.0,
+      -45.0,
       -1.0
     ],
     "facing": 270.0,
