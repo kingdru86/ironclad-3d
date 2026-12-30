@@ -3,13 +3,16 @@ extends SceneTree
 ## Effects: every Sorcerer skill plays at each of its five levels and frees itself; levels outside
 ## the table are clamped to it; the sun and camera are back as they were afterwards, also when two
 ## effects overlap; Chain Lightning reaches only as many targets as its level; Mana Shield follows
-## its holder, takes hits without breaking and frees itself once shattered.
+## its holder, takes hits without breaking and frees itself once shattered. Every recipe of the
+## other classes plays through skill.gd at each level, has five level names and frees itself.
 
 const Thunder := preload("res://modules/effects/thunder.gd")
 const Fireball := preload("res://modules/effects/fireball.gd")
 const FrostNova := preload("res://modules/effects/frost_nova.gd")
 const ManaShield := preload("res://modules/effects/mana_shield.gd")
 const ChainLightning := preload("res://modules/effects/chain_lightning.gd")
+const Skill := preload("res://modules/effects/skill.gd")
+const CLASSES := ["warrior", "trojan", "archer", "paladin", "cleric"]
 const SUN_ENERGY := 1.3
 
 var failures := 0
@@ -108,5 +111,21 @@ func _init() -> void:
 	check(is_instance_valid(shield) and shield._broke_at < 0.0, "a hit ripples the shield without breaking it")
 	shield.shatter()
 	check(await gone(shield, 3.0), "a shattered shield frees itself")
+	var caster := Node3D.new()
+	world.add_child(caster)
+	var foes := [Vector3(8, 0, 0), Vector3(8, 0, 2), Vector3(8, 0, -2)]
+	for cls: String in CLASSES:
+		var book: Dictionary = load("res://modules/effects/skills/%s.gd" % cls).SKILLS
+		check(book.size() == 5, "%s has five skills" % cls)
+		for id: String in book:
+			var recipe: Dictionary = book[id]
+			check(recipe["levels"].size() == 5 and recipe["glow"].size() == 5, "%s has five level names and colours" % id)
+			var all_freed := true
+			for level in [1, 2, 3, 4, 5]:
+				var fx := spawn(Skill)
+				fx.play(recipe, level, caster, foes[0], foes)
+				all_freed = await gone(fx, 8.0) and all_freed
+			check(all_freed, "%s plays and frees itself at every level" % id)
+	check(is_equal_approx(sun.light_energy, SUN_ENERGY) and camera.h_offset == 0.0, "the class skills leave the sun and camera as they were")
 	print("RESULT: ", "FAIL" if failures else "PASS", " (", failures, " failures)")
 	quit(1 if failures else 0)

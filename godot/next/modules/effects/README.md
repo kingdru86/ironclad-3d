@@ -1,4 +1,4 @@
-# Effects 0.1.0
+# Effects 0.2.0
 
 Optional visual module: the effects drawn when a skill is used. It is a library with no entrypoint
 of its own: a skill module adds one of these nodes to the world when the server confirms the skill,
@@ -26,11 +26,33 @@ ends both are back as they were.
 Each takes an optional last `tint` to override the level's colour. Chain Lightning draws as many
 targets as the level reaches (2, 3, 3, 4, 5); the server picks them.
 
+## The other classes
+
+Every other skill is a recipe played by `skill.gd`: `play(recipe, level, caster, target, targets)`,
+with the caster's node, the main target's feet and every target's feet. A recipe is a list of parts
+(slash, ring, zone, puffs, sparks, shell, beam, projectile, cone, dash, glyph, cracks, orbit, light),
+each with its timing and settings. Any setting may be one value or five (one per level), and a
+part with `from` appears only from that level on. Adding a skill means adding a recipe.
+
+| Class | File | Skills |
+|---|---|---|
+| Warrior | `skills/warrior.gd` | Shield Bash, Iron Fortress, Roar of Defiance, Earthsplitter, Unstoppable Charge |
+| Trojan | `skills/trojan.gd` | Twin Fang, Cyclone Blade, Spirit Leap, Bloodlust, Hercules Strike |
+| Archer | `skills/archer.gd` | Piercing Shot, Scatter Volley, Windstep, Hawk's Eye, Rapid Barrage |
+| Paladin | `skills/paladin.gd` | Radiant Slash, Sanctuary Aura, Blinding Judgment, Lay on Hands, Hammer of Dawn |
+| Cleric | `skills/cleric.gd` | Heal, Tidal Wave, Soothing Mist, Purify, Spring of Life |
+
+Each class has its own colour path over the five levels, and every skill lists its five level
+names in `levels`. Effects show where things happen; the server still decides who is hit, healed,
+moved or stunned.
+
 ## Files
 
 - `vfx.gd`: the shared parts (level lookup, lightning ribbons, rings, shells, puffs, sparks, scorch,
   sun dim, camera shake).
-- `thunder.gd`, `fireball.gd`, `frost_nova.gd`, `mana_shield.gd`, `chain_lightning.gd`: one skill each.
+- `thunder.gd`, `fireball.gd`, `frost_nova.gd`, `mana_shield.gd`, `chain_lightning.gd`: one Sorcerer
+  skill each.
+- `skill.gd`: plays a recipe. `skills/*.gd`: the recipes, one file per class.
 
 Particles use their own puff shader: a standard material with vertex colours ignores their alpha on
 the Compatibility renderer, so particles not yet born would show as black.
