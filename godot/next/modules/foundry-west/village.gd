@@ -1,7 +1,7 @@
 extends RefCounted
 ## The village: a compact settlement inside spiked wooden barricades, built from the modelled
 ## buildings in buildings/. A cobbled street runs between the north and south gates through a
-## square plaza with the well at its centre; a cross street passes the inn (west) and the walk-up
+## square plaza with the well at its centre and market stalls round it; a cross street passes the inn (west) and the walk-up
 ## smithy (east). A grass-edged lane leads north to the shrine and another west to the general
 ## store. Houses fill the corners, each facing the nearest street. Any two hubs are under 15 s apart.
 ##
@@ -12,7 +12,7 @@ const Geometry = preload("res://modules/foundry-west/geometry.gd")
 const Buildings = preload("res://modules/foundry-west/buildings.gd")
 
 ## The barricade line, metres from the centre on each side (WorldConfig.SAFE_CITY_HALF_M).
-const HALF := 42.0
+const HALF := 32.0
 ## The north and south gates are gaps this wide in the barricade.
 const GATE_M := 8.0
 ## One spiked frame every this many metres along the barricade.
@@ -29,33 +29,36 @@ const TIMBER := Color("4c3530")
 
 ## The hubs townsfolk work at: model, centre, the way its front faces and its sign.
 const PLAN := {
-	"inn": {"model": "inn_01", "at": Vector3(-24, 0, -12), "facing": "south", "title": "Hearthstone Inn"},
-	"smithy": {"model": "smithy_01", "at": Vector3(20, 0, -9), "facing": "south", "title": "Smithy", "open": true},
-	"store": {"model": "store_01", "at": Vector3(-18, 0, 24), "facing": "north", "title": "General Store"},
-	"shrine": {"model": "shrine_01", "at": Vector3(12.5, 0, -33), "facing": "south", "title": "Shrine of Dawn"},
+	"inn": {"model": "inn_01", "at": Vector3(-18.2, 0, -9.1), "facing": "south", "title": "Hearthstone Inn"},
+	"smithy": {"model": "smithy_01", "at": Vector3(15.6, 0, -6.8), "facing": "south", "title": "Smithy", "open": true},
+	"store": {"model": "store_01", "at": Vector3(-13.7, 0, 18.2), "facing": "north", "title": "General Store"},
+	"shrine": {"model": "shrine_01", "at": Vector3(9.5, 0, -23.5), "facing": "south", "title": "Shrine of Dawn"},
 }
 ## Homes: model, centre, facing.
 const HOUSES := [
-	["house_03", Vector3(-32, 0, -33), "south"], ["house_01", Vector3(-13, 0, -33), "south"],
-	["house_02", Vector3(31, 0, -31), "south"], ["house_01", Vector3(31, 0, 8), "west"],
-	["house_02", Vector3(-32, 0, 14), "east"], ["house_03", Vector3(30, 0, 26), "north"],
-	["house_01", Vector3(12, 0, 32), "north"], ["house_02", Vector3(-33, 0, 30), "north"],
+	["house_03", Vector3(-24.3, 0, -25.1), "south"], ["house_01", Vector3(-9.9, 0, -25.1), "south"],
+	["house_02", Vector3(23.6, 0, -23.6), "south"], ["house_01", Vector3(25.0, 0, -13.0), "west"],
+	["house_01", Vector3(23.6, 0, 6.1), "west"], ["house_02", Vector3(-24.3, 0, 10.6), "east"],
+	["house_03", Vector3(22.8, 0, 19.8), "north"], ["house_01", Vector3(9.1, 0, 24.3), "north"],
+	["house_02", Vector3(-25.1, 0, 22.8), "north"], ["house_02", Vector3(11.0, 0, 15.2), "west"],
 ]
 const WELL := Vector3.ZERO
 const BOARD := Vector3(5, 0, -4)
 ## The smith's anvil, on the smithy's open floor in front of the forge.
-const ANVIL := Vector3(21.5, 0, -7.2)
+const ANVIL := Vector3(17.1, 0, -5.0)
 const LAMPS := [Vector3(-10, 0, -10), Vector3(10, 0, -10), Vector3(-10, 0, 10), Vector3(10, 0, 10)]
+## Market stalls round the plaza: centre and the way the counter faces.
+const STALLS := [[Vector3(-7, 0, -7.5), "south"], [Vector3(-7.5, 0, 6.5), "east"], [Vector3(7.5, 0, 6.5), "west"]]
 ## Outside the west barricade: the village's windmill and hay, the local resource.
-const WINDMILL := Vector3(-60, 0, -8)
+const WINDMILL := Vector3(-50, 0, -8)
 ## Streets: centre (x, z) and size. The main street runs out through both gates.
 const STREETS := [
 	[Vector2(0, 0), Vector2(6, HALF * 2 + 8)], [Vector2(0, 0), Vector2(22, 22)],
-	[Vector2(-2, -3), Vector2(56, 5)], [Vector2(-24, -6.5), Vector2(6, 2.2)],
-	[Vector2(-18, 19), Vector2(6, 3)],
+	[Vector2(-1, -2.3), Vector2(44, 5)], [Vector2(-18.2, -3.6), Vector2(6, 2.2)],
+	[Vector2(-13.7, 13.6), Vector2(6, 3)],
 ]
 ## Grass-edged lanes: from, to (x, z).
-const LANES := [[Vector2(12.5, -5.5), Vector2(12.5, -28)], [Vector2(-3, 15.5), Vector2(-20.5, 15.5)]]
+const LANES := [[Vector2(8.5, -4.8), Vector2(8.5, -18.5)], [Vector2(-3, 12.3), Vector2(-13.7, 12.3)]]
 
 
 ## Footprints (Rect2 on x/z) of every building, for clearance checks.
@@ -85,6 +88,8 @@ static func build(g: Geometry) -> void:
 	_anvil(g, ANVIL)
 	for p: Vector3 in LAMPS:
 		_lamp(g, p)
+	for stall: Array in STALLS:
+		_stall(g, stall[0], stall[1])
 	_barricades(g)
 	windmill(g, WINDMILL)
 
@@ -110,6 +115,20 @@ static func _board(g: Geometry, p: Vector3) -> void:
 	for x in [-0.55, 0.1, 0.6]:
 		g.part(p + Vector3(x, 1.45 + x * 0.2, 0.07), Vector3(0.42, 0.5, 0.02), Color("e8dcc0"))
 	g.sign_at(p + Vector3(0, 2.6, 0.3), "Notices")
+
+
+## A market stall: four posts, a counter with goods on it and a striped cloth roof, its
+## counter facing `facing`.
+static func _stall(g: Geometry, p: Vector3, facing: String) -> void:
+	var turn := Basis(Vector3.UP, Buildings.FACING[facing])
+	for corner: Vector3 in [Vector3(-1.3, 0, -0.8), Vector3(1.3, 0, -0.8), Vector3(-1.3, 0, 0.8), Vector3(1.3, 0, 0.8)]:
+		g.solid(p + turn * corner + Vector3.UP * 1.2, Vector3(0.14, 2.4, 0.14), TIMBER)
+	g.part(p + turn * Vector3(0, 0.95, 0.6), (turn * Vector3(2.6, 0.12, 0.6)).abs(), Color("8a6a4a"), "box", Geometry.Surface.BOARD)
+	g.solid(p + turn * Vector3(0, 0.45, 0.6), (turn * Vector3(2.6, 0.9, 0.5)).abs(), Color("6b4a33"), Geometry.Surface.BOARD)
+	for i in 3:
+		var goods: Color = [Color("c9b25a"), Color("a8442f"), Color("6d8f45")][i]
+		g.part(p + turn * Vector3(-0.8 + 0.8 * i, 1.13, 0.6), Vector3(0.5, 0.25, 0.4), goods, "round", Geometry.Surface.WOOD)
+	g.part(p + Vector3.UP * 2.6, (turn * Vector3(3.1, 0.5, 2.2)).abs(), Color("b8463a") if facing != "south" else Color("3d6f8a"), "gable")
 
 
 static func _lamp(g: Geometry, p: Vector3) -> void:
