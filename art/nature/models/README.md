@@ -98,3 +98,11 @@ The [Godot comparison](previews/shrubs_front.png) shows five plants in the order
 | bush_04 | Pink flowering shrub | 1.23 × 1.13 × 1.16 | 3952 / 1462 / 478 |
 
 Choose one mesh per instance. Keep nature_atlas.png and nature_normal.png beside the GLBs. Use vertex colours and two-sided alpha cutouts. Godot previews use Ember lighting. The models are static art with no automatic placement or gameplay changes. Bark from FreeStylized.com. Retain the supplied licence.
+
+## Pumpkin vine row
+
+A repeatable four-metre pumpkin bed based on the three fruit anchors in Foundry West crops.gd. Place at the soil centre with +Y up and +Z forward. Repeat every 4 m along local Z. Allow 0.81 m either side of the centreline for all detail levels. Height is approximately 0.46 m.
+
+Use one GLB per placement. Near, medium and far are 3,600, 1,500 and 500 triangles. Keep the existing nature_atlas.png and nature_normal.png next to the GLBs. This study uses the ivy tile as a substitute for pumpkin foliage. Retain vertex colours, double-sided rendering and alpha cutouts. Bark credits from the shared atlas are included.
+
+The previews use Godot 4.7.2 and Ember lighting. Static art asset only. No change to the live farm or harvest logic.
