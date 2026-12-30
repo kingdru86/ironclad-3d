@@ -30,7 +30,7 @@ func check(ok: bool, what: String) -> void:
 
 
 ## Waits until `node` has freed itself, up to `seconds` of game time. True if it did.
-func gone(node: Node, seconds: float) -> bool:
+func gone(node: Variant, seconds: float) -> bool:
 	var waited := 0.0
 	while is_instance_valid(node) and waited < seconds:
 		await process_frame
@@ -65,6 +65,8 @@ func play(script: GDScript, level: int) -> Node3D:
 func _init() -> void:
 	await process_frame
 	Engine.max_fps = 60
+	# Play effects ten times faster: the test checks they finish and clean up, not how they look.
+	Engine.time_scale = 10.0
 	world = Node3D.new()
 	root.add_child(world)
 	camera = Camera3D.new()
