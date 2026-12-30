@@ -109,6 +109,19 @@ func verify() -> void:
 	check(world.ops("allocate").size() == 1 and world.ops("allocate")[0][1]["attribute"] == "willpower" and world.ops("rebirth").size() == 1, "the sheet's + and REBIRTH reach the server")
 	world.deliver({"op": "skill", "id": "repair_pulse", "cooldown": 12.0, "healed": 40})
 	check(combat._floaters.any(func(f): return f["label"].text == "Repair Pulse  +40"), "an accepted skill shows its name and what it healed")
+	# A cast near the player is passed on for the effects to show; one out of sight is skipped.
+	var bus := IroncladEventBus.new()
+	var seen: Array = []
+	bus.published.connect(func(topic: String, payload: Dictionary) -> void:
+		if topic == "combat.cast_seen":
+			seen.append(payload))
+	combat._events = bus
+	world.deliver({"op": "cast", "id": "shock_burst", "src": "p7", "dst": "m3", "level": 2})
+	check(seen.size() == 1 and seen[0]["caster"] == app.player and seen[0]["level"] == 2 and seen[0]["from"] == app.player.global_position
+		and (seen[0]["to"] as Vector3).is_equal_approx(combat.monsters[3].global_position), "the player's cast is passed on with who, where and which level")
+	world.deliver({"op": "cast", "id": "heal", "src": "p9", "dst": "p9", "level": 1})
+	check(seen.size() == 1, "a cast by a player out of sight is skipped")
+	combat._events = null
 	check(world.ops("attack").size() == 1 and world.ops("attack")[0][1]["target"] == 3, "one attack request is sent")
 	combat.app_tick(0.1, app)
 	check(world.ops("attack").size() == 1, "no second request before the interval")

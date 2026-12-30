@@ -16,6 +16,16 @@ const CLASSES := ["warrior", "trojan", "archer", "paladin", "cleric"]
 const SUN_ENERGY := 1.3
 
 var failures := 0
+
+
+class _Manager:
+	var event_bus
+	func _init(bus) -> void:
+		event_bus = bus
+
+
+class _App:
+	var world_root: Node3D
 var world: Node3D
 var sun: DirectionalLight3D
 var camera: Camera3D
@@ -129,5 +139,27 @@ func _init() -> void:
 				all_freed = await gone(fx, 8.0) and all_freed
 			check(all_freed, "%s plays and frees itself at every level" % id)
 	check(is_equal_approx(sun.light_energy, SUN_ENERGY) and camera.h_offset == 0.0, "the class skills leave the sun and camera as they were")
+	# The client part: a reported cast plays its skill's effect; an unknown skill shows nothing.
+	var provider: RefCounted = load("res://modules/effects/provider.gd").new()
+	var bus := IroncladEventBus.new()
+	provider.module_enable(_Manager.new(bus))
+	var app := _App.new()
+	app.world_root = world
+	provider.app_tick(0.016, app)
+	var before := world.get_child_count()
+	bus.publish("combat.cast_seen", {"id": "thunder", "level": 3, "from": Vector3.ZERO, "to": Vector3(6, 0, 0)})
+	var thunder: Node = world.get_child(world.get_child_count() - 1)
+	check(world.get_child_count() == before + 1 and thunder.get_script() == Thunder and thunder.spec == Thunder.LEVELS[3], "a Thunder cast plays Thunder at its level")
+	bus.publish("combat.cast_seen", {"id": "heal", "level": 1, "from": Vector3.ZERO, "to": Vector3.ZERO, "caster": caster})
+	var heal: Node = world.get_child(world.get_child_count() - 1)
+	check(heal.get_script() == Skill and heal._caster == caster, "a Heal cast plays the Heal recipe on the caster")
+	bus.publish("combat.cast_seen", {"id": "repair_pulse", "level": 1, "from": Vector3.ZERO, "to": Vector3(3, 0, 0)})
+	check(world.get_child(world.get_child_count() - 1).get_script() == Skill, "an older skill borrows a newer one's effect")
+	var count := world.get_child_count()
+	bus.publish("combat.cast_seen", {"id": "nope", "level": 1, "from": Vector3.ZERO, "to": Vector3.ZERO})
+	check(world.get_child_count() == count, "a skill with no effect shows nothing")
+	provider.module_disable(null)
+	bus.publish("combat.cast_seen", {"id": "thunder", "level": 1, "from": Vector3.ZERO, "to": Vector3.ZERO})
+	check(world.get_child_count() == count, "switched off, casts show nothing")
 	print("RESULT: ", "FAIL" if failures else "PASS", " (", failures, " failures)")
 	quit(1 if failures else 0)

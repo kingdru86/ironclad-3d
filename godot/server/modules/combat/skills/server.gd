@@ -3,6 +3,9 @@ extends RefCounted
 ## IRONCLAD, in real time. A client asks with {"op": "skill", "id": ..., "target": monster id}; a
 ## refusal comes back as a "denied" message with the reason ("skill", "dead", "cooldown", "energy",
 ## "target", "safe" or "range"), and a success as {"op": "skill", "id", "cooldown": seconds, ...}.
+## Everyone near the caster, the caster included, is also told what to show:
+## {"op": "cast", "id", "src": "p<peer>", "dst": "m<monster>" or the caster, "level"}. The level is
+## the character's level in that skill (`fighter["skill_levels"]`), 1 until skills can be raised.
 ##   shock_burst   (12s) lightning hit on a monster in weapon range for damage x (0.65 + 0.006 a
 ##                 Intelligence point); shocks and makes the monster vulnerable
 ##   repair_pulse  (12s) heals max life x (0.12 + 0.0015 a Willpower point) x healing, and purges one
@@ -181,6 +184,9 @@ func combat_message(peer_id: int, fighter: Dictionary, message: Dictionary, now_
 		"heal":
 			report["healed"] = int(round(_heal(peer_id, fighter)))
 	_core.call("send", peer_id, report)
+	var levels: Dictionary = fighter.get("skill_levels", {})
+	_core.call("broadcast_from", peer_id, {"op": "cast", "id": skill, "src": "p%d" % peer_id,
+		"dst": "m%d" % int(mob["id"]) if not mob.is_empty() else "p%d" % peer_id, "level": int(levels.get(skill, 1))})
 	return ""
 
 
